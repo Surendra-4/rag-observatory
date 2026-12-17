@@ -47,6 +47,7 @@ from src.api.schemas import (
     SelectModelRequest,
     SetApiKeyRequest,
 )
+from src.config import get_settings
 from src.logging_setup import get_logger
 from src.observability import get_metrics
 from src.providers import (
@@ -94,7 +95,10 @@ def _record_provider_metric(provider: str, op: str) -> None:
 def list_providers(request_id: str = Depends(get_request_id)) -> ProvidersResponse:
     store = get_secret_store()
     out = []
+    hosted = get_settings().storage == "database"
     for caps in list_provider_capabilities():
+        if hosted and not caps.requires_api_key:
+            continue  # no local Ollama to talk to
         desc = store.describe().get(caps.name, {})
         out.append(ProviderCapabilitiesSchema(
             **caps.to_dict(),

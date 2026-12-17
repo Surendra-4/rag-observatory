@@ -79,6 +79,8 @@ class EmbedderSettings(BaseModel):
     """Embedding model configuration."""
 
     model_name: str = ENGLISH_EMBEDDER_MODEL
+    # "onnx" runs the default embedder and reranker without PyTorch.
+    engine: Literal["torch", "onnx"] = "torch"
     # ``device=None`` triggers auto-detection (cuda → mps → cpu) at runtime.
     device: Optional[str] = None
     normalize: bool = True
@@ -100,7 +102,7 @@ class ChunkerSettings(BaseModel):
 class VectorStoreSettings(BaseModel):
     """Vector-store configuration."""
 
-    backend: Literal["chromadb", "faiss"] = "chromadb"
+    backend: Literal["chromadb", "faiss", "database"] = "chromadb"
     persist_directory: Path = DEFAULT_INDEX_DIR / "chroma_db"
     collection_name: str = "vectorflow_docs"
 
@@ -217,6 +219,8 @@ class IngestionSettings(BaseModel):
     # If True, ingest_files() raises on the first failing file; if False
     # (default), it collects failures and continues with the rest.
     fail_fast: bool = False
+    # Upper bound on the whole corpus. None = unlimited.
+    max_chunks: Optional[int] = None
 
     # Tesseract OCR language(s), e.g. "eng", "fra", "eng+fra". Language data
     # files (tessdata) are operator-installed; we never auto-download them.
@@ -342,6 +346,11 @@ class Settings(BaseSettings):
     # explicitly overridden.
     profile: Literal["english", "multilingual", "multilingual_quality"] = "english"
 
+    # Where documents, settings and API keys live. "database" keeps everything
+    # in DATABASE_URL, for hosts without a lasting disk. It leaves out what needs
+    # one: named FAISS indexes, background jobs and local Ollama models.
+    storage: Literal["local", "database"] = "local"
+
     app: AppSettings = Field(default_factory=AppSettings)
     embedder: EmbedderSettings = Field(default_factory=EmbedderSettings)
     chunker: ChunkerSettings = Field(default_factory=ChunkerSettings)
@@ -357,6 +366,12 @@ class Settings(BaseSettings):
     query_expansion: QueryExpansionSettings = Field(default_factory=QueryExpansionSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
+
+    @model_validator(mode="after")
+    def _apply_storage(self):
+        if self.storage == "database":
+            self.vector_store.backend = "database"
+        return self
 
     @model_validator(mode="after")
     def _apply_profile(self):

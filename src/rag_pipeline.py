@@ -129,6 +129,12 @@ class RAGPipeline:
         self._default_vector_store: Optional[VectorStoreProtocol] = None
         self.active_index_name: Optional[str] = None  # None = default store is live
 
+        # Set when documents live in the database: the corpus survives restarts
+        # and other instances may change it.
+        self.corpus_version: Optional[int] = None
+        if self.settings.vector_store.backend == "database":
+            self._adopt(self.vector_store)
+
         logger.info(
             "Pipeline ready: index_dir=%s llm=%s reranker=%s expansion=%s cache=%s",
             self.index_dir, self.llm.model, self.enable_reranker, self.enable_expansion,
@@ -241,6 +247,13 @@ class RAGPipeline:
             logger.info("Nothing to add: every chunk is already indexed")
             return 0
 
+        cap = self.settings.ingestion.max_chunks
+        if cap is not None and len(kept) + len(new) > cap:
+            raise ValueError(
+                f"This would bring the index to {len(kept) + len(new):,} chunks; this server allows {cap:,} "
+                "(roughly 500 characters each). Add less text, or replace the index."
+            )
+
         if self.settings.ingestion.detect_language:
             # Advisory metadata only — never affects which chunks are retrieved.
             from src.language import get_language_detector
@@ -260,7 +273,18 @@ class RAGPipeline:
             ids=[c["chunk_id"] for c in new],
         )
 
-        records = kept + [{key: c[key] for key in ("text", "chunk_id", "metadata")} for c in new]
+        if self.corpus_version is None:
+            self._serve(store, kept + [{key: c[key] for key in ("text", "chunk_id", "metadata")} for c in new])
+        else:
+            self._adopt(store)
+        logger.info(
+            "Ingestion complete: %d chunks added, %d documents and %d chunks in total, fingerprint=%s",
+            len(new), self.document_count, len(self.corpus), self.corpus_fingerprint,
+        )
+        return len(new)
+
+    def _serve(self, store: VectorStoreProtocol, records: List[Dict[str, Any]]) -> None:
+        """Make ``records``, already held by ``store``, the live corpus."""
         self.bm25_retriever = BM25Retriever(
             corpus=records,
             language=self.settings.bm25.language,
@@ -269,25 +293,37 @@ class RAGPipeline:
         self.chunk_records = records
         self.corpus = [r["text"] for r in records]
         self.document_count = len({r["metadata"]["document_id"] for r in records})
-
-        # Ingestion makes the default store live again.
         self._default_vector_store = store
         self._use_vector_store(store, name=None)
-
         # Cache entries keyed on the old fingerprint become unreachable.
         self.corpus_fingerprint = CacheKeys.corpus_fingerprint(r["chunk_id"] for r in records)
-        logger.info(
-            "Ingestion complete: %d chunks added, %d documents and %d chunks in total, fingerprint=%s",
-            len(new), self.document_count, len(records), self.corpus_fingerprint,
-        )
-        return len(new)
+
+    def _adopt(self, store: Any) -> None:
+        """Serve whatever the database store currently holds."""
+        records = store.records()
+        if records:
+            self._serve(store, records)
+        else:
+            self._clear()
+        self.corpus_version = store.version
+
+    def reload_corpus(self) -> None:
+        """Pick up a corpus that another instance changed (database storage)."""
+        self._adopt(self._open_default_store())
 
     def reset_index(self) -> int:
         """Wipe the corpus. Named indexes on disk are kept. Returns the chunks removed."""
         removed = len(self.corpus)
-        store = self._open_default_store()
-        store.delete_collection()
+        self._open_default_store().delete_collection()
         self.vector_store = self._open_default_store()
+        self._clear()
+        if self.corpus_version is not None:
+            self.corpus_version = self.vector_store.version  # type: ignore[attr-defined]
+        self.cache.clear()
+        logger.info("Index reset: %d chunks removed", removed)
+        return removed
+
+    def _clear(self) -> None:
         self._default_vector_store = None
         self.active_index_name = None
         self.bm25_retriever = None
@@ -296,9 +332,6 @@ class RAGPipeline:
         self.corpus = []
         self.document_count = 0
         self.corpus_fingerprint = None
-        self.cache.clear()
-        logger.info("Index reset: %d chunks removed", removed)
-        return removed
 
     # ------------------------------------------------------------------ #
     # Named-index activation
@@ -372,8 +405,10 @@ class RAGPipeline:
 
             cfg = self.settings.query_expansion
             expanders = {"multi_query": MultiQueryExpander, "hyde": HyDEExpander}
+            # A dedicated expansion model runs on Ollama; otherwise use the chat model.
+            llm = None if cfg.expansion_model else self.llm
             pipeline = QueryExpansionPipeline(
-                strategies=[expanders[name]() for name in cfg.strategies],
+                strategies=[expanders[name](llm=llm) for name in cfg.strategies],
                 max_query_length=cfg.max_query_length,
             )
             if self.enable_cache and self.cache.backend_name != "null":

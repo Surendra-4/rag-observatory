@@ -1,6 +1,39 @@
 # Deployment
 
-The ML stack needs about 1 GB of RAM, more than free cloud tiers offer. This guide runs the backend on your own machine behind a free tunnel and hosts only the frontend:
+There are two ways to put VectorFlow-RAG online. Both are free.
+
+| | [Vercel](#vercel) | [Your own machine](#your-own-machine) |
+|---|---|---|
+| Stays up when your computer is off | yes | no |
+| Features | no index lab, Ollama, OCR or multilingual profiles | everything |
+| Documents | kept in Postgres | re-ingested after a restart |
+
+**Create your own account first, whichever you choose.** The first account becomes the admin, so sign up before you share the link. After that anyone can register as a member: they can search and ask questions, and add documents to the shared corpus, but not change or wipe anything. There is no rate limiting, so questions from members can run up the bill on a hosted chat model.
+
+## Vercel
+
+`vercel.json` deploys the frontend and backend as one project on one address.
+
+1. Import the repo in Vercel and leave **Root Directory** empty.
+2. In **Storage**, create a **Neon** database and connect it to the project. That sets `DATABASE_URL`.
+3. Add these environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `NEXT_PUBLIC_API_BASE_URL` | `/` |
+   | `VFR_AUTH__JWT_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `VFR_SECRET_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
+   | `VFR_AUTH__FRONTEND_URL` and `VFR_AUTH__PUBLIC_BASE_URL` | your site's address |
+
+4. Deploy, sign up, then choose a chat provider in **Settings**.
+
+Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
+
+**Limits of the free plan.** Uploads are capped at 4.5 MB each, and the corpus at 3,000 chunks, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
+
+## Your own machine
+
+The ML stack needs about 1 GB of RAM, more than free cloud tiers offer. This setup runs the backend on your own machine behind a free tunnel and hosts only the frontend:
 
 | Part | Where |
 |---|---|
@@ -8,9 +41,7 @@ The ML stack needs about 1 GB of RAM, more than free cloud tiers offer. This gui
 | Backend | your machine, through an [ngrok](https://ngrok.com) static domain |
 | Accounts database | local SQLite, or free Postgres from [Neon](https://neon.tech) / [Supabase](https://supabase.com) |
 
-> **Create your own account first.** The first account becomes the admin, so sign up before you share the link. After that anyone can register as a member: they can search and ask questions, and add documents to the shared corpus, but not change or wipe anything. There is no rate limiting, so questions from members can run up the bill on a hosted chat model.
-
-## 1. Configure the backend
+### 1. Configure the backend
 
 ```bash
 cp .env.production.example .env
@@ -18,7 +49,7 @@ cp .env.production.example .env
 
 Fill in `.env`; the comments there explain each value. The backend refuses to start until `VFR_AUTH__JWT_SECRET` is a private random value. You will have the two URLs after steps 2 and 3.
 
-## 2. Start the backend and tunnel
+### 2. Start the backend and tunnel
 
 Claim your free static domain at **dashboard.ngrok.com ▸ Domains**, then:
 
@@ -39,7 +70,7 @@ On macOS, `caffeinate -s python -m src.api` stops the machine sleeping.
 
 **Without an ngrok account**, `cloudflared tunnel --url http://localhost:8000` works too, but its URL changes on every run. You then have to update `VFR_AUTH__PUBLIC_BASE_URL`, the Vercel variable and any OAuth redirect URIs each time.
 
-## 3. Deploy the frontend
+### 3. Deploy the frontend
 
 1. In Vercel, import the repo and set **Root Directory** to `frontend`.
 2. Add `NEXT_PUBLIC_API_BASE_URL` with your tunnel URL, then deploy.
@@ -47,7 +78,7 @@ On macOS, `caffeinate -s python -m src.api` stops the machine sleeping.
 
 `NEXT_PUBLIC_*` values are baked in at build time, so changing one needs a redeploy.
 
-## 4. Optional: Google and GitHub sign-in
+### 4. Optional: Google and GitHub sign-in
 
 Create an OAuth app with the provider, using this callback URL:
 
@@ -58,11 +89,11 @@ https://your-name.ngrok-free.app/api/v1/auth/github/callback
 
 Add the client ID and secret to `.env` and restart. The buttons appear on the login page once a provider is configured.
 
-## 5. Choose a chat model
+### 5. Choose a chat model
 
 Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provider's API key there.
 
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -71,4 +102,4 @@ Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provid
 | `curl` returns an ngrok HTML page | Add `-H "ngrok-skip-browser-warning: 1"` (the frontend already does) |
 | Login works, then calls return 401 | Check `NEXT_PUBLIC_API_BASE_URL` and redeploy the frontend |
 | Database SSL errors | Keep `?sslmode=require`; a paused Neon project wakes on the next connection |
-| Search is empty after a restart | Expected: re-ingest your documents |
+| Search is empty after a restart | Expected with local storage: re-ingest your documents |

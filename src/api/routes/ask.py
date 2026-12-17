@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled
@@ -58,6 +58,10 @@ def ask(
             request_id=request_id,
         )
 
+    missing = _missing_chat_model(pipeline)
+    if missing:
+        raise HTTPException(status_code=503, detail=missing)
+
     response = pipeline.ask(
         question=req.query,
         k_docs=req.k_docs,
@@ -85,6 +89,13 @@ def _sse_event(event: str, data: Dict[str, Any]) -> str:
     """Format a Server-Sent Event chunk."""
     payload = json.dumps(data, ensure_ascii=False, default=str)
     return f"event: {event}\ndata: {payload}\n\n"
+
+
+def _missing_chat_model(pipeline) -> Optional[str]:
+    """A hosted instance has no local Ollama, so someone must pick a provider first."""
+    if pipeline.settings.storage == "database" and pipeline.llm.name == "ollama":
+        return "No chat model is set up yet. The admin can choose a provider and add its API key in Settings."
+    return None
 
 
 def _record_provider_chat(pipeline, status: str) -> None:
@@ -140,6 +151,9 @@ def _stream_ask_response(req: AskRequest, pipeline, request_id: str) -> Streamin
             full_text = ""
             t_gen = time.perf_counter()
             try:
+                missing = _missing_chat_model(pipeline)
+                if missing:
+                    raise RuntimeError(missing)
                 for token in pipeline.llm.stream_generate(
                     prompt=req.query,
                     context=context_texts,

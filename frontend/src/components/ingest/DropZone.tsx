@@ -73,7 +73,7 @@ export function DropZone({ onFiles, disabled }: DropZoneProps) {
         Drop files here or click to browse
       </p>
       <p className="max-w-sm text-xs text-fg-muted">
-        Supported: TXT · MD · JSON · CSV · XLSX · SQLite · PDF · DOCX · images (OCR)
+        Supported: TXT · MD · JSON · CSV · XLSX · SQLite · PDF · DOCX · images (if OCR is installed)
       </p>
       <input
         ref={inputRef}

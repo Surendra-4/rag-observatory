@@ -20,7 +20,7 @@ const APP_TITLE = process.env.NEXT_PUBLIC_APP_TITLE || "VectorFlow-RAG";
 
 export const metadata: Metadata = {
   title: { default: APP_TITLE, template: `%s · ${APP_TITLE}` },
-  description: "Local-first hybrid RAG with provenance-rich retrieval.",
+  description: "Hybrid RAG with provenance-rich retrieval.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

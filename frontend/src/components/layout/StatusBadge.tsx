@@ -16,6 +16,7 @@ export function StatusBadge() {
     let cancelled = false;
 
     const check = async () => {
+      if (document.visibilityState === "hidden") return; // don't keep a serverless backend awake
       try {
         await statusApi.getHealth();
         if (!cancelled) setStatus("online");

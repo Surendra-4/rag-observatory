@@ -10,8 +10,6 @@ restart.
 
 from __future__ import annotations
 
-import json
-import os
 import threading
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -19,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from src.logging_setup import get_logger
 from src.providers import ChatModelConfig, RerankerModelConfig, is_registered
+from src.state import RUNTIME_CONFIG, DatabaseState, FileState, State
 
 if TYPE_CHECKING:
     from src.config import Settings
@@ -117,9 +116,11 @@ class RuntimeConfigStore:
 
     def __init__(self, settings: "Settings", path: Optional[Path] = None):
         self.path = Path(path) if path else Path(settings.app.project_root) / "var" / "runtime_config.json"
+        in_database = path is None and settings.storage == "database"
+        self._state: State = DatabaseState(RUNTIME_CONFIG) if in_database else FileState(self.path)
         self._lock = threading.RLock()
         self._live = LiveQuerySettings.from_settings(settings)
-        self._load()
+        self.reload()
 
     @property
     def live(self) -> LiveQuerySettings:
@@ -137,28 +138,22 @@ class RuntimeConfigStore:
             new_live = LiveQuerySettings.from_dict(_deep_merge(self._live.to_dict(), patch))
             _validate(new_live)
             self._live = new_live
-            self._persist()
+            self._state.write(self.snapshot())
             return self.live
 
-    def _persist(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        tmp.write_text(json.dumps(self.snapshot(), indent=2), encoding="utf-8")
-        os.replace(tmp, self.path)
-
-    def _load(self) -> None:
-        """Overlay the persisted file, if any. An invalid file keeps boot defaults."""
-        if not self.path.exists():
-            return
+    def reload(self) -> None:
+        """Overlay the saved settings, if any. Invalid ones are ignored."""
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = self._state.read()
+            if data is None:
+                return
             if data.get("version") != RUNTIME_CONFIG_VERSION:
                 raise RuntimeConfigError(f"unsupported version {data.get('version')}")
             live = LiveQuerySettings.from_dict(data.get("live", {}))
             _validate(live)
             self._live = live
         except Exception as exc:
-            logger.warning("Ignoring %s, using boot defaults: %s", self.path.name, exc)
+            logger.warning("Ignoring saved runtime settings: %s", exc)
 
 
 def _deep_merge(base: Dict[str, Any], patch: Dict[str, Any]) -> Dict[str, Any]:

@@ -1,17 +1,14 @@
-# Runtime dependencies. Tests and tooling: requirements-dev.txt
+# Core dependencies, and all that hosted mode needs (Vercel installs this file).
+# To run everything on your own machine: requirements-local.txt
 
 # Retrieval
-sentence-transformers>=3.0.0
-huggingface-hub>=0.24.0,<2.0   # the range this code is tested against
-chromadb==0.5.3                # pinned: on-disk format and API change between releases
-faiss-cpu>=1.8.0
+numpy>=1.26.0,<2
 bm25s[stem]>=0.2.0
-numpy>=1.26.0
-langid>=1.1.6                  # optional language tagging
+onnxruntime>=1.18
+tokenizers>=0.20,<1.0          # 1.0 renamed the padding and truncation API
 
 # API
 fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
 python-multipart>=0.0.9        # file uploads
 pydantic>=2.9.0
 pydantic-settings>=2.0.0
@@ -21,15 +18,11 @@ requests>=2.32.0               # LLM providers and OAuth
 pypdf>=4.0.0
 python-docx>=1.1.0
 openpyxl>=3.1.0
-pytesseract>=0.3.10            # also needs the tesseract binary
-Pillow>=10.0.0
 
-# Accounts
+# Accounts and database storage
 sqlalchemy>=2.0
 psycopg2-binary>=2.9           # only used with a postgres:// DATABASE_URL
 bcrypt>=4.0
 PyJWT>=2.8
 email-validator>=2.0
 cryptography>=42.0.0           # encrypts stored provider API keys
-
-redis>=5.0                     # only used with VFR_CACHE__BACKEND=redis

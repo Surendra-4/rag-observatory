@@ -120,7 +120,7 @@ def ingest_paths(
 
 
 @router.post("/files", response_model=IngestionResponse)
-async def ingest_files(
+def ingest_files(
     files: List[UploadFile] = File(..., description="Files to ingest."),
     reset: bool = Form(True),
     pipeline=Depends(get_pipeline),

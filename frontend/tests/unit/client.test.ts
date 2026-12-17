@@ -19,6 +19,12 @@ describe("resolveBaseUrl", () => {
     window.localStorage.setItem("vfr_api_base_url", "https://my-backend.example.com/");
     expect(resolveBaseUrl()).toBe("https://my-backend.example.com");
   });
+
+  it("treats / as a backend on the same site", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    expect(resolveBaseUrl()).toBe("");
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("apiFetch", () => {
@@ -45,6 +51,11 @@ describe("apiFetch", () => {
       headers: { "Content-Type": "application/json", ...(opts.headers ?? {}) },
     });
   }
+
+  it("explains errors that come from the host, not the app", async () => {
+    fetchMock.mockResolvedValue(new Response("FUNCTION_PAYLOAD_TOO_LARGE", { status: 413 }));
+    await expect(apiFetch("/api/v1/ingest/files")).rejects.toThrow(/4\.5 MB/);
+  });
 
   it("returns parsed JSON on success", async () => {
     fetchMock.mockResolvedValue(mockResponse({ body: { answer: "hi" } }));

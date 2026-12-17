@@ -38,10 +38,10 @@ export function ModelsTab() {
         modelsApi.getActiveModel().catch(() => null),
       ]);
       setProviders(p.providers);
-      if (a) {
-        setActive(a);
-        setProviderName(a.provider);
-      }
+      // A hosted backend starts on Ollama, which it can't run or list.
+      const usable = a && p.providers.some((x) => x.name === a.provider) ? a : null;
+      setActive(usable);
+      setProviderName(usable?.provider ?? p.providers[0]?.name ?? "");
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
     } finally {
@@ -60,6 +60,15 @@ export function ModelsTab() {
   return (
     <div className="space-y-4">
       <ErrorBox error={error} onRetry={load} />
+
+      {providers && !active && (
+        <Card>
+          <CardTitle>No chat model yet</CardTitle>
+          <p className="text-sm text-fg-muted">
+            Choose a provider, add its API key, then pick a model to start asking questions.
+          </p>
+        </Card>
+      )}
 
       {active && (
         <Card>

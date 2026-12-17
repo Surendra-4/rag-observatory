@@ -3,16 +3,25 @@ import { clearToken, getToken } from "@/lib/auth/token";
 
 const DEFAULT_BASE_URL = "http://localhost:8000";
 
+/** Responses that come from the host rather than the app, so carry no message. */
+const PLATFORM_ERRORS: Record<number, string> = {
+  413: "That upload is too large for this server. Online, the limit is 4.5 MB per upload.",
+  504: "The server took too long. Try again with less text at once.",
+};
+
 /**
  * Resolve the API base URL.
  *
  * Order of precedence:
  * 1. Runtime override stored in localStorage (lets the Vercel/hosted
  *    deployment let users point at their own backend without rebuild).
- * 2. Build-time `NEXT_PUBLIC_API_BASE_URL`.
+ * 2. Build-time `NEXT_PUBLIC_API_BASE_URL`. `/` means "this site": the backend
+ *    is served from the same address, as on Vercel.
  * 3. Default `http://localhost:8000`.
  */
 export function resolveBaseUrl(): string {
+  // Inlined at build time, so it must be spelled out exactly like this.
+  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (typeof window !== "undefined") {
     try {
       const override = window.localStorage.getItem("vfr_api_base_url");
@@ -21,8 +30,6 @@ export function resolveBaseUrl(): string {
       // localStorage can throw in private-browsing/test contexts — ignore.
     }
   }
-  const envUrl =
-    typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_BASE_URL;
   return stripTrailingSlash(envUrl || DEFAULT_BASE_URL);
 }
 
@@ -142,7 +149,7 @@ export async function apiFetch<T = unknown>(
       message:
         typeof errorBody.message === "string"
           ? (errorBody.message as string)
-          : res.statusText || `HTTP ${res.status}`,
+          : PLATFORM_ERRORS[res.status] ?? (res.statusText || `HTTP ${res.status}`),
       requestId,
       details: (errorBody.details as Record<string, unknown> | undefined) ?? null,
     });

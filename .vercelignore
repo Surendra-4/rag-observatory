@@ -1,0 +1,10 @@
+# Only tool settings; with it present Vercel skips requirements.txt.
+pyproject.toml
+
+.git
+.venv
+indices
+models
+var
+frontend/.next
+frontend/node_modules

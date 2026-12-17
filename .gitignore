@@ -24,3 +24,8 @@ htmlcov/
 .idea/
 .claude/
 .DS_Store
+
+# Downloaded by scripts/fetch_models.py
+/models/
+
+.vercel/

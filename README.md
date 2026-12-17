@@ -4,7 +4,7 @@
 
 A local-first retrieval-augmented generation platform. Ingest your documents, search them with hybrid BM25 + vector retrieval, and get answers with citations from a local or hosted LLM.
 
-FastAPI backend, Next.js frontend. The whole stack runs on one machine, with no paid services.
+FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online for free on Vercel.
 
 ## Features
 
@@ -24,7 +24,7 @@ You need Python 3.10+ and Node 18+. Optional: [Ollama](https://ollama.com) for l
 ```bash
 # Backend: http://localhost:8000 (API docs at /docs)
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 python -m src.api
 ```
 
@@ -95,6 +95,10 @@ VFR_CACHE__BACKEND=memory           # none (default) | memory | redis
 VFR_PROFILE=multilingual            # english (default) | multilingual | multilingual_quality
 ```
 
+## Running it online
+
+[DEPLOYMENT.md](DEPLOYMENT.md) puts the frontend and backend on Vercel's free plan, with documents in a free Postgres database. Hosted mode leaves out what needs a lasting disk or a big machine: the index lab, local Ollama models, OCR and the multilingual profiles.
+
 ## Development
 
 ```bash
@@ -119,9 +123,9 @@ experiments/        benchmark script and results
 
 ## Limitations
 
-- The searchable corpus lives in memory. Re-ingest your documents after a restart.
+- With local storage, the searchable corpus lives in memory: re-ingest your documents after a restart. Set `VFR_STORAGE=database` to keep them.
 - All users of one instance share a single corpus.
-- Ingestion is synchronous, so a large upload blocks until it finishes.
+- Ingestion is synchronous: an upload request stays open until it finishes.
 - Chat is single-turn, with no saved conversations.
 - There is no rate limiting. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
 

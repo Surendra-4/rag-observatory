@@ -22,6 +22,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -r requirements-dev.txt
+      - run: python scripts/fetch_models.py
       - run: ruff check .
       - run: mypy
       - run: pytest -m "not slow" --cov=src

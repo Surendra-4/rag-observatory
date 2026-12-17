@@ -6,6 +6,7 @@ import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
 import { ModelsTab } from "./ModelsTab";
 import { RetrievalTab } from "./RetrievalTab";
 import { IndexesTab } from "./IndexesTab";
+import { statusApi } from "@/lib/api";
 
 const TABS = [
   { id: "models", label: "Models" },
@@ -15,7 +16,7 @@ const TABS = [
 ];
 
 /**
- * Professional settings dashboard (Phase 12k).
+ * Settings dashboard.
  *
  * - Models: pick a local open-source model (Ollama) or a closed-source model
  *   via a provider API key.
@@ -26,10 +27,16 @@ const TABS = [
  */
 export function SettingsDashboard() {
   const [active, setActive] = React.useState("models");
+  const [hosted, setHosted] = React.useState(false);
+
+  React.useEffect(() => {
+    statusApi.getStatus().then((s) => setHosted(!!s.hosted)).catch(() => {});
+  }, []);
+  const tabs = hosted ? TABS.filter((t) => t.id !== "indexes") : TABS;
 
   return (
     <div>
-      <Tabs tabs={TABS} active={active} onChange={setActive} />
+      <Tabs tabs={tabs} active={active} onChange={setActive} />
       <TabPanel id="models" active={active}>
         <ModelsTab />
       </TabPanel>

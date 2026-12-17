@@ -1,9 +1,6 @@
 """
-ORM models for accounts + per-user statistics.
-
-Scope, deliberately small: this database stores **only** user identities and
-their usage statistics. Ingested documents, chunks, embeddings, and indexes
-are NEVER persisted here — they stay in the vector store / local index files.
+ORM models: accounts, per-user statistics, and — only when ``settings.storage``
+is ``"database"`` — the document corpus and instance settings.
 """
 
 from __future__ import annotations
@@ -12,7 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -107,3 +104,25 @@ class UserStats(Base):
             "last_active_at": self.last_active_at.isoformat() if self.last_active_at else None,
             "reset_at": self.reset_at.isoformat() if self.reset_at else None,
         }
+
+
+class Chunk(Base):
+    """One searchable piece of a document with its embedding (float32 bytes)."""
+
+    __tablename__ = "chunks"
+
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    chunk_id: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False)
+    embedding: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class AppState(Base):
+    """Versioned instance-wide state; see :mod:`src.state`."""
+
+    __tablename__ = "app_state"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    value: Mapped[dict] = mapped_column(JSON, nullable=False)

@@ -65,6 +65,8 @@ class StatusResponse(BaseModel):
     candidates_per_modality: int
     # Which named index is serving live retrieval (None = default).
     active_index_name: Optional[str] = None
+    # Running without a lasting disk: no named indexes, jobs or local models.
+    hosted: bool = False
     uptime_s: float
     request_id: str
 

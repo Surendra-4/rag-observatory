@@ -28,6 +28,8 @@ export interface StatusResponse {
   rrf_k?: number;
   candidates_per_modality?: number;
   active_index_name?: string | null;
+  /** Serverless backend: no named indexes, background jobs or local models. */
+  hosted?: boolean;
   uptime_s: number;
   request_id: string;
 }

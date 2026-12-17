@@ -69,7 +69,7 @@ def init_db() -> None:
     from src.db.models import Base
 
     Base.metadata.create_all(get_engine())
-    logger.info("DB schema ensured (users, user_stats)")
+    logger.info("DB schema ensured")
 
 
 def get_db() -> Iterator[Session]:

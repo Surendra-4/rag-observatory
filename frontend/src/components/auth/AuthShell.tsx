@@ -5,9 +5,8 @@ import { CheckIcon } from "@/components/ui/icons";
 
 const HIGHLIGHTS = [
   "Hybrid retrieval with provenance-rich citations",
-  "Run local models or connect any provider",
-  "Build, benchmark & switch FAISS indexes live",
-  "100% local-first — your documents never leave",
+  "Connect the chat model provider you choose",
+  "Tune retrieval live, without a restart",
 ];
 
 /**
@@ -49,7 +48,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <p className="text-xs text-fg-muted">
-            Local-first hybrid RAG platform · production-grade retrieval
+            Hybrid RAG platform
           </p>
         </div>
       </aside>

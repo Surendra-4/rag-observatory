@@ -12,7 +12,7 @@ export default function SettingsPage() {
         title="Platform"
         highlight="settings"
         icon={<SettingsIcon />}
-        description="Choose models (local or via API), tune retrieval live, and build, compare, and switch FAISS indexes — all without restarting the backend."
+        description="Choose models and tune retrieval live, without restarting the backend."
       />
       <SettingsDashboard />
     </section>

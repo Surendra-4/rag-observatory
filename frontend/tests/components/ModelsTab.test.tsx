@@ -115,4 +115,14 @@ describe("ModelsTab", () => {
     // Key not configured → password input present.
     expect(await screen.findByPlaceholderText("OpenAI API key")).toBeInTheDocument();
   });
+
+  it("asks for a provider when the active model can't run here", async () => {
+    const { providers } = await mocks.listProviders();
+    mocks.listProviders.mockResolvedValue({
+      providers: providers.filter((p: { location: string }) => p.location === "online"), request_id: "x",
+    });
+    render(<ModelsTab />);
+    expect(await screen.findByText("No chat model yet")).toBeInTheDocument();
+    expect(screen.queryByText("tinyllama")).toBeNull();
+  });
 });

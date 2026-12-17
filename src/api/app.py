@@ -41,25 +41,6 @@ from src.logging_setup import configure_from_settings, get_logger
 logger = get_logger(__name__)
 
 
-def _apply_runtime_config_to_pipeline(pipeline, runtime_config) -> None:
-    """Apply persisted runtime overrides on boot (a no-op on fresh installs)."""
-    live = runtime_config.live
-    current_provider = getattr(pipeline.llm, "name", "ollama")
-    current_model = getattr(pipeline.llm, "model", None)
-    if (live.chat.provider != current_provider) or (live.chat.model != current_model):
-        try:
-            pipeline.set_chat_provider(live.chat)
-        except Exception as exc:
-            logger.warning(
-                "Could not apply persisted chat provider (%s/%s): %s — keeping default.",
-                live.chat.provider, live.chat.model, exc,
-            )
-    try:
-        pipeline.apply_live_settings(live)
-    except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("Could not apply persisted live settings: %s — keeping defaults.", exc)
-
-
 def _build_lifespan(settings: Settings, init_pipeline: bool):
     """Return an async lifespan context manager bound to the chosen settings."""
 
@@ -72,15 +53,13 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         app.state.ingest_lock = threading.Lock()
         app.state.settings = settings
 
-        # Index manager + job registry are cheap (no model load) and useful in
-        # every mode — construct them unconditionally so the index/jobs API
-        # works even when a pipeline isn't auto-initialized.
-        from src.indexing import IndexManager
-        from src.jobs import JobRegistry
+        if settings.storage == "local":  # both need a lasting disk and process
+            from src.indexing import IndexManager
+            from src.jobs import JobRegistry
 
-        app.state.index_manager = IndexManager()
-        app.state.job_registry = JobRegistry()
-        _wire_job_metrics(app.state.job_registry)
+            app.state.index_manager = IndexManager()
+            app.state.job_registry = JobRegistry()
+            _wire_job_metrics(app.state.job_registry)
 
         # Ensure the users + stats tables exist. Best-effort: a DB
         # outage must not block the rest of the service from starting.
@@ -94,13 +73,18 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         if init_pipeline:
             # Lazy import — keeps app construction cheap during test setup
             # where callers always override the pipeline via DI.
+            from src.api.sync import InstanceSync, apply_runtime_config
             from src.rag_pipeline import RAGPipeline
             from src.runtime_config import RuntimeConfigStore
 
             logger.info("Initializing RAGPipeline for HTTP service…")
             app.state.pipeline = RAGPipeline(settings=settings)
             app.state.runtime_config = RuntimeConfigStore(settings=settings)
-            _apply_runtime_config_to_pipeline(app.state.pipeline, app.state.runtime_config)
+            apply_runtime_config(app.state.pipeline, app.state.runtime_config)
+            if settings.storage == "database":
+                app.state.sync = InstanceSync(
+                    app.state.pipeline, app.state.runtime_config, app.state.ingest_lock,
+                )
             logger.info("Pipeline ready (backend=%s, cache=%s)",
                         settings.vector_store.backend,
                         settings.cache.backend)
@@ -198,7 +182,7 @@ def create_app(
     app.include_router(auth.router, prefix="/api/v1")
     # Access control lives here, so a new route is never open by accident. Single
     # admin-only routes inside the member routers declare it themselves.
-    for router, guard in (
+    routers = [
         (status.router, require_user_if_enabled),
         (ingest.router, require_user_if_enabled),
         (search.router, require_user_if_enabled),
@@ -209,9 +193,10 @@ def create_app(
         (admin.router, require_admin_if_enabled),
         (models.router, require_admin_if_enabled),
         (config_routes.router, require_admin_if_enabled),
-        (indexes.router, require_admin_if_enabled),
-        (jobs.router, require_admin_if_enabled),
-    ):
+    ]
+    if resolved.storage == "local":
+        routers += [(indexes.router, require_admin_if_enabled), (jobs.router, require_admin_if_enabled)]
+    for router, guard in routers:
         app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard)])
 
     return app

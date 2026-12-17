@@ -12,11 +12,9 @@ resolve to empty strings, so the English path is byte-identical.
 
 from __future__ import annotations
 
-from typing import Iterable, Optional, Union
+from typing import Any, Iterable, Optional, Union
 
-from sentence_transformers import SentenceTransformer
-
-from src.config import get_settings
+from src.config import ENGLISH_EMBEDDER_MODEL, PROJECT_ROOT, get_settings
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -73,7 +71,7 @@ class Embedder:
     ):
         cfg = get_settings().embedder
         self.model_name = model_name or cfg.model_name
-        self.device = _resolve_device(device if device is not None else cfg.device)
+        self.device = _resolve_device("cpu" if cfg.engine == "onnx" else device or cfg.device)
         self.normalize = cfg.normalize if normalize is None else normalize
 
         # Prefix resolution: explicit arg > config > auto-detect.
@@ -93,9 +91,20 @@ class Embedder:
             "Loading embedder model=%s device=%s query_prefix=%r passage_prefix=%r",
             self.model_name, self.device, self.query_prefix, self.passage_prefix,
         )
-        self.model = SentenceTransformer(self.model_name, device=self.device)
+        self.model = self._load_model(cfg.engine)
         self.dimension = self.model.get_sentence_embedding_dimension()
         logger.debug("Embedder ready: dim=%d", self.dimension)
+
+    def _load_model(self, engine: str) -> Any:
+        if engine == "onnx":
+            if self.model_name != ENGLISH_EMBEDDER_MODEL:
+                raise ValueError(f"The onnx engine only supports {ENGLISH_EMBEDDER_MODEL}, not {self.model_name}")
+            from src.onnx_models import OnnxSentenceModel
+
+            return OnnxSentenceModel(PROJECT_ROOT / "models" / "embedder")
+        from sentence_transformers import SentenceTransformer
+
+        return SentenceTransformer(self.model_name, device=self.device)
 
     def _prefix_for(self, input_type: InputType) -> str:
         if input_type == "query":

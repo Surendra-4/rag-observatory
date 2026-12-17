@@ -40,7 +40,11 @@ def _state_or_503(request: Request, attr: str, label: str):
 
 
 def get_pipeline(request: Request) -> "RAGPipeline":
-    return _state_or_503(request, "pipeline", "Pipeline")
+    pipeline = _state_or_503(request, "pipeline", "Pipeline")
+    sync = getattr(request.app.state, "sync", None)
+    if sync is not None:
+        sync()
+    return pipeline
 
 
 def get_ingest_lock(request: Request) -> threading.Lock:

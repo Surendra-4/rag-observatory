@@ -64,7 +64,7 @@ Chat model, reranker, expansion and retrieval settings can change at runtime. Th
 
 ## Accounts
 
-SQLAlchemy over SQLite or Postgres, with two tables: `users` and `user_stats`. Documents are never stored there. Passwords are hashed with bcrypt, sessions are signed JWTs, and OAuth uses the authorization-code flow with a state cookie.
+Accounts and usage stats live in SQLite or Postgres through SQLAlchemy. Passwords are hashed with bcrypt, sessions are signed JWTs, and OAuth uses the authorization-code flow with a state cookie.
 
 With `VFR_AUTH__REQUIRED=true`, every route except sign-in needs a token, and roles apply:
 
@@ -76,6 +76,18 @@ With `VFR_AUTH__REQUIRED=true`, every route except sign-in needs a token, and ro
 Replacing or wiping the corpus, reading server paths, models and API keys, runtime settings, named indexes, jobs and search traces are admin-only. `src/api/app.py` attaches the rule to each router, and `tests/test_access_control.py` walks the whole API to catch a route left open. With auth off, which is the default for local use, everything is open.
 
 Password-reset links are emailed. Without SMTP settings they are written to the server log and never returned by the API.
+
+## Hosted mode
+
+`VFR_STORAGE=database` is for serverless hosts, where the disk is wiped and several instances may run at once. `src/api/hosted.py` is the entry point Vercel uses.
+
+- **Documents** live in the `chunks` table with their vectors, and are mirrored in memory. Search is an exact matrix product, which takes under a millisecond at 10,000 chunks, so no vector index is needed.
+- **Settings and API keys** live in `app_state`. Keys are encrypted with `VFR_SECRET_KEY`, which must be set.
+- **Keeping instances in step.** Every write bumps a version. Each request compares versions with one small query and reloads only what changed (`src/api/sync.py`).
+- **Models** run on ONNX Runtime instead of PyTorch, because serverless functions have tight size limits. The embedder gives the same vectors; the reranker uses 8-bit weights.
+- **Limits.** `VFR_INGESTION__MAX_CHUNKS` caps the corpus, so uploads can't use up the free compute. Metrics and traces are per instance and reset when it stops.
+
+Named indexes, background jobs and Ollama are switched off.
 
 ## Caching and metrics
 
@@ -101,6 +113,5 @@ A profile only fills in settings you haven't set yourself. E5's `query:` / `pass
 
 ## Known gaps
 
-- BM25 and chunk records are in memory only, so documents must be re-ingested after a restart.
+- With local storage, BM25 and chunk records are in memory only, so documents must be re-ingested after a restart.
 - Runtime changes to `rrf_k` and candidates per retriever don't reach the hybrid retriever, so plain searches keep the startup values.
-- Query expansion always uses Ollama, even when a hosted chat provider is selected.

@@ -1,0 +1,15 @@
+# The full application on your own machine or in Docker.
+-r requirements.txt
+
+uvicorn[standard]>=0.30.0
+
+# PyTorch models (GPU support, multilingual profiles) and vector stores
+sentence-transformers>=3.0.0
+huggingface-hub>=0.24.0,<2.0   # the range this code is tested against
+chromadb==0.5.3                # pinned: on-disk format and API change between releases
+faiss-cpu>=1.8.0
+
+langid>=1.1.6                  # optional language tagging
+pytesseract>=0.3.10            # image OCR; also needs the tesseract binary
+Pillow>=10.0.0
+redis>=5.0                     # only used with VFR_CACHE__BACKEND=redis

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence
 
-from src.config import get_settings
+from src.config import PROJECT_ROOT, get_settings
 from src.embedder import _resolve_device
 from src.logging_setup import get_logger
 
@@ -51,7 +51,8 @@ class CrossEncoderReranker:
         cfg = get_settings().reranker
         self.model_name = model_name or cfg.model_name
         # ``device=None`` (sentinel) → auto. Explicit string → respected.
-        self.device = _resolve_device(device if device is not None else cfg.device)
+        onnx = get_settings().embedder.engine == "onnx"
+        self.device = _resolve_device("cpu" if onnx else device or cfg.device)
         self.top_n = top_n if top_n is not None else cfg.top_n
         self.batch_size = batch_size
         self._model = None  # lazy
@@ -60,10 +61,15 @@ class CrossEncoderReranker:
     def model(self):
         """Lazy-load the cross-encoder model on first use."""
         if self._model is None:
-            from sentence_transformers import CrossEncoder
-
             logger.info("Loading cross-encoder reranker model=%s device=%s", self.model_name, self.device)
-            self._model = CrossEncoder(self.model_name, device=self.device)
+            if get_settings().embedder.engine == "onnx":
+                from src.onnx_models import OnnxCrossEncoder
+
+                self._model = OnnxCrossEncoder(PROJECT_ROOT / "models" / "reranker")
+            else:
+                from sentence_transformers import CrossEncoder
+
+                self._model = CrossEncoder(self.model_name, device=self.device)
         return self._model
 
     def rerank(

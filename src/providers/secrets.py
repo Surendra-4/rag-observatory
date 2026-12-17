@@ -24,7 +24,6 @@ where ``<token>`` is Fernet ciphertext (encrypted) or base64 (fallback).
 from __future__ import annotations
 
 import base64
-import json
 import os
 import stat
 import threading
@@ -69,11 +68,13 @@ class SecretStore:
     """
 
     def __init__(self, path: Optional[Path] = None, key_path: Optional[Path] = None):
-        if path is None:
-            from src.config import get_settings
+        from src.config import get_settings
+        from src.state import SECRETS, DatabaseState, FileState, State
 
-            path = Path(get_settings().app.project_root) / "var" / "secrets.json"
-        self.path = Path(path)
+        settings = get_settings()
+        in_database = path is None and settings.storage == "database"
+        self.path = Path(path) if path else Path(settings.app.project_root) / "var" / "secrets.json"
+        self._state: State = DatabaseState(SECRETS) if in_database else FileState(self.path, private=True)
         self.key_path = Path(key_path) if key_path else self.path.with_suffix(".key")
         self._lock = threading.RLock()
         self._fernet = self._init_fernet()
@@ -113,6 +114,8 @@ class SecretStore:
         if env_key:
             return env_key.encode("utf-8")
 
+        if self._state.shared:
+            raise RuntimeError("VFR_SECRET_KEY must be set when API keys are stored in the database.")
         if self.key_path.exists():
             return self.key_path.read_bytes().strip()
 
@@ -152,32 +155,27 @@ class SecretStore:
     def _load(self) -> None:
         with self._lock:
             self._cache = {}
-            if not self.path.exists():
-                return
             try:
-                data = json.loads(self.path.read_text(encoding="utf-8"))
+                stored = (self._state.read() or {}).get("secrets", {})
             except Exception as exc:
                 logger.warning("Failed to read secret store, starting empty: %s", exc)
                 return
-            stored = data.get("secrets", {})
             for provider, token in stored.items():
                 value = self._decode(token)
                 if value is not None:
                     self._cache[provider] = value
 
+    def _refresh(self) -> None:
+        """Another instance may have changed a key stored in the database."""
+        if self._state.shared:
+            self._load()
+
     def _persist(self) -> None:
-        with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {
-                "version": SECRETS_VERSION,
-                "encrypted": self.encrypted,
-                "secrets": {p: self._encode(v) for p, v in self._cache.items()},
-            }
-            tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-            tmp.write_text(json.dumps(payload), encoding="utf-8")
-            _restrict_perms(tmp)
-            os.replace(tmp, self.path)
-            _restrict_perms(self.path)
+        self._state.write({
+            "version": SECRETS_VERSION,
+            "encrypted": self.encrypted,
+            "secrets": {p: self._encode(v) for p, v in self._cache.items()},
+        })
 
     # ------------------------------------------------------------------ #
     # Public API
@@ -189,16 +187,19 @@ class SecretStore:
         if not value:
             raise ValueError("secret value must be non-empty")
         with self._lock:
+            self._refresh()
             self._cache[provider] = value
             self._persist()
         logger.info("Stored API key for provider=%s (%s)", provider, redact_secret(value))
 
     def get_secret(self, provider: str) -> Optional[str]:
         with self._lock:
+            self._refresh()
             return self._cache.get(provider)
 
     def delete_secret(self, provider: str) -> bool:
         with self._lock:
+            self._refresh()
             existed = provider in self._cache
             self._cache.pop(provider, None)
             if existed:
@@ -213,6 +214,7 @@ class SecretStore:
         NEVER returns the raw key. This is the only thing the API surfaces.
         """
         with self._lock:
+            self._refresh()
             return {
                 provider: {"configured": True, "hint": redact_secret(value)}
                 for provider, value in self._cache.items()

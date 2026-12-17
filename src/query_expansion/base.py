@@ -100,4 +100,8 @@ class LLMExpander:
                 self._llm.generate, prompt=prompt, context=None,
                 max_tokens=max_tokens, temperature=temperature,
             )
-            return future.result(timeout=self.timeout_s) or ""
+            output = future.result(timeout=self.timeout_s) or ""
+        # Providers report failures as text; that must not become a search query.
+        if output.startswith("[Error communicating with"):
+            raise RuntimeError(output.strip("[]"))
+        return output

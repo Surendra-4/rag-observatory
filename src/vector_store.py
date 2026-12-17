@@ -15,8 +15,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
-from chromadb import PersistentClient
-from chromadb.config import Settings as ChromaSettings
 
 from src.config import get_settings
 from src.interfaces import Embeddings, VectorStoreProtocol
@@ -33,6 +31,9 @@ class VectorStore:
         persist_directory: Optional[str] = None,
         collection_name: Optional[str] = None,
     ):
+        from chromadb import PersistentClient
+        from chromadb.config import Settings as ChromaSettings
+
         cfg = get_settings().vector_store
 
         # Resolve persistence path. Accept ``None``, str, or Path; normalize
@@ -269,4 +270,8 @@ def make_vector_store(
             collection_name=collection_name,
             **kwargs,
         )
+    if chosen == "database":
+        from src.database_store import DatabaseVectorStore
+
+        return DatabaseVectorStore()
     raise ValueError(f"Unknown vector store backend: {chosen!r}")

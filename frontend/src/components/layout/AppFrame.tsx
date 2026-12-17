@@ -58,10 +58,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         )}
       </main>
       <footer className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pb-8 pt-4 text-xs text-fg-muted sm:px-6">
-        <span className="flex items-center gap-1.5">
-          <span className="font-display font-semibold text-fg">{APP_TITLE}</span>
-          <span aria-hidden>·</span> local-first
-        </span>
+        <span className="font-display font-semibold text-fg">{APP_TITLE}</span>
         <StatusBadge />
       </footer>
     </>

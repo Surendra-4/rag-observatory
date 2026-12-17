@@ -7,7 +7,7 @@ const FEATURES = [
   "Hybrid retrieval · RRF",
   "Cross-encoder reranking",
   "Provenance-rich citations",
-  "100% local-first",
+  "Bring your own model",
 ];
 
 export default function ChatPage() {
@@ -20,7 +20,7 @@ export default function ChatPage() {
         <div className="relative px-6 py-12 sm:px-10 sm:py-16">
           <p className="animate-fade-up mb-3 inline-flex items-center gap-2 rounded-full border border-border/70 bg-surface-raised/50 px-3 py-1 text-xs font-medium text-fg-muted backdrop-blur">
             <SparkIcon className="text-accent" />
-            Local-first hybrid RAG platform
+            Hybrid RAG platform
           </p>
           <h1
             className="animate-fade-up font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl"
@@ -34,8 +34,7 @@ export default function ChatPage() {
             className="animate-fade-up mt-4 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-base"
             style={{ animationDelay: "120ms" }}
           >
-            Retrieval and generation run entirely on your machine — every answer is traced back to
-            the exact source chunks it came from.
+            Every answer is traced back to the exact source chunks it came from.
           </p>
           <ul
             className="animate-fade-up mt-6 flex flex-wrap gap-2"
