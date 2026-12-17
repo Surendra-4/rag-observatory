@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
+          # No pip cache: chroma-hnswlib is compiled for the machine that builds
+          # it, and crashes when a runner with another CPU reuses that copy.
       - run: pip install -r requirements-dev.txt
       - run: python scripts/fetch_models.py
       - run: ruff check .
