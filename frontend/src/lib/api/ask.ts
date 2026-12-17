@@ -1,19 +1,8 @@
-// src/lib/api/ask.ts
-
-import { apiFetch, defaultHeaders, resolveBaseUrl } from "./client";
+import { defaultHeaders, resolveBaseUrl } from "./client";
 import { ApiError } from "./errors";
 import { parseSseStream } from "./sse";
 import { clearToken } from "@/lib/auth/token";
-import type { AskRequest, AskResponse, AskSseEvent } from "./types";
-
-/** Blocking ask — returns the full AskResponse. */
-export function ask(req: AskRequest, signal?: AbortSignal): Promise<AskResponse> {
-  return apiFetch("/api/v1/ask", {
-    method: "POST",
-    body: { ...req, stream: false },
-    signal,
-  });
-}
+import type { AskRequest, AskSseEvent } from "./types";
 
 /**
  * Streaming ask — yields one event at a time.
@@ -36,9 +25,7 @@ export async function* streamAsk(
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
-      // Same bearer-token + ngrok handling as apiFetch — without this the
-      // stream 401s whenever auth is required (the blocking ask() path works
-      // because it goes through apiFetch).
+      // Bearer token + ngrok header, same as apiFetch.
       ...defaultHeaders(base),
     },
     body: JSON.stringify({ ...req, stream: true }),

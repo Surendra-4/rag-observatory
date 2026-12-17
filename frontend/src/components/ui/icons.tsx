@@ -65,10 +65,6 @@ export const SparkIcon = (p: IconProps) => (
 export const CheckIcon = (p: IconProps) => (
   <Base {...p}><path d="M20 6 9 17l-5-5" /></Base>
 );
-export const ArrowRightIcon = (p: IconProps) => (
-  <Base {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Base>
-);
-
 export const NAV_ICONS = {
   "/": ChatIcon,
   "/search": SearchIcon,

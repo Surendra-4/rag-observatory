@@ -116,25 +116,6 @@ body {
     mask-composite: exclude;
     pointer-events: none;
   }
-
-  /* Shimmer sweep for skeleton loaders. */
-  .shimmer {
-    position: relative;
-    overflow: hidden;
-  }
-  .shimmer::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgb(var(--fg) / 0.08),
-      transparent
-    );
-    animation: shimmer 1.6s infinite;
-  }
 }
 
 /* ───────────────────────────────────────────────────────────────────────────

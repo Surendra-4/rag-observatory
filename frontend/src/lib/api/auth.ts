@@ -1,5 +1,3 @@
-// src/lib/api/auth.ts
-
 import { apiFetch, resolveBaseUrl } from "./client";
 import type { AuthProvidersInfo, AuthUser, TokenResponse, UserStats } from "./types";
 

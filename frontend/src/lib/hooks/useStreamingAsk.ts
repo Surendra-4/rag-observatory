@@ -1,5 +1,3 @@
-// src/lib/hooks/useStreamingAsk.ts
-
 "use client";
 
 import { useCallback, useRef, useState } from "react";

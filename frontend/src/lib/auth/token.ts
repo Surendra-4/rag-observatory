@@ -1,5 +1,3 @@
-// src/lib/auth/token.ts
-
 /**
  * JWT access-token storage. Persisted in localStorage so a refresh keeps the
  * session; a tiny in-memory mirror avoids a localStorage read on every request.

@@ -1,5 +1,3 @@
-// src/lib/api/errors.ts
-
 /**
  * Structured ApiError raised by the fetch wrapper.
  *

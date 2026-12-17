@@ -1,5 +1,3 @@
-// src/lib/api/models.ts
-
 import { apiFetch } from "./client";
 import { consumeSse } from "./sseProgress";
 import type {
@@ -83,13 +81,6 @@ export function deleteApiKey(
     method: "DELETE",
     signal,
   });
-}
-
-export function getApiKeyStatus(
-  provider: string,
-  signal?: AbortSignal
-): Promise<ApiKeyStatusResponse> {
-  return apiFetch(`/api/v1/models/online/${encodeURIComponent(provider)}/key`, { signal });
 }
 
 export function validateConnection(

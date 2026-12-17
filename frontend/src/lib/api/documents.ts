@@ -1,5 +1,3 @@
-// src/lib/api/documents.ts
-
 import { apiFetch } from "./client";
 import type { DocumentsResponse } from "./types";
 

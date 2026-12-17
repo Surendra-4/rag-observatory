@@ -1,5 +1,3 @@
-// src/lib/api/indexes.ts
-
 import { apiFetch } from "./client";
 import type {
   CompatibilityReport,
@@ -27,13 +25,6 @@ export function validateRecipe(
 
 export function listIndexes(signal?: AbortSignal): Promise<IndexListResponse> {
   return apiFetch("/api/v1/indexes", { signal });
-}
-
-export function getIndex(
-  name: string,
-  signal?: AbortSignal
-): Promise<{ index: IndexProfile; request_id: string }> {
-  return apiFetch(`/api/v1/indexes/${encodeURIComponent(name)}`, { signal });
 }
 
 export interface CreateIndexBody {

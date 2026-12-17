@@ -1,11 +1,5 @@
-// src/lib/api/index.ts
-
 export * from "./types";
 export { ApiError } from "./errors";
-export { apiFetch, resolveBaseUrl } from "./client";
-export { parseSseStream, parseEventBlock } from "./sse";
-
-export { consumeSse, sseUrl } from "./sseProgress";
 
 export * as statusApi from "./status";
 export * as searchApi from "./search";

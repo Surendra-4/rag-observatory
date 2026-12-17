@@ -128,7 +128,6 @@ function UserMenu() {
         className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-border/70 bg-accent/15 text-xs font-semibold text-accent transition-transform hover:scale-105"
       >
         {user.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
         ) : (
           initials

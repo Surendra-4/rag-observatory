@@ -15,9 +15,5 @@ export default defineConfig({
     setupFiles: ["./tests/setup/vitest.setup.ts"],
     css: false,
     include: ["tests/**/*.test.{ts,tsx}"],
-    coverage: {
-      provider: "v8",
-      reporter: ["text"],
-    },
   },
 });

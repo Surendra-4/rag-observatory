@@ -1,6 +1,4 @@
-// src/lib/api/sseProgress.ts
-
-import { apiFetch, resolveBaseUrl } from "./client";
+import { apiFetch } from "./client";
 import { parseSseStream } from "./sse";
 
 /**
@@ -35,9 +33,4 @@ export async function consumeSse(
     }
     onEvent(evt.event || "message", data);
   }
-}
-
-/** Absolute URL for an SSE endpoint (handy for EventSource-free fetch use). */
-export function sseUrl(path: string): string {
-  return `${resolveBaseUrl()}${path.startsWith("/") ? "" : "/"}${path}`;
 }

@@ -1,5 +1,3 @@
-// src/lib/api/search.ts
-
 import { apiFetch } from "./client";
 import type { SearchRequest, SearchResponse } from "./types";
 

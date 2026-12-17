@@ -1,5 +1,3 @@
-// src/lib/api/cache.ts
-
 import { apiFetch } from "./client";
 import type { CacheStatsResponse } from "./types";
 

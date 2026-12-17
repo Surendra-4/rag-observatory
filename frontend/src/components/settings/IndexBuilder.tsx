@@ -60,7 +60,6 @@ export function IndexBuilder({
     if (visibleRecipes.length && !visibleRecipes.some((r) => r.id === recipeId)) {
       setRecipeId(visibleRecipes[0].id);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, recipes]);
 
   // Validate (debounced) whenever recipe/params/dim change.

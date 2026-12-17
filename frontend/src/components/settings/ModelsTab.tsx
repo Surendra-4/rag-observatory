@@ -290,7 +290,6 @@ function OnlineModels({
 
   React.useEffect(() => {
     void loadModels();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider.name]);
 
   const saveKey = async () => {

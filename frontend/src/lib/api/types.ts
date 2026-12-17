@@ -1,5 +1,3 @@
-// src/lib/api/types.ts
-
 /**
  * TypeScript types mirroring the Pydantic schemas in src/api/schemas.py.
  *
@@ -9,13 +7,6 @@
  */
 
 // ---- Common ----------------------------------------------------------- //
-
-export interface ErrorResponse {
-  code: string;
-  message: string;
-  details?: Record<string, unknown> | null;
-  request_id: string;
-}
 
 // ---- Status ----------------------------------------------------------- //
 
@@ -93,12 +84,6 @@ export interface IngestTextRequest {
   reset?: boolean;
 }
 
-export interface IngestPathsRequest {
-  paths: string[];
-  reset?: boolean;
-  fail_fast?: boolean | null;
-}
-
 // ---- Ask (blocking + streaming) -------------------------------------- //
 
 export interface AskRequest {
@@ -113,14 +98,6 @@ export interface AskMetrics {
   generation_time_ms: number;
   total_time_ms: number;
   num_context_docs: number;
-}
-
-export interface AskResponse {
-  question: string;
-  answer: string;
-  sources?: RetrievalResult[] | null;
-  metrics: AskMetrics;
-  request_id: string;
 }
 
 // SSE event payloads from /api/v1/ask?stream=true
@@ -166,7 +143,6 @@ export interface DocumentSummary {
   document_name?: string | null;
   source_path?: string | null;
   chunk_count: number;
-  first_seen_chunk_id?: string | null;
 }
 
 export interface DocumentsResponse {
@@ -215,7 +191,7 @@ export interface RecentTracesResponse {
   request_id: string;
 }
 
-// ---- Phase 12: providers & models ------------------------------------ //
+// ---- providers & models ------------------------------------ //
 
 export interface ProviderCapabilities {
   name: string;
@@ -287,31 +263,15 @@ export interface ActiveModelResponse {
   request_id: string;
 }
 
-export interface InstallProgressEvent {
-  status: string;
-  total?: number | null;
-  completed?: number | null;
-  percent?: number | null;
-  digest?: string | null;
-}
-
-// ---- Phase 12: runtime config ---------------------------------------- //
+// ---- runtime config ---------------------------------------- //
 
 export interface RuntimeConfigResponse {
   version: number;
   live: Record<string, unknown>;
-  staged_index: Record<string, unknown>;
-  active_index: Record<string, unknown>;
   request_id: string;
 }
 
-export interface StagedIndexResponse {
-  staged_index: Record<string, unknown>;
-  rebuild_required: boolean;
-  request_id: string;
-}
-
-// ---- Phase 12: indexes & recipes ------------------------------------- //
+// ---- indexes & recipes ------------------------------------- //
 
 export interface RecipeParam {
   name: string;
@@ -333,7 +293,6 @@ export interface RecipeSpec {
   params: RecipeParam[];
   latency_class: string;
   training_cost: string;
-  supports_refine: boolean;
 }
 
 export interface RecipeEstimate {
@@ -373,7 +332,6 @@ export interface IndexProfile {
   created_at: number;
   last_used: number;
   description: string;
-  compatibility_info: Record<string, unknown>;
 }
 
 export interface IndexListResponse {
@@ -384,7 +342,7 @@ export interface IndexListResponse {
 
 export interface CompatibilityIssue {
   field: string;
-  severity: "blocking" | "rebuild" | "info";
+  severity: "blocking" | "rebuild";
   message: string;
   index_value?: unknown;
   target_value?: unknown;
@@ -398,23 +356,7 @@ export interface CompatibilityReport {
   issues: CompatibilityIssue[];
 }
 
-// ---- Phase 12: jobs --------------------------------------------------- //
-
-export interface JobState {
-  id: string;
-  type: string;
-  label: string;
-  status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
-  progress: number;
-  message: string;
-  result?: Record<string, unknown> | null;
-  error?: string | null;
-  created_at: number;
-  started_at?: number | null;
-  finished_at?: number | null;
-  cancel_requested: boolean;
-  history?: Array<Record<string, unknown>>;
-}
+// ---- jobs --------------------------------------------------- //
 
 export interface JobAcceptedResponse {
   job_id: string;
@@ -444,7 +386,7 @@ export interface BenchmarkResultRow {
   timestamp: number;
 }
 
-// ---- Phase 14: auth + per-user stats --------------------------------- //
+// ---- auth + per-user stats --------------------------------- //
 
 export interface AuthUser {
   id: string;

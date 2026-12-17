@@ -58,9 +58,6 @@ const config: Config = {
           "0%": { opacity: "0", transform: "scale(0.96)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
-        shimmer: {
-          "100%": { transform: "translateX(100%)" },
-        },
         "gradient-x": {
           "0%, 100%": { "background-position": "0% 50%" },
           "50%": { "background-position": "100% 50%" },
@@ -78,28 +75,15 @@ const config: Config = {
           "0%, 100%": { opacity: "0.55", transform: "scale(1)" },
           "50%": { opacity: "1", transform: "scale(1.15)" },
         },
-        "spin-slow": {
-          to: { transform: "rotate(360deg)" },
-        },
-        "draw-in": {
-          to: { "stroke-dashoffset": "0" },
-        },
-        blink: {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.2" },
-        },
       },
       animation: {
         "fade-up": "fade-up 0.6s cubic-bezier(0.22,1,0.36,1) both",
         "fade-in": "fade-in 0.6s ease-out both",
         "scale-in": "scale-in 0.4s cubic-bezier(0.22,1,0.36,1) both",
-        shimmer: "shimmer 1.6s infinite",
         "gradient-x": "gradient-x 6s ease infinite",
         float: "float 6s ease-in-out infinite",
         "float-slow": "float-slow 18s ease-in-out infinite",
         "pulse-glow": "pulse-glow 3s ease-in-out infinite",
-        "spin-slow": "spin-slow 14s linear infinite",
-        blink: "blink 1s step-start infinite",
       },
     },
   },

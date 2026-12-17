@@ -1,5 +1,3 @@
-// src/lib/api/sse.ts
-
 /**
  * SSE parser for `fetch`-driven streams.
  *

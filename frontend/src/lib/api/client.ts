@@ -1,5 +1,3 @@
-// src/lib/api/client.ts
-
 import { ApiError } from "./errors";
 import { clearToken, getToken } from "@/lib/auth/token";
 

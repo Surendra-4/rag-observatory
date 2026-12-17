@@ -1,5 +1,3 @@
-// src/lib/api/status.ts
-
 import { apiFetch } from "./client";
 import type { StatusResponse } from "./types";
 

@@ -1,5 +1,3 @@
-// src/lib/utils/cn.ts
-
 /**
  * Tiny `clsx`-style class concatenator. Drops falsy values so callers can
  * write `cn("base", isActive && "active")` without ternaries.

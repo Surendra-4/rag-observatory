@@ -56,17 +56,6 @@ export function Reveal({
   );
 }
 
-/** Aurora-gradient text. */
-export function GradientText({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <span className={cn("gradient-text", className)}>{children}</span>;
-}
-
 /**
  * AnimatedNumber — counts up to `value` on mount (and on change). Honors
  * prefers-reduced-motion by snapping. `format` renders the running value.
@@ -111,15 +100,5 @@ export function AnimatedNumber({
 
   return (
     <span className={cn("tabular-nums", className)}>{format(display)}</span>
-  );
-}
-
-/** Shimmer skeleton block. */
-export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn("shimmer rounded-lg bg-surface-raised/70", className)}
-    />
   );
 }

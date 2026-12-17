@@ -1,5 +1,3 @@
-// src/lib/utils/format.ts
-
 export function formatLatencyMs(ms: number | null | undefined): string {
   if (ms == null) return "—";
   if (ms < 1) return "<1 ms";
