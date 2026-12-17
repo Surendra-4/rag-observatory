@@ -17,19 +17,17 @@ export function ResetCard() {
 function RequestReset() {
   const [email, setEmail] = React.useState("");
   const [sent, setSent] = React.useState(false);
-  const [devLink, setDevLink] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   const submit: React.FormEventHandler = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await authApi.resetRequest(email);
-      setDevLink(res.reset_link ?? null);
-      setSent(true);
+      await authApi.resetRequest(email);
     } catch {
-      setSent(true); // opaque: never reveal whether the account exists
+      // Same screen either way: never reveal whether the account exists.
     } finally {
+      setSent(true);
       setBusy(false);
     }
   };
@@ -42,14 +40,6 @@ function RequestReset() {
           If an account exists for <span className="font-medium text-fg">{email}</span>, a password-reset
           link is on its way.
         </p>
-        {devLink && (
-          <div className="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
-            <p className="mb-1 font-medium text-warning">Dev mode (no email configured)</p>
-            <Link href={devLink.replace(/^https?:\/\/[^/]+/, "")} className="break-all text-accent hover:underline">
-              {devLink}
-            </Link>
-          </div>
-        )}
         <Link href="/login" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
           ← Back to sign in
         </Link>

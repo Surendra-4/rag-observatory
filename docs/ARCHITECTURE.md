@@ -21,6 +21,8 @@ The frontend depends on the backend only through `frontend/src/lib/api/types.ts`
 2. The chunker splits on sentence boundaries, page by page, so each chunk keeps its page number.
 3. Chunks are embedded and written to the vector store, then BM25 is rebuilt.
 
+A new corpus is written to one side and swapped in only once it is complete, so a failed ingest leaves the current one searchable. With `reset=false`, documents are added to the corpus, and chunks that are already indexed are skipped.
+
 **Identity.** IDs are derived from content, so they are stable across machines:
 
 ```
@@ -64,7 +66,16 @@ Chat model, reranker, expansion and retrieval settings can change at runtime. Th
 
 SQLAlchemy over SQLite or Postgres, with two tables: `users` and `user_stats`. Documents are never stored there. Passwords are hashed with bcrypt, sessions are signed JWTs, and OAuth uses the authorization-code flow with a state cookie.
 
-`VFR_AUTH__REQUIRED=true` makes ingest, search and ask require a token. Settings, model, index, document and metrics routes do not check it yet.
+With `VFR_AUTH__REQUIRED=true`, every route except sign-in needs a token, and roles apply:
+
+| | Can |
+|---|---|
+| **Admin** (the first account created) | everything |
+| **Member** (everyone else) | search, ask, list and add documents, see metrics and their own stats |
+
+Replacing or wiping the corpus, reading server paths, models and API keys, runtime settings, named indexes, jobs and search traces are admin-only. `src/api/app.py` attaches the rule to each router, and `tests/test_access_control.py` walks the whole API to catch a route left open. With auth off, which is the default for local use, everything is open.
+
+Password-reset links are emailed. Without SMTP settings they are written to the server log and never returned by the API.
 
 ## Caching and metrics
 
@@ -91,6 +102,5 @@ A profile only fills in settings you haven't set yourself. E5's `query:` / `pass
 ## Known gaps
 
 - BM25 and chunk records are in memory only, so documents must be re-ingested after a restart.
-- Ingesting with `reset=false` adds to the vector store, but rebuilds BM25 and the document list from the new batch only.
 - Runtime changes to `rrf_k` and candidates per retriever don't reach the hybrid retriever, so plain searches keep the startup values.
 - Query expansion always uses Ollama, even when a hosted chat provider is selected.

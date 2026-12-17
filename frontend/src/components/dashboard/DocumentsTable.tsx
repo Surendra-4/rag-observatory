@@ -7,8 +7,10 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Spinner } from "@/components/ui/Spinner";
 import { documentsApi, ApiError, type DocumentsResponse } from "@/lib/api";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export function DocumentsTable() {
+  const isAdmin = useAuth().user?.is_admin ?? false;
   const [data, setData] = React.useState<DocumentsResponse | null>(null);
   const [error, setError] = React.useState<ApiError | Error | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -61,15 +63,17 @@ export function DocumentsTable() {
           <Button size="sm" variant="ghost" onClick={load}>
             Refresh
           </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={onReset}
-            loading={busyReset}
-            disabled={data.total_documents === 0}
-          >
-            Reset index
-          </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={onReset}
+              loading={busyReset}
+              disabled={data.total_documents === 0}
+            >
+              Reset index
+            </Button>
+          )}
         </div>
       </div>
 

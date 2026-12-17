@@ -28,6 +28,7 @@ from src.api.dependencies import (
     get_index_manager,
     get_pipeline,
     get_request_id,
+    require_admin_if_enabled,
 )
 from src.observability import get_metrics, to_prometheus_text
 
@@ -168,7 +169,7 @@ def metrics_indexes(
 # --------------------------------------------------------------------------- #
 
 
-@router.get("/traces/recent")
+@router.get("/traces/recent", dependencies=[Depends(require_admin_if_enabled)])
 def traces_recent(
     limit: int = Query(default=20, ge=1, le=500),
     request_id: str = Depends(get_request_id),

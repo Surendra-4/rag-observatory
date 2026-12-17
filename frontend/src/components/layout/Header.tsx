@@ -19,8 +19,13 @@ const NAV_ITEMS = [
   { href: "/settings", label: "Settings" },
 ] as const;
 
+/** Pages whose API routes are admin-only. */
+export const ADMIN_PATHS: readonly string[] = ["/traces", "/settings"];
+
 export function Header() {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const navItems = NAV_ITEMS.filter((item) => user?.is_admin || !ADMIN_PATHS.includes(item.href));
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/60 glass">
@@ -37,7 +42,7 @@ export function Header() {
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname === item.href;
             const Icon = NAV_ICONS[item.href];
             return (
@@ -72,7 +77,7 @@ export function Header() {
       {/* Mobile nav — icon rail */}
       <nav aria-label="Primary (mobile)" className="border-t border-border/60 md:hidden">
         <ul className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 py-2">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname === item.href;
             const Icon = NAV_ICONS[item.href];
             return (

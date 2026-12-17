@@ -395,6 +395,8 @@ export interface AuthUser {
   avatar_url?: string | null;
   provider: string;
   email_verified: boolean;
+  /** May change settings, replace the index and see everyone's traces. */
+  is_admin: boolean;
   created_at?: string | null;
 }
 

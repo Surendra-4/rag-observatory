@@ -8,7 +8,7 @@ The ML stack needs about 1 GB of RAM, more than free cloud tiers offer. This gui
 | Backend | your machine, through an [ngrok](https://ngrok.com) static domain |
 | Accounts database | local SQLite, or free Postgres from [Neon](https://neon.tech) / [Supabase](https://supabase.com) |
 
-> **Before you expose it.** The API is not hardened for the open internet: sign-up is open, there is no rate limiting, and some routes don't check for a login. Run the tunnel only while you need it, share the link only with people you trust, and don't ingest sensitive documents or store a provider key you couldn't afford to lose.
+> **Create your own account first.** The first account becomes the admin, so sign up before you share the link. After that anyone can register as a member: they can search and ask questions, and add documents to the shared corpus, but not change or wipe anything. There is no rate limiting, so questions from members can run up the bill on a hosted chat model.
 
 ## 1. Configure the backend
 
@@ -16,7 +16,7 @@ The ML stack needs about 1 GB of RAM, more than free cloud tiers offer. This gui
 cp .env.production.example .env
 ```
 
-Fill in `.env`; the comments there explain each value. You will have the two URLs after steps 2 and 3.
+Fill in `.env`; the comments there explain each value. The backend refuses to start until `VFR_AUTH__JWT_SECRET` is a private random value. You will have the two URLs after steps 2 and 3.
 
 ## 2. Start the backend and tunnel
 

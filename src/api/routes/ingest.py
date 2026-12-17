@@ -11,9 +11,11 @@ from typing import List
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from src.api.dependencies import (
+    can_administer,
     get_ingest_lock,
     get_pipeline,
     get_request_id,
+    require_admin_if_enabled,
     require_user_if_enabled,
 )
 from src.api.schemas import (
@@ -45,6 +47,15 @@ def _record_ingest_metrics(mode: str, elapsed_ms: float, chunks: int, failure_co
         pass
 
 
+def _check_may_replace(reset: bool, user) -> None:
+    """The corpus is shared, so only the admin may replace it."""
+    if reset and not can_administer(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the admin account can replace the index. Send reset=false to add documents.",
+        )
+
+
 @router.post("/text", response_model=IngestionResponse)
 def ingest_text(
     body: IngestTextRequest,
@@ -53,6 +64,7 @@ def ingest_text(
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
+    _check_may_replace(body.reset, user)
     if body.metadatas is not None and len(body.metadatas) != len(body.documents):
         raise HTTPException(
             status_code=400,
@@ -60,24 +72,24 @@ def ingest_text(
         )
     t0 = time.perf_counter()
     with lock:
-        pipeline.ingest_documents(body.documents, metadatas=body.metadatas, reset=body.reset)
+        chunks = pipeline.ingest_documents(body.documents, metadatas=body.metadatas, reset=body.reset)
     elapsed_ms = (time.perf_counter() - t0) * 1000
-    _record_ingest_metrics("text", elapsed_ms, len(pipeline.corpus), 0)
+    _record_ingest_metrics("text", elapsed_ms, chunks, 0)
     if user is not None:
         auth_service.record_for_user_id(
-            user.id, documents_ingested=len(body.documents), chunks_ingested=len(pipeline.corpus)
+            user.id, documents_ingested=len(body.documents), chunks_ingested=chunks
         )
     return IngestionResponse(
         successes=[f"text:{i}" for i in range(len(body.documents))],
         failures=[],
-        chunks=len(pipeline.corpus),
+        chunks=chunks,
         documents_ingested=pipeline.document_count,
         corpus_fingerprint=pipeline.corpus_fingerprint,
         request_id=request_id,
     )
 
 
-@router.post("/paths", response_model=IngestionResponse)
+@router.post("/paths", response_model=IngestionResponse, dependencies=[Depends(require_admin_if_enabled)])
 def ingest_paths(
     body: IngestPathsRequest,
     pipeline=Depends(get_pipeline),
@@ -116,6 +128,7 @@ async def ingest_files(
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
+    _check_may_replace(reset, user)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
 

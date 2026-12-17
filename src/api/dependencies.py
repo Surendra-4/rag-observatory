@@ -21,8 +21,10 @@ from typing import TYPE_CHECKING, Optional
 
 from fastapi import Depends, HTTPException, Request, status
 
-if TYPE_CHECKING:
+from src.auth.service import is_admin
+from src.config import get_settings
 
+if TYPE_CHECKING:
     from src.db.models import User
     from src.rag_pipeline import RAGPipeline
 
@@ -136,13 +138,29 @@ def get_current_user(user: "Optional[User]" = Depends(get_optional_user)) -> "Us
 def require_user_if_enabled(
     user: "Optional[User]" = Depends(get_optional_user),
 ) -> "Optional[User]":
-    """Enforce auth only when ``settings.auth.required`` is True (production).
+    """Require a login when ``settings.auth.required`` is True.
 
-    Local/dev/tests (required=False) stay open and simply attribute stats when a
-    token is present. Production flips one flag to gate the data endpoints.
+    When it is False (local use) the API stays open, and a token only serves to
+    attribute usage stats.
     """
-    from src.config import get_settings
-
     if get_settings().auth.required and user is None:
         raise unauthorized()
+    return user
+
+
+def can_administer(user: "Optional[User]") -> bool:
+    """Everyone may manage an open local instance; otherwise only the admin."""
+    if not get_settings().auth.required:
+        return True
+    return user is not None and is_admin(user.id)
+
+
+def require_admin_if_enabled(
+    user: "Optional[User]" = Depends(require_user_if_enabled),
+) -> "Optional[User]":
+    """Gate actions that change the instance or expose other users' activity."""
+    if not can_administer(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the admin account can do this.",
+        )
     return user

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/Input";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { DropZone } from "./DropZone";
 import { IngestSummary } from "./IngestSummary";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 type Mode = "files" | "text";
 
@@ -16,11 +17,13 @@ type Mode = "files" | "text";
  *   - File-drop tab: drag-and-drop or browse → multipart upload
  *   - Text-paste tab: blank lines separate documents
  *
- * Reset toggle controls whether the index is wiped before this batch.
+ * The reset toggle (admin only) controls whether this batch replaces the index.
  */
 export function IngestForm() {
   const [mode, setMode] = React.useState<Mode>("files");
-  const [reset, setReset] = React.useState(true);
+  const isAdmin = useAuth().user?.is_admin ?? false;
+  const [replace, setReplace] = React.useState(true);
+  const reset = isAdmin && replace; // members can only add to the shared corpus
   const [files, setFiles] = React.useState<File[]>([]);
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -88,15 +91,17 @@ export function IngestForm() {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs text-fg-muted">
-            <input
-              type="checkbox"
-              checked={reset}
-              onChange={(e) => setReset(e.target.checked)}
-              disabled={busy}
-            />
-            Reset index before ingesting
-          </label>
+          {isAdmin && (
+            <label className="flex items-center gap-2 text-xs text-fg-muted">
+              <input
+                type="checkbox"
+                checked={replace}
+                onChange={(e) => setReplace(e.target.checked)}
+                disabled={busy}
+              />
+              Reset index before ingesting
+            </label>
+          )}
         </div>
 
         {mode === "files" && (

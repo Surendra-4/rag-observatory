@@ -26,6 +26,7 @@ class UserPublic(BaseModel):
     avatar_url: Optional[str] = None
     provider: str
     email_verified: bool = False
+    is_admin: bool = False
     created_at: Optional[str] = None
 
 
@@ -53,8 +54,6 @@ class ResetConfirm(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
-    # Dev-only: present when SMTP isn't configured so the flow is testable.
-    reset_link: Optional[str] = None
     request_id: str
 
 

@@ -35,7 +35,7 @@ export function logout(signal?: AbortSignal): Promise<{ message: string }> {
 export function resetRequest(
   email: string,
   signal?: AbortSignal
-): Promise<{ message: string; reset_link?: string | null }> {
+): Promise<{ message: string }> {
   return apiFetch("/api/v1/auth/reset/request", { method: "POST", body: { email }, signal });
 }
 

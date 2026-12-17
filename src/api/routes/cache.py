@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from src.api.dependencies import get_pipeline, get_request_id
+from src.api.dependencies import get_pipeline, get_request_id, require_admin_if_enabled
 from src.api.schemas import CacheClearResponse, CacheStatsResponse
 
 router = APIRouter(tags=["observability"], prefix="/cache")
@@ -28,7 +28,7 @@ def cache_stats(
     )
 
 
-@router.post("/clear", response_model=CacheClearResponse)
+@router.post("/clear", response_model=CacheClearResponse, dependencies=[Depends(require_admin_if_enabled)])
 def cache_clear(
     pipeline=Depends(get_pipeline),
     request_id: str = Depends(get_request_id),

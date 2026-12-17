@@ -1,9 +1,8 @@
 """
-Transactional email — password-reset delivery.
+Password-reset email over stdlib ``smtplib``.
 
-Uses stdlib ``smtplib`` when SMTP is configured (operator provides host/creds).
-With no SMTP configured (local/dev), the reset link is logged instead of sent,
-so the flow is fully testable without an email provider.
+Without SMTP settings the link is written to the server log, where only the
+operator can see it. It must never be returned to the caller.
 """
 
 from __future__ import annotations
@@ -27,8 +26,7 @@ def send_password_reset(email: str, token: str) -> bool:
     link = reset_link(token)
 
     if not cfg.smtp_host:
-        # Dev path: no SMTP — surface the link in logs so it's usable locally.
-        logger.info("[dev] password reset for %s → %s", email, link)
+        logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
         return False
 
     msg = MIMEText(

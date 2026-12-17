@@ -130,8 +130,8 @@ def fetch_user(provider: str, access_token: str) -> OAuthUser:
 
     if provider == "google":
         email = info.get("email")
-        if not email:
-            raise OAuthError("Google account has no email.", provider=provider)
+        if not email or info.get("email_verified") is False:
+            raise OAuthError("No verified email on the Google account.", provider=provider)
         return OAuthUser(email=email, name=info.get("name"), avatar_url=info.get("picture"))
 
     # GitHub: primary email may be private → fetch the emails endpoint.
@@ -140,9 +140,9 @@ def fetch_user(provider: str, access_token: str) -> OAuthUser:
         try:
             er = requests.get(p["emails"], headers=headers, timeout=15)
             er.raise_for_status()
-            emails = er.json()
-            primary = next((e for e in emails if e.get("primary") and e.get("verified")), None)
-            email = (primary or (emails[0] if emails else {})).get("email")
+            verified = [e for e in er.json() if e.get("verified")]
+            verified.sort(key=lambda e: not e.get("primary"))  # primary first
+            email = verified[0].get("email") if verified else None
         except Exception as exc:  # pragma: no cover - network dependent
             raise OAuthError(f"Failed to fetch GitHub email: {exc}", provider=provider) from exc
     if not email:

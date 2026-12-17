@@ -25,9 +25,9 @@ from src.api.auth_schemas import (
     UserPublic,
     UserStatsResponse,
 )
-from src.api.dependencies import get_current_user, get_db_session, get_request_id, unauthorized
+from src.api.dependencies import can_administer, get_current_user, get_db_session, get_request_id, unauthorized
 from src.auth import oauth, service
-from src.auth.emails import reset_link, send_password_reset
+from src.auth.emails import send_password_reset
 from src.auth.security import create_access_token, generate_state
 from src.config import get_settings
 from src.db.models import User
@@ -45,7 +45,7 @@ def _token_response(user, request_id: str) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(user.id),
         expires_in=cfg.jwt_expiry_minutes * 60,
-        user=UserPublic(**user.to_public()),
+        user=UserPublic(**user.to_public(), is_admin=can_administer(user)),
         request_id=request_id,
     )
 
@@ -91,7 +91,7 @@ def me(
     user=Depends(get_current_user),
     request_id: str = Depends(get_request_id),
 ) -> MeResponse:
-    return MeResponse(user=UserPublic(**user.to_public()), request_id=request_id)
+    return MeResponse(user=UserPublic(**user.to_public(), is_admin=can_administer(user)), request_id=request_id)
 
 
 @router.post("/logout", response_model=MessageResponse)
@@ -108,15 +108,11 @@ def reset_request(
 ) -> MessageResponse:
     token = service.begin_password_reset(db, req.email)
     db.commit()
-    dev_link = None
     if token is not None:
-        emailed = send_password_reset(req.email, token)
-        if not emailed:
-            dev_link = reset_link(token)  # SMTP not configured → surface for dev
-    # Opaque response regardless of whether the account exists.
+        send_password_reset(req.email, token)
+    # Same response either way: never reveal the link or whether the account exists.
     return MessageResponse(
         message="If an account exists for that email, a reset link has been sent.",
-        reset_link=dev_link,
         request_id=request_id,
     )
 

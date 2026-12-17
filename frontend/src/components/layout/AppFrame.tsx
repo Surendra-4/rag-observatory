@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Header } from "@/components/layout/Header";
+import { ADMIN_PATHS, Header } from "@/components/layout/Header";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 import { LogoMark } from "@/components/brand/Logo";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -27,7 +27,7 @@ function isAuthPath(pathname: string): boolean {
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { status, ready } = useAuth();
+  const { status, ready, user } = useAuth();
   const authRoute = isAuthPath(pathname);
   // Apply the saved theme on every route. The Header (which also calls
   // useTheme) is absent on the full-bleed auth pages, so without this the
@@ -50,7 +50,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Header />
-      <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-12">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
+        {ADMIN_PATHS.includes(pathname) && !user?.is_admin ? (
+          <p className="text-sm text-fg-muted">Only the admin account can open this page.</p>
+        ) : (
+          children
+        )}
+      </main>
       <footer className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pb-8 pt-4 text-xs text-fg-muted sm:px-6">
         <span className="flex items-center gap-1.5">
           <span className="font-display font-semibold text-fg">{APP_TITLE}</span>

@@ -13,7 +13,7 @@ FastAPI backend, Next.js frontend. The whole stack runs on one machine, with no 
 - **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
 - **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
 - **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
-- **Accounts.** Email/password and Google/GitHub sign-in, with per-user usage stats.
+- **Accounts.** Email/password and Google/GitHub sign-in, admin and member roles, and per-user usage stats.
 - **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint.
 - **Multilingual.** An opt-in profile swaps in multilingual models and leaves the English defaults alone.
 
@@ -44,7 +44,7 @@ curl -X POST localhost:8000/api/v1/search -H 'Content-Type: application/json' \
   -d '{"query": "what is VectorFlow?", "k": 3}'
 ```
 
-With Docker (backend only): `docker build -t vectorflow-rag . && docker run -p 8000:8000 vectorflow-rag`
+With Docker (backend only): `docker build -t vectorflow-rag . && docker run -p 127.0.0.1:8000:8000 vectorflow-rag`
 
 ## How retrieval works
 
@@ -123,7 +123,7 @@ experiments/        benchmark script and results
 - All users of one instance share a single corpus.
 - Ingestion is synchronous, so a large upload blocks until it finishes.
 - Chat is single-turn, with no saved conversations.
-- The API is not hardened for the open internet. See [DEPLOYMENT.md](DEPLOYMENT.md) before exposing it.
+- There is no rate limiting. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
 
 ## License
 

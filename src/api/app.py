@@ -29,9 +29,10 @@ import time
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api.dependencies import require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
 from src.config import Settings, get_settings
@@ -193,20 +194,25 @@ def create_app(
     )
     from src.api.routes import config as config_routes
 
-    app.include_router(health.router)  # at root, not under /api/v1/
+    app.include_router(health.router)
     app.include_router(auth.router, prefix="/api/v1")
-    app.include_router(status.router, prefix="/api/v1")
-    app.include_router(ingest.router, prefix="/api/v1")
-    app.include_router(search.router, prefix="/api/v1")
-    app.include_router(ask.router, prefix="/api/v1")
-    app.include_router(cache.router, prefix="/api/v1")
-    app.include_router(documents.router, prefix="/api/v1")
-    app.include_router(admin.router, prefix="/api/v1")
-    app.include_router(observability.router, prefix="/api/v1")
-    app.include_router(models.router, prefix="/api/v1")
-    app.include_router(config_routes.router, prefix="/api/v1")
-    app.include_router(indexes.router, prefix="/api/v1")
-    app.include_router(jobs.router, prefix="/api/v1")
+    # Access control lives here, so a new route is never open by accident. Single
+    # admin-only routes inside the member routers declare it themselves.
+    for router, guard in (
+        (status.router, require_user_if_enabled),
+        (ingest.router, require_user_if_enabled),
+        (search.router, require_user_if_enabled),
+        (ask.router, require_user_if_enabled),
+        (cache.router, require_user_if_enabled),
+        (documents.router, require_user_if_enabled),
+        (observability.router, require_user_if_enabled),
+        (admin.router, require_admin_if_enabled),
+        (models.router, require_admin_if_enabled),
+        (config_routes.router, require_admin_if_enabled),
+        (indexes.router, require_admin_if_enabled),
+        (jobs.router, require_admin_if_enabled),
+    ):
+        app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard)])
 
     return app
 

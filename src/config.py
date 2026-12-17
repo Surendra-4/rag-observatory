@@ -283,6 +283,17 @@ class AuthSettings(BaseModel):
     smtp_from: Optional[str] = None
     reset_token_expiry_minutes: int = 60
 
+    @model_validator(mode="after")
+    def _require_private_jwt_secret(self):
+        """A guessable signing key lets anyone mint a token for any account."""
+        known = {type(self).model_fields["jwt_secret"].default, "replace-with-a-long-random-string"}
+        if self.required and (self.jwt_secret in known or len(self.jwt_secret) < 32):
+            raise ValueError(
+                "VFR_AUTH__REQUIRED=true needs a private VFR_AUTH__JWT_SECRET of at least 32 characters. "
+                'Generate one: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return self
+
 
 # --------------------------------------------------------------------------- #
 # Profiles

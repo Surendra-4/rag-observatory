@@ -40,6 +40,14 @@ def get_user(db: Session, user_id: str) -> Optional[User]:
     return db.get(User, user_id)
 
 
+def is_admin(user_id: str) -> bool:
+    """The first account created on an instance administers it."""
+    from src.db.session import session_scope
+
+    with session_scope() as db:
+        return db.query(User.id).order_by(User.created_at, User.id).limit(1).scalar() == user_id
+
+
 def ensure_stats(db: Session, user: User) -> UserStats:
     if user.stats is None:
         user.stats = UserStats()

@@ -106,17 +106,15 @@ def test_me_rejects_garbage_token(client):
 # --------------------------------------------------------------------------- #
 
 
-def test_reset_flow_end_to_end(client):
+def test_reset_flow_end_to_end(client, monkeypatch):
+    sent = {}
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", lambda email, token: sent.update({email: token}))
     _signup(client, email="r@example.com", password="old-password-1")
-    # request → opaque message + dev reset link (no SMTP configured)
-    req = client.post("/api/v1/auth/reset/request", json={"email": "r@example.com"})
-    assert req.status_code == 200
-    link = req.json()["reset_link"]
-    assert link and "token=" in link
-    token = link.split("token=")[1]
+    assert client.post("/api/v1/auth/reset/request", json={"email": "r@example.com"}).status_code == 200
 
-    # confirm with new password → returns a fresh token
-    conf = client.post("/api/v1/auth/reset/confirm", json={"token": token, "password": "new-password-2"})
+    conf = client.post(
+        "/api/v1/auth/reset/confirm", json={"token": sent["r@example.com"], "password": "new-password-2"},
+    )
     assert conf.status_code == 200
     assert conf.json()["access_token"]
 
@@ -125,10 +123,14 @@ def test_reset_flow_end_to_end(client):
     assert client.post("/api/v1/auth/login", json={"email": "r@example.com", "password": "new-password-2"}).status_code == 200
 
 
-def test_reset_request_unknown_email_is_opaque(client):
-    r = client.post("/api/v1/auth/reset/request", json={"email": "ghost@example.com"})
-    assert r.status_code == 200
-    assert r.json()["reset_link"] is None  # no account → no link, but still 200
+def test_reset_request_never_reveals_the_link_or_the_account(client):
+    """Without SMTP the link goes to the server log, never to the caller."""
+    _signup(client, email="r@example.com", password="old-password-1")
+    known = client.post("/api/v1/auth/reset/request", json={"email": "r@example.com"}).json()
+    unknown = client.post("/api/v1/auth/reset/request", json={"email": "ghost@example.com"}).json()
+    assert "token=" not in str(known)
+    known.pop("request_id"), unknown.pop("request_id")
+    assert known == unknown
 
 
 def test_reset_confirm_bad_token(client):

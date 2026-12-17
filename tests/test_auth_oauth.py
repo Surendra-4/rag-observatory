@@ -135,3 +135,30 @@ def test_callback_oauth_failure_redirects(client, monkeypatch):
     )
     assert r.status_code == 307
     assert "error=oauth_error" in r.headers["location"]
+
+
+# --------------------------------------------------------------------------- #
+# Only verified emails may be linked to an account
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("provider, profile, emails", [
+    ("github", {"login": "x"}, [{"email": "victim@example.com", "primary": True, "verified": False}]),
+    ("google", {"email": "victim@example.com", "email_verified": False}, None),
+])
+def test_unverified_email_is_rejected(monkeypatch, provider, profile, emails):
+    class Resp:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    monkeypatch.setattr(
+        oauth_mod.requests, "get", lambda url, **kw: Resp(emails if url.endswith("/emails") else profile),
+    )
+    with pytest.raises(oauth_mod.OAuthError, match="verified email"):
+        oauth_mod.fetch_user(provider, "token")
