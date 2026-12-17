@@ -1,5 +1,3 @@
-# src/api/routes/documents.py
-
 """GET /api/v1/documents — list ingested documents grouped by doc_id."""
 
 from __future__ import annotations

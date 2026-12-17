@@ -1,5 +1,3 @@
-# tests/test_vector_store_parity.py
-
 """
 Parity, recall, and latency comparisons across vector-store backends.
 
@@ -116,7 +114,7 @@ class TestShapeParity:
 
 
 # --------------------------------------------------------------------------- #
-# ID roundtrip (Phase 3.5)
+# ID roundtrip
 # --------------------------------------------------------------------------- #
 
 
@@ -329,7 +327,7 @@ class TestLatencyComparison:
         flat_p50, flat_p95 = self._bench_search(flat, queries)
         hnsw_p50, hnsw_p95 = self._bench_search(hnsw, queries)
 
-        print(f"\n[Latency p50/p95 (n=2000, q=50)]")
+        print("\n[Latency p50/p95 (n=2000, q=50)]")
         print(f"  FAISS-Flat: p50={flat_p50:.2f}ms  p95={flat_p95:.2f}ms")
         print(f"  FAISS-HNSW: p50={hnsw_p50:.2f}ms  p95={hnsw_p95:.2f}ms")
         # Both should be well under any reasonable bound — guard against egregious.
@@ -346,7 +344,7 @@ class TestLatencyComparison:
         chroma_p50, chroma_p95 = self._bench_search(chroma, queries)
         hnsw_p50, hnsw_p95 = self._bench_search(hnsw, queries)
 
-        print(f"\n[Latency p50/p95 (n=2000, q=50, real backends)]")
+        print("\n[Latency p50/p95 (n=2000, q=50, real backends)]")
         print(f"  ChromaDB:    p50={chroma_p50:.2f}ms  p95={chroma_p95:.2f}ms")
         print(f"  FAISS-HNSW:  p50={hnsw_p50:.2f}ms  p95={hnsw_p95:.2f}ms")
         assert chroma_p50 < 200

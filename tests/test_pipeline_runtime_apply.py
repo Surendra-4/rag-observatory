@@ -1,6 +1,4 @@
-# tests/test_pipeline_runtime_apply.py
-
-"""Tests for RAGPipeline.set_chat_provider / apply_live_settings (Phase 12c).
+"""Tests for RAGPipeline.set_chat_provider / apply_live_settings.
 
 These exercise the methods directly on a stub pipeline (the only attributes
 they touch are listed below) so we don't pay the cost of loading the embedder.

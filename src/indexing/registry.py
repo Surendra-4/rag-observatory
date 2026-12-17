@@ -1,7 +1,5 @@
-# src/indexing/registry.py
-
 """
-IndexRegistry (Phase 12e) — the catalog of named :class:`IndexProfile` entities.
+IndexRegistry — the catalog of named :class:`IndexProfile` entities.
 
 Persisted to ``<project_root>/var/index_registry.json``. Tracks:
 
@@ -94,12 +92,6 @@ class IndexRegistry:
         with self._lock:
             return self._active
 
-    def get_active(self) -> Optional[IndexProfile]:
-        with self._lock:
-            if self._active is None:
-                return None
-            return self._profiles.get(self._active)
-
     # ------------------------------------------------------------------ #
     # Mutations
     # ------------------------------------------------------------------ #
@@ -113,14 +105,6 @@ class IndexRegistry:
             self._profiles[profile.name] = profile
             if make_active or self._active is None:
                 self._active = profile.name
-            self._persist()
-            return profile
-
-    def update(self, profile: IndexProfile) -> IndexProfile:
-        with self._lock:
-            if profile.name not in self._profiles:
-                raise IndexRegistryError(f"No such index: {profile.name!r}")
-            self._profiles[profile.name] = profile
             self._persist()
             return profile
 

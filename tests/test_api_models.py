@@ -1,5 +1,3 @@
-# tests/test_api_models.py
-
 """
 API contract tests for the model-management + runtime-config routes (12d).
 
@@ -10,7 +8,6 @@ The secret store and runtime config are pointed at temp paths.
 
 from __future__ import annotations
 
-import json
 import threading
 from typing import Iterator
 
@@ -378,7 +375,7 @@ def test_get_runtime_config(client):
     assert r.status_code == 200
     body = r.json()
     assert body["version"] == 1
-    assert "live" in body and "staged_index" in body and "active_index" in body
+    assert "live" in body
 
 
 def test_patch_live_settings_applies_to_pipeline(client):
@@ -398,31 +395,6 @@ def test_patch_live_validation_error(client):
     assert r.status_code == 400
     assert r.json()["code"] == "bad_request"
     assert r.json()["details"]["field"] == "retrieval_rrf_k"
-
-
-def test_patch_staged_index_does_not_rebuild(client):
-    r = client.patch("/api/v1/config/runtime/index",
-                     json={"chunk_size": 1000, "chunk_overlap": 100})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["staged_index"]["chunk_size"] == 1000
-    assert body["rebuild_required"] is True
-    # active index is untouched (no silent rebuild).
-    assert client._runtime.active_index.chunk_size == 500  # type: ignore[attr-defined]
-
-
-def test_patch_staged_index_validation(client):
-    r = client.patch("/api/v1/config/runtime/index", json={"vector_backend": "annoy"})
-    assert r.status_code == 400
-    assert r.json()["details"]["field"] == "vector_backend"
-
-
-def test_reset_staged_index(client):
-    client.patch("/api/v1/config/runtime/index", json={"chunk_size": 999})
-    r = client.post("/api/v1/config/runtime/index/reset")
-    assert r.status_code == 200
-    assert r.json()["rebuild_required"] is False
-    assert r.json()["staged_index"]["chunk_size"] == 500
 
 
 # --------------------------------------------------------------------------- #

@@ -1,7 +1,5 @@
-# tests/test_api_indexes.py
-
 """
-API tests for the index + jobs routes (Phase 12h). Uses a real (small) pipeline
+API tests for the index + jobs routes. Uses a real (small) pipeline
 so /indexes create → background build job → /jobs status works end-to-end.
 """
 
@@ -55,7 +53,7 @@ def client(pipeline, tmp_path) -> Iterator[TestClient]:
     runtime = RuntimeConfigStore(Settings(), path=tmp_path / "runtime.json")
 
     app = create_app(init_pipeline=False)
-    lock = threading.Lock()
+    threading.Lock()
     app.dependency_overrides[get_pipeline] = lambda: pipeline
     app.dependency_overrides[get_index_manager] = lambda: manager
     app.dependency_overrides[get_job_registry] = lambda: jobs
@@ -307,7 +305,7 @@ def test_benchmark_unknown_recipe_400(client):
 
 
 # --------------------------------------------------------------------------- #
-# Phase 13 — live switch into the retrieval path
+# live switch into the retrieval path
 # --------------------------------------------------------------------------- #
 
 
@@ -353,7 +351,6 @@ def test_switch_incompatible_index_returns_409(client, pipeline):
 
     prof = client._manager.registry.get("incompat")  # type: ignore[attr-defined]
     prof.embedding_model = "some/other-model"
-    client._manager.registry.update(prof)  # type: ignore[attr-defined]
 
     r = client.post("/api/v1/indexes/incompat/switch")
     assert r.status_code == 409

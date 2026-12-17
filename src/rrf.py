@@ -1,5 +1,3 @@
-# src/rrf.py
-
 """
 Reciprocal Rank Fusion (Cormack et al., CIKM 2009).
 
@@ -27,55 +25,13 @@ for arbitrary fusion problems.
 
 from __future__ import annotations
 
-from typing import Dict, Hashable, Iterable, List, Mapping, Sequence, Tuple
-
-
-def reciprocal_rank_fusion(
-    ranked_lists: Sequence[Sequence[Hashable]],
-    k: int = 60,
-) -> List[Tuple[Hashable, float]]:
-    """
-    Fuse multiple ranked lists into a single ranking via RRF.
-
-    Args:
-        ranked_lists: A sequence of ranked lists. Each inner list is in
-            descending relevance order — the first item is rank 1.
-        k: RRF dampening constant. The CIKM 2009 default is 60. Larger
-            values smooth differences between top ranks; smaller values
-            sharpen them. Values <= 0 are rejected.
-
-    Returns:
-        A list of ``(item, fused_score)`` tuples sorted by ``fused_score``
-        descending. Items appearing in any input list are included exactly
-        once. Stable order across ties is determined by first-appearance
-        order across the input lists (deterministic, reproducible).
-
-    Raises:
-        ValueError: if ``k <= 0``.
-    """
-    if k <= 0:
-        raise ValueError(f"RRF k must be > 0, got {k}")
-
-    scores: Dict[Hashable, float] = {}
-    first_seen: Dict[Hashable, int] = {}
-
-    counter = 0
-    for ranked in ranked_lists:
-        for rank_zero_based, item in enumerate(ranked):
-            rank = rank_zero_based + 1  # 1-indexed
-            scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
-            if item not in first_seen:
-                first_seen[item] = counter
-                counter += 1
-
-    # Sort by score desc, then by first-appearance order for deterministic ties.
-    return sorted(scores.items(), key=lambda kv: (-kv[1], first_seen[kv[0]]))
+from typing import Any, Dict, Hashable, List, Mapping, Sequence
 
 
 def rrf_with_ranks(
     ranked_lists: Mapping[str, Sequence[Hashable]],
     k: int = 60,
-) -> List[Dict[str, object]]:
+) -> List[Dict[str, Any]]:
     """
     RRF variant that also reports each item's per-modality rank.
 
@@ -111,7 +67,7 @@ def rrf_with_ranks(
                 first_seen[item] = counter
                 counter += 1
 
-    fused = [
+    fused: List[Dict[str, Any]] = [
         {"item": item, "score": scores[item], "ranks": ranks[item]}
         for item in scores
     ]

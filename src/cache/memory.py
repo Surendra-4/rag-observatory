@@ -1,5 +1,3 @@
-# src/cache/memory.py
-
 """
 In-process thread-safe cache with LRU eviction and per-entry TTL.
 

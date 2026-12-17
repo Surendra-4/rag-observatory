@@ -1,5 +1,3 @@
-# tests/test_query_expansion.py
-
 """
 Unit tests for the query-expansion strategies and pipeline.
 
@@ -13,10 +11,8 @@ from __future__ import annotations
 import time
 from typing import List
 
-import pytest
 
 from src.query_expansion import (
-    ExpandedQuery,
     ExpansionResult,
     HyDEExpander,
     MultiQueryExpander,
@@ -41,7 +37,7 @@ class _MockLLM:
         self.raise_exc = raise_exc
         self.calls: List[dict] = []
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, stream=True):
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
         self.calls.append({"prompt": prompt, "max_tokens": max_tokens, "temperature": temperature})
         if self.raise_exc:
             raise self.raise_exc
@@ -137,7 +133,7 @@ class TestMultiQueryExpander:
         mock = _MockLLM(response="alt one\nalt two\nalt three")
         ex = MultiQueryExpander(llm=mock, n_variants=3)
         result = ex.expand("original query")
-        assert result.succeeded
+        assert result.error is None
         assert result.queries == ("alt one", "alt two", "alt three")
 
     def test_caps_to_requested_count(self):
@@ -158,7 +154,7 @@ class TestMultiQueryExpander:
         mock = _MockLLM(response="ok", delay_s=2.0)
         ex = MultiQueryExpander(llm=mock, n_variants=3, timeout_s=0.2)
         result = ex.expand("query")
-        assert not result.succeeded
+        assert result.error is not None
         assert result.error == "timeout"
         assert result.queries == ()
 
@@ -166,7 +162,7 @@ class TestMultiQueryExpander:
         mock = _MockLLM(raise_exc=RuntimeError("LLM down"))
         ex = MultiQueryExpander(llm=mock, n_variants=3)
         result = ex.expand("query")
-        assert not result.succeeded
+        assert result.error is not None
         assert "RuntimeError" in result.error
 
     def test_empty_query_returns_empty_with_error(self):
@@ -181,7 +177,7 @@ class TestMultiQueryExpander:
         mock = _MockLLM(response="\n\n\n")
         ex = MultiQueryExpander(llm=mock, n_variants=3)
         result = ex.expand("query")
-        assert not result.succeeded
+        assert result.error is not None
         assert "no usable variants" in result.error
 
     def test_records_latency(self):
@@ -201,7 +197,7 @@ class TestHyDEExpander:
         mock = _MockLLM(response="Mitochondria are organelles that produce ATP via oxidative phosphorylation.")
         ex = HyDEExpander(llm=mock, n_docs=1)
         result = ex.expand("powerhouse of the cell")
-        assert result.succeeded
+        assert result.error is None
         assert len(result.hyde_documents) == 1
         assert "Mitochondria" in result.hyde_documents[0]
 
@@ -233,14 +229,14 @@ class TestHyDEExpander:
 
         ex = HyDEExpander(llm=_FlakyLLM(), n_docs=2, timeout_s=0.2)
         result = ex.expand("query")
-        assert result.succeeded
+        assert result.error is None
         assert len(result.hyde_documents) == 1
 
     def test_all_failures_return_error(self):
         mock = _MockLLM(raise_exc=RuntimeError("no model"))
         ex = HyDEExpander(llm=mock, n_docs=2)
         result = ex.expand("query")
-        assert not result.succeeded
+        assert result.error is not None
         assert "RuntimeError" in result.error
 
 

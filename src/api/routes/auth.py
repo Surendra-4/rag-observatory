@@ -1,7 +1,5 @@
-# src/api/routes/auth.py
-
 """
-Authentication API (Phase 14): email/password + (OAuth added in the same router).
+Authentication API: email/password accounts and Google/GitHub OAuth.
 
 Stateless JWT — the client stores the access token and sends it as
 ``Authorization: Bearer <token>``. Logout is therefore client-side (drop the
@@ -161,7 +159,7 @@ def reset_my_stats(
 
 
 # --------------------------------------------------------------------------- #
-# OAuth (Google / GitHub) — authorization-code flow (Phase 14c)
+# OAuth (Google / GitHub) — authorization-code flow
 # --------------------------------------------------------------------------- #
 
 
@@ -220,7 +218,7 @@ def oauth_callback(
     try:
         token = oauth.exchange_code(provider, code)
         info = oauth.fetch_user(provider, token)
-    except oauth.OAuthError as exc:
+    except oauth.OAuthError:
         return _fail("oauth_error")
 
     user = service.upsert_oauth_user(

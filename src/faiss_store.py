@@ -1,5 +1,3 @@
-# src/faiss_store.py
-
 """
 FAISS-backed vector store conforming to :class:`src.interfaces.VectorStoreProtocol`.
 
@@ -26,9 +24,8 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -80,8 +77,8 @@ class FAISSVectorStore:
             hnsw_ef_search if hnsw_ef_search is not None else cfg.faiss_hnsw_ef_search
         )
 
-        # Phase 12f: when set, the index is built via faiss.index_factory and
-        # the manual hnsw/flat/ivf path is bypassed. ``nprobe`` is a search-time
+        # When set, the index is built via faiss.index_factory and the manual
+        # hnsw/flat/ivf path is bypassed. ``nprobe`` is a search-time
         # tunable for IVF-family recipes.
         self.factory_string: Optional[str] = factory_string
         self.nprobe: Optional[int] = nprobe
@@ -119,9 +116,8 @@ class FAISSVectorStore:
     def _build_index(self, dim: int):
         """Construct a fresh FAISS index of the configured type.
 
-        When ``factory_string`` is set (Phase 12f recipes) the index is built
-        via ``faiss.index_factory`` — the validated, general path. Otherwise the
-        legacy manual hnsw/flat/ivf builders are used (unchanged behavior).
+        Recipes supply a ``factory_string`` for ``faiss.index_factory``;
+        otherwise the plain hnsw/flat/ivf builders are used.
         """
         faiss = self._faiss
 
@@ -393,16 +389,6 @@ class FAISSVectorStore:
             "backend": "faiss",
             "index_type": self.index_type,
         }
-
-    # ------------------------------------------------------------------ #
-    # FAISS-specific extras (not in the protocol; useful for future work)
-    # ------------------------------------------------------------------ #
-
-    def set_ef_search(self, ef_search: int) -> None:
-        """Adjust HNSW search depth at query time. No effect for non-HNSW indexes."""
-        self.hnsw_ef_search = ef_search
-        if self.index is not None and self.index_type == "hnsw" and hasattr(self.index, "hnsw"):
-            self.index.hnsw.efSearch = ef_search
 
     def __len__(self) -> int:
         return len(self.documents)

@@ -1,7 +1,5 @@
-# tests/test_jobs.py
-
 """
-Tests for the background job system (Phase 12h): registry, context, progress,
+Tests for the background job system: registry, context, progress,
 cancellation, replayable streaming, history, and concurrency.
 """
 

@@ -1,7 +1,5 @@
-# experiments/multilingual_benchmark.py
-
 """
-Multilingual retrieval benchmark with versioned artifacts (Phase 11).
+Multilingual retrieval benchmark with versioned artifacts.
 
 Runs the golden corpus through one or more profiles and reports per-language
 Recall@k and MRR for monolingual, cross-lingual, and code-switching query
@@ -27,7 +25,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
 

@@ -1,5 +1,3 @@
-# tests/test_loaders_base.py
-
 """Tests for the loader foundation: model, protocol, registry."""
 
 from __future__ import annotations
@@ -13,7 +11,6 @@ from src.loaders.base import (
     LoadedDocument,
     LoadedPage,
     LoaderError,
-    LoaderProtocol,
 )
 from src.loaders.registry import LoaderRegistry
 
@@ -51,32 +48,13 @@ class TestLoadedDocument:
         )
         assert doc.total_text == "alpha\n\nbeta\n\ngamma"
 
-    def test_total_chars(self):
-        doc = LoadedDocument(
-            source_path="/x", document_name="x", mime_type="t/p",
-            pages=[LoadedPage("abc"), LoadedPage("de")],
-        )
-        assert doc.total_chars == 5
-
-    def test_is_empty_when_no_pages(self):
-        doc = LoadedDocument(source_path="/x", document_name="x", mime_type="t/p", pages=[])
-        assert doc.is_empty is True
-        assert doc.total_text == ""
-
-    def test_is_empty_when_all_pages_empty(self):
-        doc = LoadedDocument(
-            source_path="/x", document_name="x", mime_type="t/p",
-            pages=[LoadedPage(""), LoadedPage("")],
-        )
-        assert doc.is_empty is True
-
     def test_metadata_default(self):
         doc = LoadedDocument(source_path="/x", document_name="x", mime_type="t/p", pages=[])
         assert doc.metadata == {}
 
 
 # --------------------------------------------------------------------------- #
-# Protocol + BaseLoader
+# BaseLoader
 # --------------------------------------------------------------------------- #
 
 
@@ -87,13 +65,7 @@ class _StubLoader(BaseLoader):
 
     def load(self, path: Path) -> LoadedDocument:
         path = self._resolve(path)
-        return LoadedDocument(
-            source_path=str(path),
-            document_name=path.name,
-            mime_type=self._mime_for(path),
-            pages=[LoadedPage(text="stub content", page_number=None,
-                              metadata=self._base_page_metadata(path))],
-        )
+        return self._document(path, [self._page(path, "stub content")])
 
 
 class TestBaseLoader:
@@ -111,19 +83,18 @@ class TestBaseLoader:
         with pytest.raises(FileNotFoundError):
             _StubLoader()._resolve(Path("/definitely/does/not/exist/abc.stub"))
 
-    def test_base_page_metadata_has_canonical_keys(self, tmp_path):
+    def test_page_metadata_has_canonical_keys(self, tmp_path):
         p = tmp_path / "demo.stub"
         p.write_text("x")
-        meta = _StubLoader()._base_page_metadata(p, page_number=2)
+        page = _StubLoader()._page(p, "x", 2, sheet_name="Q1")
+        meta = page.metadata
+        assert page.page_number == 2
+        assert meta["sheet_name"] == "Q1"
         assert meta["document_name"] == "demo.stub"
         assert meta["source_path"] == str(p)
         assert meta["page_number"] == 2
         assert meta["loader"] == "_StubLoader"
         assert "mime_type" in meta
-
-    def test_protocol_conformance(self):
-        assert isinstance(_StubLoader(), LoaderProtocol)
-
 
 # --------------------------------------------------------------------------- #
 # Registry
@@ -133,11 +104,6 @@ class TestBaseLoader:
 class _Loader1(BaseLoader):
     name = "first"
     extensions = (".one",)
-
-
-class _Loader2(BaseLoader):
-    name = "second"
-    extensions = (".two",)
 
 
 class TestRegistry:
@@ -180,10 +146,3 @@ class TestRegistry:
         r = LoaderRegistry()
         with pytest.raises(TypeError):
             r.register("not a loader")  # type: ignore[arg-type]
-
-    def test_loaders_iteration(self):
-        r = LoaderRegistry()
-        a, b = _Loader1(), _Loader2()
-        r.register(a)
-        r.register(b)
-        assert list(r.loaders()) == [a, b]

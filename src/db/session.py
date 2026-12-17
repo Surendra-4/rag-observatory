@@ -1,7 +1,5 @@
-# src/db/session.py
-
 """
-SQLAlchemy engine + session management (Phase 14).
+SQLAlchemy engine + session management.
 
 The engine is built lazily from the resolved database URL:
 
@@ -25,7 +23,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.config import get_settings
-from src.db.base import Base
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -69,7 +66,7 @@ def get_sessionmaker() -> sessionmaker:
 
 def init_db() -> None:
     """Create tables if they don't exist. Idempotent."""
-    from src.db import models  # noqa: F401 — ensure models register on Base
+    from src.db.models import Base
 
     Base.metadata.create_all(get_engine())
     logger.info("DB schema ensured (users, user_stats)")

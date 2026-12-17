@@ -1,7 +1,5 @@
-# src/api/routes/models.py
-
 """
-Model management API (Phase 12d).
+Model management API.
 
 Endpoints (all under ``/api/v1``):
 
@@ -26,7 +24,6 @@ Security: API keys are accepted in request bodies, stored only in the backend
 from __future__ import annotations
 
 import json
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import StreamingResponse
@@ -60,7 +57,6 @@ from src.providers import (
     list_provider_capabilities,
     make_chat_provider,
 )
-from src.providers.registry import get_provider_class
 
 logger = get_logger(__name__)
 

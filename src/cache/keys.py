@@ -1,5 +1,3 @@
-# src/cache/keys.py
-
 """
 Cache key builders.
 
@@ -62,16 +60,6 @@ class CacheKeys:
             f"vfr:exp:v{SCHEMA_VERSION}:"
             f"{_sha(expansion_model, _SHORT)}:{strat_part}:{params_part}:"
             f"{_sha(query, _LONG)}"
-        )
-
-    @staticmethod
-    def reranker(model_name: str, query: str, chunk_ids: Iterable[str]) -> str:
-        # Sorted chunk IDs so different orderings of the same pool
-        # produce the same key (rerank is order-invariant on input).
-        ids_part = _hash_obj(sorted(chunk_ids), _LONG)
-        return (
-            f"vfr:rrk:v{SCHEMA_VERSION}:"
-            f"{_sha(model_name, _SHORT)}:{_sha(query, _LONG)}:{ids_part}"
         )
 
     @staticmethod

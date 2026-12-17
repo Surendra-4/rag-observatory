@@ -1,5 +1,3 @@
-# src/api/app.py
-
 """
 FastAPI app factory for VectorFlow-RAG.
 
@@ -43,15 +41,8 @@ logger = get_logger(__name__)
 
 
 def _apply_runtime_config_to_pipeline(pipeline, runtime_config) -> None:
-    """Apply persisted runtime overrides on boot.
-
-    Idempotent and parity-preserving: when the persisted snapshot matches the
-    env baseline (fresh installs, no ``var/runtime_config.json``), this is a
-    no-op and behavior is byte-identical to pre-Phase-12.
-    """
+    """Apply persisted runtime overrides on boot (a no-op on fresh installs)."""
     live = runtime_config.live
-    # Only swap providers if it would actually change anything — otherwise the
-    # default-constructed OllamaClient stays in place for tightest parity.
     current_provider = getattr(pipeline.llm, "name", "ollama")
     current_model = getattr(pipeline.llm, "model", None)
     if (live.chat.provider != current_provider) or (live.chat.model != current_model):
@@ -90,7 +81,7 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         app.state.job_registry = JobRegistry()
         _wire_job_metrics(app.state.job_registry)
 
-        # Ensure the users + stats tables exist (Phase 14). Best-effort: a DB
+        # Ensure the users + stats tables exist. Best-effort: a DB
         # outage must not block the rest of the service from starting.
         try:
             from src.db.session import init_db
@@ -171,7 +162,6 @@ def create_app(
         lifespan=_build_lifespan(resolved, init_pipeline),
     )
 
-    # CORS — local-first default; configured to permit the planned Next.js dev server.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved.api.cors_origins,

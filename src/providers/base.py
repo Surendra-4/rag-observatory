@@ -1,34 +1,16 @@
-# src/providers/base.py
-
 """
-Model-provider abstraction layer for VectorFlow-RAG (Phase 12).
+Model-provider abstraction: one interface over local and hosted chat models.
 
-A *provider* is a source of models — local/offline (Ollama) or remote/online
-(OpenAI, Anthropic, Gemini, Groq, OpenRouter). The rest of the system talks
-to a provider through one narrow interface, so the pipeline, the API, and the
-frontend never embed provider-specific HTTP details.
-
-Design rules (these are load-bearing — keep them):
-
-* **Frontend never learns provider internals.** It only ever sees the JSON
-  shapes of :class:`ProviderCapabilities` (what a provider can do) and
-  :class:`ProviderModel` (one model's metadata). No URLs, no SDK names.
-* **API keys are never held on a config object.** They are resolved at
-  construction time from the backend-only ``SecretStore`` and kept in a
-  private attribute. Redaction helpers refuse to print them.
-* **Everything degrades gracefully.** Connection / list / generate failures
-  raise typed :class:`ProviderError` subclasses; callers convert them to
-  structured API errors or SSE ``error`` events — they never crash a worker.
-* **Chat parity.** ``generate`` / ``stream_generate`` keep the exact
-  signatures the legacy ``OllamaClient`` exposes, so ``pipeline.llm`` can be a
-  provider with zero changes at the call sites (``RAGPipeline.ask`` / the
-  ``/ask`` SSE route).
+* API keys never live on a config object. They are injected at construction from
+  the backend ``SecretStore`` and kept in a private attribute.
+* Failures raise typed :class:`ProviderError` subclasses, which callers turn
+  into structured API errors or SSE ``error`` events.
 """
 
 from __future__ import annotations
 
 import abc
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -91,9 +73,6 @@ class ModelKind(str, Enum):
 
     CHAT = "chat"
     EMBEDDING = "embedding"
-    RERANKER = "reranker"
-
-
 class ProviderLocation(str, Enum):
     OFFLINE = "offline"  # runs locally (Ollama) — no API key, full privacy
     ONLINE = "online"    # remote API — requires a key, leaves the machine
@@ -181,8 +160,19 @@ class ConnectionStatus:
 # --------------------------------------------------------------------------- #
 
 
+class _DictConfig:
+    """Dict round-trip for config dataclasses; unknown keys are ignored."""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)  # type: ignore[call-overload]
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]):
+        return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})  # type: ignore[attr-defined]
+
+
 @dataclass
-class ChatModelConfig:
+class ChatModelConfig(_DictConfig):
     """Selection of a chat model + decoding params.
 
     Note the deliberate absence of any ``api_key`` field: keys live only in
@@ -196,40 +186,8 @@ class ChatModelConfig:
     temperature: float = 0.7
     request_timeout_s: int = 120
 
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "ChatModelConfig":
-        allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
-        return cls(**{k: v for k, v in data.items() if k in allowed})
-
-
 @dataclass
-class EmbeddingModelConfig:
-    """Selection of an embedding model.
-
-    Defaults to the local sentence-transformers path so the validated English
-    baseline is untouched. Online embedding providers are forward-compatible
-    here but not the default.
-    """
-
-    provider: str = "sentence_transformers"
-    model: str = "all-MiniLM-L6-v2"
-    device: Optional[str] = None
-    normalize: bool = True
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "EmbeddingModelConfig":
-        allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
-        return cls(**{k: v for k, v in data.items() if k in allowed})
-
-
-@dataclass
-class RerankerModelConfig:
+class RerankerModelConfig(_DictConfig):
     """Selection of a reranker model. Disabled by default (English baseline)."""
 
     provider: str = "cross_encoder"
@@ -237,15 +195,6 @@ class RerankerModelConfig:
     enabled: bool = False
     top_n: int = 3
     device: Optional[str] = None
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "RerankerModelConfig":
-        allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
-        return cls(**{k: v for k, v in data.items() if k in allowed})
-
 
 # --------------------------------------------------------------------------- #
 # Provider base class
@@ -276,7 +225,6 @@ class ModelProvider(abc.ABC):
 
     @property
     def model(self) -> str:
-        """Back-compat shim: ``LLMClientProtocol`` expects a ``.model`` str."""
         return self.config.model
 
     @property
@@ -309,9 +257,8 @@ class ModelProvider(abc.ABC):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
-        stream: bool = True,
     ) -> str:
-        """Generate a complete answer string (signature matches OllamaClient)."""
+        """Generate a complete answer string."""
 
     @abc.abstractmethod
     def stream_generate(
@@ -321,37 +268,18 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield answer tokens as they arrive (signature matches OllamaClient)."""
+        """Yield answer tokens as they arrive."""
 
-    # -- shared prompt helpers (parity with the legacy client) --------------- #
-
-    @staticmethod
-    def _build_prompt(prompt: str, context: Optional[List[str]]) -> str:
-        """Single-string prompt — byte-identical to the legacy OllamaClient."""
-        if context:
-            return "\n\n".join(context) + f"\n\nQuestion: {prompt}\nAnswer:"
-        return prompt
+    # -- shared prompt helper ------------------------------------------------ #
 
     @staticmethod
-    def _build_messages(prompt: str, context: Optional[List[str]]) -> List[Dict[str, str]]:
-        """Chat-style messages for online providers that use a messages API.
-
-        We fold retrieved context into a system message and keep the user's
-        question clean, which is the conventional RAG shaping for chat models.
-        """
-        messages: List[Dict[str, str]] = []
-        if context:
-            joined = "\n\n".join(context)
-            messages.append({
-                "role": "system",
-                "content": (
-                    "Answer the question using only the context below. "
-                    "If the answer is not in the context, say so.\n\n"
-                    f"Context:\n{joined}"
-                ),
-            })
-        messages.append({"role": "user", "content": prompt})
-        return messages
+    def _system_prompt(context: List[str]) -> str:
+        """Grounding instruction + retrieved context, for providers with a system role."""
+        return (
+            "Answer the question using only the context below. "
+            "If the answer is not in the context, say so.\n\n"
+            "Context:\n" + "\n\n".join(context)
+        )
 
     # -- optional offline operations (default: unsupported) ------------------ #
 

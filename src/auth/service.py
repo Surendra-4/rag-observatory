@@ -1,7 +1,5 @@
-# src/auth/service.py
-
 """
-User account operations (Phase 14) — the thin layer between the auth routes and
+User account operations — the thin layer between the auth routes and
 the ORM. Pure data logic; HTTP concerns live in the routes.
 """
 

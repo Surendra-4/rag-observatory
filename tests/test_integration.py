@@ -1,5 +1,3 @@
-# tests/test_integration.py
-
 """
 Integration tests for full pipeline
 """
@@ -58,7 +56,7 @@ class TestEndToEnd:
         bm25_retriever = BM25Retriever(corpus=chunk_texts)
 
         # Step 5: Create hybrid retriever
-        hybrid = HybridRetriever(embedder, vector_store, bm25_retriever, alpha=0.5)
+        hybrid = HybridRetriever(embedder, vector_store, bm25_retriever)
 
         # Step 6: Test retrieval
         query = "What is machine learning?"

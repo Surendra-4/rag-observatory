@@ -1,5 +1,3 @@
-# tests/test_api_observability.py
-
 """
 Tests for Phase 9 observability endpoints + collector hooks.
 
@@ -17,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from src.api.app import create_app
 from src.api.dependencies import get_ingest_lock, get_pipeline
-from src.observability import get_metrics, reset_metrics
+from src.observability import reset_metrics
 from src.rag_pipeline import RAGPipeline
 
 

@@ -1,5 +1,3 @@
-# src/cache/caching_embedder.py
-
 """
 Cache wrapper around an :class:`src.embedder.Embedder`.
 

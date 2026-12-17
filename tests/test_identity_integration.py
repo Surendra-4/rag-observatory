@@ -1,7 +1,5 @@
-# tests/test_identity_integration.py
-
 """
-End-to-end identity integration tests (Phase 3.5).
+End-to-end identity integration tests.
 
 Verifies stable chunk/document IDs propagate cleanly through the
 chunker → vector store → BM25 → hybrid retriever → final result dict.
@@ -19,7 +17,6 @@ Covered:
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 

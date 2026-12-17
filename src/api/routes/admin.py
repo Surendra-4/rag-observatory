@@ -1,5 +1,3 @@
-# src/api/routes/admin.py
-
 """DELETE /api/v1/index — wipe the entire retrieval index. Confirmation gated."""
 
 from __future__ import annotations

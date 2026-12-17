@@ -1,7 +1,5 @@
-# src/auth/emails.py
-
 """
-Transactional email (Phase 14) — password-reset delivery.
+Transactional email — password-reset delivery.
 
 Uses stdlib ``smtplib`` when SMTP is configured (operator provides host/creds).
 With no SMTP configured (local/dev), the reset link is logged instead of sent,

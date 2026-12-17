@@ -1,7 +1,5 @@
-# src/api/routes/observability.py
-
 """
-Observability endpoints (Phase 9).
+Observability endpoints.
 
 Read-only access to the metrics registry plus a Prometheus scrape target.
 All endpoints are cheap (snapshot copies of bounded-size structures); a
@@ -21,7 +19,7 @@ Routes:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
@@ -123,7 +121,7 @@ def metrics_streams(request_id: str = Depends(get_request_id)) -> Dict[str, Any]
 
 
 # --------------------------------------------------------------------------- #
-# Phase 12 — model + index lifecycle views
+# model + index lifecycle views
 # --------------------------------------------------------------------------- #
 
 

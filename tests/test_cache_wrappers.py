@@ -1,5 +1,3 @@
-# tests/test_cache_wrappers.py
-
 """Tests for the cache wrappers: CachingEmbedder and CachingExpansionPipeline."""
 
 from __future__ import annotations

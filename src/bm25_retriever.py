@@ -1,24 +1,10 @@
-# src/bm25_retriever.py
-
 """
 Sparse keyword retrieval using BM25.
 
-Corpus forms (Phase 3.5):
-
-* ``List[str]``            — legacy plain-text corpus (BC).
-* ``List[Dict[str, Any]]`` — entries with at least ``"text"``, optionally
-                             ``"chunk_id"`` and ``"metadata"``.
-
-Tokenization (Phase 11):
-
-* Text is NFC-normalized before tokenization. For ASCII this is a no-op, so
-  the English path is byte-identical; for multilingual content it collapses
-  composed/decomposed Unicode so equivalent strings tokenize identically.
-* ``use_stemmer=True`` (English default) keeps the language-specific Snowball
-  stemmer and English stopword list — unchanged behavior.
-* ``use_stemmer=False`` (multilingual profile) tokenizes Unicode-aware
-  without stemming or English stopwords, so no English morphology rules are
-  applied to non-English tokens.
+The corpus is a list of strings, or of dicts with ``"text"`` and optional
+``"chunk_id"`` / ``"metadata"``. Text is NFC-normalized before tokenization.
+``use_stemmer=False`` (multilingual profiles) drops the Snowball stemmer and
+English stopwords, so no English morphology is applied to other languages.
 """
 
 from __future__ import annotations
@@ -38,7 +24,6 @@ CorpusEntry = Union[str, Dict[str, Any]]
 
 
 def _nfc(text: str) -> str:
-    """NFC-normalize. No-op for ASCII → English parity preserved."""
     return unicodedata.normalize("NFC", text)
 
 
@@ -76,31 +61,19 @@ class BM25Retriever:
             self.language, self.use_stemmer, len(texts),
         )
 
-        # Stemmer only constructed when stemming is enabled.
         self.stemmer = Stemmer.Stemmer(self.language) if self.use_stemmer else None
 
-        # Tokenize NFC-normalized text. Original text is kept for display.
+        # Index normalized text; keep the original for display.
         normalized = [_nfc(t) for t in texts]
         tokens = self._tokenize(normalized)
         self.retriever = bm25s.BM25()
         self.retriever.index(tokens)
 
-        # Public surface for legacy callers — list of (original) texts.
         self.corpus: List[str] = texts
         self._chunk_ids: List[Optional[str]] = chunk_ids
         self._metadatas: List[Optional[Dict[str, Any]]] = metadatas
 
     def _tokenize(self, text_or_texts):
-        """
-        Tokenize with the configured strategy.
-
-        English (use_stemmer=True): Snowball stemmer + default English
-        stopwords — identical to the pre-Phase-11 behavior.
-
-        Multilingual (use_stemmer=False): no stemmer, no language-specific
-        stopword removal — Unicode-aware whitespace tokenization that doesn't
-        impose English morphology on other languages.
-        """
         if self.use_stemmer:
             return bm25s.tokenize(text_or_texts, stemmer=self.stemmer, show_progress=False)
         return bm25s.tokenize(
@@ -132,9 +105,3 @@ class BM25Retriever:
                 }
             )
         return results
-
-
-if __name__ == "__main__":
-    c = ["Python language", "Machine learning", "Semantic search"]
-    r = BM25Retriever(c)
-    print(r.search("machine", 3))

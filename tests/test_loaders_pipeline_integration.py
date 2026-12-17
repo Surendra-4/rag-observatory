@@ -1,7 +1,5 @@
-# tests/test_loaders_pipeline_integration.py
-
 """
-End-to-end loader → pipeline integration tests (Phase 4).
+End-to-end loader → pipeline integration tests.
 
 Covers:
 
@@ -17,12 +15,11 @@ from __future__ import annotations
 
 import csv
 import json
-import sqlite3
 from pathlib import Path
 
 import pytest
 
-from src.config import IngestionSettings, Settings, reset_settings_cache
+from src.config import Settings, reset_settings_cache
 from src.rag_pipeline import RAGPipeline
 
 

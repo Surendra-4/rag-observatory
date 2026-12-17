@@ -1,5 +1,3 @@
-# src/providers/openai_compat.py
-
 """
 OpenAI-compatible chat providers: OpenAI, Groq, OpenRouter.
 
@@ -15,10 +13,9 @@ reports identify the caller.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from src.providers.base import (
-    ChatModelConfig,
     ModelKind,
     ProviderCapabilities,
     ProviderLocation,
@@ -49,9 +46,12 @@ class OpenAICompatibleProvider(HTTPChatProvider):
         return f"{self.base_url}/models"
 
     def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
+        messages = [{"role": "user", "content": prompt}]
+        if context:
+            messages.insert(0, {"role": "system", "content": self._system_prompt(context)})
         return {
             "model": self.config.model,
-            "messages": self._build_messages(prompt, context),
+            "messages": messages,
             "max_tokens": max_tokens,
             "temperature": temperature,
             "stream": stream,

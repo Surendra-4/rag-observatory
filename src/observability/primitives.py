@@ -1,5 +1,3 @@
-# src/observability/primitives.py
-
 """
 Thread-safe metric primitives.
 
@@ -22,7 +20,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
-from typing import Any, Deque, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Deque, Dict, List, Optional, Tuple
 
 
 def _now() -> float:

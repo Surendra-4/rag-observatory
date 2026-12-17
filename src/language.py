@@ -1,7 +1,5 @@
-# src/language.py
-
 """
-Advisory language detection (Phase 11).
+Advisory language detection.
 
 **Strict scope**: detection output is *advisory metadata only*. It NEVER
 drives retrieval routing, model selection, or any branching that affects

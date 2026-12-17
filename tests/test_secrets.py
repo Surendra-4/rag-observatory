@@ -1,6 +1,4 @@
-# tests/test_secrets.py
-
-"""Tests for the backend-only SecretStore (Phase 12a)."""
+"""Tests for the backend-only SecretStore."""
 
 from __future__ import annotations
 
@@ -37,15 +35,15 @@ def test_redact_masks_body():
 
 
 def test_set_get_has_delete(store):
-    assert store.has_secret("openai") is False
+    assert store.get_secret("openai") is None
     assert store.get_secret("openai") is None
 
     store.set_secret("openai", "sk-abc12345")
-    assert store.has_secret("openai") is True
+    assert store.get_secret("openai") is not None
     assert store.get_secret("openai") == "sk-abc12345"
 
     assert store.delete_secret("openai") is True
-    assert store.has_secret("openai") is False
+    assert store.get_secret("openai") is None
     assert store.delete_secret("openai") is False  # already gone
 
 
@@ -123,4 +121,4 @@ def test_corrupt_entry_is_dropped_not_fatal(temp_dir):
     }), encoding="utf-8")
     # Should load without raising; the bad entry is simply absent.
     s = SecretStore(path=p, key_path=temp_dir / "secret.key")
-    assert s.has_secret("openai") is False
+    assert s.get_secret("openai") is None

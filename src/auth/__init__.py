@@ -1,7 +1,5 @@
-# src/auth/__init__.py
-
 """
-Authentication + accounts for VectorFlow-RAG (Phase 14).
+Authentication + accounts for VectorFlow-RAG.
 
 Backend-owned: email/password + Google/GitHub OAuth, JWT sessions, password
 reset, and per-user statistics — all in the FastAPI service alongside the data

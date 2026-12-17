@@ -1,5 +1,3 @@
-# src/api/routes/ingest.py
-
 """Ingestion endpoints: text bodies, server-side paths, and multipart file upload."""
 
 from __future__ import annotations
@@ -10,7 +8,7 @@ import time
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from src.api.dependencies import (
     get_ingest_lock,

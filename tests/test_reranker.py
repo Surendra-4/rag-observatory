@@ -1,5 +1,3 @@
-# tests/test_reranker.py
-
 """
 Tests for the cross-encoder reranker.
 
@@ -14,12 +12,11 @@ Two layers of coverage:
 from __future__ import annotations
 
 import os
-from typing import List
 
 import numpy as np
 import pytest
 
-from src.config import RerankerSettings, Settings, reset_settings_cache
+from src.config import reset_settings_cache
 from src.interfaces import RerankerProtocol
 from src.reranker import CrossEncoderReranker
 

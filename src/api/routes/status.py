@@ -1,5 +1,3 @@
-# src/api/routes/status.py
-
 """Comprehensive pipeline state — UI status-panel data source."""
 
 from __future__ import annotations

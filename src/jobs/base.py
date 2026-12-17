@@ -1,7 +1,5 @@
-# src/jobs/base.py
-
 """
-Background job primitives (Phase 12h).
+Background job primitives.
 
 Long-running work — chiefly FAISS index builds/training — must not block HTTP
 workers. A :class:`Job` is a unit of such work executed on a thread pool, with:
@@ -22,7 +20,7 @@ from __future__ import annotations
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -194,9 +192,6 @@ class JobContext:
 
     def set_progress(self, percent: float, message: str = "") -> None:
         self.job._emit(percent, message)
-
-    def is_cancelled(self) -> bool:
-        return self.job.cancel_requested
 
     def check_cancel(self) -> None:
         if self.job.cancel_requested:

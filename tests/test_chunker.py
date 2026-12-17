@@ -1,5 +1,3 @@
-# tests/test_chunker.py
-
 """
 Unit tests for chunker module
 """
@@ -78,7 +76,7 @@ class TestTextChunker:
 
 
 class TestChunkerIdentity:
-    """Provenance + stable IDs emitted by the chunker (Phase 3.5)."""
+    """Provenance + stable IDs emitted by the chunker."""
 
     @pytest.fixture
     def chunker(self):

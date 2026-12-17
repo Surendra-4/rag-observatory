@@ -1,5 +1,3 @@
-# src/cache/null.py
-
 """No-op cache. Useful as the default when caching is disabled."""
 
 from __future__ import annotations

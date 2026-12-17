@@ -1,29 +1,9 @@
-# src/retrieval_trace.py
-
-"""
-Structured retrieval trace — substrate for future observability/debugging.
-
-Off by default, populated only when ``RAGPipeline.search(..., return_trace=True)``
-is called or when ``settings.observability.collect_trace`` (future) is set.
-
-Captures every step in the retrieval lifecycle:
-
-* original query
-* expanded queries + HyDE documents
-* per-strategy raw candidate lists
-* RRF-fused intermediate ranking
-* reranker decisions (when enabled)
-* final selected chunks
-* per-stage timings
-
-This is intentionally a passive data carrier — no logic. Phase 9
-(monitoring dashboard) will consume these objects.
-"""
+"""Structured record of one retrieval: queries, candidates, stages and timings."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 
 @dataclass
@@ -66,15 +46,11 @@ class RetrievalTrace:
     final_results: List[Dict[str, Any]] = field(default_factory=list)
     total_latency_ms: float = 0.0
 
-    # Cache observability (Phase 6)
     from_cache: bool = False
     cache_stats: Dict[str, Any] = field(default_factory=dict)
 
-    # Free-form bag for caller-supplied annotations (backend, etc.)
-    extras: Dict[str, Any] = field(default_factory=dict)
-
     def to_dict(self) -> Dict[str, Any]:
-        """Serialize for JSON logging / Phase 9 dashboard consumption."""
+        """JSON-friendly summary for the traces endpoint and dashboard."""
         return {
             "original_query": self.original_query,
             "sanitized_query": self.sanitized_query,
@@ -103,5 +79,4 @@ class RetrievalTrace:
             "total_latency_ms": self.total_latency_ms,
             "from_cache": self.from_cache,
             "cache_stats": dict(self.cache_stats),
-            "extras": dict(self.extras),
         }

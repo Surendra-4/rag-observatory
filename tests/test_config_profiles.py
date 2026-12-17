@@ -1,7 +1,5 @@
-# tests/test_config_profiles.py
-
 """
-Tests for the multilingual profile system (Phase 11).
+Tests for the multilingual profile system.
 
 The hard invariant: the ``english`` profile (default) leaves every model
 choice at the validated baseline. Profiles only override fields still at

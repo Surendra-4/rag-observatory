@@ -1,5 +1,3 @@
-# tests/test_faiss_store.py
-
 """
 Unit tests for the FAISS-backed vector store.
 
@@ -15,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.config import VectorStoreSettings, reset_settings_cache
+from src.config import reset_settings_cache
 from src.faiss_store import FAISSVectorStore
 from src.interfaces import VectorStoreProtocol
 from src.vector_store import make_vector_store
@@ -287,20 +285,6 @@ class TestIndexTypes:
         fs = FAISSVectorStore(persist_directory=str(tmp_path), index_type="bogus")
         with pytest.raises(ValueError):
             fs.add_documents(["a"], _random_embeddings(1).tolist())
-
-    def test_set_ef_search_changes_param(self, tmp_path):
-        fs = FAISSVectorStore(persist_directory=str(tmp_path), index_type="hnsw")
-        fs.add_documents(["a", "b"], _random_embeddings(2).tolist())
-        fs.set_ef_search(128)
-        assert fs.hnsw_ef_search == 128
-        assert fs.index.hnsw.efSearch == 128
-
-    def test_set_ef_search_noop_for_flat(self, tmp_path):
-        fs = FAISSVectorStore(persist_directory=str(tmp_path), index_type="flat")
-        fs.add_documents(["a"], _random_embeddings(1).tolist())
-        # Should not raise even though there's no .hnsw.
-        fs.set_ef_search(64)
-
 
 # --------------------------------------------------------------------------- #
 # Factory / config integration

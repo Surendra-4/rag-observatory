@@ -1,5 +1,3 @@
-# src/api/middleware.py
-
 """HTTP middleware: correlation IDs + per-request timing."""
 
 from __future__ import annotations
@@ -21,22 +19,8 @@ PROCESS_TIME_HEADER = "X-Process-Time-Ms"
 
 
 def _route_template(request: Request) -> str:
-    """
-    Resolve the route template (e.g. ``/api/v1/search``) rather than the
-    raw URL so per-endpoint labels stay bounded in cardinality.
-
-    Falls back to the raw path for routes that didn't match (404s) so
-    unmatched URLs are still observable, grouped under a single label
-    when they share a prefix.
-    """
-    route = request.scope.get("route")
-    if route is not None and getattr(route, "path", None):
-        return route.path
-    # 404s: prefix-group so we don't blow up cardinality on attacker scans.
-    path = request.url.path
-    if not path.startswith("/api/"):
-        return path
-    return path
+    """The route template (``/api/v1/jobs/{job_id}``), or the raw path for 404s."""
+    return getattr(request.scope.get("route"), "path", None) or request.url.path
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):

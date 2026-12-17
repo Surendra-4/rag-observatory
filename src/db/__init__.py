@@ -1,19 +1,6 @@
-# src/db/__init__.py
+"""Accounts and per-user usage statistics. Ingested documents are never stored here."""
 
-"""
-Relational database layer for users + per-user statistics (Phase 14).
-
-Stores ONLY accounts and usage stats — never ingested documents/chunks/indexes.
-
-Public surface:
-
-* :class:`Base` — declarative base
-* :class:`User` / :class:`UserStats` — ORM models
-* :func:`get_db` / :func:`session_scope` / :func:`init_db` / :func:`reset_engine`
-"""
-
-from src.db.base import Base
-from src.db.models import STAT_FIELDS, User, UserStats
+from src.db.models import STAT_FIELDS, Base, User, UserStats
 from src.db.session import (
     get_db,
     get_engine,

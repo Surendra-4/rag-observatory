@@ -1,5 +1,3 @@
-# tests/test_loaders_formats.py
-
 """
 Per-format loader tests.
 
@@ -47,7 +45,6 @@ def _write_text(path: Path, content: str) -> Path:
 def _make_pdf(path: Path, pages_text: list[str]) -> Path:
     """Generate a simple multi-page PDF using pypdf's writer."""
     from pypdf import PdfWriter
-    from pypdf.generic import RectangleObject
     # The writer alone can't emit text content streams trivially without
     # a font dependency; we use reportlab if available, else fall back
     # to building a minimal PDF by embedding text via the dictionary API.
@@ -64,14 +61,9 @@ def _make_pdf(path: Path, pages_text: list[str]) -> Path:
         # Tj operator on standard font Helvetica; pypdf can render and
         # later extract it.
         from pypdf.generic import (
-            ArrayObject,
-            ContentStream,
             DecodedStreamObject,
             DictionaryObject,
-            FloatObject,
             NameObject,
-            NumberObject,
-            TextStringObject,
         )
 
         # Add a page with a simple font setup.

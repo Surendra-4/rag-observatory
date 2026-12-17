@@ -1,46 +1,33 @@
-# src/query_expansion/base.py
-
-"""Data model + strategy protocol + sanitization utilities."""
+"""Expansion data model, query sanitization, and the shared LLM-strategy base."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import List, Optional, Protocol, runtime_checkable
 
-# Control characters that can confuse downstream prompt construction
-# (newlines preserved — prompts use them intentionally).
+from src.config import get_settings
+from src.providers import ChatModelConfig, make_chat_provider
+
+# Control characters that can confuse prompt construction (newlines preserved).
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
-# Zero-width and bidi-control characters that are invisible but can corrupt
-# hashing, display, and prompt construction. Stripped during sanitization.
-#   200B ZERO WIDTH SPACE, 200C/200D ZWNJ/ZWJ, FEFF BOM/ZWNBSP,
-#   200E/200F LRM/RLM, 202A-202E bidi embeddings/overrides, 2066-2069 isolates.
-_ZERO_WIDTH_AND_BIDI = re.compile(
-    "[​‌‍﻿‎‏‪-‮⁦-⁩]"
-)
+# Invisible zero-width and bidi-control characters: they corrupt hashing,
+# display and prompts. 200B-200F (ZWSP/ZWNJ/ZWJ/LRM/RLM), FEFF (BOM),
+# 202A-202E (bidi embeddings/overrides), 2066-2069 (isolates).
+_ZERO_WIDTH_AND_BIDI = re.compile("[\u200b-\u200f\ufeff\u202a-\u202e\u2066-\u2069]")
 
-# Multiple consecutive whitespace runs (including embedded newlines if any
-# survive sanitization) collapsed to single space — keeps prompts compact.
 _WS_RUN = re.compile(r"\s+")
 
 
 def sanitize_query(query: str, *, max_length: int) -> str:
-    """
-    Defensive cleanup applied before any LLM call.
+    """Defensive cleanup applied before any LLM call.
 
-    * Unicode NFC normalization (composed form) — multilingual-safe and a
-      no-op for ASCII, so the English path is byte-identical.
-    * Strips ASCII control characters and zero-width / bidi-control marks
-      that have no legitimate place in a retrieval query.
-    * Collapses whitespace runs.
-    * Truncates to ``max_length`` characters (after normalization, so the
-      cap counts visible characters consistently).
-
-    This is a defense-in-depth layer — adversarial input via this path
-    cannot grow expansion prompts unboundedly, smuggle in control
-    sequences, or hide bidi-override attacks.
+    NFC-normalizes, strips control / zero-width / bidi characters, collapses
+    whitespace, then truncates to ``max_length`` — so adversarial input can't
+    grow prompts unboundedly or smuggle in hidden sequences.
     """
     if query is None:
         return ""
@@ -48,22 +35,12 @@ def sanitize_query(query: str, *, max_length: int) -> str:
     cleaned = _CONTROL_CHARS.sub("", cleaned)
     cleaned = _ZERO_WIDTH_AND_BIDI.sub("", cleaned)
     cleaned = _WS_RUN.sub(" ", cleaned).strip()
-    if max_length is not None and len(cleaned) > max_length:
-        cleaned = cleaned[:max_length]
-    return cleaned
+    return cleaned if max_length is None else cleaned[:max_length]
 
 
 def dedupe_preserve_order(items: List[str]) -> List[str]:
-    """Order-preserving dedup. Empties dropped. Case-sensitive."""
-    seen = set()
-    out: List[str] = []
-    for item in items:
-        if not item:
-            continue
-        if item not in seen:
-            seen.add(item)
-            out.append(item)
-    return out
+    """Order-preserving, case-sensitive dedup. Empties dropped."""
+    return list(dict.fromkeys(item for item in items if item))
 
 
 @dataclass(frozen=True)
@@ -71,24 +48,18 @@ class ExpansionResult:
     """Output of a single expansion strategy."""
 
     strategy: str
-    queries: tuple = ()              # tuple for hashability (Phase 6 cache keys)
+    queries: tuple = ()
     hyde_documents: tuple = ()
     latency_ms: float = 0.0
     error: Optional[str] = None
 
-    @property
-    def succeeded(self) -> bool:
-        return self.error is None
-
 
 @dataclass(frozen=True)
 class ExpandedQuery:
-    """
-    The full set of retrieval inputs derived from one user query.
+    """All retrieval inputs derived from one user query.
 
-    ``queries`` always begins with the sanitized original query, followed
-    by any LLM-generated variants. Empty strings and duplicates are
-    removed. ``hyde_documents`` may be empty when HyDE wasn't run.
+    ``queries`` always begins with the sanitized original, followed by any
+    LLM-generated variants (deduplicated, no empties).
     """
 
     original: str
@@ -98,11 +69,6 @@ class ExpandedQuery:
     errors: tuple = ()
     expansion_latency_ms: float = 0.0
 
-    @property
-    def variant_count(self) -> int:
-        """Number of generated variants (excluding the original)."""
-        return max(0, len(self.queries) - 1)
-
 
 @runtime_checkable
 class ExpansionStrategy(Protocol):
@@ -111,3 +77,27 @@ class ExpansionStrategy(Protocol):
     name: str
 
     def expand(self, query: str) -> ExpansionResult: ...
+
+
+class LLMExpander:
+    """Shared setup for strategies that call the local LLM with a time budget."""
+
+    def __init__(self, llm=None, timeout_s: Optional[float] = None, max_query_length: Optional[int] = None):
+        settings = get_settings()
+        qcfg = settings.query_expansion
+        self.timeout_s = qcfg.timeout_s if timeout_s is None else timeout_s
+        self.max_query_length = qcfg.max_query_length if max_query_length is None else max_query_length
+        self._llm = llm or make_chat_provider(ChatModelConfig(
+            model=qcfg.expansion_model or settings.llm.model,
+            base_url=settings.llm.base_url,
+            request_timeout_s=settings.llm.request_timeout_s,
+        ))
+
+    def _generate(self, prompt: str, *, max_tokens: int, temperature: float) -> str:
+        """Run one generation; raises ``TimeoutError`` past ``timeout_s``."""
+        with ThreadPoolExecutor(max_workers=1) as ex:
+            future = ex.submit(
+                self._llm.generate, prompt=prompt, context=None,
+                max_tokens=max_tokens, temperature=temperature,
+            )
+            return future.result(timeout=self.timeout_s) or ""

@@ -1,7 +1,5 @@
-# tests/test_encoding_safety.py
-
 """
-End-to-end encoding-safety audit (Phase 11).
+End-to-end encoding-safety audit.
 
 Multilingual systems often fail in the *observability* and *serialization*
 layers before they fail in retrieval. This suite asserts that non-ASCII
@@ -50,11 +48,10 @@ class TestJsonSerialization:
 class TestCacheCodecRoundTrip:
     @pytest.mark.parametrize("text", SAMPLES)
     def test_pickle_codec_preserves_unicode(self, text):
-        from src.cache.codec import PickleCodec
+        import pickle
 
-        codec = PickleCodec()
         payload = {"chunk_id": "doc:0:é", "text": text, "metadata": {"document_name": text}}
-        assert codec.decode(codec.encode(payload)) == payload
+        assert pickle.loads(pickle.dumps(payload)) == payload
 
 
 class TestRetrievalTraceEncoding:

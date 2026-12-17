@@ -1,5 +1,3 @@
-# src/api/schemas.py
-
 """
 Pydantic request/response models for the VectorFlow-RAG HTTP API.
 
@@ -66,7 +64,7 @@ class StatusResponse(BaseModel):
     corpus_fingerprint: Optional[str]
     rrf_k: int
     candidates_per_modality: int
-    # Phase 13: which named index is serving live retrieval (None = default).
+    # Which named index is serving live retrieval (None = default).
     active_index_name: Optional[str] = None
     uptime_s: float
     request_id: str
@@ -85,7 +83,7 @@ class IngestTextRequest(BaseModel):
     )
     reset: bool = Field(
         default=True,
-        description="Wipe the index before ingesting. Default True preserves the legacy behavior.",
+        description="Wipe the index before ingesting.",
     )
 
 
@@ -224,7 +222,7 @@ class IndexResetResponse(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
-# Model management (Phase 12d)
+# Model management
 # --------------------------------------------------------------------------- #
 
 
@@ -313,19 +311,6 @@ class ConnectionValidationResponse(BaseModel):
     request_id: str
 
 
-class ChatModelConfigSchema(BaseModel):
-    """Selection of a chat model. No api_key field — keys live backend-side."""
-
-    model_config = ConfigDict(protected_namespaces=())
-
-    provider: str = "ollama"
-    model: str = "tinyllama"
-    base_url: Optional[str] = None
-    max_tokens: int = Field(default=512, ge=1, le=32768)
-    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-    request_timeout_s: int = Field(default=120, ge=1, le=3600)
-
-
 class SelectModelRequest(BaseModel):
     """Switch the active chat model at runtime."""
 
@@ -352,34 +337,16 @@ class ActiveModelResponse(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
-# Runtime configuration (Phase 12c/d)
+# Runtime configuration
 # --------------------------------------------------------------------------- #
 
 
 class RuntimeConfigResponse(BaseModel):
-    """Full runtime-config snapshot (live + staged index + active index)."""
+    """Runtime-config snapshot."""
 
     version: int
     live: Dict[str, Any]
-    staged_index: Dict[str, Any]
-    active_index: Dict[str, Any]
     request_id: str
-
-
-class LiveSettingsPatch(BaseModel):
-    """Partial update to live-query settings. Any subset of fields.
-
-    Sent through as a plain dict patch to RuntimeConfigStore.update_live so
-    the validation lives in exactly one place (the store).
-    """
-
-    model_config = ConfigDict(extra="allow")
-
-
-class IndexSettingsPatch(BaseModel):
-    """Partial update to STAGED index-construction settings. Never rebuilds."""
-
-    model_config = ConfigDict(extra="allow")
 
 
 class LiveSettingsResponse(BaseModel):
@@ -387,16 +354,8 @@ class LiveSettingsResponse(BaseModel):
     request_id: str
 
 
-class StagedIndexResponse(BaseModel):
-    staged_index: Dict[str, Any]
-    # True when staged differs from active — i.e. a rebuild is needed for the
-    # staged changes to take effect.
-    rebuild_required: bool
-    request_id: str
-
-
 # --------------------------------------------------------------------------- #
-# Index management (Phase 12e–i)
+# Index management
 # --------------------------------------------------------------------------- #
 
 

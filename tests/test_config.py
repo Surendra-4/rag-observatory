@@ -1,5 +1,3 @@
-# tests/test_config.py
-
 """Tests for the centralized Settings system."""
 
 from __future__ import annotations
@@ -60,7 +58,6 @@ class TestDefaults:
         e = Settings().embedder
         assert e.model_name == "all-MiniLM-L6-v2"
         assert e.device is None  # auto-detect sentinel
-        assert e.batch_size == 32
         assert e.normalize is True
 
     def test_chunker_defaults(self):
@@ -85,7 +82,6 @@ class TestDefaults:
 
     def test_retrieval_defaults(self):
         r = Settings().retrieval
-        assert r.alpha == 0.5
         assert r.k_default == 5
         assert r.rrf_k == 60
 
@@ -149,11 +145,11 @@ class TestProgrammaticOverride:
     def test_explicit_kwargs_win(self):
         s = Settings(
             embedder=EmbedderSettings(model_name="mock-model", device="cpu"),
-            retrieval=RetrievalSettings(alpha=0.7),
+            retrieval=RetrievalSettings(rrf_k=70),
         )
         assert s.embedder.model_name == "mock-model"
         assert s.embedder.device == "cpu"
-        assert s.retrieval.alpha == 0.7
+        assert s.retrieval.rrf_k == 70
 
 
 class TestCachedSingleton:

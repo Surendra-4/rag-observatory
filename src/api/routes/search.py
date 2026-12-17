@@ -1,10 +1,8 @@
-# src/api/routes/search.py
-
 """POST /api/v1/search — RRF/expansion/rerank retrieval."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
 

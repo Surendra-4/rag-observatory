@@ -1,5 +1,3 @@
-# tests/test_identity.py
-
 """Tests for src.identity — pure functions, fast, no heavy deps."""
 
 from __future__ import annotations
@@ -7,11 +5,9 @@ from __future__ import annotations
 import pytest
 
 from src.identity import (
-    ID_SCHEMA_VERSION,
     compute_chunk_id,
     compute_doc_id,
     normalize_text,
-    parse_chunk_id,
 )
 
 
@@ -91,10 +87,6 @@ class TestDocId:
     def test_custom_prefix(self):
         assert compute_doc_id("foo", prefix="d").startswith("d_")
 
-    def test_id_schema_version_constant_present(self):
-        # Stable surface that callers can pin against.
-        assert ID_SCHEMA_VERSION == 1
-
 
 # --------------------------------------------------------------------------- #
 # compute_chunk_id
@@ -140,33 +132,3 @@ class TestChunkId:
     def test_negative_index_rejected(self):
         with pytest.raises(ValueError):
             compute_chunk_id("doc_x", -1, "text")
-
-
-# --------------------------------------------------------------------------- #
-# parse_chunk_id
-# --------------------------------------------------------------------------- #
-
-
-class TestParseChunkId:
-    def test_roundtrip(self):
-        cid = compute_chunk_id("doc_abc123", 7, "some text")
-        doc_id, idx, text_hash = parse_chunk_id(cid)
-        assert doc_id == "doc_abc123"
-        assert idx == 7
-        assert len(text_hash) == 8
-
-    def test_malformed_raises(self):
-        with pytest.raises(ValueError):
-            parse_chunk_id("not-a-chunk-id")
-
-    def test_non_int_index_raises(self):
-        with pytest.raises(ValueError):
-            parse_chunk_id("doc_abc:notanint:abcd1234")
-
-    def test_doc_id_with_colon_safe(self):
-        # We use rsplit(":", 2), so a doc_id that itself contains ":" still parses correctly.
-        cid = "weird:doc:id:3:abcd1234"
-        doc_id, idx, text_hash = parse_chunk_id(cid)
-        assert doc_id == "weird:doc:id"
-        assert idx == 3
-        assert text_hash == "abcd1234"

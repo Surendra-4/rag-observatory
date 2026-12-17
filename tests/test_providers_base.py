@@ -1,6 +1,4 @@
-# tests/test_providers_base.py
-
-"""Unit tests for the provider abstraction core (Phase 12a)."""
+"""Unit tests for the provider abstraction core."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import pytest
 from src.providers.base import (
     ChatModelConfig,
     ConnectionStatus,
-    EmbeddingModelConfig,
     ModelKind,
     ModelProvider,
     ProviderAuthError,
@@ -27,10 +24,6 @@ from src.providers.base import (
 # --------------------------------------------------------------------------- #
 
 
-class _DummyCaps:
-    pass
-
-
 class DummyProvider(ModelProvider):
     capabilities = ProviderCapabilities(
         name="dummy", label="Dummy", location=ProviderLocation.ONLINE,
@@ -43,11 +36,11 @@ class DummyProvider(ModelProvider):
     def list_models(self):
         return [ProviderModel(id="dummy-1")]
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, stream=True):
-        return self._build_prompt(prompt, context)
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+        return prompt
 
     def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        yield self._build_prompt(prompt, context)
+        yield prompt
 
 
 # --------------------------------------------------------------------------- #
@@ -118,43 +111,17 @@ def test_config_from_dict_ignores_unknown_keys():
     assert ChatModelConfig.from_dict(c.to_dict()) == c
 
 
-def test_embedding_and_reranker_defaults_preserve_english_baseline():
-    e = EmbeddingModelConfig()
-    assert e.provider == "sentence_transformers"
-    assert e.model == "all-MiniLM-L6-v2"
-    assert e.normalize is True
-
+def test_reranker_defaults():
     r = RerankerModelConfig()
     assert r.enabled is False  # off by default
     assert r.model == "cross-encoder/ms-marco-MiniLM-L-6-v2"
     assert r.top_n == 3
 
 
-# --------------------------------------------------------------------------- #
-# Prompt helpers — parity with legacy OllamaClient
-# --------------------------------------------------------------------------- #
-
-
-def test_build_prompt_with_context_matches_legacy_shape():
-    out = ModelProvider._build_prompt("Q?", ["a", "b"])
-    assert out == "a\n\nb\n\nQuestion: Q?\nAnswer:"
-
-
-def test_build_prompt_without_context_is_passthrough():
-    assert ModelProvider._build_prompt("just this", None) == "just this"
-    assert ModelProvider._build_prompt("just this", []) == "just this"
-
-
-def test_build_messages_folds_context_into_system():
-    msgs = ModelProvider._build_messages("Q?", ["ctx"])
-    assert msgs[0]["role"] == "system"
-    assert "ctx" in msgs[0]["content"]
-    assert msgs[-1] == {"role": "user", "content": "Q?"}
-
-
-def test_build_messages_without_context_is_user_only():
-    msgs = ModelProvider._build_messages("hi", None)
-    assert msgs == [{"role": "user", "content": "hi"}]
+def test_system_prompt_contains_instruction_and_context():
+    out = ModelProvider._system_prompt(["a", "b"])
+    assert out.startswith("Answer the question using only the context below.")
+    assert out.endswith("Context:\na\n\nb")
 
 
 # --------------------------------------------------------------------------- #

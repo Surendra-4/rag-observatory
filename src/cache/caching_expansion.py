@@ -1,5 +1,3 @@
-# src/cache/caching_expansion.py
-
 """
 Cache wrapper around a :class:`QueryExpansionPipeline`.
 

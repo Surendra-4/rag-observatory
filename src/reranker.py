@@ -1,5 +1,3 @@
-# src/reranker.py
-
 """
 Cross-encoder reranker for second-stage retrieval refinement.
 
@@ -105,13 +103,3 @@ class CrossEncoderReranker:
         # Stable sort preserves relative order on score ties.
         annotated.sort(key=lambda x: x["rerank_score"], reverse=True)
         return annotated[:n]
-
-
-if __name__ == "__main__":
-    rr = CrossEncoderReranker()
-    candidates = [
-        {"text": "The Eiffel Tower is in Paris."},
-        {"text": "Python is a programming language."},
-        {"text": "Paris is the capital of France."},
-    ]
-    print(rr.rerank("Where is the Eiffel Tower?", candidates, top_n=2))

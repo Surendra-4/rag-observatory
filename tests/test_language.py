@@ -1,7 +1,5 @@
-# tests/test_language.py
-
 """
-Tests for advisory language detection (Phase 11).
+Tests for advisory language detection.
 
 Hard rule under test: detection is advisory only. These tests verify the
 detector's behavior and graceful degradation — there is intentionally NO

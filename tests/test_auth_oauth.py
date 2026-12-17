@@ -1,6 +1,4 @@
-# tests/test_auth_oauth.py
-
-"""OAuth (Google/GitHub) flow tests (Phase 14c). No real provider calls."""
+"""OAuth (Google/GitHub) flow tests. No real provider calls."""
 
 from __future__ import annotations
 

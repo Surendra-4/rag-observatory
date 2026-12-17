@@ -1,5 +1,3 @@
-# tests/test_performance.py
-
 """
 Performance benchmarking tests
 """
@@ -10,7 +8,6 @@ import numpy as np
 import pytest
 
 from src.bm25_retriever import BM25Retriever
-from src.chunker import TextChunker
 from src.embedder import Embedder
 
 
@@ -26,7 +23,7 @@ class TestEmbedderPerformance:
         texts = ["Sample text {}".format(i) for i in range(100)]
 
         start = time.time()
-        embeddings = embedder.encode(texts, show_progress=False)
+        embedder.encode(texts, show_progress=False)
         elapsed = time.time() - start
 
         throughput = len(texts) / elapsed
@@ -60,7 +57,7 @@ class TestBM25Performance:
         corpus = [f"Document {i} with content" for i in range(1000)]
 
         start = time.time()
-        retriever = BM25Retriever(corpus=corpus)
+        BM25Retriever(corpus=corpus)
         elapsed = time.time() - start
 
         print(f"\nBM25 indexing: {len(corpus)} docs in {elapsed:.2f}s")

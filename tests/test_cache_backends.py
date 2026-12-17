@@ -1,7 +1,5 @@
-# tests/test_cache_backends.py
-
 """
-Unit tests for cache backends, codec, keys, factory, and SafeCache.
+Unit tests for cache backends, keys, factory, and SafeCache.
 
 Redis is tested through ``fakeredis`` so we don't need a real server.
 Real-Redis smoke tests are skipped automatically when ``redis-server``
@@ -17,37 +15,12 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from src.cache.codec import PickleCodec
 from src.cache.factory import make_cache
 from src.cache.keys import CacheKeys
 from src.cache.memory import MemoryCache
 from src.cache.null import NullCache
-from src.cache.safe import CacheStats, SafeCache
+from src.cache.safe import SafeCache
 from src.config import CacheSettings
-
-
-# --------------------------------------------------------------------------- #
-# PickleCodec
-# --------------------------------------------------------------------------- #
-
-
-class TestPickleCodec:
-    def test_round_trip_primitives(self):
-        c = PickleCodec()
-        for v in ("hello", 42, 3.14, True, None, [1, 2, 3], {"a": 1}):
-            assert c.decode(c.encode(v)) == v
-
-    def test_round_trip_numpy(self):
-        c = PickleCodec()
-        arr = np.array([0.1, 0.2, 0.3], dtype=np.float32)
-        out = c.decode(c.encode(arr))
-        assert isinstance(out, np.ndarray)
-        np.testing.assert_array_equal(arr, out)
-
-    def test_round_trip_nested(self):
-        c = PickleCodec()
-        v = {"text": "hi", "scores": [0.1, 0.2], "meta": {"page": 3}}
-        assert c.decode(c.encode(v)) == v
 
 
 # --------------------------------------------------------------------------- #
@@ -84,11 +57,6 @@ class TestCacheKeys:
         b = CacheKeys.expansion("m", ["hyde", "multi_query"], {}, "q")
         assert a == b
 
-    def test_reranker_chunk_order_invariant(self):
-        a = CacheKeys.reranker("model", "q", ["doc:0:a", "doc:1:b", "doc:2:c"])
-        b = CacheKeys.reranker("model", "q", ["doc:2:c", "doc:0:a", "doc:1:b"])
-        assert a == b
-
     def test_corpus_fingerprint_changes_with_chunks(self):
         a = CacheKeys.corpus_fingerprint(["doc:0:a", "doc:1:b"])
         b = CacheKeys.corpus_fingerprint(["doc:0:a", "doc:1:b", "doc:2:c"])
@@ -102,7 +70,6 @@ class TestCacheKeys:
     def test_keys_have_namespace_prefix(self):
         assert CacheKeys.embedding("m", "t").startswith("vfr:emb:v1:")
         assert CacheKeys.expansion("m", [], {}, "q").startswith("vfr:exp:v1:")
-        assert CacheKeys.reranker("m", "q", []).startswith("vfr:rrk:v1:")
         assert CacheKeys.retrieval("fp", {}, "q", 1).startswith("vfr:ret:v1:")
 
 
@@ -277,21 +244,9 @@ class TestSafeCache:
         c.delete("k")
         assert c.stats.errors == 1
 
-    def test_underlying_property_returns_inner_backend(self):
-        backend = MemoryCache()
-        assert SafeCache(backend).underlying is backend
-
     def test_backend_name_reflects_wrapped(self):
         assert SafeCache(NullCache()).backend_name == "null"
         assert SafeCache(MemoryCache()).backend_name == "memory"
-
-    def test_stats_reset(self):
-        c = SafeCache(MemoryCache())
-        c.set("k", "v")
-        c.get("k")
-        c.stats.reset()
-        assert c.stats.snapshot()["hits"] == 0
-
 
 # --------------------------------------------------------------------------- #
 # RedisCache via fakeredis

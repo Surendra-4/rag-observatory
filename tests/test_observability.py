@@ -1,5 +1,3 @@
-# tests/test_observability.py
-
 """
 Unit tests for observability primitives, registry, and Prometheus exporter.
 """
@@ -7,8 +5,6 @@ Unit tests for observability primitives, registry, and Prometheus exporter.
 from __future__ import annotations
 
 import concurrent.futures
-import re
-import threading
 import time
 
 import pytest
@@ -19,7 +15,6 @@ from src.observability import (
     Histogram,
     LabeledCounter,
     LabeledHistogram,
-    MetricsRegistry,
     RingBuffer,
     get_metrics,
     reset_metrics,

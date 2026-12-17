@@ -1,5 +1,3 @@
-# tests/test_expansion_integration.py
-
 """
 End-to-end pipeline tests with query expansion enabled.
 
@@ -18,12 +16,10 @@ hermetic. Covers:
 from __future__ import annotations
 
 import json
-from typing import List
 
 import pytest
 
 from src.query_expansion import (
-    ExpandedQuery,
     ExpansionResult,
     QueryExpansionPipeline,
 )

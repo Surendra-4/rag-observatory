@@ -1,6 +1,4 @@
-# src/api/auth_schemas.py
-
-"""Pydantic models for the auth API (Phase 14). Kept separate from schemas.py
+"""Pydantic models for the auth API. Kept separate from schemas.py
 to isolate the auth contract (and its email-validator dependency)."""
 
 from __future__ import annotations

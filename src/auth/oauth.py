@@ -1,7 +1,5 @@
-# src/auth/oauth.py
-
 """
-Google + GitHub sign-in via the OAuth 2.0 authorization-code flow (Phase 14c).
+Google + GitHub sign-in via the OAuth 2.0 authorization-code flow.
 
 Implemented directly over ``requests`` — no Authlib/SDK — so the dependency
 surface stays flat and the failure modes are uniform. Each provider is just a

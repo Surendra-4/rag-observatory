@@ -1,6 +1,4 @@
-# tests/test_user_stats.py
-
-"""Per-user stats attribution (Phase 14d): authenticated search/ingest bump the
+"""Per-user stats attribution: authenticated search/ingest bump the
 caller's counters; anonymous calls don't; reset zeroes them."""
 
 from __future__ import annotations

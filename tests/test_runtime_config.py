@@ -1,6 +1,4 @@
-# tests/test_runtime_config.py
-
-"""Tests for the RuntimeConfigStore (Phase 12c)."""
+"""Tests for the RuntimeConfigStore."""
 
 from __future__ import annotations
 
@@ -10,9 +8,7 @@ import pytest
 
 from src.config import Settings
 from src.runtime_config import (
-    IndexConstructionSettings,
     LiveQuerySettings,
-    RuntimeConfig,
     RuntimeConfigError,
     RuntimeConfigStore,
     _deep_merge,
@@ -43,19 +39,8 @@ def test_live_settings_hydrate_from_settings(base_settings):
     assert live.retrieval_rrf_k == base_settings.retrieval.rrf_k
 
 
-def test_index_settings_hydrate_from_settings(base_settings):
-    idx = IndexConstructionSettings.from_settings(base_settings)
-    assert idx.embedding.model == base_settings.embedder.model_name
-    assert idx.chunk_size == base_settings.chunker.chunk_size
-    assert idx.vector_backend == base_settings.vector_store.backend
-    assert idx.faiss_index_type == base_settings.vector_store.faiss_index_type
-
-
 def test_initial_store_state_matches_settings(store, base_settings):
     assert store.live.chat.model == base_settings.llm.model
-    assert store.staged_index.embedding.model == base_settings.embedder.model_name
-    # active mirrors staged at boot.
-    assert store.active_index.embedding.model == base_settings.embedder.model_name
 
 
 # --------------------------------------------------------------------------- #
@@ -70,13 +55,6 @@ def test_live_roundtrip(base_settings):
     d = live.to_dict()
     rebuilt = LiveQuerySettings.from_dict(d)
     assert rebuilt == live
-
-
-def test_index_roundtrip(base_settings):
-    idx = IndexConstructionSettings.from_settings(base_settings)
-    idx.faiss_hnsw_m = 64
-    rebuilt = IndexConstructionSettings.from_dict(idx.to_dict())
-    assert rebuilt == idx
 
 
 # --------------------------------------------------------------------------- #
@@ -139,49 +117,6 @@ def test_update_live_switches_to_online_provider(store):
 # --------------------------------------------------------------------------- #
 
 
-def test_stage_index_does_not_touch_active(store):
-    store.stage_index({"chunk_size": 1000, "chunk_overlap": 100})
-    assert store.staged_index.chunk_size == 1000
-    assert store.active_index.chunk_size == 500  # active untouched — no silent rebuild
-
-
-def test_stage_index_overlap_must_be_less_than_size(store):
-    with pytest.raises(RuntimeConfigError) as ei:
-        store.stage_index({"chunk_size": 200, "chunk_overlap": 200})
-    assert ei.value.field == "chunk_overlap"
-
-
-def test_stage_index_rejects_unknown_backend(store):
-    with pytest.raises(RuntimeConfigError) as ei:
-        store.stage_index({"vector_backend": "annoy"})
-    assert ei.value.field == "vector_backend"
-
-
-def test_stage_index_rejects_unknown_faiss_type(store):
-    with pytest.raises(RuntimeConfigError) as ei:
-        store.stage_index({"faiss_index_type": "magic"})
-    assert ei.value.field == "faiss_index_type"
-
-
-def test_stage_index_validates_hnsw_m_bounds(store):
-    with pytest.raises(RuntimeConfigError):
-        store.stage_index({"faiss_hnsw_m": 1000})
-    with pytest.raises(RuntimeConfigError):
-        store.stage_index({"faiss_hnsw_m": 2})
-
-
-def test_mark_index_active_updates_active(store):
-    staged = store.stage_index({"chunk_size": 800})
-    store.mark_index_active(staged)
-    assert store.active_index.chunk_size == 800
-
-
-def test_reset_staged_to_active(store):
-    store.stage_index({"chunk_size": 800})
-    store.reset_staged_to_active()
-    assert store.staged_index.chunk_size == 500
-
-
 # --------------------------------------------------------------------------- #
 # Persistence
 # --------------------------------------------------------------------------- #
@@ -191,12 +126,18 @@ def test_persistence_across_instances(base_settings, temp_dir):
     path = temp_dir / "rc.json"
     s1 = RuntimeConfigStore(base_settings, path=path)
     s1.update_live({"chat": {"provider": "anthropic", "model": "claude-3-5-haiku-latest"}})
-    s1.stage_index({"chunk_size": 1200, "chunk_overlap": 100})
 
     s2 = RuntimeConfigStore(base_settings, path=path)
     assert s2.live.chat.provider == "anthropic"
     assert s2.live.chat.model == "claude-3-5-haiku-latest"
-    assert s2.staged_index.chunk_size == 1200
+
+
+def test_file_from_older_version_with_extra_keys_loads(base_settings, temp_dir):
+    path = temp_dir / "rc.json"
+    path.write_text(json.dumps({
+        "version": 1, "live": {"retrieval_rrf_k": 77}, "staged_index": {"chunk_size": 9}, "active_index": {},
+    }), encoding="utf-8")
+    assert RuntimeConfigStore(base_settings, path=path).live.retrieval_rrf_k == 77
 
 
 def test_corrupt_file_falls_back_to_defaults(base_settings, temp_dir):
@@ -211,7 +152,7 @@ def test_version_mismatch_uses_defaults(base_settings, temp_dir):
     path = temp_dir / "rc.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
-        "version": 9999, "live": {}, "staged_index": {}, "active_index": {},
+        "version": 9999, "live": {},
     }), encoding="utf-8")
     s = RuntimeConfigStore(base_settings, path=path)
     assert s.live.chat.provider == "ollama"
@@ -225,7 +166,7 @@ def test_version_mismatch_uses_defaults(base_settings, temp_dir):
 def test_snapshot_serializes_full_state(store):
     snap = store.snapshot()
     assert snap["version"] == 1
-    assert "live" in snap and "staged_index" in snap and "active_index" in snap
+    assert snap["live"] == store.live.to_dict()
 
 
 def test_deep_merge():

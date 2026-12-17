@@ -1,5 +1,3 @@
-# src/api/__init__.py
-
 """
 FastAPI service layer for VectorFlow-RAG.
 

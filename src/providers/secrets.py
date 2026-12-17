@@ -1,7 +1,5 @@
-# src/providers/secrets.py
-
 """
-Backend-only secret storage for online-provider API keys (Phase 12).
+Backend-only secret storage for online-provider API keys.
 
 Security contract (enforced by tests):
 
@@ -198,10 +196,6 @@ class SecretStore:
     def get_secret(self, provider: str) -> Optional[str]:
         with self._lock:
             return self._cache.get(provider)
-
-    def has_secret(self, provider: str) -> bool:
-        with self._lock:
-            return provider in self._cache
 
     def delete_secret(self, provider: str) -> bool:
         with self._lock:

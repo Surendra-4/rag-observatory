@@ -1,11 +1,11 @@
-# tests/test_providers_ollama.py
-
-"""Tests for OllamaProvider + the provider registry/factory (Phase 12a).
+"""Tests for OllamaProvider + the provider registry/factory.
 
 All HTTP is mocked — no network, no running Ollama required.
 """
 
 from __future__ import annotations
+
+import json
 
 import pytest
 
@@ -213,39 +213,46 @@ def test_delete_model_failure_raises(provider, fake_requests):
 
 
 # --------------------------------------------------------------------------- #
-# Chat delegation (no network — inject a fake client)
+# Chat
 # --------------------------------------------------------------------------- #
 
 
-class FakeClient:
-    def __init__(self):
-        self.gen_calls = []
-        self.stream_calls = []
-
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, stream=True):
-        self.gen_calls.append((prompt, context, max_tokens, temperature, stream))
-        return "ANSWER"
-
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        self.stream_calls.append((prompt, context, max_tokens, temperature))
-        yield "tok1"
-        yield "tok2"
+def _tokens(*tokens):
+    return FakeResp(lines=[json.dumps({"response": t}).encode() for t in tokens])
 
 
-def test_generate_delegates_to_client(provider):
-    fc = FakeClient()
-    provider._client = fc
-    out = provider.generate("Q", context=["c"], max_tokens=64, temperature=0.1)
-    assert out == "ANSWER"
-    assert fc.gen_calls == [("Q", ["c"], 64, 0.1, True)]
+def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests):
+    fake_requests.post_resp = _tokens(" Hello", " world ")
+    assert provider.generate("Q?", context=["a", "b"], max_tokens=64, temperature=0.1) == "Hello world"
+
+    _, url, kw = fake_requests.calls[-1]
+    assert url == "http://localhost:11434/api/generate"
+    assert kw["json"]["model"] == "tinyllama"
+    assert kw["json"]["prompt"] == "a\n\nb\n\nQuestion: Q?\nAnswer:"
+    assert kw["json"]["options"] == {"num_predict": 64, "temperature": 0.1}
 
 
-def test_stream_generate_delegates_to_client(provider):
-    fc = FakeClient()
-    provider._client = fc
-    toks = list(provider.stream_generate("Q", context=["c"]))
-    assert toks == ["tok1", "tok2"]
-    assert fc.stream_calls[0][0] == "Q"
+def test_prompt_without_context_is_passthrough(provider, fake_requests):
+    fake_requests.post_resp = _tokens("x")
+    provider.generate("just this")
+    assert fake_requests.calls[-1][2]["json"]["prompt"] == "just this"
+
+
+def test_stream_generate_yields_tokens_and_skips_bad_lines(provider, fake_requests):
+    fake_requests.post_resp = FakeResp(lines=[b'{"response": "tok1"}', b"", b"not json", b'{"response": "tok2"}'])
+    assert list(provider.stream_generate("Q")) == ["tok1", "tok2"]
+
+
+def test_generate_degrades_to_message_but_stream_raises(provider, fake_requests):
+    fake_requests.raise_on.add("post")
+    assert provider.generate("Q").startswith("[Error communicating with Ollama")
+    with pytest.raises(ConnectionError):
+        list(provider.stream_generate("Q"))
+
+
+def test_empty_answer(provider, fake_requests):
+    fake_requests.post_resp = _tokens()
+    assert provider.generate("Q") == "No response generated."
 
 
 # --------------------------------------------------------------------------- #

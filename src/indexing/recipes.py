@@ -1,7 +1,5 @@
-# src/indexing/recipes.py
-
 """
-FAISS index recipes (Phase 12f) — safe, validated access to FAISS's index zoo.
+FAISS index recipes — safe, validated access to FAISS's index zoo.
 
 The brief's hard rule: *never expose raw FAISS complexity without validation.*
 So this module is the single, guarded door to FAISS index construction:
@@ -27,7 +25,7 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 # --------------------------------------------------------------------------- #
@@ -44,9 +42,6 @@ class LatencyClass(str, Enum):
     EXACT = "exact"     # brute force; correct but O(n)
     FAST = "fast"       # graph/coarse-quantized ANN
     MEDIUM = "medium"
-    SLOW = "slow"
-
-
 class TrainingCost(str, Enum):
     NONE = "none"
     LIGHT = "light"
@@ -85,9 +80,6 @@ class RecipeSpec:
     params: List[RecipeParam] = field(default_factory=list)
     latency_class: LatencyClass = LatencyClass.FAST
     training_cost: TrainingCost = TrainingCost.NONE
-    # supports a final exact-rerank refine wrapper (IndexRefineFlat)
-    supports_refine: bool = False
-
     def param_defaults(self) -> Dict[str, int]:
         return {p.name: p.default for p in self.params}
 
@@ -124,36 +116,19 @@ _P_IMI_NBITS = RecipeParam("imi_nbits", "IMI bits", "int", 8, 1, 12,
                            "Bits per sub-quantizer; total cells = 2^(2*nbits).", "ivf")
 
 
-# --------------------------------------------------------------------------- #
-# Factory-string builders (one per recipe)
-# --------------------------------------------------------------------------- #
-
-
-def _f_flat(p, dim): return "Flat"
-def _f_hnsw(p, dim): return f"HNSW{p['M']}"
-def _f_ivf(p, dim): return f"IVF{p['nlist']},Flat"
-def _f_pq(p, dim): return f"PQ{p['pq_m']}x{p['pq_nbits']}"
-def _f_ivfpq(p, dim): return f"IVF{p['nlist']},PQ{p['pq_m']}x{p['pq_nbits']}"
-def _f_ivf_hnsw(p, dim): return f"IVF{p['nlist']}_HNSW{p['M']},Flat"
-def _f_hnsw_pq(p, dim): return f"HNSW{p['M']},PQ{p['pq_m']}x{p['pq_nbits']}"
-def _f_opq_ivf_pq(p, dim): return f"OPQ{p['opq_m']},IVF{p['nlist']},PQ{p['pq_m']}x{p['pq_nbits']}"
-def _f_imi(p, dim): return f"IMI2x{p['imi_nbits']},Flat"
-def _f_refine_pq(p, dim): return f"PQ{p['pq_m']}x{p['pq_nbits']},RFlat"
-def _f_multi_d_adc(p, dim): return f"IVF{p['nlist']},PQ{p['pq_m']}np"  # ADC, no fastscan reorder
-
-
-_BUILDERS: Dict[str, Callable[[Dict[str, int], int], str]] = {
-    "flat": _f_flat,
-    "hnsw": _f_hnsw,
-    "ivf": _f_ivf,
-    "pq": _f_pq,
-    "ivf_pq": _f_ivfpq,
-    "ivf_hnsw": _f_ivf_hnsw,
-    "hnsw_pq": _f_hnsw_pq,
-    "opq_ivf_pq": _f_opq_ivf_pq,
-    "imi": _f_imi,
-    "index_refine_flat": _f_refine_pq,
-    "multi_d_adc": _f_multi_d_adc,
+# ``faiss.index_factory`` templates, filled from a recipe's resolved params.
+_FACTORY_TEMPLATES: Dict[str, str] = {
+    "flat": "Flat",
+    "hnsw": "HNSW{M}",
+    "ivf": "IVF{nlist},Flat",
+    "pq": "PQ{pq_m}x{pq_nbits}",
+    "ivf_pq": "IVF{nlist},PQ{pq_m}x{pq_nbits}",
+    "ivf_hnsw": "IVF{nlist}_HNSW{M},Flat",
+    "hnsw_pq": "HNSW{M},PQ{pq_m}x{pq_nbits}",
+    "opq_ivf_pq": "OPQ{opq_m},IVF{nlist},PQ{pq_m}x{pq_nbits}",
+    "imi": "IMI2x{imi_nbits},Flat",
+    "index_refine_flat": "PQ{pq_m}x{pq_nbits},RFlat",
+    "multi_d_adc": "IVF{nlist},PQ{pq_m}np",  # ADC, no fast-scan reorder
 }
 
 
@@ -195,7 +170,6 @@ RECIPES: Dict[str, RecipeSpec] = {
         "for large-scale ANN: small memory, fast search.",
         params=[_P_NLIST, _P_NPROBE, _P_PQ_M, _P_PQ_NBITS],
         latency_class=LatencyClass.FAST, training_cost=TrainingCost.MODERATE,
-        supports_refine=True,
     ),
     "ivf_hnsw": RecipeSpec(
         "ivf_hnsw", "IVF-HNSW (graph coarse quantizer)", IndexMode.ADVANCED, True,
@@ -218,7 +192,6 @@ RECIPES: Dict[str, RecipeSpec] = {
         "training. opq_m and pq_m must divide the dimension.",
         params=[_P_OPQ_M, _P_NLIST, _P_NPROBE, _P_PQ_M, _P_PQ_NBITS],
         latency_class=LatencyClass.FAST, training_cost=TrainingCost.HEAVY,
-        supports_refine=True,
     ),
     "imi": RecipeSpec(
         "imi", "IMI (inverted multi-index)", IndexMode.ADVANCED, True,
@@ -242,10 +215,6 @@ RECIPES: Dict[str, RecipeSpec] = {
         latency_class=LatencyClass.FAST, training_cost=TrainingCost.MODERATE,
     ),
 }
-
-BASIC_RECIPES = [r for r in RECIPES.values() if r.mode == IndexMode.BASIC]
-ADVANCED_RECIPES = [r for r in RECIPES.values() if r.mode == IndexMode.ADVANCED]
-
 
 # --------------------------------------------------------------------------- #
 # Errors + validation result
@@ -304,16 +273,14 @@ def get_recipe(recipe_id: str) -> RecipeSpec:
 
 
 def resolve_params(recipe_id: str, params: Optional[Dict[str, Any]]) -> Dict[str, int]:
-    """Merge caller params over defaults; coerce to int; reject unknown keys."""
+    """Merge caller params over defaults, coerced to int. Unrelated keys are ignored."""
     spec = get_recipe(recipe_id)
     resolved = spec.param_defaults()
     if params:
         known = {p.name for p in spec.params}
         for key, value in params.items():
             if key not in known:
-                # Ignore unrelated keys (e.g. a UI sending the full param bag),
-                # but reject keys that look intended-for-this-recipe yet wrong.
-                continue
+                continue  # e.g. a UI sending the full param bag
             try:
                 resolved[key] = int(value)
             except (TypeError, ValueError):
@@ -321,9 +288,8 @@ def resolve_params(recipe_id: str, params: Optional[Dict[str, Any]]) -> Dict[str
     return resolved
 
 
-def build_factory_string(recipe_id: str, params: Dict[str, int], dim: int) -> str:
-    builder = _BUILDERS[get_recipe(recipe_id).id]
-    return builder(params, dim)
+def build_factory_string(recipe_id: str, params: Dict[str, int]) -> str:
+    return _FACTORY_TEMPLATES[get_recipe(recipe_id).id].format(**params)
 
 
 # --------------------------------------------------------------------------- #
@@ -345,27 +311,11 @@ def _static_param_errors(spec: RecipeSpec, p: Dict[str, int], dim: int) -> List[
         if v < param.minimum or v > param.maximum:
             err(param.name, f"{param.label} must be in [{param.minimum}, {param.maximum}]; got {v}")
 
-    # PQ: m must divide the (possibly OPQ-rotated) dimension.
-    if "pq_m" in p:
-        eff_dim = dim
-        if "opq_m" in p:
-            # OPQ output dim defaults to the input dim in our factory strings.
-            eff_dim = dim
-        if eff_dim % p["pq_m"] != 0:
-            err("pq_m", f"PQ m={p['pq_m']} must divide the vector dimension {eff_dim} "
-                        f"(try a divisor of {eff_dim}).")
-        # PQ requires at least 2^nbits training points per sub-quantizer; nbits>8
-        # is only supported by some index types.
-        if p.get("pq_nbits", 8) > 8:
-            errors_nbits = ("pq_nbits > 8 is only supported by a subset of FAISS "
-                            "index types and disables fast-scan; prefer 8.")
-            # treated as warning-level → not a hard error here
-
-    # OPQ: opq_m should divide dim too.
+    if "pq_m" in p and dim % p["pq_m"] != 0:
+        err("pq_m", f"PQ m={p['pq_m']} must divide the vector dimension {dim} (try a divisor of {dim}).")
     if "opq_m" in p and dim % p["opq_m"] != 0:
         err("opq_m", f"OPQ m={p['opq_m']} must divide the vector dimension {dim}.")
 
-    # IVF nprobe must not exceed nlist.
     if "nprobe" in p and "nlist" in p and p["nprobe"] > p["nlist"]:
         err("nprobe", f"nprobe={p['nprobe']} cannot exceed nlist={p['nlist']}.")
 
@@ -413,31 +363,17 @@ def estimate(recipe_id: str, params: Dict[str, int], dim: int, n_vectors: int) -
     n = max(int(n_vectors), 0)
     fp = 4  # float32 bytes
 
-    def pq_code_bytes():
-        m = params.get("pq_m", 8)
-        nbits = params.get("pq_nbits", 8)
-        return math.ceil(m * nbits / 8)
-
-    if recipe_id in ("flat",):
-        per = dim * fp
-    elif recipe_id == "hnsw":
-        per = dim * fp + params.get("M", 32) * 2 * 4  # vectors + graph links
-    elif recipe_id == "ivf":
-        per = dim * fp  # codes are full vectors; +nlist*dim*fp coarse (added below)
-    elif recipe_id in ("pq",):
-        per = pq_code_bytes()
-    elif recipe_id in ("ivf_pq", "multi_d_adc", "imi"):
-        per = pq_code_bytes()
-    elif recipe_id == "hnsw_pq":
-        per = pq_code_bytes() + params.get("M", 32) * 2 * 4
-    elif recipe_id == "opq_ivf_pq":
-        per = pq_code_bytes()
-    elif recipe_id == "index_refine_flat":
-        per = pq_code_bytes() + dim * fp  # refine keeps full vectors too
-    elif recipe_id == "ivf_hnsw":
-        per = dim * fp
-    else:  # pragma: no cover - defensive
-        per = dim * fp
+    vector_bytes = dim * fp
+    link_bytes = params.get("M", 32) * 2 * 4  # HNSW graph links
+    code_bytes = math.ceil(params.get("pq_m", 8) * params.get("pq_nbits", 8) / 8)
+    per = {
+        "flat": vector_bytes,
+        "hnsw": vector_bytes + link_bytes,
+        "ivf": vector_bytes,
+        "ivf_hnsw": vector_bytes,
+        "hnsw_pq": code_bytes + link_bytes,
+        "index_refine_flat": code_bytes + vector_bytes,  # refine keeps full vectors too
+    }.get(recipe_id, code_bytes)
 
     total = n * per
     # Coarse-quantizer / codebook overheads.
@@ -485,7 +421,7 @@ def validate_recipe(
             errors=[{"field": "dim", "message": "Vector dimension must be positive."}],
         )
 
-    factory = build_factory_string(recipe_id, resolved, dim)
+    factory = build_factory_string(recipe_id, resolved)
     errors = _static_param_errors(spec, resolved, dim)
     warnings = _warnings(spec, resolved, dim, n_vectors or None)
 

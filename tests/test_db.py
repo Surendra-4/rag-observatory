@@ -1,10 +1,7 @@
-# tests/test_db.py
-
-"""DB layer smoke tests (Phase 14a) — temp SQLite, no Postgres needed."""
+"""DB layer smoke tests — temp SQLite, no Postgres needed."""
 
 from __future__ import annotations
 
-import os
 
 import pytest
 

@@ -1,16 +1,9 @@
-# src/providers/ollama.py
-
 """
-Ollama (offline/local) provider.
-
-Chat generation delegates to the existing :class:`src.llm_client.OllamaClient`
-so answer behavior is byte-identical to the pre-Phase-12 path — that protects
-the existing tests and the English-quality gate. Everything else (model
-listing, install with streaming progress, delete, connection validation) is
-new provider surface that talks to the Ollama HTTP API directly.
+Ollama (offline/local) provider: chat, model listing, install and delete.
 
 Endpoints used (Ollama default ``http://localhost:11434``):
 
+* ``POST /api/generate`` — chat generation (streams JSON lines)
 * ``GET  /api/tags``    — installed models
 * ``POST /api/pull``    — download a model (streams progress JSON lines)
 * ``POST /api/delete``  — remove an installed model
@@ -123,22 +116,8 @@ class OllamaProvider(ModelProvider):
         super().__init__(config, api_key=api_key)
         self.base_url = (config.base_url or DEFAULT_BASE_URL).rstrip("/")
         self.request_timeout_s = config.request_timeout_s
-        # Lazy: the delegate client is created on first generation so listing /
-        # validation work even if the chat model isn't pulled yet.
-        self._client = None
 
-    # -- chat (delegated to OllamaClient for byte-parity) -------------------- #
-
-    def _get_client(self):
-        if self._client is None:
-            from src.llm_client import OllamaClient
-
-            self._client = OllamaClient(
-                model=self.config.model,
-                base_url=self.base_url,
-                request_timeout_s=self.request_timeout_s,
-            )
-        return self._client
+    # -- chat ---------------------------------------------------------------- #
 
     def generate(
         self,
@@ -146,12 +125,14 @@ class OllamaProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
-        stream: bool = True,
     ) -> str:
-        return self._get_client().generate(
-            prompt=prompt, context=context, max_tokens=max_tokens,
-            temperature=temperature, stream=stream,
-        )
+        """Complete answer. Degrades to an error string so /ask never 500s."""
+        try:
+            text = "".join(self.stream_generate(prompt, context, max_tokens, temperature))
+            return text.strip() or "No response generated."
+        except Exception as exc:
+            logger.error("Ollama request failed: %s", exc)
+            return f"[Error communicating with Ollama: {exc}]"
 
     def stream_generate(
         self,
@@ -160,9 +141,34 @@ class OllamaProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        return self._get_client().stream_generate(
-            prompt=prompt, context=context, max_tokens=max_tokens, temperature=temperature,
+        """Yield tokens as they arrive. Raises on failure (callers emit an error event)."""
+        if context:
+            prompt = "\n\n".join(context) + f"\n\nQuestion: {prompt}\nAnswer:"
+        response = requests.post(
+            f"{self.base_url}/api/generate",
+            json={
+                "model": self.model,
+                "prompt": prompt,
+                "options": {"num_predict": max_tokens, "temperature": temperature},
+                "stream": True,
+            },
+            stream=True,
+            timeout=self.request_timeout_s,
         )
+        response.raise_for_status()
+        for data in self._iter_json_lines(response):
+            if data.get("response"):
+                yield data["response"]
+
+    @staticmethod
+    def _iter_json_lines(response) -> Iterator[Dict[str, Any]]:
+        for line in response.iter_lines():
+            if not line:
+                continue
+            try:
+                yield json.loads(line.decode("utf-8"))
+            except json.JSONDecodeError:
+                continue
 
     # -- connection + listing ----------------------------------------------- #
 
@@ -251,13 +257,7 @@ class OllamaProvider(ModelProvider):
                 f"Failed to start install for {name!r}: {exc}", provider=self.name, retriable=True
             ) from exc
 
-        for line in resp.iter_lines():
-            if not line:
-                continue
-            try:
-                data = json.loads(line.decode("utf-8"))
-            except json.JSONDecodeError:
-                continue
+        for data in self._iter_json_lines(resp):
             if "error" in data:
                 raise ProviderError(
                     f"Ollama install error: {data['error']}", provider=self.name

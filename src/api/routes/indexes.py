@@ -1,7 +1,5 @@
-# src/api/routes/indexes.py
-
 """
-Index management API (Phase 12e–h).
+Index management API.
 
 * ``GET  /indexes/recipes``                 — FAISS recipe catalog (+?mode=)
 * ``POST /indexes/recipes/validate``        — validate recipe+params for a dim
@@ -47,7 +45,6 @@ from src.api.schemas import (
 from src.indexing import (
     IndexProfile,
     IndexRegistryError,
-    IndexTargetConfig,
     check_compatibility,
     list_recipes,
     validate_recipe,
@@ -62,24 +59,20 @@ logger = get_logger(__name__)
 router = APIRouter(tags=["indexes"], prefix="/indexes")
 
 
-def _live_switch_target(profile, pipeline) -> IndexTargetConfig:
-    """Build the compatibility target for 'can this index serve live retrieval'.
+def _get_profile(manager, name: str) -> IndexProfile:
+    try:
+        return manager.registry.get(name)
+    except IndexRegistryError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
-    Uses the index's own structural fields (backend / topology / chunking are
-    non-issues — switching topology is the whole point) against the LIVE
-    embedder identity + corpus fingerprint. So compatible ⇔ same embedding
-    model + dimension AND same corpus, which is exactly when a switch is safe.
-    """
-    live_dim = getattr(getattr(pipeline, "embedder", None), "dimension", 0) or 0
-    live_model = getattr(getattr(pipeline, "embedder", None), "model_name", "")
-    return IndexTargetConfig(
-        embedding_model=live_model,
-        backend=profile.backend,
-        index_type=profile.index_type,
-        chunk_size=profile.chunk_size,
-        chunk_overlap=profile.chunk_overlap,
-        vector_dimension=live_dim,
-        corpus_fingerprint=getattr(pipeline, "corpus_fingerprint", None),
+
+def _check_live_compatibility(profile: IndexProfile, pipeline):
+    """Same embedder + same corpus as the running pipeline ⇔ safe to switch."""
+    return check_compatibility(
+        profile,
+        embedding_model=pipeline.embedder.model_name,
+        vector_dimension=pipeline.embedder.dimension,
+        corpus_fingerprint=pipeline.corpus_fingerprint,
     )
 
 
@@ -136,10 +129,7 @@ def get_index(
     manager=Depends(get_index_manager),
     request_id: str = Depends(get_request_id),
 ) -> IndexDetailResponse:
-    try:
-        profile = manager.registry.get(name)
-    except IndexRegistryError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    profile = _get_profile(manager, name)
     return IndexDetailResponse(index=profile.to_dict(), request_id=request_id)
 
 
@@ -203,9 +193,8 @@ def create_index(
 
     # Reuse the ingest-time embeddings instead of re-embedding the whole corpus
     # when the index targets the live embedder (same model + dimension): those
-    # exact vectors already live in the default store. This skips Phase 1 of
-    # build_index_job — the slow part for large corpora. Fall back to
-    # re-embedding when the vectors can't be retrieved or the model differs.
+    # exact vectors already live in the default store. This skips the
+    # slow part of the build for large corpora. Fall back to re-embedding when the vectors can't be retrieved or the model differs.
     build_kwargs: dict = dict(
         manager=manager, profile=profile, texts=texts, ids=ids, metadatas=metas,
         make_active=req.make_active, overwrite=req.overwrite,
@@ -298,12 +287,9 @@ def switch_index(
     with the compatibility report instead of switching — the "create a new
     index?" safety contract. Only the vector half of hybrid retrieval changes.
     """
-    try:
-        profile = manager.registry.get(name)
-    except IndexRegistryError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    profile = _get_profile(manager, name)
 
-    report = check_compatibility(profile, _live_switch_target(profile, pipeline))
+    report = _check_live_compatibility(profile, pipeline)
     if not report.compatible:
         # Return a structured ErrorResponse-shaped 409 so the frontend gets the
         # full report in `details` (an HTTPException would stringify it).
@@ -388,12 +374,9 @@ def index_compatibility(
     same gate `POST /{name}/switch` enforces — so the frontend "Check" and
     "Use" buttons never contradict each other. compatible ⇔ switch will succeed.
     """
-    try:
-        profile = manager.registry.get(name)
-    except IndexRegistryError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    profile = _get_profile(manager, name)
 
-    report = check_compatibility(profile, _live_switch_target(profile, pipeline))
+    report = _check_live_compatibility(profile, pipeline)
     return CompatibilityResponse(report=report.to_dict(), request_id=request_id)
 
 

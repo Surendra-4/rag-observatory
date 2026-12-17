@@ -1,22 +1,8 @@
-# src/jobs/__init__.py
-
-"""
-Background job system for VectorFlow-RAG (Phase 12h).
-
-Runs long operations (FAISS index builds/training) off the HTTP request thread
-with progress tracking, cooperative cancellation, replayable SSE streaming, and
-bounded job history.
-
-Public surface:
-
-* :class:`Job` / :class:`JobContext` / :class:`JobStatus` / :class:`JobCancelled`
-* :class:`JobRegistry` / :func:`get_job_registry` / :func:`reset_job_registry`
-* :func:`build_index_job`
-"""
+"""Background jobs: a thread-pool registry with progress, cancellation and SSE replay."""
 
 from src.jobs.base import Job, JobCancelled, JobContext, JobStatus
 from src.jobs.index_jobs import benchmark_recipes_job, build_index_job
-from src.jobs.registry import JobRegistry, get_job_registry, reset_job_registry
+from src.jobs.registry import JobRegistry
 
 __all__ = [
     "Job",
@@ -26,6 +12,4 @@ __all__ = [
     "JobStatus",
     "benchmark_recipes_job",
     "build_index_job",
-    "get_job_registry",
-    "reset_job_registry",
 ]

@@ -1,5 +1,3 @@
-# src/api/routes/ask.py
-
 """
 POST /api/v1/ask — retrieval + LLM answer.
 
@@ -19,7 +17,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -64,7 +62,6 @@ def ask(
         question=req.query,
         k_docs=req.k_docs,
         return_sources=req.return_sources,
-        verbose=False,
     )
     _record_provider_chat(pipeline, "success")
     sources_payload = None

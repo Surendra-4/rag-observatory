@@ -1,5 +1,3 @@
-# src/providers/online_base.py
-
 """
 Shared base for online (remote API) chat providers.
 
@@ -210,10 +208,8 @@ class HTTPChatProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
-        stream: bool = True,
     ) -> str:
-        """Non-streaming generation. Degrades to an error string (parity with
-        OllamaClient.generate) so the non-streaming /ask path never 500s."""
+        """Complete answer. Degrades to an error string so /ask never 500s."""
         try:
             self._require_api_key()
             payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=False)
@@ -231,8 +227,8 @@ class HTTPChatProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Streaming generation. Raises ProviderError on failure (the SSE /ask
-        route catches and emits an ``error`` event) — parity with OllamaClient."""
+        """Yield tokens as they arrive. Raises ProviderError on failure (callers
+        emit an error event)."""
         self._require_api_key()
         payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=True)
         resp = self._request("POST", self._chat_url(stream=True), json_body=payload, stream=True)

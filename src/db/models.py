@@ -1,7 +1,5 @@
-# src/db/models.py
-
 """
-ORM models for accounts + per-user statistics (Phase 14).
+ORM models for accounts + per-user statistics.
 
 Scope, deliberately small: this database stores **only** user identities and
 their usage statistics. Ingested documents, chunks, embeddings, and indexes
@@ -15,9 +13,11 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from src.db.base import Base
+
+class Base(DeclarativeBase):
+    """Shared declarative base."""
 
 
 def _uuid() -> str:

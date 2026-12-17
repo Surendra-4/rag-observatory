@@ -1,5 +1,3 @@
-# src/api/errors.py
-
 """
 Structured-error handlers wired into the FastAPI app.
 
@@ -121,7 +119,7 @@ def register_error_handlers(app) -> None:
             details=details,
         )
 
-    # Provider-layer failures (Phase 12) → clean structured errors instead of
+    # Provider-layer failures → clean structured errors instead of
     # a generic 500. Auth is the user's fault (401); unavailability is
     # transient (503); unknown model is 404; anything else is an upstream
     # gateway failure (502).

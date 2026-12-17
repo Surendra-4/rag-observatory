@@ -1,5 +1,3 @@
-# tests/test_embedder.py
-
 """
 Unit tests for embedder module
 """
@@ -123,7 +121,6 @@ class TestEmbedderPerformance:
         embedder = Embedder(model_name="all-MiniLM-L6-v2")
 
         # Should not consume excessive memory
-        import sys
 
         initial_size = sys.getsizeof(embedder)
         assert initial_size < 500_000_000  # Less than 500MB

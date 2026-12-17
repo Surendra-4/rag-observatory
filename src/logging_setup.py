@@ -1,5 +1,3 @@
-# src/logging_setup.py
-
 """
 Structured logging for VectorFlow-RAG.
 

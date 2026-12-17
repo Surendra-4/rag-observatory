@@ -1,5 +1,3 @@
-# tests/test_rag_pipeline.py
-
 """
 Integration tests for RAG pipeline
 
@@ -7,7 +5,6 @@ Tests are marked with @pytest.mark.integration and will be skipped in CI
 unless Ollama is available.
 """
 
-from pathlib import Path
 
 import pytest
 
@@ -22,24 +19,9 @@ class TestRAGPipelineInitialization:
         """Test pipeline initializes correctly"""
         index_dir = str(temp_dir / "test_rag_init")
 
-        rag = RAGPipeline(index_dir=index_dir, alpha=0.5, llm_model="tinyllama")
+        rag = RAGPipeline(index_dir=index_dir, llm_model="tinyllama")
 
-        assert rag is not None
-        assert rag.alpha == 0.5
-
-    @pytest.mark.integration
-    def test_different_configurations(self, temp_dir):
-        """Test different configurations"""
-        configs = [
-            {"alpha": 0.0},
-            {"alpha": 0.5},
-            {"alpha": 1.0},
-        ]
-
-        for i, config in enumerate(configs):
-            index_dir = str(temp_dir / f"test_rag_config_{i}")
-            rag = RAGPipeline(index_dir=index_dir, **config)
-            assert rag.alpha == config["alpha"]
+        assert rag.llm.model == "tinyllama"
 
     def test_default_path_uses_pathlib(self):
         """Test that default path is cross-platform"""
@@ -57,7 +39,7 @@ class TestDocumentIngestion:
     def rag_pipeline(self, temp_dir):
         """Create test pipeline with temp directory"""
         index_dir = str(temp_dir / "test_rag_ingest")
-        rag = RAGPipeline(index_dir=index_dir, alpha=0.5)
+        rag = RAGPipeline(index_dir=index_dir)
         yield rag
         # Cleanup is automatic via temp_dir fixture
 
@@ -150,7 +132,7 @@ class TestPipelineStats:
     def test_get_stats(self, temp_dir):
         """Test getting pipeline statistics"""
         index_dir = str(temp_dir / "test_rag_stats")
-        rag = RAGPipeline(index_dir=index_dir, alpha=0.7)
+        rag = RAGPipeline(index_dir=index_dir)
 
         docs = ["Test 1", "Test 2", "Test 3"]
         rag.ingest_documents(docs)
@@ -160,10 +142,8 @@ class TestPipelineStats:
         assert "documents_ingested" in stats
         assert "chunks_indexed" in stats
         assert "embedding_dimension" in stats
-        assert "alpha" in stats
 
         assert stats["documents_ingested"] == 3
-        assert stats["alpha"] == 0.7
 
     def test_embedder_dimension(self, temp_dir):
         """Test embedder dimension matches expected value"""
@@ -203,16 +183,14 @@ class TestCrossPlatformPaths:
 class TestErrorHandling:
     """Test error handling and edge cases"""
 
-    def test_empty_document_ingestion(self, temp_dir):
-        """Test ingesting non-empty documents"""
-        index_dir = str(temp_dir / "test_empty_docs")
-        rag = RAGPipeline(index_dir=index_dir)
+    def test_empty_ingestion_leaves_index_intact(self, temp_dir):
+        rag = RAGPipeline(index_dir=str(temp_dir / "test_empty_docs"))
+        rag.ingest_documents(["Penguins live in Antarctica."])
 
-        # Use non-empty documents
-        docs = ["This is a valid document with content"]
-        rag.ingest_documents(docs)
+        with pytest.raises(ValueError, match="No text content"):
+            rag.ingest_documents(["   "])
 
-        assert rag.document_count == 1
+        assert rag.search("penguins", k=1)[0]["text"] == "Penguins live in Antarctica."
 
     def test_search_after_reset(self, temp_dir):
         """Test search after resetting indices"""
@@ -228,16 +206,3 @@ class TestErrorHandling:
         docs2 = ["Second document about Python"]
         rag.ingest_documents(docs2, reset=True)
         assert rag.document_count == 1  # Should only have new docs
-
-
-class TestIntegrationMarkers:
-    """Tests to verify integration test markers work correctly"""
-
-    @pytest.mark.integration
-    def test_marked_as_integration(self):
-        """This test is marked as integration"""
-        assert True
-
-    def test_not_marked_as_integration(self):
-        """This test is NOT marked as integration - will run in CI"""
-        assert True

@@ -1,5 +1,3 @@
-# tests/test_faiss_thread_safety.py
-
 """Regression guard for the macOS torch+faiss dual-OpenMP segfault.
 
 Training an IVF/PQ FAISS index from a NON-main thread while PyTorch is loaded

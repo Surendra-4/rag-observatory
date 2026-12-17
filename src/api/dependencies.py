@@ -1,5 +1,3 @@
-# src/api/dependencies.py
-
 """
 Dependency-injection helpers for the API.
 
@@ -24,24 +22,23 @@ from typing import TYPE_CHECKING, Optional
 from fastapi import Depends, HTTPException, Request, status
 
 if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
 
     from src.db.models import User
     from src.rag_pipeline import RAGPipeline
 
 
-def get_pipeline(request: Request) -> "RAGPipeline":
-    """Return the process-wide RAGPipeline singleton.
-
-    Raises 503 if the pipeline isn't initialized yet (cold start window).
-    """
-    pipeline = getattr(request.app.state, "pipeline", None)
-    if pipeline is None:
+def _state_or_503(request: Request, attr: str, label: str):
+    """Read a process-wide singleton off ``app.state``; 503 during cold start."""
+    value = getattr(request.app.state, attr, None)
+    if value is None:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Pipeline not yet initialized",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"{label} not initialized"
         )
-    return pipeline
+    return value
+
+
+def get_pipeline(request: Request) -> "RAGPipeline":
+    return _state_or_503(request, "pipeline", "Pipeline")
 
 
 def get_ingest_lock(request: Request) -> threading.Lock:
@@ -65,43 +62,19 @@ def get_started_at(request: Request) -> float:
 
 
 def get_runtime_config(request: Request):
-    """Return the process-wide ``RuntimeConfigStore`` (Phase 12c).
-
-    Raises 503 if the store isn't initialized (cold start / DI override path).
-    """
-    store = getattr(request.app.state, "runtime_config", None)
-    if store is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Runtime config not initialized",
-        )
-    return store
+    return _state_or_503(request, "runtime_config", "Runtime config")
 
 
 def get_index_manager(request: Request):
-    """Return the process-wide ``IndexManager`` (Phase 12e/h)."""
-    im = getattr(request.app.state, "index_manager", None)
-    if im is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Index manager not initialized",
-        )
-    return im
+    return _state_or_503(request, "index_manager", "Index manager")
 
 
 def get_job_registry(request: Request):
-    """Return the process-wide ``JobRegistry`` (Phase 12h)."""
-    jr = getattr(request.app.state, "job_registry", None)
-    if jr is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Job registry not initialized",
-        )
-    return jr
+    return _state_or_503(request, "job_registry", "Job registry")
 
 
 # --------------------------------------------------------------------------- #
-# Auth (Phase 14)
+# Auth
 # --------------------------------------------------------------------------- #
 
 
@@ -145,14 +118,18 @@ def get_optional_user(request: Request) -> "Optional[User]":
         return None
 
 
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication required",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
 def get_current_user(user: "Optional[User]" = Depends(get_optional_user)) -> "User":
     """Require a valid authenticated user (401 otherwise)."""
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _unauthorized()
     return user
 
 
@@ -167,9 +144,5 @@ def require_user_if_enabled(
     from src.config import get_settings
 
     if get_settings().auth.required and user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _unauthorized()
     return user

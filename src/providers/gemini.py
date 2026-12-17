@@ -1,5 +1,3 @@
-# src/providers/gemini.py
-
 """
 Google Gemini (Generative Language API) provider.
 
@@ -88,13 +86,7 @@ class GeminiProvider(HTTPChatProvider):
             },
         }
         if context:
-            payload["systemInstruction"] = {
-                "parts": [{"text": (
-                    "Answer the question using only the context below. "
-                    "If the answer is not in the context, say so.\n\n"
-                    "Context:\n" + "\n\n".join(context)
-                )}],
-            }
+            payload["systemInstruction"] = {"parts": [{"text": self._system_prompt(context)}]}
         return payload
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:

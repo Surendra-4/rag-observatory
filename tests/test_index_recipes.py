@@ -1,7 +1,5 @@
-# tests/test_index_recipes.py
-
 """
-Tests for FAISS recipe validation/estimation (Phase 12f) and recipe-driven
+Tests for FAISS recipe validation/estimation and recipe-driven
 index construction through IndexManager. Synthetic vectors only — no models.
 """
 
@@ -135,15 +133,21 @@ def test_min_training_points_reported():
 # --------------------------------------------------------------------------- #
 
 
-def test_factory_strings():
-    d = 384
-    assert build_factory_string("flat", resolve_params("flat", {}), d) == "Flat"
-    assert build_factory_string("hnsw", resolve_params("hnsw", {"M": 32}), d) == "HNSW32"
-    assert build_factory_string("ivf_pq", resolve_params("ivf_pq", {"nlist": 256, "pq_m": 8}), d) \
-        == "IVF256,PQ8x8"
-    assert build_factory_string("opq_ivf_pq",
-                                resolve_params("opq_ivf_pq", {"opq_m": 16, "nlist": 256, "pq_m": 8}),
-                                d) == "OPQ16,IVF256,PQ8x8"
+@pytest.mark.parametrize("recipe, params, expected", [
+    ("flat", {}, "Flat"),
+    ("hnsw", {"M": 32}, "HNSW32"),
+    ("ivf", {"nlist": 64}, "IVF64,Flat"),
+    ("pq", {}, "PQ8x8"),
+    ("ivf_pq", {"nlist": 256}, "IVF256,PQ8x8"),
+    ("ivf_hnsw", {"M": 16}, "IVF100_HNSW16,Flat"),
+    ("hnsw_pq", {}, "HNSW32,PQ8x8"),
+    ("opq_ivf_pq", {"opq_m": 16, "nlist": 256}, "OPQ16,IVF256,PQ8x8"),
+    ("imi", {}, "IMI2x8,Flat"),
+    ("index_refine_flat", {}, "PQ8x8,RFlat"),
+    ("multi_d_adc", {}, "IVF100,PQ8np"),
+])
+def test_factory_strings(recipe, params, expected):
+    assert build_factory_string(recipe, resolve_params(recipe, params)) == expected
 
 
 # --------------------------------------------------------------------------- #

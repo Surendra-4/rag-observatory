@@ -1,5 +1,3 @@
-# src/api/__main__.py
-
 """
 Foolproof launcher: ``python -m src.api``.
 

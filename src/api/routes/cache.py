@@ -1,5 +1,3 @@
-# src/api/routes/cache.py
-
 """Cache stats + clear endpoints."""
 
 from __future__ import annotations

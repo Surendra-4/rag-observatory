@@ -1,7 +1,5 @@
-# tests/test_normalization_fixtures.py
-
 """
-Explicit validation of the Unicode normalization layer (Phase 11).
+Explicit validation of the Unicode normalization layer.
 
 These fixtures stress the normalization boundaries the user called out:
 NFC vs NFD, composed vs decomposed accents, fullwidth punctuation,

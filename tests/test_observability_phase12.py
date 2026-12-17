@@ -1,5 +1,3 @@
-# tests/test_observability_phase12.py
-
 """
 Observability integration tests for Phase 12 metrics (12j):
 provider usage/errors, model switches/installs, index jobs/builds/switch,

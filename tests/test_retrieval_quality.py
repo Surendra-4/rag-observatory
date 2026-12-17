@@ -1,5 +1,3 @@
-# tests/test_retrieval_quality.py
-
 """
 Retrieval quality and ranking-consistency tests.
 
@@ -30,7 +28,6 @@ from src.bm25_retriever import BM25Retriever
 from src.embedder import Embedder
 from src.hybrid_retriever import HybridRetriever
 from src.rag_pipeline import RAGPipeline
-from src.reranker import CrossEncoderReranker
 from src.vector_store import VectorStore
 
 

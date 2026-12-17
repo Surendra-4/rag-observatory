@@ -1,5 +1,3 @@
-# src/embedder.py
-
 """
 Sentence-Transformers embedding wrapper with auto device detection and
 encapsulated instruction-prefix handling.
@@ -129,9 +127,3 @@ class Embedder:
             convert_to_numpy=True,
             normalize_embeddings=self.normalize,
         )
-
-
-if __name__ == "__main__":
-    e = Embedder()
-    emb = e.encode(["Hello", "World"], show_progress=False)
-    print(emb.shape)

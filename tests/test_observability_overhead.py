@@ -1,5 +1,3 @@
-# tests/test_observability_overhead.py
-
 """
 Low-overhead benchmark for the metrics layer.
 
@@ -13,14 +11,12 @@ from __future__ import annotations
 
 import time
 
-import pytest
 
 from src.observability import (
     Counter,
     Gauge,
     Histogram,
     LabeledCounter,
-    LabeledHistogram,
     RingBuffer,
     reset_metrics,
 )
@@ -103,7 +99,6 @@ class TestRetrievalOverhead:
     """Verify metric collection doesn't materially slow retrieval."""
 
     def test_cache_hit_warm_path_with_metrics(self, tmp_path):
-        from src.cache.factory import make_cache
         from src.cache.memory import MemoryCache
         from src.cache.safe import SafeCache
         from src.rag_pipeline import RAGPipeline

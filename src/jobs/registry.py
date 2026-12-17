@@ -1,7 +1,5 @@
-# src/jobs/registry.py
-
 """
-JobRegistry (Phase 12h) — submit, track, stream, cancel, and retain jobs.
+JobRegistry — submit, track, stream, cancel, and retain jobs.
 
 Backed by a small ``ThreadPoolExecutor`` so HTTP request handlers return
 immediately while FAISS builds/training run off the request thread. Finished
@@ -133,29 +131,3 @@ class JobRegistry:
 
     def shutdown(self, wait: bool = False) -> None:
         self._executor.shutdown(wait=wait, cancel_futures=True)
-
-
-# --------------------------------------------------------------------------- #
-# Process-wide singleton (the API holds its own on app.state, but a default is
-# handy for scripts/tests).
-# --------------------------------------------------------------------------- #
-
-_REGISTRY: Optional[JobRegistry] = None
-_REGISTRY_LOCK = threading.Lock()
-
-
-def get_job_registry() -> JobRegistry:
-    global _REGISTRY
-    if _REGISTRY is None:
-        with _REGISTRY_LOCK:
-            if _REGISTRY is None:
-                _REGISTRY = JobRegistry()
-    return _REGISTRY
-
-
-def reset_job_registry() -> None:
-    global _REGISTRY
-    with _REGISTRY_LOCK:
-        if _REGISTRY is not None:
-            _REGISTRY.shutdown(wait=False)
-        _REGISTRY = None

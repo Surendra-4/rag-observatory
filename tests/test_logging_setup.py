@@ -1,14 +1,10 @@
-# tests/test_logging_setup.py
-
 """Tests for the structured logging module."""
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 import sys
-from pathlib import Path
 
 import pytest
 

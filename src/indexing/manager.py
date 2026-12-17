@@ -1,25 +1,9 @@
-# src/indexing/manager.py
-
 """
-IndexManager (Phase 12e) — lifecycle orchestration for named vector indexes.
+Lifecycle of named vector indexes: create, load, delete, export, import.
 
-Owns the on-disk index directories (``indices/<name>/``) and an
-:class:`IndexRegistry` of :class:`IndexProfile` metadata. Provides the full
-named-entity lifecycle:
-
-* ``create_index``  — build + populate a store, register its profile
-* ``load_index``    — get a live store handle for a named index
-* ``switch_index``  — set the active index and return its store
-* ``delete_index``  — drop the profile and remove its directory
-* ``export_index``  — archive an index (data + profile) to a ``.zip``
-* ``import_index``  — restore an archived index under a new name
-* ``train_index``   — train a trainable FAISS recipe (Phase 12f extends)
-* ``benchmark_index`` — measure quality/latency (Phase 12i implements)
-
-The manager is decoupled from the running pipeline: it works with already
-embedded data ``(texts, embeddings, metadatas, ids)`` — exactly what
-``RAGPipeline._index_chunks`` produces — so it's fully testable with synthetic
-vectors and no model load.
+Index data lives under ``indices/named/<name>/``; metadata in
+:class:`IndexRegistry`. The manager works on already-embedded data, so it has no
+dependency on the pipeline or a model.
 """
 
 from __future__ import annotations
@@ -29,7 +13,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 import numpy as np
 
@@ -74,11 +58,6 @@ class IndexManager:
     # ------------------------------------------------------------------ #
 
     def _build_store(self, profile: IndexProfile, *, persist_directory: Path):
-        """Construct a vector store for ``profile`` at ``persist_directory``.
-
-        FAISS recipe support beyond hnsw/flat/ivf arrives in Phase 12f; this
-        maps the profile's build/search params onto the existing store kwargs.
-        """
         from src.vector_store import make_vector_store
 
         persist_directory.mkdir(parents=True, exist_ok=True)
@@ -102,9 +81,8 @@ class IndexManager:
     def _faiss_store_kwargs(self, profile: IndexProfile) -> Dict[str, Any]:
         """Translate a profile into FAISSVectorStore constructor kwargs.
 
-        If ``index_type`` is a Phase-12f recipe id, build a validated
-        ``factory_string`` from the recipe's params (resolved over defaults) and
-        pass it through. Otherwise fall back to the legacy hnsw/flat/ivf knobs.
+        A recipe id becomes a ``factory_string``; anything else uses the plain
+        hnsw/flat/ivf knobs.
         """
         from src.indexing import recipes as _recipes
 
@@ -114,22 +92,15 @@ class IndexManager:
 
         if profile.index_type in _recipes.RECIPES:
             params = _recipes.resolve_params(profile.index_type, {**bp, **sp})
-            factory = _recipes.build_factory_string(
-                profile.index_type, params, profile.vector_dimension or 0
-            )
-            kwargs["factory_string"] = factory
-            # Search-time tunables shared by recipe + legacy paths.
-            if "efSearch" in params:
-                kwargs["hnsw_ef_search"] = params["efSearch"]
-            if "M" in params:
-                kwargs["hnsw_m"] = params["M"]
-            if "efConstruction" in params:
-                kwargs["hnsw_ef_construction"] = params["efConstruction"]
-            if "nprobe" in params:
-                kwargs["nprobe"] = params["nprobe"]
+            kwargs["factory_string"] = _recipes.build_factory_string(profile.index_type, params)
+            for param, kwarg in (
+                ("efSearch", "hnsw_ef_search"), ("M", "hnsw_m"),
+                ("efConstruction", "hnsw_ef_construction"), ("nprobe", "nprobe"),
+            ):
+                if param in params:
+                    kwargs[kwarg] = params[param]
             return kwargs
 
-        # Legacy explicit knobs.
         if "hnsw_m" in bp:
             kwargs["hnsw_m"] = bp["hnsw_m"]
         if "hnsw_ef_construction" in bp:
@@ -198,13 +169,6 @@ class IndexManager:
             )
         store = self._build_store(profile, persist_directory=target)
         return store
-
-    def switch_index(self, name: str):
-        """Set ``name`` active and return ``(profile, store)``."""
-        profile = self.registry.set_active(name)
-        store = self.load_index(name)
-        logger.info("Switched active index to %r", name)
-        return profile, store
 
     def delete_index(self, name: str) -> IndexProfile:
         """Remove the profile from the registry and delete its directory."""
@@ -304,48 +268,3 @@ class IndexManager:
         self.registry.register(profile, make_active=make_active, overwrite=overwrite)
         logger.info("Imported index %r from %s", profile.name, src)
         return profile
-
-    # ------------------------------------------------------------------ #
-    # Train / benchmark (extended by later phases)
-    # ------------------------------------------------------------------ #
-
-    def train_index(self, name: str, training_vectors: Optional[np.ndarray] = None) -> IndexProfile:
-        """Train a trainable index recipe (IVF/PQ families).
-
-        Phase 12e: HNSW/Flat indexes need no training, so this is a no-op for
-        them and returns the profile unchanged. Phase 12f wires real training
-        for IVF/PQ recipes that require it.
-        """
-        profile = self.registry.get(name)
-        logger.debug("train_index(%r): backend=%s type=%s (no-op in 12e for this type)",
-                     name, profile.backend, profile.index_type)
-        return profile
-
-    def benchmark_index(
-        self,
-        name: str,
-        queries: "np.ndarray",
-        truth_ids: Sequence[Sequence[str]],
-        k: int = 10,
-        *,
-        persist: bool = True,
-    ) -> Dict[str, Any]:
-        """Benchmark an existing named index against ground-truth neighbors.
-
-        Loads the index, scores its search against ``truth_ids`` (typically the
-        exact top-k from a Flat reference), stores the metrics on the profile,
-        and returns them. ``queries`` is an ``(n, dim)`` array.
-        """
-        from src.indexing.benchmark import evaluate_store
-
-        profile = self.registry.get(name)
-        store = self.load_index(name)
-        scores = evaluate_store(store, np.asarray(queries, dtype=np.float32), truth_ids, k)
-        scores["k"] = k
-        scores["benchmarked_at"] = time.time()
-        profile.metrics = {**(profile.metrics or {}), **scores}
-        if persist:
-            self.registry.update(profile)
-        logger.info("Benchmarked index %r: recall@%d=%.3f mrr=%.3f",
-                    name, k, scores["recall_at_k"], scores["mrr"])
-        return scores

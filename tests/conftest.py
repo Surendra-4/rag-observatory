@@ -1,5 +1,3 @@
-# tests/conftest.py
-
 """
 Pytest configuration and fixtures for VectorFlow-RAG tests.
 
@@ -80,10 +78,7 @@ def temp_dir():
 
     Yields:
         Path object pointing to a temporary directory
-
-    Automatically removes the directory after the test completes.
     """
-    # Create temporary directory
     temp_path = Path(tempfile.mkdtemp(prefix="vectorflow_test_"))
 
     yield temp_path
@@ -106,108 +101,10 @@ def temp_dir():
     cleanup_with_retry(temp_path)
 
 
-@pytest.fixture
-def embedding_data():
-    """
-    Provide reproducible embedding data for testing.
-
-    Returns:
-        dict with test embeddings and metadata
-    """
-    np.random.seed(42)  # Ensure reproducibility
-
-    embeddings = {
-        "query": np.random.random(384),  # Single query embedding
-        "documents": [np.random.random(384) for _ in range(5)],  # 5 document embeddings
-        "dimension": 384,
-        "model": "all-MiniLM-L6-v2",
-    }
-
-    return embeddings
-
-
-@pytest.fixture
-def random_seed():
-    """
-    Set random seed for deterministic tests.
-
-    Ensures all tests produce the same random numbers when rerun.
-    """
-    np.random.seed(42)
-    return 42
-
-
-@pytest.fixture
-def mock_ollama_env():
-    """
-    Set up mock Ollama environment for testing.
-
-    Signals to OllamaClient to use mocks instead of real connections.
-    """
-    original_mock = os.environ.get("MOCK_OLLAMA")
-    os.environ["MOCK_OLLAMA"] = "true"
-
-    yield
-
-    # Restore original value
-    if original_mock is None:
-        os.environ.pop("MOCK_OLLAMA", None)
-    else:
-        os.environ["MOCK_OLLAMA"] = original_mock
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# PYTEST HOOKS FOR BETTER REPORTING
-# ═══════════════════════════════════════════════════════════════════════════
-
-
 def pytest_collection_modifyitems(config, items):
-    """
-    Modify test collection to automatically skip integration tests in CI.
-
-    Also adds markers based on test names if not already marked.
-    """
-    # If running in CI (GitHub Actions), skip integration tests
+    """Skip integration tests that need a live Ollama when running in CI."""
     if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"):
-        skip_integration = pytest.mark.skip(reason="Skipping integration tests in CI")
+        skip = pytest.mark.skip(reason="Skipping integration tests in CI")
         for item in items:
-            if "integration" in item.keywords or "TestErrorHandling" in item.nodeid:
-                # Don't skip if explicitly marked as integration
-                if "integration" not in item.keywords:
-                    continue
-                # Skip only if it requires Ollama
-                if any(name in item.nodeid for name in ["ask", "rag_pipeline", "llm"]):
-                    item.add_marker(skip_integration)
-
-
-def pytest_runtest_logreport(report):
-    """Add custom reporting for test results."""
-    if report.when == "call":
-        if hasattr(report, "wasxfail"):
-            pass  # Expected failure, don't log
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# PYTEST CONFIGURATION (pyproject.toml replacement)
-# ═══════════════════════════════════════════════════════════════════════════
-
-pytest_plugins = []  # Can add plugins here if needed
-
-# These settings would normally be in pyproject.toml or pytest.ini
-# but are defined here for completeness:
-
-PYTEST_CONFIG = {
-    "testpaths": ["tests"],
-    "python_files": ["test_*.py"],
-    "python_classes": ["Test*"],
-    "python_functions": ["test_*"],
-    "addopts": "-v --strict-markers --tb=short --disable-warnings -ra",
-    "markers": [
-        "slow: marks tests as slow",
-        "integration: marks tests as integration (require Ollama)",
-        "unit: marks tests as unit tests",
-        "performance: marks performance tests",
-        "benchmark: marks benchmarking tests",
-    ],
-    "timeout": 300,
-}
+            if "integration" in item.keywords and any(n in item.nodeid for n in ("ask", "rag_pipeline", "llm")):
+                item.add_marker(skip)

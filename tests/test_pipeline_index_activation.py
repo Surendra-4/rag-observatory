@@ -1,7 +1,5 @@
-# tests/test_pipeline_index_activation.py
-
 """
-Phase 13a — pipeline-level named-index activation.
+pipeline-level named-index activation.
 
 Verifies that activating a named index swaps only the vector half of hybrid
 retrieval (BM25 + chunk-id join preserved), that provenance still resolves,

@@ -1,7 +1,5 @@
-# tests/test_multilingual_retrieval.py
-
 """
-End-to-end multilingual retrieval quality (Phase 11).
+End-to-end multilingual retrieval quality.
 
 These are marked ``slow`` because they load the multilingual embedder
 (intfloat/multilingual-e5-small, ~118 MB). They're skipped in CI but run

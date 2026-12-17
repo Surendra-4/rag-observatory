@@ -1,6 +1,4 @@
-# tests/test_providers_online.py
-
-"""Tests for the four online providers (Phase 12b).
+"""Tests for the four online providers.
 
 All HTTP is mocked through ``src.providers.online_base.requests`` — no
 network, no real keys. The fake responses are shaped exactly like the real
@@ -19,7 +17,6 @@ from src.providers import (
     ChatModelConfig,
     ModelNotFoundError,
     ProviderAuthError,
-    ProviderError,
     ProviderUnavailableError,
     SecretStore,
     list_provider_capabilities,

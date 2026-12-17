@@ -1,5 +1,3 @@
-# src/providers/registry.py
-
 """
 Provider registry + chat-provider factory.
 

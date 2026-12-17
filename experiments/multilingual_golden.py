@@ -1,7 +1,5 @@
-# experiments/multilingual_golden.py
-
 """
-Shared multilingual golden corpus + query sets (Phase 11).
+Shared multilingual golden corpus + query sets.
 
 Coverage breadth over depth: 7 languages spanning 4 scripts (Latin, CJK,
 Arabic RTL, Cyrillic). Used by both the benchmark script and the

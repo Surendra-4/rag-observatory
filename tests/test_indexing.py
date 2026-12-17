@@ -1,7 +1,5 @@
-# tests/test_indexing.py
-
 """
-Tests for the named-index subsystem (Phase 12e): IndexProfile, IndexRegistry,
+Tests for the named-index subsystem: IndexProfile, IndexRegistry,
 IndexManager. Uses FAISS with synthetic embeddings — no model load, no network.
 """
 
@@ -17,7 +15,6 @@ from src.indexing import (
     IndexRegistryError,
     validate_index_name,
 )
-from src.indexing.profile import CompatibilitySignature
 
 
 # --------------------------------------------------------------------------- #
@@ -62,23 +59,9 @@ def manager(temp_dir, registry):
 # --------------------------------------------------------------------------- #
 
 
-def test_profile_roundtrip_and_compat_info():
+def test_profile_roundtrip_ignores_unknown_keys():
     p = _faiss_profile()
-    d = p.to_dict()
-    assert d["compatibility_info"]["embedding_model"] == "all-MiniLM-L6-v2"
-    assert d["compatibility_info"]["vector_dimension"] == 8
-    # round-trips (compatibility_info is derived, ignored on load)
-    p2 = IndexProfile.from_dict(d)
-    assert p2.name == p.name
-    assert p2.build_params == p.build_params
-
-
-def test_compatibility_signature_matches():
-    a = CompatibilitySignature("m", 384, 500, 50, "faiss")
-    b = CompatibilitySignature("m", 384, 500, 50, "faiss")
-    c = CompatibilitySignature("m", 768, 500, 50, "faiss")
-    assert a.matches(b)
-    assert not a.matches(c)
+    assert IndexProfile.from_dict({**p.to_dict(), "compatibility_info": {"legacy": True}}) == p
 
 
 def test_profile_touch_updates_last_used():
@@ -187,16 +170,6 @@ def test_create_duplicate_rejected(manager):
         manager.create_index(_faiss_profile("dup"), texts, v)
 
 
-def test_switch_index(manager):
-    v = _vectors(6, 8)
-    manager.create_index(_faiss_profile("one"), [f"a{i}" for i in range(6)], v)
-    manager.create_index(_faiss_profile("two"), [f"b{i}" for i in range(6)], v)
-    profile, store = manager.switch_index("two")
-    assert manager.registry.active_name == "two"
-    assert profile.name == "two"
-    assert len(store) == 6
-
-
 def test_delete_index_removes_dir(manager):
     v = _vectors(5, 8)
     manager.create_index(_faiss_profile("gone"), [f"d{i}" for i in range(5)], v)
@@ -262,27 +235,3 @@ def test_import_rejects_zip_slip(manager, temp_dir):
         zf.writestr("../escape.txt", "pwned")
     with pytest.raises(IndexRegistryError):
         manager.import_index(erk, name="evil")
-
-
-def test_train_index_noop_for_flat(manager):
-    v = _vectors(5, 8)
-    manager.create_index(_faiss_profile("flatidx", index_type="flat"),
-                         [f"d{i}" for i in range(5)], v)
-    # No exception; returns the profile unchanged for non-trainable types.
-    p = manager.train_index("flatidx")
-    assert p.name == "flatidx"
-
-
-def test_benchmark_index_scores_against_truth(manager):
-    # benchmark_index is implemented in Phase 12i; flat index → perfect recall.
-    from src.indexing import exact_neighbors
-
-    v = _vectors(40, 8, seed=11)
-    ids = [f"c{i}" for i in range(40)]
-    manager.create_index(_faiss_profile("b", index_type="flat"),
-                         [f"d{i}" for i in range(40)], v, None, ids)
-    q = v[:8]
-    gt = exact_neighbors(v, q, k=5)
-    truth = [[ids[j] for j in row] for row in gt]
-    scores = manager.benchmark_index("b", q, truth, k=5)
-    assert scores["recall_at_k"] == 1.0

@@ -1,7 +1,5 @@
-# src/api/routes/jobs.py
-
 """
-Background jobs API (Phase 12h).
+Background jobs API.
 
 * ``GET    /jobs``              — list jobs (newest first; optional ?type=)
 * ``GET    /jobs/{id}``         — one job's full state (+ history)

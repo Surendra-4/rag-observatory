@@ -1,5 +1,3 @@
-# src/config.py
-
 """
 Centralized, environment-driven configuration for VectorFlow-RAG.
 
@@ -83,7 +81,6 @@ class EmbedderSettings(BaseModel):
     model_name: str = ENGLISH_EMBEDDER_MODEL
     # ``device=None`` triggers auto-detection (cuda → mps → cpu) at runtime.
     device: Optional[str] = None
-    batch_size: int = 32
     normalize: bool = True
 
     # Instruction prefixes for asymmetric models (e.g. multilingual-e5 needs
@@ -101,19 +98,13 @@ class ChunkerSettings(BaseModel):
 
 
 class VectorStoreSettings(BaseModel):
-    """
-    Vector-store configuration.
-
-    The ``backend`` field is forward-compatible: today only ``chromadb`` is
-    wired up, but the FAISS phase will plug in here without any further
-    schema changes.
-    """
+    """Vector-store configuration."""
 
     backend: Literal["chromadb", "faiss"] = "chromadb"
     persist_directory: Path = DEFAULT_INDEX_DIR / "chroma_db"
     collection_name: str = "vectorflow_docs"
 
-    # FAISS knobs (no-op until FAISS backend lands).
+    # FAISS backend only.
     faiss_index_type: Literal["hnsw", "flat", "ivf"] = "hnsw"
     faiss_hnsw_m: int = 32
     faiss_hnsw_ef_construction: int = 200
@@ -126,7 +117,6 @@ class VectorStoreSettings(BaseModel):
 
 
 class BM25Settings(BaseModel):
-    enabled: bool = True
     language: str = "english"  # passed through to the stemmer when use_stemmer
     # When False, BM25 tokenizes without a language-specific stemmer
     # (Unicode-aware whitespace). Multilingual profiles set this False to
@@ -143,22 +133,15 @@ class LLMSettings(BaseModel):
 
 
 class RetrievalSettings(BaseModel):
-    """
-    Retrieval-time tunables.
-
-    ``alpha`` is retained for the existing alpha-weighted fusion. The
-    ``rrf_k`` and ``candidates_per_modality`` fields are placeholders for the
-    upcoming RRF rollout — they are unused today.
-    """
+    """Retrieval-time tunables."""
 
     k_default: int = 5
-    alpha: float = 0.5
     candidates_per_modality: int = 10
     rrf_k: int = 60
 
 
 class CacheSettings(BaseModel):
-    """Cache settings (Phase 6)."""
+    """Cache settings."""
 
     backend: Literal["none", "memory", "redis"] = "none"
     redis_url: str = "redis://localhost:6379/0"
@@ -166,9 +149,6 @@ class CacheSettings(BaseModel):
     # Default TTL applied when a wrapper doesn't pass one explicitly.
     ttl_seconds: int = 3600
 
-    # Per-namespace TTL overrides (seconds). ``None`` falls back to ``ttl_seconds``.
-    # Embeddings are content-keyed and never go stale — long TTL is safe.
-    ttl_embedding_s: Optional[int] = 24 * 3600
     # Expansion outputs are LLM-derived — long TTL keeps repeat-query UX consistent.
     ttl_expansion_s: Optional[int] = 24 * 3600
     # Full retrieval results are invalidated by corpus fingerprint, so even
@@ -205,16 +185,10 @@ class LoggingSettings(BaseModel):
 
 
 class QueryExpansionSettings(BaseModel):
-    """Query expansion knobs (Phase 5).
-
-    Disabled by default — enabling adds 1–7 s of latency per query when
-    running on tinyllama CPU. Phase 6 caching will compress this on
-    repeat queries.
-    """
+    """Query expansion knobs. Off by default: adds 1–7 s per query on a CPU LLM."""
 
     enabled: bool = False
-    # Strategies executed in order. Only ``multi_query`` and ``hyde`` are
-    # supported by Phase 5; future strategies plug in here.
+    # Executed in order.
     strategies: List[Literal["multi_query", "hyde"]] = Field(
         default_factory=lambda: ["multi_query"]
     )
@@ -237,7 +211,7 @@ class QueryExpansionSettings(BaseModel):
 
 
 class IngestionSettings(BaseModel):
-    """File ingestion knobs (Phase 4 + Phase 11)."""
+    """File ingestion knobs."""
 
     # 100 MB default — large enough for typical PDFs/XLSX, small enough
     # to fail-fast on accidental ingestion of 1 GB binaries.
@@ -256,7 +230,7 @@ class IngestionSettings(BaseModel):
 
 
 class APISettings(BaseModel):
-    """FastAPI server settings — used once the API layer lands."""
+    """FastAPI server settings."""
 
     host: str = "127.0.0.1"
     port: int = 8000
@@ -265,7 +239,7 @@ class APISettings(BaseModel):
 
 
 class DatabaseSettings(BaseModel):
-    """Relational DB for users + per-user stats (Phase 14).
+    """Relational DB for users + per-user stats.
 
     ``url`` is a SQLAlchemy URL. Defaults to a local SQLite file so the app
     works with zero setup; production sets ``DATABASE_URL`` (Render/Heroku
@@ -278,7 +252,7 @@ class DatabaseSettings(BaseModel):
 
 
 class AuthSettings(BaseModel):
-    """Authentication + multi-user settings (Phase 14)."""
+    """Authentication + multi-user settings."""
 
     # When False (default, local/tests), data endpoints stay open and stats are
     # attributed to a user only when a token is present. When True (production),

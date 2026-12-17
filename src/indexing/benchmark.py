@@ -1,7 +1,5 @@
-# src/indexing/benchmark.py
-
 """
-Index benchmarking (Phase 12i).
+Index benchmarking.
 
 Measures and compares vector-index recipes on a corpus *without needing labeled
 relevance judgments*: an exact **Flat** index over the same vectors provides the
@@ -224,7 +222,7 @@ def benchmark_recipes(
         if progress:
             progress(100.0 * r_i / total, f"Benchmarking {recipe_id}")
         rparams = resolve_params(recipe_id, (params or {}).get(recipe_id))
-        factory = build_factory_string(recipe_id, rparams, dim)
+        factory = build_factory_string(recipe_id, rparams)
         idx_dir = workdir / f"bench_{recipe_id}"
 
         try:
@@ -259,13 +257,7 @@ def benchmark_recipes(
             k=k,
             num_vectors=n,
             dimension=dim,
-            recall_at_k=scores["recall_at_k"],
-            mrr=scores["mrr"],
-            ndcg_at_k=scores["ndcg_at_k"],
-            latency_ms_mean=scores["latency_ms_mean"],
-            latency_ms_p50=scores["latency_ms_p50"],
-            latency_ms_p95=scores["latency_ms_p95"],
-            queries_per_sec=scores["queries_per_sec"],
+            **scores,
             build_seconds=build_s,
             ingest_vectors_per_sec=(n / build_s) if build_s > 0 else 0.0,
             index_size_bytes=_dir_size_bytes(idx_dir),

@@ -1,5 +1,3 @@
-# src/chunker.py
-
 """
 Sentence-aware text chunker with overlap and provenance-aware output.
 
@@ -13,10 +11,6 @@ Each emitted chunk carries:
                      ``document_id``, ``chunk_id``, ``chunk_index``,
                      ``document_name``, ``source_path``, ``page_number``,
                      plus any caller-supplied keys.
-
-Backward compatibility: tests that only check ``"chunk_id" in chunk``
-still pass. The field changes from int to str, but its presence is
-preserved.
 """
 
 from __future__ import annotations
@@ -26,19 +20,6 @@ from typing import Any, Dict, List, Optional
 
 from src.config import get_settings
 from src.identity import compute_chunk_id, compute_doc_id
-
-# Provenance keys we surface at the top level of metadata. ``None`` is the
-# acceptable placeholder value when the caller hasn't supplied something
-# yet (e.g. page_number before PDF loaders land).
-_PROVENANCE_KEYS = (
-    "document_id",
-    "chunk_id",
-    "chunk_index",
-    "document_name",
-    "source_path",
-    "page_number",
-)
-
 
 class TextChunker:
     """Split text into overlapping sentence-aligned chunks with stable IDs."""
@@ -87,19 +68,9 @@ class TextChunker:
         resolved_doc_id = doc_id if doc_id is not None else compute_doc_id(text)
         base_meta = dict(metadata) if metadata else {}
 
-        # Sentence-aware split with overlap accumulation.
-        #
-        # Two alternatives, by design:
-        #   1. (?<=[.!?])\s+   — Latin terminators followed by whitespace.
-        #                        Identical to the pre-Phase-11 behavior, so
-        #                        English chunk boundaries never shift.
-        #   2. (?<=[。！？])\s* — CJK fullwidth terminators, which typically
-        #                        have NO trailing whitespace. Only fires after
-        #                        a CJK punctuation mark, so Latin text is
-        #                        unaffected.
+        # Split after Latin terminators followed by whitespace, or after CJK
+        # fullwidth terminators (which usually have none).
         sentences = re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text)
-        # The alternation can yield empty fragments (e.g. trailing terminator);
-        # drop them so they don't perturb the accumulation loop.
         sentences = [s for s in sentences if s]
 
         raw_chunks: List[str] = []
@@ -140,10 +111,3 @@ class TextChunker:
             )
 
         return chunks
-
-
-if __name__ == "__main__":
-    c = TextChunker(100, 20)
-    docs = "This is a test. Second sentence. Third part."
-    for chunk in c.chunk_text(docs, metadata={"document_name": "demo.txt"}):
-        print(chunk)

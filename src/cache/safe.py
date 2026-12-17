@@ -1,5 +1,3 @@
-# src/cache/safe.py
-
 """
 SafeCache — wraps any cache backend so transient errors degrade to misses.
 
@@ -35,17 +33,6 @@ class CacheStats:
     sets: int = 0
     errors: int = 0
     deletes: int = 0
-
-    def reset(self) -> None:
-        self.hits = 0
-        self.misses = 0
-        self.sets = 0
-        self.errors = 0
-        self.deletes = 0
-
-    @property
-    def total_ops(self) -> int:
-        return self.hits + self.misses + self.sets + self.deletes
 
     @property
     def hit_ratio(self) -> float:
@@ -124,11 +111,6 @@ class SafeCache:
     # ------------------------------------------------------------------ #
     # Introspection
     # ------------------------------------------------------------------ #
-
-    @property
-    def underlying(self):
-        """Direct access to the wrapped backend (for tests / debugging)."""
-        return self._backend
 
     def __len__(self) -> int:
         try:

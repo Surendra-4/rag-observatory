@@ -1,6 +1,4 @@
-# tests/test_auth_api.py
-
-"""Email/password auth API tests (Phase 14b). Temp SQLite; no network."""
+"""Email/password auth API tests. Temp SQLite; no network."""
 
 from __future__ import annotations
 

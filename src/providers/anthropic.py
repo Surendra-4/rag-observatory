@@ -1,5 +1,3 @@
-# src/providers/anthropic.py
-
 """
 Anthropic Claude provider.
 
@@ -16,7 +14,7 @@ Everything else (model listing, error mapping, generate parity) reuses the
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from src.providers.base import (
     ModelKind,
@@ -82,11 +80,7 @@ class AnthropicProvider(HTTPChatProvider):
             "messages": [{"role": "user", "content": prompt}],
         }
         if context:
-            payload["system"] = (
-                "Answer the question using only the context below. "
-                "If the answer is not in the context, say so.\n\n"
-                "Context:\n" + "\n\n".join(context)
-            )
+            payload["system"] = self._system_prompt(context)
         return payload
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:

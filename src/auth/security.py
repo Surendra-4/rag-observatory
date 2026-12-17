@@ -1,7 +1,5 @@
-# src/auth/security.py
-
 """
-Password hashing (bcrypt) + JWT issue/verify (Phase 14).
+Password hashing (bcrypt) + JWT issue/verify.
 
 Security notes:
 

@@ -1,5 +1,3 @@
-# tests/test_api.py
-
 """
 API integration tests using FastAPI's ``TestClient``.
 
@@ -10,10 +8,8 @@ path + structured-error contract + concurrency safety + OpenAPI schema.
 
 from __future__ import annotations
 
-import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Iterator
 
 import pytest
@@ -21,7 +17,6 @@ from fastapi.testclient import TestClient
 
 from src.api.app import create_app
 from src.api.dependencies import get_ingest_lock, get_pipeline
-from src.config import get_settings
 from src.rag_pipeline import RAGPipeline
 
 

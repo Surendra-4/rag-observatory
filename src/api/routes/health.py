@@ -1,5 +1,3 @@
-# src/api/routes/health.py
-
 """Liveness probe — never touches the pipeline."""
 
 from __future__ import annotations

@@ -1,6 +1,4 @@
-# tests/test_index_benchmark.py
-
-"""Tests for index benchmarking (Phase 12i). Synthetic vectors; no models."""
+"""Tests for index benchmarking. Synthetic vectors; no models."""
 
 from __future__ import annotations
 
@@ -10,13 +8,10 @@ import numpy as np
 import pytest
 
 from src.indexing import (
-    IndexManager,
-    IndexProfile,
-    IndexRegistry,
     benchmark_recipes,
     exact_neighbors,
 )
-from src.indexing.benchmark import evaluate_store, persist_benchmark
+from src.indexing.benchmark import evaluate_store
 
 
 def _corpus(n=200, dim=16, seed=0):
@@ -144,27 +139,6 @@ def test_benchmark_progress_callback(temp_dir):
 # --------------------------------------------------------------------------- #
 # Manager.benchmark_index
 # --------------------------------------------------------------------------- #
-
-
-def test_manager_benchmark_index_stores_metrics(temp_dir):
-    reg = IndexRegistry(path=temp_dir / "reg.json")
-    mgr = IndexManager(registry=reg, indices_root=temp_dir / "named")
-    v = _corpus(150, 16, seed=2)
-    ids = [f"c{i}" for i in range(150)]
-    profile = IndexProfile(name="bench_me", backend="faiss", index_type="flat",
-                           embedding_model="synthetic", vector_dimension=16)
-    mgr.create_index(profile, [f"d{i}" for i in range(150)], v, None, ids)
-
-    q = v[:15]
-    gt = exact_neighbors(v, q, k=5)
-    truth = [[ids[j] for j in row] for row in gt]
-    scores = mgr.benchmark_index("bench_me", q, truth, k=5)
-    assert scores["recall_at_k"] == pytest.approx(1.0)
-
-    # Metrics persisted onto the profile.
-    stored = mgr.registry.get("bench_me")
-    assert stored.metrics["recall_at_k"] == pytest.approx(1.0)
-    assert stored.metrics["k"] == 5
 
 
 # --------------------------------------------------------------------------- #

@@ -1,5 +1,3 @@
-# src/identity.py
-
 """
 Canonical document and chunk identity for VectorFlow-RAG.
 
@@ -38,10 +36,6 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
-from typing import Final
-
-# Public so callers can pin against the schema in their own hashing.
-ID_SCHEMA_VERSION: Final[int] = 1
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -96,24 +90,3 @@ def compute_chunk_id(doc_id: str, chunk_index: int, chunk_text: str) -> str:
         raise ValueError(f"chunk_index must be >= 0, got {chunk_index}")
     text_hash = _sha256_hex(normalize_text(chunk_text), length=8)
     return f"{doc_id}:{chunk_index}:{text_hash}"
-
-
-def parse_chunk_id(chunk_id: str) -> tuple[str, int, str]:
-    """
-    Reverse of :func:`compute_chunk_id` — extract the components.
-
-    Returns:
-        ``(doc_id, chunk_index, text_hash)``
-
-    Raises:
-        ValueError: if ``chunk_id`` is not in the expected shape.
-    """
-    parts = chunk_id.rsplit(":", 2)
-    if len(parts) != 3:
-        raise ValueError(f"Malformed chunk_id: {chunk_id!r}")
-    doc_id, idx_str, text_hash = parts
-    try:
-        idx = int(idx_str)
-    except ValueError as exc:
-        raise ValueError(f"chunk_index not an int in {chunk_id!r}") from exc
-    return doc_id, idx, text_hash

@@ -1,15 +1,7 @@
-# src/jobs/index_jobs.py
+"""Index build and benchmark jobs: cancellable, progress-reporting wrappers.
 
-"""
-Index-build/train background jobs (Phase 12h).
-
-Wraps :class:`IndexManager` operations as cancellable, progress-reporting job
-functions so a FAISS build/train never blocks an HTTP worker. The embedding of
-the corpus is done in cancellable batches (the slow part for large corpora);
-the vector-store build/train is a single reported step.
-
-A job function has the signature ``fn(ctx, **kwargs)`` and is invoked by the
-:class:`JobRegistry`.
+Embedding the corpus (the slow part) runs in cancellable batches; a job function
+has the signature ``fn(ctx, **kwargs)`` and is invoked by ``JobRegistry``.
 """
 
 from __future__ import annotations
@@ -20,9 +12,32 @@ import numpy as np
 
 from src.indexing.profile import IndexProfile
 from src.jobs.base import JobContext
-from src.logging_setup import get_logger
 
-logger = get_logger(__name__)
+
+def _corpus_embeddings(
+    ctx: JobContext, texts: Sequence[str], embedder, embeddings, *, until_pct: float, batch_size: int,
+) -> np.ndarray:
+    """Use precomputed ``embeddings`` or compute them, filling 0..``until_pct`` progress."""
+    ctx.check_cancel()
+    n = len(texts)
+    if n == 0:
+        raise ValueError("Cannot run an index job on an empty corpus")
+    if embeddings is not None:
+        emb = np.asarray(embeddings, dtype=np.float32)
+        ctx.set_progress(until_pct, f"Using {len(emb)} precomputed embeddings")
+        return emb
+    if embedder is None:
+        raise ValueError("Index jobs require either `embeddings` or `embedder`")
+
+    vectors: List[np.ndarray] = []
+    for start in range(0, n, batch_size):
+        ctx.check_cancel()
+        batch = list(texts[start:start + batch_size])
+        vecs = embedder.encode(batch, show_progress=False, input_type="passage")
+        vectors.append(np.asarray(vecs, dtype=np.float32))
+        done = start + len(batch)
+        ctx.set_progress(until_pct * done / n, f"Embedded {done}/{n} chunks")
+    return np.vstack(vectors)
 
 
 def build_index_job(
@@ -39,43 +54,15 @@ def build_index_job(
     overwrite: bool = False,
     batch_size: int = 256,
 ) -> Dict[str, Any]:
-    """Build a named index from a corpus, reporting progress + honoring cancel.
-
-    Either ``embeddings`` (precomputed) or ``embedder`` (to compute them) must
-    be provided. Embedding is batched so cancellation is responsive on large
-    corpora.
-    """
-    ctx.check_cancel()
+    """Build a named index from a corpus."""
     n = len(texts)
-    if n == 0:
-        raise ValueError("Cannot build an index from an empty corpus")
+    emb = _corpus_embeddings(ctx, texts, embedder, embeddings, until_pct=60.0, batch_size=batch_size)
 
-    # --- Phase 1: embeddings (the expensive, cancellable part) ------------- #
-    if embeddings is not None:
-        emb = np.asarray(embeddings, dtype=np.float32)
-        ctx.set_progress(60.0, f"Using {len(emb)} precomputed embeddings")
-    elif embedder is not None:
-        vectors: List[np.ndarray] = []
-        done = 0
-        for start in range(0, n, batch_size):
-            ctx.check_cancel()
-            batch = list(texts[start:start + batch_size])
-            vecs = embedder.encode(batch, show_progress=False, input_type="passage")
-            vectors.append(np.asarray(vecs, dtype=np.float32))
-            done += len(batch)
-            # Embedding is ~0..60% of the job.
-            ctx.set_progress(60.0 * done / n, f"Embedded {done}/{n} chunks")
-        emb = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
-    else:
-        raise ValueError("build_index_job requires either `embeddings` or `embedder`")
-
-    # --- Phase 2: build + populate (training happens here for IVF/PQ) ------ #
     ctx.check_cancel()
-    ctx.set_progress(70.0, "Building vector index")
-    profile.vector_dimension = int(emb.shape[1]) if emb.size else profile.vector_dimension
+    ctx.set_progress(70.0, "Building vector index")  # IVF/PQ training happens here
+    profile.vector_dimension = int(emb.shape[1])
     manager.create_index(
-        profile, list(texts), emb, metadatas, ids,
-        make_active=make_active, overwrite=overwrite,
+        profile, list(texts), emb, metadatas, ids, make_active=make_active, overwrite=overwrite,
     )
     ctx.set_progress(100.0, f"Index '{profile.name}' ready ({n} chunks)")
 
@@ -103,51 +90,27 @@ def benchmark_recipes_job(
     persist_path=None,
     batch_size: int = 256,
 ) -> Dict[str, Any]:
-    """Embed the corpus (if needed) and benchmark several recipes against an
-    exact Flat reference, reporting progress and honoring cancellation."""
+    """Benchmark several recipes against an exact Flat reference."""
     from src.indexing.benchmark import benchmark_recipes
 
-    ctx.check_cancel()
-    n = len(texts)
-    if n == 0:
-        raise ValueError("Cannot benchmark on an empty corpus")
+    emb = _corpus_embeddings(ctx, texts, embedder, embeddings, until_pct=30.0, batch_size=batch_size)
 
-    if embeddings is not None:
-        emb = np.asarray(embeddings, dtype=np.float32)
-        ctx.set_progress(30.0, f"Using {len(emb)} precomputed embeddings")
-    elif embedder is not None:
-        vectors: List[np.ndarray] = []
-        done = 0
-        for start in range(0, n, batch_size):
-            ctx.check_cancel()
-            batch = list(texts[start:start + batch_size])
-            vecs = embedder.encode(batch, show_progress=False, input_type="passage")
-            vectors.append(np.asarray(vecs, dtype=np.float32))
-            done += len(batch)
-            ctx.set_progress(30.0 * done / n, f"Embedded {done}/{n}")
-        emb = np.vstack(vectors)
-    else:
-        raise ValueError("benchmark_recipes_job requires `embeddings` or `embedder`")
-
-    def _progress(pct, msg):
+    def progress(pct: float, message: str) -> None:
         ctx.check_cancel()
-        # Embedding was 0–30%; benchmarking spans 30–100%.
-        ctx.set_progress(30.0 + 0.7 * pct, msg)
+        ctx.set_progress(30.0 + 0.7 * pct, message)
 
     skipped: List[Dict[str, str]] = []
     results = benchmark_recipes(
         emb, recipe_ids, workdir=workdir, ids=ids, k=k, params=params,
-        persist_path=persist_path, skipped=skipped, progress=_progress,
+        persist_path=persist_path, skipped=skipped, progress=progress,
     )
     if not results:
-        # Every recipe failed to build (e.g. all need more training vectors than
-        # the corpus has). Fail the job with a clear, actionable reason rather
-        # than "succeeding" with an empty table.
+        # Fail with an actionable reason rather than "succeeding" with an empty table.
         reasons = "; ".join(f"{s['recipe']}: {s['reason']}" for s in skipped) or "unknown error"
         raise ValueError(f"No recipe could be benchmarked on this corpus — {reasons}")
     return {
         "k": k,
-        "num_vectors": n,
+        "num_vectors": len(texts),
         "dimension": int(emb.shape[1]),
         "results": [r.to_dict() for r in results],
         "skipped": skipped,

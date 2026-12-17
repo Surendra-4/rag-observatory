@@ -1,31 +1,22 @@
-# src/query_expansion/hyde.py
+"""HyDE — Hypothetical Document Embeddings (Gao et al., 2022).
 
-"""
-HyDE — Hypothetical Document Embeddings (Gao et al., 2022).
-
-The LLM generates a short hypothetical answer document. The document's
-embedding is then used as an additional vector-side retrieval query.
-Documents tend to share vocabulary with their hypothetical answers more
-than with their questions, which improves cosine similarity on hard
-queries.
-
-The hypothetical document is **never** shown to the user and **never**
-fed back into the LLM as context — it's purely a retrieval signal.
+The LLM writes a short hypothetical answer whose embedding is used as an
+extra vector query: documents share more vocabulary with answers than with
+questions. The text is purely a retrieval signal — never shown to the user
+and never fed back to the LLM.
 """
 
 from __future__ import annotations
 
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import List, Optional
 
 from src.config import get_settings
-from src.llm_client import OllamaClient
 from src.logging_setup import get_logger
-from src.query_expansion.base import ExpansionResult, sanitize_query
+from src.query_expansion.base import ExpansionResult, LLMExpander, sanitize_query
 
 logger = get_logger(__name__)
-
 
 _PROMPT_TEMPLATE = (
     "Write a short, plausible-sounding answer to the question below. "
@@ -35,94 +26,53 @@ _PROMPT_TEMPLATE = (
 )
 
 
-def _truncate(text: str, max_length: int) -> str:
-    if max_length is None or len(text) <= max_length:
-        return text
-    return text[:max_length]
-
-
-class HyDEExpander:
+class HyDEExpander(LLMExpander):
     """Generate hypothetical answer documents to use as vector queries."""
 
     name = "hyde"
 
     def __init__(
         self,
-        llm: Optional[OllamaClient] = None,
+        llm=None,
         n_docs: Optional[int] = None,
         timeout_s: Optional[float] = None,
         max_query_length: Optional[int] = None,
         max_doc_length: Optional[int] = None,
     ):
-        settings = get_settings()
-        qcfg = settings.query_expansion
-
-        self.n_docs = n_docs if n_docs is not None else qcfg.hyde_count
-        self.timeout_s = timeout_s if timeout_s is not None else qcfg.timeout_s
-        self.max_query_length = (
-            max_query_length if max_query_length is not None else qcfg.max_query_length
-        )
-        self.max_doc_length = (
-            max_doc_length if max_doc_length is not None else qcfg.max_variant_length
-        )
-
+        super().__init__(llm, timeout_s, max_query_length)
+        qcfg = get_settings().query_expansion
+        self.n_docs = qcfg.hyde_count if n_docs is None else n_docs
+        self.max_doc_length = qcfg.max_variant_length if max_doc_length is None else max_doc_length
         if self.n_docs < 1:
             raise ValueError(f"n_docs must be >= 1, got {self.n_docs}")
-
-        if llm is not None:
-            self._llm = llm
-        else:
-            model = qcfg.expansion_model or settings.llm.model
-            self._llm = OllamaClient(model=model)
 
     def expand(self, query: str) -> ExpansionResult:
         sanitized = sanitize_query(query, max_length=self.max_query_length)
         if not sanitized:
             return ExpansionResult(strategy=self.name, error="empty query")
 
+        prompt = _PROMPT_TEMPLATE.format(query=sanitized)
         docs: List[str] = []
+        error: Optional[str] = None
         start = time.perf_counter()
-        last_error: Optional[str] = None
-
-        # Generate ``n_docs`` independently. Each call has its own timeout
-        # so a single slow generation can't blow the total wall-clock budget.
+        # Each document gets its own timeout, so one slow generation can't
+        # consume the whole budget.
         for i in range(self.n_docs):
-            prompt = _PROMPT_TEMPLATE.format(query=sanitized)
             try:
-                with ThreadPoolExecutor(max_workers=1) as ex:
-                    future = ex.submit(
-                        self._llm.generate,
-                        prompt=prompt,
-                        context=None,
-                        max_tokens=256,
-                        temperature=0.8,
-                        stream=False,
-                    )
-                    output = future.result(timeout=self.timeout_s)
+                doc = self._generate(prompt, max_tokens=256, temperature=0.8).strip()
             except FuturesTimeoutError:
-                last_error = "timeout"
+                error = "timeout"
                 logger.warning("hyde[%d] timed out", i)
-                continue
             except Exception as exc:
-                last_error = f"{type(exc).__name__}: {exc}"
+                error = f"{type(exc).__name__}: {exc}"
                 logger.warning("hyde[%d] failed: %s", i, exc)
-                continue
-
-            doc = (output or "").strip()
-            if doc:
-                docs.append(_truncate(doc, self.max_doc_length))
-
-        elapsed = (time.perf_counter() - start) * 1000
-
-        if not docs:
-            return ExpansionResult(
-                strategy=self.name,
-                latency_ms=elapsed,
-                error=last_error or "no usable hyde documents",
-            )
+            else:
+                if doc:
+                    docs.append(doc[: self.max_doc_length])
 
         return ExpansionResult(
             strategy=self.name,
             hyde_documents=tuple(docs),
-            latency_ms=elapsed,
+            latency_ms=(time.perf_counter() - start) * 1000,
+            error=None if docs else (error or "no usable hyde documents"),
         )

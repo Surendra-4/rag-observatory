@@ -1,5 +1,3 @@
-# tests/test_cache_integration.py
-
 """
 End-to-end cache integration tests.
 
@@ -17,16 +15,13 @@ Covers:
 from __future__ import annotations
 
 import time
-from unittest.mock import patch
 
-import pytest
 
-from src.cache.factory import make_cache
 from src.cache.memory import MemoryCache
 from src.cache.safe import SafeCache
-from src.config import CacheSettings, Settings
 from src.query_expansion.base import ExpansionResult
 from src.query_expansion.pipeline import QueryExpansionPipeline
+from src.cache.safe import CacheStats
 from src.rag_pipeline import RAGPipeline
 
 
@@ -64,7 +59,7 @@ def _build_pipeline_with_memory_cache(tmp_path) -> RAGPipeline:
 class TestFullRetrievalCache:
     def test_repeat_query_hits_cache(self, tmp_path):
         rag = _build_pipeline_with_memory_cache(tmp_path)
-        rag.cache.stats.reset()
+        rag.cache.stats = CacheStats()
 
         r1 = rag.search("photosynthesis", k=3)
         r2 = rag.search("photosynthesis", k=3)
@@ -85,7 +80,7 @@ class TestFullRetrievalCache:
 
     def test_different_k_busts_cache(self, tmp_path):
         rag = _build_pipeline_with_memory_cache(tmp_path)
-        rag.cache.stats.reset()
+        rag.cache.stats = CacheStats()
         rag.search("photosynthesis", k=3)
         rag.search("photosynthesis", k=5)
         # Different k → different cache key → second call is also a miss.
@@ -93,7 +88,7 @@ class TestFullRetrievalCache:
 
     def test_different_query_misses_separately(self, tmp_path):
         rag = _build_pipeline_with_memory_cache(tmp_path)
-        rag.cache.stats.reset()
+        rag.cache.stats = CacheStats()
         rag.search("photosynthesis", k=3)
         rag.search("mitochondria", k=3)
         assert rag.cache.stats.misses >= 2
@@ -115,7 +110,7 @@ class TestFullRetrievalCache:
 class TestEmbeddingCache:
     def test_repeat_distinct_queries_share_embedding_cache(self, tmp_path):
         rag = _build_pipeline_with_memory_cache(tmp_path)
-        rag.cache.stats.reset()
+        rag.cache.stats = CacheStats()
 
         # Same query but with different k → embedding cached after first,
         # second query embeds-hit (full-retrieval miss because of different k).
@@ -143,7 +138,7 @@ class TestCorpusFingerprintInvalidation:
         rag = _build_pipeline_with_memory_cache(tmp_path)
         rag.search("photosynthesis", k=3)
         # First call populated the cache.
-        rag.cache.stats.reset()
+        rag.cache.stats = CacheStats()
         # Re-ingest with different docs.
         rag.ingest_documents(["Completely different content about quantum tunneling."])
         # Same query → new fingerprint → new key → must be a miss.
