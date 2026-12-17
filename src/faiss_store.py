@@ -297,6 +297,23 @@ class FAISSVectorStore:
             "FAISS add: n=%d total=%d collection=%s", n, len(self.documents), self.collection_name
         )
 
+    def replace_documents(
+        self,
+        texts: Sequence[str],
+        embeddings: Embeddings,
+        metadatas: Optional[Sequence[Dict[str, Any]]] = None,
+        ids: Optional[Sequence[str]] = None,
+    ) -> None:
+        """Swap in new contents. The files on disk are only overwritten once the
+        new index is built, and a failure restores the current one in memory."""
+        current = dict(vars(self))
+        self._reset_in_memory()
+        try:
+            self.add_documents(texts, embeddings, metadatas, ids)
+        except Exception:
+            vars(self).update(current)
+            raise
+
     def search(self, query_embedding, n_results: int = 5) -> Dict[str, List[Any]]:
         if self.index is None or len(self.documents) == 0:
             return {"documents": [], "distances": [], "metadatas": [], "ids": []}

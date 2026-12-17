@@ -131,6 +131,29 @@ class VectorStore:
         self.embeddings.extend(embeddings_list)
         self.embedding_dim = len(embeddings_list[0]) if embeddings_list else 0
 
+    def replace_documents(
+        self,
+        texts: Sequence[str],
+        embeddings: Embeddings,
+        metadatas: Optional[Sequence[Dict[str, Any]]] = None,
+        ids: Optional[Sequence[str]] = None,
+    ) -> None:
+        """Swap in new contents, built in a staging collection first so that a
+        failure leaves the current ones intact."""
+        staging = VectorStore(self.persist_directory, f"{self.collection_name}_staging")
+        if staging.collection.count():  # leftovers from a crash
+            staging.create_collection(reset=True)
+        try:
+            staging.add_documents(texts, embeddings, metadatas, ids)
+        except Exception:
+            staging.delete_collection()
+            raise
+        self.delete_collection()
+        staging.collection.modify(name=self.collection_name)
+        self.collection = staging.collection
+        self.documents, self.embeddings = staging.documents, staging.embeddings
+        self.embedding_dim = staging.embedding_dim
+
     def search(self, query_embedding, n_results=5):
         # Empty-store guard checks the COLLECTION, not the in-memory shadow.
         # A freshly reloaded VectorStore has self.documents=[] even when the

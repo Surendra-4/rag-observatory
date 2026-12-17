@@ -166,6 +166,11 @@ def create_index(
         raise HTTPException(status_code=400, detail="No documents ingested to build an index from.")
     if manager.registry.exists(req.name) and not req.overwrite:
         raise HTTPException(status_code=409, detail=f"Index {req.name!r} already exists.")
+    if pipeline.active_index_name == req.name:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Index {req.name!r} is serving live retrieval. Switch to the default index before rebuilding it.",
+        )
 
     # Validate a recipe choice up front (fast fail before a long job).
     from src.indexing.recipes import RECIPES
@@ -349,10 +354,15 @@ def activate_default(
 def delete_index(
     name: str,
     manager=Depends(get_index_manager),
+    pipeline=Depends(get_pipeline),
+    lock=Depends(get_ingest_lock),
     request_id: str = Depends(get_request_id),
 ) -> IndexActionResponse:
     try:
-        manager.delete_index(name)
+        with lock:
+            if pipeline.active_index_name == name:
+                pipeline.activate_default_index()  # don't delete what's being served
+            manager.delete_index(name)
     except IndexRegistryError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return IndexActionResponse(

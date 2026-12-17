@@ -95,9 +95,10 @@ class RAGPipeline:
         )
 
         # Backend-specific subdir: switching backends never loads an
-        # incompatible index.
-        backend = self.settings.vector_store.backend
-        self.vector_store = make_vector_store(persist_directory=str(index_path / backend), backend=backend)
+        # incompatible index. Ingestion always writes here, even while a named
+        # index is serving retrieval.
+        self._default_store_dir = str(index_path / self.settings.vector_store.backend)
+        self.vector_store = self._open_default_store()
 
         lcfg = self.settings.llm
         self.llm = make_chat_provider(ChatModelConfig(
@@ -143,15 +144,16 @@ class RAGPipeline:
         documents: List[str],
         metadatas: Optional[List[Dict]] = None,
         reset: bool = True,
-    ) -> None:
-        """Chunk and index raw text documents. ``reset`` wipes the index first."""
+    ) -> int:
+        """Chunk and index raw text. ``reset`` replaces the current corpus;
+        otherwise the documents are added to it. Returns the chunks added."""
         logger.info("Ingesting %d documents (reset=%s)", len(documents), reset)
         chunks: List[Dict[str, Any]] = []
         for i, doc in enumerate(documents):
             meta: Dict[str, Any] = dict(metadatas[i]) if metadatas else {}
             meta.setdefault("document_name", f"document_{i}")
             chunks.extend(self.chunker.chunk_text(doc, metadata=meta))
-        self._index_chunks(chunks, num_documents=len(documents), reset=reset)
+        return self._index_chunks(chunks, reset=reset)
 
     def ingest_files(
         self,
@@ -197,12 +199,13 @@ class RAGPipeline:
                 if fail_fast:
                     raise
 
+        added = 0
         if all_chunks:
-            self._index_chunks(all_chunks, num_documents=len(successes), reset=reset)
+            added = self._index_chunks(all_chunks, reset=reset)
         else:
             logger.warning("No chunks produced (all files failed or empty); index untouched")
 
-        return {"successes": successes, "failures": failures, "chunks": len(all_chunks)}
+        return {"successes": successes, "failures": failures, "chunks": added}
 
     def _chunks_from_loaded_document(self, document) -> List[Dict[str, Any]]:
         """Chunk page by page, numbering chunks across pages so ids stay unique."""
@@ -216,55 +219,86 @@ class RAGPipeline:
             ))
         return chunks
 
-    def _index_chunks(self, chunks: List[Dict[str, Any]], num_documents: int, reset: bool) -> None:
-        """Embed chunks, fill the vector store, and rebuild BM25 + hybrid retrieval."""
+    def _open_default_store(self) -> VectorStoreProtocol:
+        return make_vector_store(
+            persist_directory=self._default_store_dir, backend=self.settings.vector_store.backend,
+        )
+
+    def _index_chunks(self, chunks: List[Dict[str, Any]], reset: bool) -> int:
+        """Embed and store chunks, then rebuild BM25. Returns how many were added.
+
+        Nothing live changes until the new vectors are safely written, so a
+        failed ingest leaves the current corpus searchable.
+        """
         if not chunks:
-            raise ValueError("No text content to index.")  # before touching the live index
+            raise ValueError("No text content to index.")
+
+        kept = [] if reset else self.chunk_records
+        # IDs derive from content: the same text twice is one chunk, not a conflict.
+        known = {r["chunk_id"] for r in kept}
+        new = list({c["chunk_id"]: c for c in chunks if c["chunk_id"] not in known}.values())
+        if not new:
+            logger.info("Nothing to add: every chunk is already indexed")
+            return 0
+
         if self.settings.ingestion.detect_language:
             # Advisory metadata only — never affects which chunks are retrieved.
             from src.language import get_language_detector
 
             detector = get_language_detector()
-            for chunk in chunks:
+            for chunk in new:
                 chunk["metadata"]["language"] = detector.detect(chunk["text"])
 
-        texts = [c["text"] for c in chunks]
-        metas = [c["metadata"] for c in chunks]
-        ids = [c["chunk_id"] for c in chunks]
+        texts = [c["text"] for c in new]
         embeddings = self.embedder.encode(texts, show_progress=True, input_type="passage")
-
-        if reset:
-            try:
-                self.vector_store.delete_collection()
-            except Exception as exc:
-                logger.warning("Could not delete collection: %s", exc)
-        self.vector_store = make_vector_store(
-            persist_directory=self.vector_store.persist_directory,
-            backend=self.settings.vector_store.backend,
+        store = self._open_default_store()
+        write = store.replace_documents if reset else store.add_documents
+        write(
+            texts=texts,
+            embeddings=embeddings.tolist(),
+            metadatas=[c["metadata"] for c in new],
+            ids=[c["chunk_id"] for c in new],
         )
-        self.vector_store.add_documents(texts=texts, embeddings=embeddings.tolist(), metadatas=metas, ids=ids)
 
-        self.chunk_records = [
-            {"text": text, "chunk_id": cid, "metadata": meta} for text, cid, meta in zip(texts, ids, metas)
-        ]
+        records = kept + [{key: c[key] for key in ("text", "chunk_id", "metadata")} for c in new]
         self.bm25_retriever = BM25Retriever(
-            corpus=self.chunk_records,
+            corpus=records,
             language=self.settings.bm25.language,
             use_stemmer=self.settings.bm25.use_stemmer,
         )
-        self.corpus = texts
-        self.document_count = num_documents
+        self.chunk_records = records
+        self.corpus = [r["text"] for r in records]
+        self.document_count = len({r["metadata"]["document_id"] for r in records})
 
-        # Re-ingestion rebuilds the default store, so it becomes the live index.
-        self._default_vector_store = self.vector_store
-        self._use_vector_store(self.vector_store, name=None)
+        # Ingestion makes the default store live again.
+        self._default_vector_store = store
+        self._use_vector_store(store, name=None)
 
         # Cache entries keyed on the old fingerprint become unreachable.
-        self.corpus_fingerprint = CacheKeys.corpus_fingerprint(ids)
+        self.corpus_fingerprint = CacheKeys.corpus_fingerprint(r["chunk_id"] for r in records)
         logger.info(
-            "Ingestion complete: %d documents, %d chunks, fingerprint=%s",
-            num_documents, len(texts), self.corpus_fingerprint,
+            "Ingestion complete: %d chunks added, %d documents and %d chunks in total, fingerprint=%s",
+            len(new), self.document_count, len(records), self.corpus_fingerprint,
         )
+        return len(new)
+
+    def reset_index(self) -> int:
+        """Wipe the corpus. Named indexes on disk are kept. Returns the chunks removed."""
+        removed = len(self.corpus)
+        store = self._open_default_store()
+        store.delete_collection()
+        self.vector_store = self._open_default_store()
+        self._default_vector_store = None
+        self.active_index_name = None
+        self.bm25_retriever = None
+        self.hybrid_retriever = None
+        self.chunk_records = []
+        self.corpus = []
+        self.document_count = 0
+        self.corpus_fingerprint = None
+        self.cache.clear()
+        logger.info("Index reset: %d chunks removed", removed)
+        return removed
 
     # ------------------------------------------------------------------ #
     # Named-index activation
@@ -313,8 +347,6 @@ class RAGPipeline:
         """Revert live retrieval to the store built at ingestion time."""
         if self._default_vector_store is None:
             raise ValueError("No default index available — ingest documents first.")
-        if self.bm25_retriever is None:
-            raise ValueError("Cannot activate an index before any documents are ingested.")
         self._use_vector_store(self._default_vector_store, name=None)
         logger.info("Reverted to the default index")
 

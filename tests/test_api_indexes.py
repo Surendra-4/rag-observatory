@@ -237,8 +237,6 @@ def test_compatibility_reuse_for_matching_index(client):
     jid = client.post("/api/v1/indexes",
                       json={"name": "compat_idx", "index_type": "hnsw"}).json()["job_id"]
     _wait_job(client, jid)
-    # staged index settings default to the same model/backend? default backend
-    # is chromadb, so faiss index will report a backend mismatch (rebuild/create).
     r = client.get("/api/v1/indexes/compat_idx/compatibility")
     assert r.status_code == 200
     report = r.json()["report"]
@@ -246,6 +244,22 @@ def test_compatibility_reuse_for_matching_index(client):
     # switch will succeed. "Check" and "Use" must agree.
     assert report["compatible"] is True
     assert report["action"] == "reuse"
+
+
+# --------------------------------------------------------------------------- #
+# The live index can't be pulled out from under retrieval
+# --------------------------------------------------------------------------- #
+
+
+def test_deleting_or_overwriting_the_live_index(client, pipeline):
+    body = {"name": "live_idx", "index_type": "flat"}
+    _wait_job(client, client.post("/api/v1/indexes", json=body).json()["job_id"])
+    assert client.post("/api/v1/indexes/live_idx/switch").status_code == 200
+
+    assert client.post("/api/v1/indexes", json={**body, "overwrite": True}).status_code == 409
+
+    assert client.delete("/api/v1/indexes/live_idx").status_code == 200
+    assert pipeline.active_index_name is None
 
 
 # --------------------------------------------------------------------------- #

@@ -24,26 +24,7 @@ def reset_index(
         )
 
     with lock:
-        previous_chunks = len(pipeline.corpus)
-        try:
-            pipeline.vector_store.delete_collection()
-        except Exception:
-            # Already empty or transient — non-fatal for the admin op.
-            pass
-        # Rebuild a clean store and zero out the in-memory state.
-        from src.vector_store import make_vector_store
-
-        pipeline.vector_store = make_vector_store(
-            persist_directory=pipeline.vector_store.persist_directory,
-            backend=pipeline.settings.vector_store.backend,
-        )
-        pipeline.bm25_retriever = None
-        pipeline.hybrid_retriever = None
-        pipeline.corpus = []
-        pipeline.document_count = 0
-        pipeline.corpus_fingerprint = None
-        # Also clear the cache so stale retrieval results don't linger.
-        pipeline.cache.clear()
+        previous_chunks = pipeline.reset_index()
 
     return IndexResetResponse(
         cleared=True,

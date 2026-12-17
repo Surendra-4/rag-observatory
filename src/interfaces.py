@@ -25,6 +25,16 @@ class VectorStoreProtocol(Protocol):
         ids: Optional[Sequence[str]] = None,
     ) -> None: ...
 
+    def replace_documents(
+        self,
+        texts: Sequence[str],
+        embeddings: Embeddings,
+        metadatas: Optional[Sequence[Dict[str, Any]]] = None,
+        ids: Optional[Sequence[str]] = None,
+    ) -> None:
+        """Swap in new contents. If this fails, the old contents stay intact."""
+        ...
+
     def search(self, query_embedding: Embedding, n_results: int = 5) -> Dict[str, List[Any]]:
         """Return positionally aligned ``documents``, ``distances`` (smaller =
         closer), ``metadatas`` and ``ids`` lists."""
