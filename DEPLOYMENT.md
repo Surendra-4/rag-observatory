@@ -20,7 +20,6 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 
    | Name | Value |
    |---|---|
-   | `NEXT_PUBLIC_API_BASE_URL` | `/` |
    | `VFR_AUTH__JWT_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `VFR_SECRET_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `VFR_AUTH__FRONTEND_URL` and `VFR_AUTH__PUBLIC_BASE_URL` | your site's address |
@@ -28,6 +27,8 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 4. Deploy, sign up, then choose a chat provider in **Settings**.
 
 Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
+
+If a build fails with an error in `next/font`, Google's font server hiccuped: press **Redeploy**. The live site is not affected.
 
 **Limits of the free plan.** Uploads are capped at 4.5 MB each, and the corpus at 3,000 chunks, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
 
