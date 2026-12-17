@@ -2,8 +2,7 @@
 Low-overhead benchmark for the metrics layer.
 
 These tests compare hot-path operations with and without metric
-collection to verify the overhead claim from the Phase 9 plan
-(<1% on retrieval p50). They print numbers (run with ``pytest -s``)
+collection to verify it costs <1% of retrieval p50. They print numbers (run with ``pytest -s``)
 and enforce only loose ceilings because CI hardware is variable.
 """
 
@@ -11,6 +10,7 @@ from __future__ import annotations
 
 import time
 
+import pytest
 
 from src.observability import (
     Counter,
@@ -21,6 +21,7 @@ from src.observability import (
     reset_metrics,
 )
 
+pytestmark = pytest.mark.slow  # timing-based: flaky on loaded CI machines
 
 # --------------------------------------------------------------------------- #
 # Per-op microbenchmarks

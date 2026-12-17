@@ -25,7 +25,6 @@ from src.providers.base import (
 from src.providers.online_base import HTTPChatProvider
 from src.providers.registry import register_provider
 
-
 ANTHROPIC_API_VERSION = "2023-06-01"
 
 ANTHROPIC_CAPABILITIES = ProviderCapabilities(

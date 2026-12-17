@@ -16,7 +16,6 @@ from src.indexing import (
     validate_index_name,
 )
 
-
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
@@ -226,8 +225,8 @@ def test_import_rejects_archive_without_profile(manager, temp_dir):
 
 
 def test_import_rejects_zip_slip(manager, temp_dir):
-    import zipfile
     import json
+    import zipfile
 
     erk = temp_dir / "evil.zip"
     with zipfile.ZipFile(erk, "w") as zf:

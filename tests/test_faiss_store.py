@@ -18,7 +18,6 @@ from src.faiss_store import FAISSVectorStore
 from src.interfaces import VectorStoreProtocol
 from src.vector_store import make_vector_store
 
-
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #

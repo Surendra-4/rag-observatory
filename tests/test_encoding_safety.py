@@ -76,8 +76,8 @@ class TestRetrievalTraceEncoding:
 
 class TestPrometheusExportEncoding:
     def test_prometheus_export_is_valid_utf8(self):
-        from src.observability.registry import MetricsRegistry
         from src.observability.prometheus_export import to_prometheus_text
+        from src.observability.registry import MetricsRegistry
 
         reg = MetricsRegistry()
         # Label values are normally bounded (endpoints/status), but verify the

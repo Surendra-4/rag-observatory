@@ -189,9 +189,7 @@ class QueryExpansionSettings(BaseModel):
 
     enabled: bool = False
     # Executed in order.
-    strategies: List[Literal["multi_query", "hyde"]] = Field(
-        default_factory=lambda: ["multi_query"]
-    )
+    strategies: List[Literal["multi_query", "hyde"]] = ["multi_query"]
     multi_query_count: int = 3
     hyde_count: int = 1
     # Per-strategy wall-clock budget. Strategy returns empty + error on timeout

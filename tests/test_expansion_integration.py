@@ -26,7 +26,6 @@ from src.query_expansion import (
 from src.rag_pipeline import RAGPipeline
 from src.retrieval_trace import RetrievalTrace
 
-
 GOLDEN_DOCS = [
     "Photosynthesis converts light energy into chemical energy in plant chloroplasts.",
     "Mitochondria generate ATP via oxidative phosphorylation in eukaryotic cells.",

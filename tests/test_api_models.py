@@ -28,7 +28,6 @@ from src.providers.secrets import SecretStore
 from src.rag_pipeline import RAGPipeline
 from src.runtime_config import RuntimeConfigStore
 
-
 # --------------------------------------------------------------------------- #
 # Fakes
 # --------------------------------------------------------------------------- #

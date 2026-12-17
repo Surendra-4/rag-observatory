@@ -19,7 +19,7 @@ from chromadb import PersistentClient
 from chromadb.config import Settings as ChromaSettings
 
 from src.config import get_settings
-from src.interfaces import VectorStoreProtocol
+from src.interfaces import Embeddings, VectorStoreProtocol
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -92,7 +92,7 @@ class VectorStore:
     def add_documents(
         self,
         texts: Sequence[str],
-        embeddings: Sequence[Sequence[float]],
+        embeddings: Embeddings,
         metadatas: Optional[Sequence[Dict[str, Any]]] = None,
         ids: Optional[Sequence[str]] = None,
     ):

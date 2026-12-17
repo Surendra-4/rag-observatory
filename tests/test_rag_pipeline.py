@@ -1,9 +1,4 @@
-"""
-Integration tests for RAG pipeline
-
-Tests are marked with @pytest.mark.integration and will be skipped in CI
-unless Ollama is available.
-"""
+"""End-to-end tests for the RAG pipeline (real embedder, no LLM)."""
 
 
 import pytest
@@ -14,7 +9,6 @@ from src.rag_pipeline import RAGPipeline
 class TestRAGPipelineInitialization:
     """Test RAGPipeline initialization"""
 
-    @pytest.mark.integration
     def test_initialization(self, temp_dir):
         """Test pipeline initializes correctly"""
         index_dir = str(temp_dir / "test_rag_init")

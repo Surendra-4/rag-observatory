@@ -26,7 +26,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Application code (backend only — no tests/docs/frontend in the runtime image).
 COPY src ./src
-COPY .env.example ./.env.example
 
 # Run as a non-root user; pre-create the writable runtime dirs.
 RUN useradd --create-home --uid 10001 appuser \

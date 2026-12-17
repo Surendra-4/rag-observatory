@@ -278,7 +278,7 @@ def switch_index(
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
     request_id: str = Depends(get_request_id),
-) -> IndexActionResponse:
+) -> IndexActionResponse | JSONResponse:
     """Make a named index serve live retrieval — compatibility-gated.
 
     The index must be queryable by the *current* embedder (same model +

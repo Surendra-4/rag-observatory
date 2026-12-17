@@ -18,7 +18,6 @@ from src.api.dependencies import get_ingest_lock, get_pipeline
 from src.observability import reset_metrics
 from src.rag_pipeline import RAGPipeline
 
-
 GOLDEN_DOCS = [
     "Photosynthesis converts light energy into chemical energy in plant chloroplasts.",
     "Mitochondria generate ATP via oxidative phosphorylation in eukaryotic cells.",

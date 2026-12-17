@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+from src import logging_setup
 from src.logging_setup import (
     JsonFormatter,
     TextFormatter,
@@ -15,7 +16,6 @@ from src.logging_setup import (
     configure_logging,
     get_logger,
 )
-from src import logging_setup
 
 
 @pytest.fixture(autouse=True)

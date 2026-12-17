@@ -14,11 +14,10 @@ import unicodedata
 
 import pytest
 
-from src.identity import compute_chunk_id, compute_doc_id, normalize_text
 from src.bm25_retriever import _nfc
 from src.chunker import TextChunker
+from src.identity import compute_chunk_id, compute_doc_id, normalize_text
 from src.query_expansion.base import sanitize_query
-
 
 # --------------------------------------------------------------------------- #
 # Fixtures: composed vs decomposed pairs

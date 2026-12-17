@@ -14,7 +14,6 @@ from src.config import CacheSettings
 from src.query_expansion.base import ExpandedQuery, ExpansionResult
 from src.query_expansion.pipeline import QueryExpansionPipeline
 
-
 # --------------------------------------------------------------------------- #
 # Mock embedder for fast tests
 # --------------------------------------------------------------------------- #

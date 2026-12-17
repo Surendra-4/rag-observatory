@@ -25,11 +25,12 @@ from src.api.auth_schemas import (
     UserPublic,
     UserStatsResponse,
 )
-from src.api.dependencies import get_current_user, get_db_session, get_request_id
+from src.api.dependencies import get_current_user, get_db_session, get_request_id, unauthorized
 from src.auth import oauth, service
 from src.auth.emails import reset_link, send_password_reset
 from src.auth.security import create_access_token, generate_state
 from src.config import get_settings
+from src.db.models import User
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -132,14 +133,21 @@ def reset_confirm(
     return _token_response(user, request_id)
 
 
+def _attached(db: Session, user: User) -> User:
+    """Re-load the detached instance ``get_current_user`` returns into ``db``."""
+    attached = service.get_user(db, user.id)
+    if attached is None:
+        raise unauthorized()
+    return attached
+
+
 @router.get("/me/stats", response_model=UserStatsResponse)
 def my_stats(
     user=Depends(get_current_user),
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> UserStatsResponse:
-    # get_current_user returns a detached instance — re-attach by id.
-    u = service.get_user(db, user.id)
+    u = _attached(db, user)
     stats = service.ensure_stats(db, u)
     db.commit()
     return UserStatsResponse(stats=stats.to_dict(), request_id=request_id)
@@ -151,7 +159,7 @@ def reset_my_stats(
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> UserStatsResponse:
-    u = service.get_user(db, user.id)
+    u = _attached(db, user)
     stats = service.reset_user_stats(db, u)
     db.commit()
     logger.info("User %s reset their dashboard stats", u.email)

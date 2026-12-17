@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List
+from typing import Any, List
 
 from src.loaders.base import BaseLoader, LoadedDocument, LoadedPage, LoaderError
 from src.logging_setup import get_logger
@@ -29,7 +29,7 @@ class PDFLoader(BaseLoader):
 
         metadata = {}
         try:
-            info = reader.metadata or {}
+            info: Any = reader.metadata or {}
             for key in ("/Title", "/Author", "/Subject", "/Creator", "/Producer"):
                 if info.get(key):
                     metadata[key.lstrip("/").lower()] = str(info[key])

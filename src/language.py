@@ -13,7 +13,7 @@ so the dependency is only loaded when detection is actually requested.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from src.logging_setup import get_logger
 
@@ -24,7 +24,7 @@ class LanguageDetector:
     """Thin wrapper over langid with graceful degradation."""
 
     def __init__(self) -> None:
-        self._identifier = None  # lazy
+        self._identifier: Any = None  # lazy
 
     def _ensure_loaded(self) -> bool:
         if self._identifier is not None:

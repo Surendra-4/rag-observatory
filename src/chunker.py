@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 from src.config import get_settings
 from src.identity import compute_chunk_id, compute_doc_id
 
+
 class TextChunker:
     """Split text into overlapping sentence-aligned chunks with stable IDs."""
 

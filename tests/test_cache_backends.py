@@ -22,7 +22,6 @@ from src.cache.null import NullCache
 from src.cache.safe import SafeCache
 from src.config import CacheSettings
 
-
 # --------------------------------------------------------------------------- #
 # CacheKeys
 # --------------------------------------------------------------------------- #
@@ -258,8 +257,9 @@ class TestRedisCacheWithFakeRedis:
 
     @pytest.fixture
     def redis_cache(self):
-        from src.cache.redis_cache import RedisCache
         import fakeredis
+
+        from src.cache.redis_cache import RedisCache
 
         # Patch redis.from_url in the RedisCache module so it returns a fake.
         fake = fakeredis.FakeRedis()
@@ -339,6 +339,7 @@ class TestFactory:
     def test_factory_returns_usable_cache_on_redis_success(self):
         # Patch redis.from_url so factory thinks Redis is up.
         import fakeredis
+
         from src.cache import redis_cache as rc_mod
 
         fake = fakeredis.FakeRedis()

@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from src.config import get_settings
+from src.interfaces import Embeddings
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -60,10 +61,8 @@ class FAISSVectorStore:
 
         # Resolve persistence path. Tolerate Windows-style separators.
         if persist_directory is None:
-            raw = cfg.persist_directory.parent / "faiss"
-        else:
-            raw = persist_directory
-        self.persist_directory: str = str(Path(str(raw).replace("\\", "/")))
+            persist_directory = str(cfg.persist_directory.parent / "faiss")
+        self.persist_directory: str = str(Path(str(persist_directory).replace("\\", "/")))
         Path(self.persist_directory).mkdir(parents=True, exist_ok=True)
 
         self.collection_name: str = collection_name or cfg.collection_name
@@ -89,7 +88,7 @@ class FAISSVectorStore:
         self.ids: List[str] = []
         self._id_to_pos: Dict[str, int] = {}
         self.embedding_dim: int = 0
-        self.index = None  # type: ignore[assignment]  # built on first add or load
+        self.index: Any = None  # built on first add or load
 
         self._index_path = Path(self.persist_directory) / f"{self.collection_name}.faiss"
         self._sidecar_path = Path(self.persist_directory) / f"{self.collection_name}.json"
@@ -163,7 +162,7 @@ class FAISSVectorStore:
                 # Not an IVF index, or extraction unsupported — ignore.
                 pass
 
-    def _to_float32(self, embeddings: Sequence[Sequence[float]]) -> np.ndarray:
+    def _to_float32(self, embeddings: Embeddings) -> np.ndarray:
         """Coerce embeddings to a contiguous (n, d) float32 array."""
         arr = np.asarray(
             [e.tolist() if hasattr(e, "tolist") else list(e) for e in embeddings],
@@ -241,7 +240,7 @@ class FAISSVectorStore:
     def add_documents(
         self,
         texts: Sequence[str],
-        embeddings: Sequence[Sequence[float]],
+        embeddings: Embeddings,
         metadatas: Optional[Sequence[Dict[str, Any]]] = None,
         ids: Optional[Sequence[str]] = None,
     ) -> None:

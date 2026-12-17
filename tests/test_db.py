@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 import pytest
 
 from src.db import User, UserStats, reset_engine, resolve_database_url, session_scope

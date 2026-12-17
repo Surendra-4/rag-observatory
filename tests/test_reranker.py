@@ -20,7 +20,6 @@ from src.config import reset_settings_cache
 from src.interfaces import RerankerProtocol
 from src.reranker import CrossEncoderReranker
 
-
 # --------------------------------------------------------------------------- #
 # Mock model for fast tests
 # --------------------------------------------------------------------------- #

@@ -9,17 +9,16 @@ import numpy as np
 import pytest
 
 from src.indexing import (
+    RECIPES,
     IndexManager,
     IndexProfile,
     IndexRegistry,
-    RECIPES,
     build_factory_string,
     list_recipes,
     resolve_params,
     validate_recipe,
 )
 from src.indexing.recipes import RecipeError, estimate
-
 
 # --------------------------------------------------------------------------- #
 # Catalog

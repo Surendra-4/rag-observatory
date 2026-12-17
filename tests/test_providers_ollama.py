@@ -20,7 +20,6 @@ from src.providers.base import ModelKind
 from src.providers.ollama import OllamaProvider
 from src.providers.registry import get_provider_capabilities
 
-
 # --------------------------------------------------------------------------- #
 # Fake HTTP plumbing
 # --------------------------------------------------------------------------- #

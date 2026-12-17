@@ -29,7 +29,6 @@ import pytest
 from src.faiss_store import FAISSVectorStore
 from src.vector_store import VectorStore
 
-
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #

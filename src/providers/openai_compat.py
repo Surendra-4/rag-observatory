@@ -24,7 +24,6 @@ from src.providers.base import (
 from src.providers.online_base import HTTPChatProvider
 from src.providers.registry import register_provider
 
-
 # --------------------------------------------------------------------------- #
 # Shared OpenAI-compatible implementation
 # --------------------------------------------------------------------------- #

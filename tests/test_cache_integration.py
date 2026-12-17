@@ -16,14 +16,11 @@ from __future__ import annotations
 
 import time
 
-
 from src.cache.memory import MemoryCache
-from src.cache.safe import SafeCache
+from src.cache.safe import CacheStats, SafeCache
 from src.query_expansion.base import ExpansionResult
 from src.query_expansion.pipeline import QueryExpansionPipeline
-from src.cache.safe import CacheStats
 from src.rag_pipeline import RAGPipeline
-
 
 GOLDEN_DOCS = [
     "Photosynthesis converts light energy into chemical energy in chloroplasts.",

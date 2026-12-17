@@ -118,7 +118,7 @@ def get_optional_user(request: Request) -> "Optional[User]":
         return None
 
 
-def _unauthorized() -> HTTPException:
+def unauthorized() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Authentication required",
@@ -129,7 +129,7 @@ def _unauthorized() -> HTTPException:
 def get_current_user(user: "Optional[User]" = Depends(get_optional_user)) -> "User":
     """Require a valid authenticated user (401 otherwise)."""
     if user is None:
-        raise _unauthorized()
+        raise unauthorized()
     return user
 
 
@@ -144,5 +144,5 @@ def require_user_if_enabled(
     from src.config import get_settings
 
     if get_settings().auth.required and user is None:
-        raise _unauthorized()
+        raise unauthorized()
     return user

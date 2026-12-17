@@ -14,7 +14,7 @@ methods used by the rest of the codebase (``encode``, ``model_name``,
 
 from __future__ import annotations
 
-from typing import Iterable, List, Optional, Union
+from typing import Any, Iterable, List, Optional, Union
 
 import numpy as np
 
@@ -72,7 +72,7 @@ class CachingEmbedder:
 
         it = input_type or ""
 
-        results: List[np.ndarray] = [None] * len(texts_list)  # type: ignore[assignment]
+        results: List[Any] = [None] * len(texts_list)
         miss_indices: List[int] = []
         miss_texts: List[str] = []
         seen_misses: dict[str, int] = {}

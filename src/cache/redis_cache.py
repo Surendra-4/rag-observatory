@@ -40,7 +40,7 @@ class RedisCache:
         logger.info("RedisCache connected url=%s default_ttl=%s", url, default_ttl_s)
 
     def get(self, key: str) -> Optional[Any]:
-        raw = self.client.get(key)
+        raw: Any = self.client.get(key)
         return None if raw is None else pickle.loads(raw)
 
     def set(self, key: str, value: Any, ttl: Optional[int] = None) -> None:

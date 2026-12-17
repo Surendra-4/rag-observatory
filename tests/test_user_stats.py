@@ -14,7 +14,6 @@ from src.api.dependencies import get_ingest_lock, get_pipeline
 from src.db.session import reset_engine
 from src.rag_pipeline import RAGPipeline
 
-
 GOLDEN_DOCS = [
     "Reciprocal rank fusion combines ranked lists from multiple retrievers.",
     "BM25 is a sparse keyword retrieval algorithm based on TF-IDF.",

@@ -11,7 +11,6 @@ from __future__ import annotations
 import time
 from typing import List
 
-
 from src.query_expansion import (
     ExpansionResult,
     HyDEExpander,
@@ -21,7 +20,6 @@ from src.query_expansion import (
     sanitize_query,
 )
 from src.query_expansion.multi_query import _parse_variants
-
 
 # --------------------------------------------------------------------------- #
 # Mock LLM client

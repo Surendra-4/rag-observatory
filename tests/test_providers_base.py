@@ -18,7 +18,6 @@ from src.providers.base import (
     RerankerModelConfig,
 )
 
-
 # --------------------------------------------------------------------------- #
 # A minimal concrete provider for exercising the base class.
 # --------------------------------------------------------------------------- #

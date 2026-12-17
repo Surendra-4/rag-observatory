@@ -123,6 +123,7 @@ def register_error_handlers(app) -> None:
     # a generic 500. Auth is the user's fault (401); unavailability is
     # transient (503); unknown model is 404; anything else is an upstream
     # gateway failure (502).
+    from src.auth.service import AuthError
     from src.providers.base import (
         ModelNotFoundError,
         ProviderAuthError,
@@ -130,8 +131,6 @@ def register_error_handlers(app) -> None:
         ProviderUnavailableError,
         UnknownProviderError,
     )
-
-    from src.auth.service import AuthError
 
     @app.exception_handler(AuthError)
     async def _auth_handler(request: Request, exc: AuthError):

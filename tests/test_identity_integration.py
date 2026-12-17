@@ -17,13 +17,11 @@ Covered:
 
 from __future__ import annotations
 
-
 import pytest
 
 from src.chunker import TextChunker
 from src.identity import compute_chunk_id, compute_doc_id
 from src.rag_pipeline import RAGPipeline
-
 
 # --------------------------------------------------------------------------- #
 # Identity-only tests (no embeddings) — fast

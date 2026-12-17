@@ -181,7 +181,6 @@ def create_app(
         ask,
         auth,
         cache,
-        config as config_routes,
         documents,
         health,
         indexes,
@@ -192,6 +191,7 @@ def create_app(
         search,
         status,
     )
+    from src.api.routes import config as config_routes
 
     app.include_router(health.router)  # at root, not under /api/v1/
     app.include_router(auth.router, prefix="/api/v1")

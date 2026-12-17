@@ -15,7 +15,6 @@ import pytest
 from src.indexing import IndexManager, IndexProfile, IndexRegistry
 from src.rag_pipeline import RAGPipeline
 
-
 DOCS = [
     "Photosynthesis converts light energy into chemical energy in chloroplasts.",
     "Mitochondria generate ATP via oxidative phosphorylation in eukaryotic cells.",

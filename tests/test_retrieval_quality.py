@@ -30,7 +30,6 @@ from src.hybrid_retriever import HybridRetriever
 from src.rag_pipeline import RAGPipeline
 from src.vector_store import VectorStore
 
-
 # --------------------------------------------------------------------------- #
 # Shared corpus & fixtures
 # --------------------------------------------------------------------------- #

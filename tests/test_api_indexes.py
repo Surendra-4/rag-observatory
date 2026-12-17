@@ -25,7 +25,6 @@ from src.jobs import JobRegistry
 from src.rag_pipeline import RAGPipeline
 from src.runtime_config import RuntimeConfigStore
 
-
 GOLDEN_DOCS = [
     "Photosynthesis converts light energy into chemical energy in chloroplasts.",
     "Mitochondria generate ATP via oxidative phosphorylation in eukaryotic cells.",

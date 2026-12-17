@@ -3,7 +3,7 @@ Multilingual retrieval benchmark with versioned artifacts.
 
 Runs the golden corpus through one or more profiles and reports per-language
 Recall@k and MRR for monolingual, cross-lingual, and code-switching query
-sets. Writes timestamped JSON + CSV artifacts under experiments/artifacts/
+sets. Writes a timestamped JSON artifact under experiments/artifacts/
 so model-to-model and over-time comparisons are reproducible.
 
 Usage:
@@ -18,7 +18,6 @@ degrade English retrieval below the english-profile baseline.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import statistics
 import tempfile
@@ -150,21 +149,7 @@ def main():
     json_path = ARTIFACT_DIR / f"multilingual_benchmark_{timestamp}.json"
     json_path.write_text(json.dumps(artifact, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    csv_path = ARTIFACT_DIR / f"multilingual_benchmark_{timestamp}.csv"
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["profile", "embedder_model", "k", "query_set", "recall_at_k", "mrr", "english_recall_at_k"])
-        for res in results:
-            if "error" in res:
-                w.writerow([res["profile"], "ERROR", args.k, "-", "-", "-", res["error"]])
-                continue
-            for set_name, stats in res["query_sets"].items():
-                w.writerow([
-                    res["profile"], res["embedder_model"], res["k"], set_name,
-                    stats["recall_at_k"], stats["mrr"], res["english_subset_recall_at_k"],
-                ])
-
-    print(f"\nArtifacts written:\n  {json_path}\n  {csv_path}")
+    print(f"\nArtifact written: {json_path}")
     return artifact
 
 

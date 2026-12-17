@@ -29,7 +29,7 @@ import os
 import stat
 import threading
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from src.logging_setup import get_logger
 
@@ -207,7 +207,7 @@ class SecretStore:
             logger.info("Deleted API key for provider=%s", provider)
         return existed
 
-    def describe(self) -> Dict[str, Dict[str, object]]:
+    def describe(self) -> Dict[str, Dict[str, Any]]:
         """Frontend-safe view: which providers are configured + a redacted hint.
 
         NEVER returns the raw key. This is the only thing the API surfaces.

@@ -22,7 +22,6 @@ import pytest
 from src.config import Settings, reset_settings_cache
 from src.rag_pipeline import RAGPipeline
 
-
 # Re-use the fixture generators from test_loaders_formats so we don't
 # duplicate PDF/DOCX/XLSX builders.
 from tests.test_loaders_formats import (  # type: ignore[import-not-found]
