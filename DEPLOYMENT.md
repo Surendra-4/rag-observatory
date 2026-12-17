@@ -28,8 +28,6 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 
 Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
 
-If a build fails with an error in `next/font`, Google's font server hiccuped: press **Redeploy**. The live site is not affected.
-
 **Limits of the free plan.** Uploads are capped at 4.5 MB each, and the corpus at 3,000 chunks, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
 
 ## Your own machine

@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AuroraBackground } from "@/components/layout/AuroraBackground";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { cn } from "@/lib/utils/cn";
 
-// Self-hosted at build time by next/font (no runtime network, no layout shift).
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Space_Grotesk({
-  subsets: ["latin"],
+// Inter, Space Grotesk and JetBrains Mono (latin, SIL Open Font License). Kept in
+// the repo because fetching them from Google during the build fails now and then.
+const sans = localFont({ src: "./fonts/inter.woff2", weight: "100 900", variable: "--font-sans" });
+const display = localFont({
+  src: "./fonts/space-grotesk.woff2",
+  weight: "300 700",
   variable: "--font-display",
-  weight: ["500", "600", "700"],
-  display: "swap",
 });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+const mono = localFont({
+  src: "./fonts/jetbrains-mono.woff2",
+  weight: "100 800",
+  variable: "--font-mono",
+});
 
 const APP_TITLE = process.env.NEXT_PUBLIC_APP_TITLE || "VectorFlow-RAG";
 
