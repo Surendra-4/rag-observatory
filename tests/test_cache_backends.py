@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from src.cache.factory import make_cache
-from src.cache.keys import CacheKeys
+from src.cache.keys import CacheKeys, cache_partition
 from src.cache.memory import MemoryCache
 from src.cache.null import NullCache
 from src.cache.safe import SafeCache
@@ -67,9 +67,50 @@ class TestCacheKeys:
         assert a != b
 
     def test_keys_have_namespace_prefix(self):
-        assert CacheKeys.embedding("m", "t").startswith("vfr:emb:v1:")
-        assert CacheKeys.expansion("m", [], {}, "q").startswith("vfr:exp:v1:")
-        assert CacheKeys.retrieval("fp", {}, "q", 1).startswith("vfr:ret:v1:")
+        assert CacheKeys.embedding("m", "t").startswith("vfr:emb:v2:")
+        assert CacheKeys.expansion("m", [], {}, "q").startswith("vfr:exp:v2:")
+        assert CacheKeys.retrieval("fp", {}, "q", 1).startswith("vfr:ret:v2:")
+
+    def test_what_is_cached_for_one_account_is_never_read_for_another(self):
+        def keys():
+            return (
+                CacheKeys.embedding("m", "the same passage"),
+                CacheKeys.expansion("m", ["hyde"], {}, "the same question"),
+                CacheKeys.retrieval("fp", {"k": 5}, "the same question", 5),
+            )
+
+        nobody = keys()
+        with cache_partition("ann"):
+            ann = keys()
+            with cache_partition("bob"):
+                bob = keys()
+            assert keys() == ann  # back to Ann's when Bob's block ends
+        assert keys() == nobody
+        with cache_partition(None):
+            assert keys() == nobody
+        for mine, theirs in ((ann, bob), (ann, nobody), (bob, nobody)):
+            assert not set(mine) & set(theirs)
+        # The account itself is not readable from a key.
+        assert not any("ann" in key or "bob" in key for key in ann + bob)
+
+    def test_the_account_is_per_thread_of_work(self):
+        seen = {}
+
+        ready = threading.Barrier(2)
+
+        def work(name):
+            with cache_partition(name):
+                ready.wait()
+                seen[name] = CacheKeys.embedding("m", "t")
+
+        threads = [threading.Thread(target=work, args=(n,)) for n in ("ann", "bob")]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        with cache_partition("ann"):
+            assert seen["ann"] == CacheKeys.embedding("m", "t")
+        assert seen["ann"] != seen["bob"]
 
 
 # --------------------------------------------------------------------------- #

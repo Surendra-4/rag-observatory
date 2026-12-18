@@ -1,4 +1,8 @@
-"""Cache stats + clear endpoints."""
+"""Cache stats + clear endpoints.
+
+Both are admin-only. The cache is shared by every account and keyed on the
+text, so its counters tell a member whether someone else has a passage.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,9 @@ from fastapi import APIRouter, Depends
 from src.api.dependencies import get_pipeline, get_request_id, require_admin_if_enabled
 from src.api.schemas import CacheClearResponse, CacheStatsResponse
 
-router = APIRouter(tags=["observability"], prefix="/cache")
+router = APIRouter(
+    tags=["observability"], prefix="/cache", dependencies=[Depends(require_admin_if_enabled)],
+)
 
 
 @router.get("/stats", response_model=CacheStatsResponse)
@@ -28,7 +34,7 @@ def cache_stats(
     )
 
 
-@router.post("/clear", response_model=CacheClearResponse, dependencies=[Depends(require_admin_if_enabled)])
+@router.post("/clear", response_model=CacheClearResponse)
 def cache_clear(
     pipeline=Depends(get_pipeline),
     request_id: str = Depends(get_request_id),

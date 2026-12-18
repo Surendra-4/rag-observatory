@@ -23,17 +23,21 @@ const TABS = [
   { id: "traces", label: "Traces" },
 ];
 
-/** Live counts for this server since it started, refreshed every few seconds. */
+/**
+ * Live counts for this server since it started, refreshed every few seconds.
+ * Admins only: the counts add up what everyone does, so the server refuses
+ * them to members. For a member it asks for nothing and shows nothing.
+ */
 export function MetricsPanel() {
   const isAdmin = useAuth().user?.is_admin ?? false;
   const [tab, setTab] = React.useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab")) || "overview");
-  const { data, error } = usePolling(metricsApi.getMetricsSnapshot, 5000);
-  const tabs = isAdmin ? TABS : TABS.filter((t) => t.id !== "traces");
+  const { data, error } = usePolling(metricsApi.getMetricsSnapshot, 5000, isAdmin);
+  if (!isAdmin) return null;
   return (
     <Panel
       title="This server" description={data ? `Running for ${formatUptime(data.uptime_s)}. Updates every 5 seconds.` : "Counted since it last started."}
     >
-      <Tabs tabs={tabs} active={tab} onChange={setTab} label="Server" className="mb-6" />
+      <Tabs tabs={TABS} active={tab} onChange={setTab} label="Server" className="mb-6" />
       {error ? <ErrorBox error={error} /> : !data ? <p className="text-fg-muted">Loading metrics…</p> : (
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {tab === "overview" && <Overview data={data} />}

@@ -8,18 +8,18 @@ Cache key is keyed on:
 * a stable hash of the strategy params (n_variants, n_docs, etc.)
 * the sanitized query string
 
-A cache hit returns the exact :class:`ExpandedQuery` object that was
-produced on the first call — including its errors, latency, etc. This
-is the desired UX for repeat queries: deterministic retrieval that
-doesn't change between sessions.
+A cache hit returns the :class:`ExpandedQuery` that was produced on the
+first call, so repeat queries retrieve the same way between sessions. Its
+latency is reported as zero: nothing was asked of the model this time.
 
-A failed expansion (no variants, no HyDE docs) is still cached so we
-don't re-issue the same failing LLM calls in a tight loop. Callers
-that want to retry can clear the cache or use a different model.
+A failed expansion is cached too, but only for ``FAILURE_TTL_S``: long
+enough not to re-issue the same failing LLM call on every search, short
+enough that rewording comes back soon after the chat model does.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Optional
 
 from src.cache.keys import CacheKeys
@@ -29,6 +29,8 @@ from src.query_expansion.base import ExpandedQuery
 from src.query_expansion.pipeline import QueryExpansionPipeline
 
 logger = get_logger(__name__)
+
+FAILURE_TTL_S = 60
 
 
 class CachingExpansionPipeline:
@@ -63,8 +65,15 @@ class CachingExpansionPipeline:
         cached = self._cache.get(key)
         if cached is not None:
             logger.debug("CachingExpansionPipeline: cache hit for query=%r", query)
-            return cached
+            # The time is this search's own: nothing was asked of the model now.
+            return dataclasses.replace(cached, expansion_latency_ms=0.0)
 
         result = self._inner.expand(query)
-        self._cache.set(key, result, ttl=self._ttl_s)
+        # A failure is kept only briefly: long enough not to repeat a failing
+        # call on every search, short enough that rewording comes back soon
+        # after the chat model does.
+        ttl = self._ttl_s
+        if result.errors:
+            ttl = FAILURE_TTL_S if ttl is None else min(ttl, FAILURE_TTL_S)
+        self._cache.set(key, result, ttl=ttl)
         return result

@@ -6,15 +6,43 @@ All keys are namespaced ``vfr:<namespace>:v<schema>:...`` so:
 * future schema-format changes can bump ``v`` and orphan stale entries
 * operators can wipe a single namespace with ``KEYS vfr:emb:*`` etc.
 * cross-namespace key collisions are structurally impossible
+
+Embedding, expansion and retrieval keys also carry the account the work was
+done for (see :func:`cache_partition`).
 """
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
-from typing import Iterable
+from contextlib import contextmanager
+from typing import Iterable, Iterator, Optional
 
-SCHEMA_VERSION = 1
+# 2: keys carry the account. Entries written before that were shared between
+# accounts and must not be read again.
+SCHEMA_VERSION = 2
+
+_NO_ACCOUNT = "-"
+_partition: contextvars.ContextVar[str] = contextvars.ContextVar("vfr_cache_partition", default=_NO_ACCOUNT)
+
+
+@contextmanager
+def cache_partition(account: Optional[str]) -> Iterator[None]:
+    """Keys built inside this block belong to ``account``.
+
+    The caches hold what one account's requests worked out: the vectors of its
+    passages and questions, its reworded questions, its search results. If
+    accounts shared them, a hit, or merely a faster answer, would tell one
+    person that another has the same passage or asked the same question. So
+    nothing cached for one account is ever read for another. ``None`` is work
+    done for no account: a server without sign-in, or code using the library.
+    """
+    token = _partition.set(_sha(account, 16) if account else _NO_ACCOUNT)
+    try:
+        yield
+    finally:
+        _partition.reset(token)
 
 # Standard slice widths — 8 hex chars (32 bits) for short
 # discriminators (model names, config), 32 hex chars (128 bits) for
@@ -43,7 +71,7 @@ class CacheKeys:
         # symmetric models — keeps keys stable across the English path.
         it = input_type or ""
         return (
-            f"vfr:emb:v{SCHEMA_VERSION}:{_sha(model_name, _SHORT)}:"
+            f"vfr:emb:v{SCHEMA_VERSION}:{_partition.get()}:{_sha(model_name, _SHORT)}:"
             f"{_sha(it, _SHORT)}:{_sha(text, _LONG)}"
         )
 
@@ -57,7 +85,7 @@ class CacheKeys:
         strat_part = _hash_obj(sorted(strategies), _SHORT)
         params_part = _hash_obj(params, _SHORT)
         return (
-            f"vfr:exp:v{SCHEMA_VERSION}:"
+            f"vfr:exp:v{SCHEMA_VERSION}:{_partition.get()}:"
             f"{_sha(expansion_model, _SHORT)}:{strat_part}:{params_part}:"
             f"{_sha(query, _LONG)}"
         )
@@ -71,7 +99,7 @@ class CacheKeys:
     ) -> str:
         config_part = _hash_obj(rag_config, _SHORT)
         return (
-            f"vfr:ret:v{SCHEMA_VERSION}:"
+            f"vfr:ret:v{SCHEMA_VERSION}:{_partition.get()}:"
             f"{corpus_fingerprint}:{config_part}:{_sha(query, _LONG)}:k{k}"
         )
 

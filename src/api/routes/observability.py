@@ -5,6 +5,10 @@ Read-only access to the metrics registry plus a Prometheus scrape target.
 All endpoints are cheap (snapshot copies of bounded-size structures); a
 dashboard polling every 1-5 seconds adds negligible load.
 
+Every route here is admin-only: the counters add up what all accounts do,
+so a member could watch other people's activity in them. A Prometheus
+scraper on an instance with sign-in needs the admin's token.
+
 Routes:
 
 * ``GET /api/v1/metrics/snapshot``    — full structured dump
@@ -13,6 +17,8 @@ Routes:
 * ``GET /api/v1/metrics/retrieval``   — retrieval throughput + stage latency
 * ``GET /api/v1/metrics/ingestion``   — ingestion counts + latency
 * ``GET /api/v1/metrics/streams``     — SSE session metrics
+* ``GET /api/v1/metrics/models``      — provider + model lifecycle
+* ``GET /api/v1/metrics/indexes``     — index lifecycle + active index
 * ``GET /api/v1/traces/recent``       — recent RetrievalTrace dumps
 * ``GET /api/v1/metrics/prometheus``  — Prometheus exposition text
 """
@@ -32,7 +38,8 @@ from src.api.dependencies import (
 )
 from src.observability import get_metrics, to_prometheus_text
 
-router = APIRouter(tags=["observability"])
+# On the router, so a route added here later is admin-only too.
+router = APIRouter(tags=["observability"], dependencies=[Depends(require_admin_if_enabled)])
 
 
 # --------------------------------------------------------------------------- #
@@ -169,7 +176,7 @@ def metrics_indexes(
 # --------------------------------------------------------------------------- #
 
 
-@router.get("/traces/recent", dependencies=[Depends(require_admin_if_enabled)])
+@router.get("/traces/recent")
 def traces_recent(
     limit: int = Query(default=20, ge=1, le=500),
     request_id: str = Depends(get_request_id),

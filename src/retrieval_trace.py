@@ -47,10 +47,17 @@ class RetrievalTrace:
     total_latency_ms: float = 0.0
 
     from_cache: bool = False
+    # Counters of the whole server's cache, not of this search. Kept for code
+    # in this process; never sent out, because a member who reads the hits
+    # learns whether someone else has a passage.
     cache_stats: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
-        """JSON-friendly summary for the traces endpoint and dashboard."""
+        """JSON-friendly summary for the traces endpoint and dashboard.
+
+        A member gets it back with their own search, so it says nothing about
+        the rest of the server.
+        """
         return {
             "original_query": self.original_query,
             "sanitized_query": self.sanitized_query,
@@ -78,5 +85,4 @@ class RetrievalTrace:
             "final_result_count": len(self.final_results),
             "total_latency_ms": self.total_latency_ms,
             "from_cache": self.from_cache,
-            "cache_stats": dict(self.cache_stats),
         }

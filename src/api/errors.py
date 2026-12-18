@@ -8,6 +8,10 @@ the ``request_id``. Consumers can switch on ``code`` for branching logic.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+from typing import Union
+
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -18,6 +22,30 @@ from src.loaders.base import LoaderError
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
+
+
+# "LoaderError: " in front of a message.
+_CLASS_NAME = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception|Warning): ")
+# An absolute path up to its last separator, POSIX or Windows: what is left is the
+# file's own name. Not the slashes of a web address.
+_DIRECTORIES = re.compile(r"(?<![\w.:/])/(?:[^/\s:\"']+/)+|\b[A-Za-z]:\\(?:[^\\\s:\"']+\\)+")
+
+
+def plain_reason(text: str, path: Union[str, Path, None] = None) -> str:
+    """An error's text as someone outside the server may read it: without the
+    exception's class name in front, and with a file's own name in place of
+    the server's path to it. ``path`` is the file the error is about, when
+    known: an uploaded file sits in a temporary folder that says nothing to
+    the person who sent it, and tells them how the server is laid out.
+    """
+    text = _CLASS_NAME.sub("", text, count=1)
+    if path is not None:
+        given = Path(path)
+        # Longest first: on macOS one is the other with "/private" in front.
+        for directory in sorted({str(given.parent), str(given.resolve().parent)}, key=len, reverse=True):
+            if len(directory) > 1:  # never "/" or "."
+                text = text.replace(directory + "/", "").replace(directory + "\\", "").replace(directory, "")
+    return _DIRECTORIES.sub("", text)
 
 
 def _request_id(request: Request) -> str:
@@ -78,12 +106,19 @@ def register_error_handlers(app) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_handler(request: Request, exc: RequestValidationError):
+        # Where and what, not the rejected value itself: sending megabytes back
+        # helps nobody, and a value that cannot be written as JSON (a lone
+        # surrogate) would make this handler fail in turn.
+        errors = [
+            {"type": e.get("type"), "loc": [str(part) for part in e.get("loc", ())], "msg": str(e.get("msg", ""))}
+            for e in exc.errors()
+        ]
         return _error(
             request,
             status_code=422,
             code="validation_error",
             message="Request validation failed",
-            details={"errors": exc.errors()},
+            details={"errors": errors},
         )
 
     @app.exception_handler(LoaderError)
@@ -92,7 +127,7 @@ def register_error_handlers(app) -> None:
             request,
             status_code=422,
             code="loader_error",
-            message=str(exc),
+            message=plain_reason(str(exc)),
         )
 
     @app.exception_handler(FileNotFoundError)
@@ -102,6 +137,16 @@ def register_error_handlers(app) -> None:
             status_code=404,
             code="file_not_found",
             message=str(exc),
+        )
+
+    @app.exception_handler(UnicodeError)
+    async def _unreadable_text_handler(request: Request, exc: UnicodeError):
+        # A ValueError by birth, but its text is the codec's, not a message for people.
+        return _error(
+            request,
+            status_code=400,
+            code="bad_request",
+            message="The request holds text that cannot be read. Check it for stray characters.",
         )
 
     @app.exception_handler(ValueError)
@@ -177,9 +222,11 @@ def register_error_handlers(app) -> None:
             "unhandled exception path=%s request_id=%s",
             request.url.path, _request_id(request),
         )
+        # The exception is in the log, under this request's id. Its text is not
+        # for whoever sent the request: it can quote paths, queries and settings.
         return _error(
             request,
             status_code=500,
             code="internal_error",
-            message=f"{type(exc).__name__}: {exc}",
+            message="Something went wrong on the server. If it keeps happening, tell the admin and quote the reference.",
         )
