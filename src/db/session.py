@@ -15,14 +15,15 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Iterator, Optional
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import Session, sessionmaker
 
-from src.config import get_settings
+from src.config import data_path, get_settings
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -34,11 +35,17 @@ _SessionLocal: Optional[sessionmaker] = None
 def _under_project_root(url: str) -> str:
     """Keep a relative SQLite file from the settings under the project root, so
     the accounts don't depend on the directory the server was started in."""
-    prefix = "sqlite:///"
-    path = url[len(prefix):] if url.startswith(prefix) else ""
-    if not path or path == ":memory:" or Path(path).is_absolute():
+    try:
+        parsed = make_url(url)
+    except ArgumentError:
+        return url  # not ours to judge: create_engine reports it properly
+    path = parsed.database
+    if parsed.get_backend_name() != "sqlite" or not path or path == ":memory:" or path.startswith("file:"):
         return url
-    return prefix + str((Path(get_settings().app.project_root) / path).resolve())
+    # Absolute under either convention: a Windows path is not relative on Linux.
+    if Path(path).expanduser().is_absolute() or PureWindowsPath(path).is_absolute():
+        return url
+    return parsed.set(database=str(data_path(path))).render_as_string(hide_password=False)
 
 
 def resolve_database_url() -> str:
