@@ -5,6 +5,14 @@ Implemented directly over ``requests`` — no Authlib/SDK — so the dependency
 surface stays flat and the failure modes are uniform. Each provider is just a
 set of endpoints + a userinfo normalizer. Credentials come from settings
 (operator-provided); an unconfigured provider is simply unavailable.
+
+Sign-in links to a local account by email, so the email must be one the
+provider checked: Google's ``email_verified`` must be true, and on GitHub only
+``/user/emails`` says which addresses are verified (the profile's ``email`` is
+whatever the user typed there).
+
+Error text never includes exception messages: ``requests`` puts URLs and bad
+header values in them, which can carry the access token.
 """
 
 from __future__ import annotations
@@ -25,6 +33,13 @@ class OAuthError(Exception):
         super().__init__(message)
         self.message = message
         self.provider = provider
+
+
+def _why(exc: Exception) -> str:
+    """Safe to log: the exception type and HTTP status, never its text."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    return f"{type(exc).__name__}, HTTP {status}" if status else type(exc).__name__
 
 
 @dataclass
@@ -112,39 +127,51 @@ def exchange_code(provider: str, code: str) -> str:
         resp.raise_for_status()
         token = resp.json().get("access_token")
     except Exception as exc:
-        raise OAuthError(f"Token exchange failed: {exc}", provider=provider) from exc
+        # ``from None``: the original's text could carry the client secret.
+        raise OAuthError(f"Token exchange failed ({_why(exc)}).", provider=provider) from None
     if not token:
         raise OAuthError("No access token returned by provider.", provider=provider)
     return token
 
 
+def _get_json(url: str, headers: dict, what: str, provider: str) -> object:
+    try:
+        resp = requests.get(url, headers=headers, timeout=15)
+        resp.raise_for_status()
+        return resp.json()
+    except Exception as exc:
+        # ``from None``: the original's text could carry the access token.
+        raise OAuthError(f"Failed to fetch {what} ({_why(exc)}).", provider=provider) from None
+
+
+def _github_verified_email(entries: object) -> Optional[str]:
+    """The primary address if GitHub verified it, else any verified one."""
+    if not isinstance(entries, list):
+        return None
+    verified = [
+        e for e in entries
+        if isinstance(e, dict) and e.get("verified") is True and isinstance(e.get("email"), str) and e["email"]
+    ]
+    primary = [e for e in verified if e.get("primary") is True]
+    chosen = primary or verified
+    return chosen[0]["email"] if chosen else None
+
+
 def fetch_user(provider: str, access_token: str) -> OAuthUser:
     p = _PROVIDERS[provider]
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
-    try:
-        resp = requests.get(p["userinfo"], headers=headers, timeout=15)
-        resp.raise_for_status()
-        info = resp.json()
-    except Exception as exc:
-        raise OAuthError(f"Failed to fetch profile: {exc}", provider=provider) from exc
+    info = _get_json(p["userinfo"], headers, "profile", provider)
+    if not isinstance(info, dict):
+        raise OAuthError("The provider sent an unreadable profile.", provider=provider)
 
     if provider == "google":
         email = info.get("email")
-        if not email or info.get("email_verified") is False:
+        if not isinstance(email, str) or not email or info.get("email_verified") is not True:
             raise OAuthError("No verified email on the Google account.", provider=provider)
         return OAuthUser(email=email, name=info.get("name"), avatar_url=info.get("picture"))
 
-    # GitHub: primary email may be private → fetch the emails endpoint.
-    email = info.get("email")
-    if not email:
-        try:
-            er = requests.get(p["emails"], headers=headers, timeout=15)
-            er.raise_for_status()
-            verified = [e for e in er.json() if e.get("verified")]
-            verified.sort(key=lambda e: not e.get("primary"))  # primary first
-            email = verified[0].get("email") if verified else None
-        except Exception as exc:  # pragma: no cover - network dependent
-            raise OAuthError(f"Failed to fetch GitHub email: {exc}", provider=provider) from exc
+    # GitHub: never the profile's ``email``; only this endpoint says what is verified.
+    email = _github_verified_email(_get_json(p["emails"], headers, "GitHub emails", provider))
     if not email:
         raise OAuthError("No verified email on the GitHub account.", provider=provider)
     return OAuthUser(

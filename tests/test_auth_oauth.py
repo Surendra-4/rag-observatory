@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import traceback
 from typing import Iterator
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 import src.auth.oauth as oauth_mod
@@ -90,11 +92,8 @@ def test_callback_happy_path_creates_user_and_redirects(client, monkeypatch):
         oauth_mod, "fetch_user",
         lambda provider, token: OAuthUser(email="oauth@example.com", name="OAuth User", avatar_url="http://a/x.png"),
     )
-    r = client.get(
-        "/api/v1/auth/github/callback",
-        params={"code": "c", "state": "s1"},
-        cookies={"vfr_oauth_state": "s1"},
-    )
+    client.cookies.set("vfr_oauth_state", "s1")
+    r = client.get("/api/v1/auth/github/callback", params={"code": "c", "state": "s1"})
     assert r.status_code == 307
     loc = r.headers["location"]
     assert loc.startswith("https://app.example.com/auth/callback#access_token=")
@@ -108,11 +107,8 @@ def test_callback_happy_path_creates_user_and_redirects(client, monkeypatch):
 
 
 def test_callback_state_mismatch_redirects_to_login_error(client):
-    r = client.get(
-        "/api/v1/auth/google/callback",
-        params={"code": "c", "state": "bad"},
-        cookies={"vfr_oauth_state": "good"},
-    )
+    client.cookies.set("vfr_oauth_state", "good")
+    r = client.get("/api/v1/auth/google/callback", params={"code": "c", "state": "bad"})
     assert r.status_code == 307
     assert "error=state_mismatch" in r.headers["location"]
 
@@ -128,11 +124,8 @@ def test_callback_oauth_failure_redirects(client, monkeypatch):
         raise oauth_mod.OAuthError("token bad", provider=provider)
 
     monkeypatch.setattr(oauth_mod, "exchange_code", boom)
-    r = client.get(
-        "/api/v1/auth/google/callback",
-        params={"code": "c", "state": "s"},
-        cookies={"vfr_oauth_state": "s"},
-    )
+    client.cookies.set("vfr_oauth_state", "s")
+    r = client.get("/api/v1/auth/google/callback", params={"code": "c", "state": "s"})
     assert r.status_code == 307
     assert "error=oauth_error" in r.headers["location"]
 
@@ -142,23 +135,102 @@ def test_callback_oauth_failure_redirects(client, monkeypatch):
 # --------------------------------------------------------------------------- #
 
 
+class _Resp:
+    def __init__(self, data):
+        self.data = data
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+def _stub_provider(monkeypatch, profile, emails=None):
+    """Answer the profile and the emails endpoints from fixed data."""
+    monkeypatch.setattr(
+        oauth_mod.requests, "get", lambda url, **kw: _Resp(emails if url.endswith("/emails") else profile),
+    )
+
+
 @pytest.mark.parametrize("provider, profile, emails", [
     ("github", {"login": "x"}, [{"email": "victim@example.com", "primary": True, "verified": False}]),
+    # The profile field is whatever the user typed there; only /user/emails says what GitHub checked.
+    ("github", {"login": "x", "email": "victim@example.com"},
+     [{"email": "victim@example.com", "primary": True, "verified": False}]),
+    ("github", {"login": "x", "email": "victim@example.com"},
+     [{"email": "me@example.com", "primary": True, "verified": False}]),
+    ("github", {"login": "x", "email": "victim@example.com"}, []),
     ("google", {"email": "victim@example.com", "email_verified": False}, None),
+    ("google", {"email": "victim@example.com"}, None),
+    ("google", {"email": "victim@example.com", "email_verified": None}, None),
 ])
 def test_unverified_email_is_rejected(monkeypatch, provider, profile, emails):
-    class Resp:
-        def __init__(self, data):
-            self.data = data
-
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return self.data
-
-    monkeypatch.setattr(
-        oauth_mod.requests, "get", lambda url, **kw: Resp(emails if url.endswith("/emails") else profile),
-    )
+    _stub_provider(monkeypatch, profile, emails)
     with pytest.raises(oauth_mod.OAuthError, match="verified email"):
         oauth_mod.fetch_user(provider, "token")
+
+
+def test_github_uses_the_verified_primary_not_the_profile_email(monkeypatch):
+    _stub_provider(monkeypatch, {"login": "x", "email": "shown@example.com"}, [
+        {"email": "shown@example.com", "primary": False, "verified": False},
+        {"email": "other@example.com", "primary": False, "verified": True},
+        {"email": "primary@example.com", "primary": True, "verified": True},
+    ])
+    assert oauth_mod.fetch_user("github", "token").email == "primary@example.com"
+
+
+def test_github_falls_back_to_a_verified_address(monkeypatch):
+    _stub_provider(monkeypatch, {"login": "x", "email": "shown@example.com"}, [
+        {"email": "shown@example.com", "primary": True, "verified": False},
+        {"email": "checked@example.com", "primary": False, "verified": True},
+    ])
+    assert oauth_mod.fetch_user("github", "token").email == "checked@example.com"
+
+
+def test_google_accepts_a_verified_email(monkeypatch):
+    _stub_provider(monkeypatch, {"email": "me@example.com", "email_verified": True, "name": "Me"})
+    assert oauth_mod.fetch_user("google", "token").email == "me@example.com"
+
+
+# --------------------------------------------------------------------------- #
+# Error text and the state cookie
+# --------------------------------------------------------------------------- #
+
+
+def test_oauth_errors_never_carry_the_client_secret_or_access_token(client, monkeypatch):
+    """requests puts URLs and bad header values in its messages; neither may
+    reach an OAuthError, its message or its traceback."""
+
+    def leaky_post(url, **kw):
+        raise requests.exceptions.ConnectionError(f"{url}?client_secret={kw['data']['client_secret']}")
+
+    def leaky_get(url, headers=None, **kw):
+        raise requests.exceptions.InvalidHeader(f"Invalid header value {headers['Authorization']!r}")
+
+    monkeypatch.setattr(oauth_mod.requests, "post", leaky_post)
+    monkeypatch.setattr(oauth_mod.requests, "get", leaky_get)
+    access_token = "gho_" + "q" * 36  # built here so no source line in the traceback spells it
+    with pytest.raises(oauth_mod.OAuthError) as token_err:
+        oauth_mod.exchange_code("google", "code")
+    with pytest.raises(oauth_mod.OAuthError) as profile_err:
+        oauth_mod.fetch_user("github", access_token)
+
+    token_text = "".join(traceback.format_exception(token_err.value))
+    profile_text = "".join(traceback.format_exception(profile_err.value))
+    assert "gsecret" not in token_text and "ConnectionError" in token_text
+    assert access_token not in profile_text and "InvalidHeader" in profile_text
+
+
+@pytest.mark.parametrize("params", [
+    {"state": "s1"},                      # no code
+    {"state": "other", "code": "c"},      # wrong state
+    {"error": "access_denied"},           # refused at the provider
+])
+def test_failed_callback_clears_the_state_cookie(client, params):
+    """A state is good for one try: a failed callback must not leave it usable."""
+    client.cookies.set("vfr_oauth_state", "s1")
+    r = client.get("/api/v1/auth/google/callback", params=params)
+    assert r.status_code == 307 and "/login?error=" in r.headers["location"]
+    cookie = r.headers.get("set-cookie", "")
+    assert "vfr_oauth_state=" in cookie and "Max-Age=0" in cookie
