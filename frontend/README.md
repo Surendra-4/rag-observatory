@@ -1,6 +1,6 @@
 # VectorFlow-RAG frontend
 
-Next.js 14 (App Router), TypeScript and Tailwind. No UI kit and no state library.
+Next.js 16 (App Router), React 19, TypeScript and Tailwind. No UI kit and no state library. Needs Node 20.19 or newer.
 
 ```bash
 cp .env.example .env.local

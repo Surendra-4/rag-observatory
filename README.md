@@ -19,7 +19,7 @@ FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online 
 
 ## Quickstart
 
-You need Python 3.10+ and Node 18+. Optional: [Ollama](https://ollama.com) for local answers, Tesseract for OCR.
+You need Python 3.10+ and Node 20.19+. Optional: [Ollama](https://ollama.com) for local answers, Tesseract for OCR.
 
 ```bash
 # Backend: http://localhost:8000 (API docs at /docs)

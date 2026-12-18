@@ -26,6 +26,7 @@ async function ingestText({ replace = false } = {}) {
   const spy = vi.spyOn(ingestApi, "ingestText").mockResolvedValue({
     successes: [], failures: [], chunks: 1, documents_ingested: 1, request_id: "r",
   });
+  spy.mockClear(); // spying twice returns the same spy, calls included
   render(<IngestForm />);
   fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "First paragraph.\n\nSecond one." } });

@@ -2,7 +2,7 @@
   "name": "vectorflow-rag-frontend",
   "version": "0.1.0",
   "private": true,
-  "description": "Next.js 14 (App Router) frontend for VectorFlow-RAG.",
+  "description": "Next.js (App Router) frontend for VectorFlow-RAG.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -12,23 +12,27 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "next": "14.2.35",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@testing-library/dom": "10.4.0",
-    "@testing-library/jest-dom": "6.6.3",
-    "@testing-library/react": "16.0.1",
-    "@types/node": "20.16.10",
-    "@types/react": "18.3.12",
-    "@types/react-dom": "18.3.1",
-    "@vitejs/plugin-react": "4.3.4",
-    "autoprefixer": "10.4.20",
-    "happy-dom": "15.11.6",
-    "postcss": "8.4.49",
-    "tailwindcss": "3.4.14",
-    "typescript": "5.6.3",
-    "vitest": "2.1.5"
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "autoprefixer": "10.7.1",
+    "happy-dom": "21.0.4",
+    "postcss": "8.5.35",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }
