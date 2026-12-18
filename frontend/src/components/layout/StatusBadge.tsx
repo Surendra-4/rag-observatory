@@ -1,63 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { statusApi, ApiError } from "@/lib/api";
+import { statusApi } from "@/lib/api";
 import { cn } from "@/lib/utils/cn";
 
-type Status = "checking" | "online" | "offline";
-
-/**
- * Polls /health every 20s; renders a status pill the operator can glance at.
- */
+/** Checks the server once, when shown. */
 export function StatusBadge() {
-  const [status, setStatus] = useState<Status>("checking");
-
+  const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => {
-    let cancelled = false;
-
-    const check = async () => {
-      if (document.visibilityState === "hidden") return; // don't keep a serverless backend awake
-      try {
-        await statusApi.getHealth();
-        if (!cancelled) setStatus("online");
-      } catch (e) {
-        if (cancelled) return;
-        if (e instanceof ApiError && e.status >= 200 && e.status < 500) {
-          // 4xx → backend is alive, just rejected something — still "online".
-          setStatus("online");
-        } else {
-          setStatus("offline");
-        }
-      }
-    };
-
-    check();
-    const t = setInterval(check, 20_000);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
+    let shown = true;
+    statusApi.getHealth().then(() => shown && setOnline(true), () => shown && setOnline(false));
+    return () => { shown = false; };
   }, []);
-
-  const meta = {
-    checking: { dot: "bg-fg-muted", label: "Checking…" },
-    online: { dot: "bg-success", label: "Backend online" },
-    offline: { dot: "bg-danger", label: "Backend offline" },
-  }[status];
-
   return (
-    <span
-      role="status"
-      aria-live="polite"
-      className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-surface-raised/50 px-2.5 py-1 text-xs font-medium backdrop-blur"
-    >
-      <span className="relative flex h-2 w-2">
-        {status === "online" && (
-          <span className={cn("absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping", meta.dot)} />
-        )}
-        <span className={cn("relative inline-flex h-2 w-2 rounded-full", meta.dot)} />
-      </span>
-      {meta.label}
+    <span role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
+      <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-full", online === null ? "bg-border" : online ? "bg-[#1E9E6A]" : "bg-danger")} />
+      {online === null ? "Checking the server" : online ? "Server is running" : "Server can't be reached"}
     </span>
   );
 }

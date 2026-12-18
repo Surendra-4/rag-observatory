@@ -4,14 +4,26 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { APP_HOME } from "@/lib/utils/paths";
+import { FormError } from "./AuthCard";
 
 export function ResetCard() {
-  const params = useSearchParams();
-  const token = params.get("token");
+  const token = useSearchParams().get("token");
   return token ? <ConfirmReset token={token} /> : <RequestReset />;
+}
+
+function Frame({ title, intro, children }: { title: string; intro: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div>
+      <h1 className="text-3xl font-extrabold tracking-[-0.02em]">{title}</h1>
+      <p className="mt-2 text-fg-muted">{intro}</p>
+      {children}
+      <Link href="/login" className="link mt-8 inline-block">Back to sign in</Link>
+    </div>
+  );
 }
 
 function RequestReset() {
@@ -33,40 +45,15 @@ function RequestReset() {
   };
 
   if (sent) {
-    return (
-      <div className="animate-fade-up">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Check your email</h1>
-        <p className="mt-1.5 text-sm text-fg-muted">
-          If an account exists for <span className="font-medium text-fg">{email}</span>, a password-reset
-          link is on its way.
-        </p>
-        <Link href="/login" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
-          ← Back to sign in
-        </Link>
-      </div>
-    );
+    return <Frame title="Check your email" intro={<>If <span className="font-semibold text-fg">{email}</span> has an account, a link to set a new password is on its way.</>} />;
   }
-
   return (
-    <form onSubmit={submit} className="animate-fade-up">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Reset password</h1>
-      <p className="mt-1.5 text-sm text-fg-muted">
-        Enter your email and we'll send you a link to reset it.
-      </p>
-      <div className="mt-6 space-y-3">
-        <label htmlFor="email" className="block">
-          <span className="mb-1 block text-xs font-medium text-fg-muted">Email</span>
-          <Input
-            id="email" type="email" required value={email}
-            onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email"
-          />
-        </label>
-        <Button type="submit" loading={busy} className="w-full">Send reset link</Button>
-      </div>
-      <Link href="/login" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
-        ← Back to sign in
-      </Link>
-    </form>
+    <Frame title="Reset your password" intro="Enter your email and we’ll send you a link to set a new one.">
+      <form onSubmit={submit} className="mt-8 space-y-5">
+        <Field label="Email" htmlFor="email"><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
+        <Button type="submit" loading={busy} className="w-full">Send the link</Button>
+      </form>
+    </Frame>
   );
 }
 
@@ -84,37 +71,23 @@ function ConfirmReset({ token }: { token: string }) {
     try {
       const res = await authApi.resetConfirm(token, password);
       await adoptToken(res.access_token);
-      router.replace("/");
+      router.replace(APP_HOME);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not reset your password.");
+      setError(e instanceof ApiError ? e.message : "Your password couldn’t be changed. Please try again.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="animate-fade-up">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Set a new password</h1>
-      <p className="mt-1.5 text-sm text-fg-muted">Choose a strong password you'll remember.</p>
-      <div className="mt-6 space-y-3">
-        <label htmlFor="password" className="block">
-          <span className="mb-1 block text-xs font-medium text-fg-muted">New password</span>
-          <Input
-            id="password" type="password" required value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters" autoComplete="new-password" minLength={8}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
-            {error}
-          </p>
-        )}
-        <Button type="submit" loading={busy} className="w-full">Reset password</Button>
-      </div>
-      <Link href="/login" className="mt-6 inline-block text-sm font-medium text-accent hover:underline">
-        ← Back to sign in
-      </Link>
-    </form>
+    <Frame title="Set a new password" intro="You’ll be signed in straight after.">
+      <form onSubmit={submit} className="mt-8 space-y-5">
+        <Field label="New password" htmlFor="password" hint="At least 8 characters.">
+          <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+        </Field>
+        {error && <FormError>{error}</FormError>}
+        <Button type="submit" loading={busy} className="w-full">Save password</Button>
+      </form>
+    </Frame>
   );
 }

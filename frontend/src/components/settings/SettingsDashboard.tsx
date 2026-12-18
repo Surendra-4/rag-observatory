@@ -1,54 +1,46 @@
 "use client";
 
 import * as React from "react";
-import { Tabs, TabPanel } from "@/components/ui/Tabs";
 import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
+import { PageHeader } from "@/components/ui/Page";
+import { cn } from "@/lib/utils/cn";
 import { ModelsTab } from "./ModelsTab";
 import { RetrievalTab } from "./RetrievalTab";
-import { IndexesTab } from "./IndexesTab";
-import { statusApi } from "@/lib/api";
 
-const TABS = [
-  { id: "models", label: "Models" },
-  { id: "retrieval", label: "Retrieval" },
-  { id: "indexes", label: "Indexes" },
-  { id: "status", label: "Status & cache" },
+const SECTIONS = [
+  { id: "models", label: "Chat model", hint: "Who writes the answers", Panel: ModelsTab },
+  { id: "retrieval", label: "Search", hint: "How files are searched", Panel: RetrievalTab },
+  { id: "status", label: "Server", hint: "Status, cache, backend", Panel: SettingsPanel },
 ];
 
-/**
- * Settings dashboard.
- *
- * - Models: pick a local open-source model (Ollama) or a closed-source model
- *   via a provider API key.
- * - Retrieval: live-tune reranker / expansion / fusion (applied immediately).
- * - Indexes: build advanced FAISS recipes, switch indexes, check
- *   compatibility, and benchmark — all backed by background jobs.
- * - Status & cache: the existing read-only panel + backend-URL override.
- */
 export function SettingsDashboard() {
   const [active, setActive] = React.useState("models");
-  const [hosted, setHosted] = React.useState(false);
-
   React.useEffect(() => {
-    statusApi.getStatus().then((s) => setHosted(!!s.hosted)).catch(() => {});
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (SECTIONS.some((s) => s.id === wanted)) setActive(wanted!);
   }, []);
-  const tabs = hosted ? TABS.filter((t) => t.id !== "indexes") : TABS;
-
+  const { Panel } = SECTIONS.find((s) => s.id === active)!;
   return (
-    <div>
-      <Tabs tabs={tabs} active={active} onChange={setActive} />
-      <TabPanel id="models" active={active}>
-        <ModelsTab />
-      </TabPanel>
-      <TabPanel id="retrieval" active={active}>
-        <RetrievalTab />
-      </TabPanel>
-      <TabPanel id="indexes" active={active}>
-        <IndexesTab />
-      </TabPanel>
-      <TabPanel id="status" active={active}>
-        <SettingsPanel />
-      </TabPanel>
-    </div>
+    <>
+      <PageHeader title="Settings" description="Only you, as the admin, can change these. They apply to everyone." />
+      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <nav aria-label="Settings" className="lg:sticky lg:top-28 lg:self-start">
+          <ul role="tablist" aria-orientation="vertical" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1">
+            {SECTIONS.map((s) => (
+              <li key={s.id} className="shrink-0">
+                <button
+                  type="button" role="tab" id={`tab-${s.id}`} aria-selected={s.id === active} aria-controls={`panel-${s.id}`} onClick={() => setActive(s.id)}
+                  className={cn("w-full rounded-card px-4 py-3 text-left transition-colors", s.id === active ? "bg-sunken" : "hover:bg-surface-raised")}
+                >
+                  <span className="block font-bold">{s.label}</span>
+                  <span className="hidden text-sm text-fg-muted lg:block">{s.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} className="min-w-0 max-w-[52rem]"><Panel /></div>
+      </div>
+    </>
   );
 }

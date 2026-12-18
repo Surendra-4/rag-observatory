@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { LogoMark } from "@/components/brand/Logo";
+import { Logo } from "@/components/brand/Logo";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { APP_HOME } from "@/lib/utils/paths";
 
 /**
- * OAuth landing: the backend redirects here with the JWT in the URL fragment
- * (`#access_token=...`). Fragments never reach a server, so the token stays
- * client-only. We adopt it, then replace history to drop the token from the URL.
+ * Where Google and GitHub sign-in ends. The token arrives in the URL fragment,
+ * which never reaches a server, and is dropped from history straight away.
  */
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -16,31 +16,21 @@ export default function AuthCallbackPage() {
   const [failed, setFailed] = React.useState(false);
 
   React.useEffect(() => {
-    const hash = typeof window !== "undefined" ? window.location.hash : "";
-    const token = new URLSearchParams(hash.replace(/^#/, "")).get("access_token");
+    const token = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("access_token");
     if (!token) {
       setFailed(true);
       const t = setTimeout(() => router.replace("/login?error=oauth_error"), 1200);
       return () => clearTimeout(t);
     }
-    void adoptToken(token).then(() => router.replace("/"));
+    void adoptToken(token).then(() => router.replace(APP_HOME));
   }, [adoptToken, router]);
 
   return (
-    <div className="grid min-h-screen place-items-center">
-      <div className="flex flex-col items-center gap-3 text-center animate-fade-in">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl border border-border/70 bg-surface-raised/50 shadow-glow-sm">
-          <LogoMark className="h-7 w-7" />
-        </span>
-        {failed ? (
-          <p className="text-sm text-danger">Sign-in failed — redirecting…</p>
-        ) : (
-          <>
-            <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-r-transparent" />
-            <p className="text-sm text-fg-muted">Signing you in…</p>
-          </>
-        )}
+    <main className="grid min-h-dvh place-items-center p-6 text-center">
+      <div>
+        <Logo className="text-2xl" />
+        <p role="status" className="mt-4 text-lg text-fg-muted">{failed ? "That didn’t work. Taking you back to sign in." : "Signing you in"}</p>
       </div>
-    </div>
+    </main>
   );
 }

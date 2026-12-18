@@ -3,202 +3,106 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "@/lib/hooks/useTheme";
-import { cn } from "@/lib/utils/cn";
-import { LogoMark, Wordmark } from "@/components/brand/Logo";
-import { MoonIcon, NAV_ICONS, SunIcon, SystemIcon } from "@/components/ui/icons";
+import { Logo } from "@/components/brand/Logo";
+import { AppSearch } from "@/components/search/AppSearch";
+import { ChevronIcon } from "@/components/ui/icons";
+import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { cn } from "@/lib/utils/cn";
+import { APP_HOME } from "@/lib/utils/paths";
+import { StatusBadge } from "./StatusBadge";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Chat" },
-  { href: "/search", label: "Search" },
-  { href: "/ingest", label: "Ingest" },
-  { href: "/documents", label: "Documents" },
+  { href: "/library", label: "Files" },
+  { href: "/indexes", label: "Indexes" },
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/traces", label: "Traces" },
   { href: "/settings", label: "Settings" },
 ] as const;
 
 /** Pages whose API routes are admin-only. */
-export const ADMIN_PATHS: readonly string[] = ["/traces", "/settings"];
+export const ADMIN_PATHS: readonly string[] = ["/indexes", "/settings"];
 
 export function Header() {
   const pathname = usePathname();
   const { user } = useAuth();
-  const navItems = NAV_ITEMS.filter((item) => user?.is_admin || !ADMIN_PATHS.includes(item.href));
-
+  const { asked } = useAsk();
+  const items = NAV_ITEMS.filter((item) => user?.is_admin || !ADMIN_PATHS.includes(item.href));
+  // The start of Ask has its own big search bar.
+  const showSearch = !(pathname === APP_HOME && !asked);
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 glass">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <Link
-          href="/"
-          className="group flex items-center gap-2.5 rounded-lg outline-none"
-          aria-label="VectorFlow home"
-        >
-          <span className="grid h-9 w-9 place-items-center rounded-xl border border-border/70 bg-surface-raised/60 shadow-glow-sm transition-transform group-hover:scale-105">
-            <LogoMark className="h-5 w-5" />
-          </span>
-          <Wordmark className="hidden sm:inline" />
-        </Link>
-
-        <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex">
-          {navItems.map((item) => {
-            const active = pathname === item.href;
-            const Icon = NAV_ICONS[item.href];
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  active ? "text-fg" : "text-fg-muted hover:text-fg"
-                )}
-              >
-                {active && (
-                  <span className="absolute inset-0 -z-10 rounded-lg bg-accent/12 shadow-[inset_0_0_0_1px_rgb(var(--accent)/0.25)] animate-scale-in" />
-                )}
-                <Icon className={cn(active ? "text-accent" : "opacity-70 group-hover:opacity-100")} />
-                {item.label}
-                {active && (
-                  <span className="absolute -bottom-[9px] left-1/2 h-[2px] w-7 -translate-x-1/2 rounded-full bg-aurora" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <UserMenu />
+    <header className="sticky top-0 z-30 border-b border-border bg-bg/95 backdrop-blur">
+      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8 md:flex-nowrap">
+        <Link href={APP_HOME} aria-label="VectorFlow, ask a question" className="rounded-xl"><Logo compact /></Link>
+        <div className={cn("order-last w-full md:order-none md:mx-auto md:max-w-[42rem] md:flex-1", !showSearch && "hidden")}>
+          {showSearch && <AppSearch id="header-question" />}
         </div>
+        <nav aria-label="Main" className={cn("ml-auto flex items-center gap-1", showSearch && "md:ml-0")}>
+          {items.map(({ href, label }) => (
+            <Link
+              key={href} href={href} aria-current={pathname === href ? "page" : undefined}
+              className={cn("hidden min-h-10 items-center rounded-full px-3.5 font-semibold hover:bg-sunken lg:flex", pathname === href && "bg-sunken")}
+            >
+              {label}
+            </Link>
+          ))}
+          <AccountMenu items={items} />
+        </nav>
       </div>
-
-      {/* Mobile nav — icon rail */}
-      <nav aria-label="Primary (mobile)" className="border-t border-border/60 md:hidden">
-        <ul className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 py-2">
-          {navItems.map((item) => {
-            const active = pathname === item.href;
-            const Icon = NAV_ICONS[item.href];
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium",
-                    active ? "bg-accent/15 text-accent" : "text-fg-muted"
-                  )}
-                >
-                  <Icon /> {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
     </header>
   );
 }
 
-const THEMES = [
-  { id: "light", Icon: SunIcon, label: "Light" },
-  { id: "dark", Icon: MoonIcon, label: "Dark" },
-  { id: "system", Icon: SystemIcon, label: "System" },
-] as const;
-
-function UserMenu() {
+function AccountMenu({ items }: { items: ReadonlyArray<{ href: string; label: string }> }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = React.useState(false);
-  const ref = React.useRef<HTMLDivElement | null>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
+  const button = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
-  }, []);
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", escape); };
+  }, [open]);
 
   if (!user) return null;
-  const initials = (user.name || user.email).slice(0, 2).toUpperCase();
-
+  const name = user.name || user.email;
   return (
     <div ref={ref} className="relative">
       <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-border/70 bg-accent/15 text-xs font-semibold text-accent transition-transform hover:scale-105"
+        ref={button} type="button" aria-expanded={open} aria-label={`Account: ${name}`} onClick={() => setOpen(!open)}
+        className="flex h-11 items-center gap-2 rounded-full border border-border pl-3 pr-1.5 hover:shadow-card"
       >
+        <ChevronIcon className={cn("text-fg-muted transition-transform duration-150", open && "rotate-180")} />
         {user.avatar_url ? (
-          <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+          <img src={user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
         ) : (
-          initials
+          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-accent-soft font-bold text-accent-text">{name.slice(0, 1).toUpperCase()}</span>
         )}
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-2 w-56 origin-top-right animate-scale-in rounded-xl border border-border/70 bg-surface/95 p-1.5 shadow-lift backdrop-blur"
-        >
-          <div className="border-b border-border/60 px-3 py-2">
-            <p className="truncate text-sm font-medium">{user.name || user.email}</p>
-            <p className="truncate text-xs text-fg-muted">{user.email}</p>
+        <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-card border border-border bg-surface p-2 shadow-float">
+          <div className="px-3 py-2">
+            <p className="truncate font-bold">{name}</p>
+            <p className="truncate text-sm text-fg-muted">{user.email}</p>
           </div>
-          <Link
-            href="/dashboard"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="block rounded-lg px-3 py-2 text-sm text-fg-muted hover:bg-surface-raised hover:text-fg"
-          >
-            Dashboard & stats
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { setOpen(false); logout(); }}
-            className="block w-full rounded-lg px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"
-          >
-            Sign out
-          </button>
+          <div className="my-1 border-t border-border" />
+          {items.map(({ href, label }) => (
+            <MenuLink key={href} href={href} onPick={() => setOpen(false)} className="lg:hidden">{label}</MenuLink>
+          ))}
+          <div className="px-3 py-2"><ThemeToggle /></div>
+          <div className="px-3 pb-2"><StatusBadge /></div>
+          <div className="my-1 border-t border-border" />
+          <button type="button" onClick={() => { setOpen(false); logout(); }} className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold hover:bg-sunken">Sign out</button>
         </div>
       )}
     </div>
   );
 }
 
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-surface-raised/50 p-0.5"
-    >
-      {THEMES.map(({ id, Icon, label }) => {
-        const active = theme === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-label={label}
-            title={label}
-            onClick={() => setTheme(id)}
-            className={cn(
-              "grid h-7 w-7 place-items-center rounded-lg text-sm transition-colors",
-              active
-                ? "bg-accent/15 text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent)/0.3)]"
-                : "text-fg-muted hover:text-fg"
-            )}
-          >
-            <Icon />
-          </button>
-        );
-      })}
-    </div>
-  );
+function MenuLink({ href, onPick, className, children }: { href: string; onPick: () => void; className?: string; children: React.ReactNode }) {
+  return <Link href={href} onClick={onPick} className={cn("block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunken", className)}>{children}</Link>;
 }

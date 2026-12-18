@@ -64,10 +64,14 @@ class HybridRetriever:
         )
         self.rrf_k = cfg.rrf_k if rrf_k is None else rrf_k
 
-    def search(self, query: str, k: Optional[int] = None) -> List[Dict[str, Any]]:
-        """Return the top-``k`` fused results for ``query``."""
+    def search(self, query: str, k: Optional[int] = None, pool_size: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Return the top-``k`` fused results for ``query``.
+
+        ``pool_size`` widens how deep each modality looks, so a filter applied
+        afterwards still finds passages that rank low across the whole corpus.
+        """
         k_final = k or self.candidates_per_modality
-        pool_size = max(self.candidates_per_modality, k_final)
+        pool_size = max(self.candidates_per_modality, k_final, pool_size or 0)
 
         # input_type="query" lets asymmetric embedders (e5) apply their prefix.
         query_emb = self.embedder.encode(query, show_progress=False, input_type="query")[0]

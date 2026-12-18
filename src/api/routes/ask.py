@@ -65,6 +65,7 @@ def ask(
     response = pipeline.ask(
         question=req.query,
         k_docs=req.k_docs,
+        document_ids=req.document_ids,
         return_sources=req.return_sources,
     )
     _record_provider_chat(pipeline, "success")
@@ -134,7 +135,7 @@ def _stream_ask_response(req: AskRequest, pipeline, request_id: str) -> Streamin
 
             # Retrieval phase
             t_ret = time.perf_counter()
-            retrieval_results = pipeline.search(req.query, k=req.k_docs, return_trace=False)
+            retrieval_results = pipeline.search(req.query, k=req.k_docs, return_trace=False, document_ids=req.document_ids)
             retrieval_ms = (time.perf_counter() - t_ret) * 1000
 
             if req.return_sources:

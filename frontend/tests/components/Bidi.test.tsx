@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { MessageBubble } from "@/components/chat/MessageBubble";
+import { AnswerText } from "@/components/ask/AnswerCard";
 import { SourcePanel } from "@/components/citations/SourcePanel";
 import type { RetrievalResult } from "@/lib/api";
 
@@ -31,12 +31,9 @@ function result(over: Partial<RetrievalResult> = {}): RetrievalResult {
 }
 
 describe("Bidirectional rendering", () => {
-  it("MessageBubble sets dir=auto on its content container", () => {
-    const { container } = render(
-      <MessageBubble role="assistant">مرحبا</MessageBubble>
-    );
-    const bubble = container.querySelector('[data-role="assistant"]');
-    expect(bubble).toHaveAttribute("dir", "auto");
+  it("answers carry dir=auto", () => {
+    render(<AnswerText>مرحبا</AnswerText>);
+    expect(screen.getByText("مرحبا")).toHaveAttribute("dir", "auto");
   });
 
   it("SourcePanel chunk text carries dir=auto", () => {
@@ -48,7 +45,7 @@ describe("Bidirectional rendering", () => {
 
   it("renders RTL document names without error", () => {
     render(<SourcePanel sources={[result()]} />);
-    expect(screen.getByText("وثيقة.pdf")).toBeInTheDocument();
+    expect(screen.getByText("وثيقة")).toBeInTheDocument();
   });
 
   it("renders mixed-script chunk text", () => {

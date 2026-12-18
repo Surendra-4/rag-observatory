@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Button } from "@/components/ui/Button";
-import { Card, CardTitle } from "@/components/ui/Card";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { Input } from "@/components/ui/Input";
-import { Spinner } from "@/components/ui/Spinner";
+import { Field, Input } from "@/components/ui/Input";
+import { Waiting } from "@/components/ui/Section";
+import { Panel } from "@/components/ui/Page";
+import { useToast } from "@/components/ui/Toast";
 import { Toggle } from "@/components/ui/Toggle";
 import { runtimeConfigApi } from "@/lib/api";
 
@@ -23,18 +23,24 @@ interface LiveState {
   cache_enabled: boolean;
 }
 
-const NUMERIC_FIELDS: Array<{ key: keyof LiveState; label: string; min: number; max: number }> = [
-  { key: "retrieval_k_default", label: "Top-k (results)", min: 1, max: 100 },
-  { key: "retrieval_rrf_k", label: "RRF k", min: 1, max: 1000 },
-  { key: "retrieval_candidates_per_modality", label: "Candidates / modality", min: 1, max: 200 },
-];
+const SWITCHES = [
+  { key: "reranker_enabled", label: "Read the best passages twice", hint: "A second model checks the top results and reorders them. Better order, a little slower." },
+  { key: "expansion_enabled", label: "Try other wordings", hint: "The chat model rewrites the question several ways and searches for each. Finds more, costs extra model calls." },
+  { key: "cache_enabled", label: "Remember recent searches", hint: "The same question is answered from memory until the library changes." },
+] as const;
+
+const NUMBERS = [
+  { key: "retrieval_k_default", label: "Passages returned", hint: "When a request doesn’t say how many.", min: 1, max: 100 },
+  { key: "retrieval_candidates_per_modality", label: "Considered by each search", hint: "How deep the word and meaning searches look.", min: 1, max: 200 },
+  { key: "retrieval_rrf_k", label: "Merging constant (RRF k)", hint: "Higher makes first place count for less.", min: 1, max: 1000 },
+] as const;
 
 export function RetrievalTab() {
   const [live, setLive] = React.useState<Record<string, unknown> | null>(null);
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [savedHint, setSavedHint] = React.useState<string | null>(null);
+  const toast = useToast();
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -56,11 +62,10 @@ export function RetrievalTab() {
   const patch = async (body: Record<string, unknown>) => {
     setSaving(true);
     setError(null);
-    setSavedHint(null);
     try {
       const res = await runtimeConfigApi.patchLive(body);
       setLive(res.live);
-      setSavedHint("Applied to the running pipeline.");
+      toast("Saved");
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
     } finally {
@@ -68,95 +73,35 @@ export function RetrievalTab() {
     }
   };
 
-  if (loading && !live) return <Spinner label="Loading retrieval settings…" />;
+  if (loading && !live) return <Waiting label="Loading search settings" />;
   const v = (live ?? {}) as unknown as LiveState;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <ErrorBox error={error} onRetry={load} />
-
-      <Card>
-        <CardTitle>Live retrieval settings</CardTitle>
-        <p className="mb-3 text-xs text-fg-muted">
-          These apply immediately — no reindex needed.
-        </p>
-
-        <div className="space-y-3">
-          <ToggleRow
-            label="Cross-encoder reranker"
-            checked={!!v.reranker_enabled}
-            disabled={saving}
-            onChange={(c) => patch({ reranker_enabled: c })}
-          />
-          <ToggleRow
-            label="Query expansion"
-            checked={!!v.expansion_enabled}
-            disabled={saving}
-            onChange={(c) => patch({ expansion_enabled: c })}
-          />
-          <ToggleRow
-            label="Retrieval cache"
-            checked={!!v.cache_enabled}
-            disabled={saving}
-            onChange={(c) => patch({ cache_enabled: c })}
-          />
-        </div>
-      </Card>
-
-      <Card>
-        <CardTitle>Fusion & candidates</CardTitle>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {NUMERIC_FIELDS.map((f) => (
-            <NumberField
-              key={f.key}
-              label={f.label}
-              value={Number(v[f.key] ?? 0)}
-              min={f.min}
-              max={f.max}
-              disabled={saving}
-              onCommit={(val) => patch({ [f.key]: val })}
-            />
+      <Panel title="How files are searched" description="Changes apply to everyone, straight away. Nothing needs rebuilding.">
+        <ul className="divide-y divide-border">
+          {SWITCHES.map(({ key, label, hint }) => (
+            <li key={key} className="flex items-center justify-between gap-6 py-4 first:pt-0 last:pb-0">
+              <div className="max-w-[60ch]"><p className="font-bold">{label}</p><p className="text-fg-muted">{hint}</p></div>
+              <Toggle checked={!!v[key]} disabled={saving} label={label} onChange={(on) => patch({ [key]: on })} />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      <Panel title="Fine tuning" description="Saved when you leave a field.">
+        <div className="grid gap-6 sm:grid-cols-3">
+          {NUMBERS.map(({ key, ...field }) => (
+            <NumberField key={key} id={key} {...field} value={Number(v[key] ?? 0)} disabled={saving} onCommit={(value) => patch({ [key]: value })} />
           ))}
         </div>
-        {savedHint && <p className="mt-3 text-xs text-success">{savedHint}</p>}
-      </Card>
+      </Panel>
     </div>
   );
 }
 
-function ToggleRow({
-  label,
-  checked,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (c: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-sm">{label}</span>
-      <Toggle checked={checked} onChange={onChange} disabled={disabled} label={label} />
-    </div>
-  );
-}
-
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  onCommit,
-  disabled,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onCommit: (v: number) => void;
-  disabled?: boolean;
+function NumberField({ id, label, hint, value, min, max, onCommit, disabled }: {
+  id: string; label: string; hint: string; value: number; min: number; max: number; onCommit: (v: number) => void; disabled?: boolean;
 }) {
   const [local, setLocal] = React.useState(String(value));
   React.useEffect(() => setLocal(String(value)), [value]);
@@ -168,20 +113,11 @@ function NumberField({
   };
 
   return (
-    <label className="block text-sm">
-      <span className="mb-1 block text-xs uppercase tracking-wide text-fg-muted">{label}</span>
+    <Field label={label} htmlFor={id} hint={`${hint} ${min} to ${max}.`}>
       <Input
-        type="number"
-        min={min}
-        max={max}
-        value={local}
-        disabled={disabled}
-        onChange={(e) => setLocal(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
+        id={id} type="number" min={min} max={max} value={local} disabled={disabled} onChange={(e) => setLocal(e.target.value)}
+        onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       />
-    </label>
+    </Field>
   );
 }

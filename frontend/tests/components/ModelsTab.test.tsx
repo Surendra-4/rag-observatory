@@ -90,7 +90,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("ModelsTab", () => {
   it("shows the active model and the local provider's installed models", async () => {
     render(<ModelsTab />);
-    expect(await screen.findByText("Active chat model")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "tinyllama" })).toBeInTheDocument();
     // installed model visible (appears in both the active card and the list)
     expect((await screen.findAllByText("tinyllama")).length).toBeGreaterThan(0);
     // downloadable model visible
@@ -111,7 +111,7 @@ describe("ModelsTab", () => {
     render(<ModelsTab />);
     const select = await screen.findByLabelText("Provider");
     fireEvent.change(select, { target: { value: "openai" } });
-    expect(await screen.findByText("Online models (OpenAI)")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Model")).toBeInTheDocument();
     // Key not configured → password input present.
     expect(await screen.findByPlaceholderText("OpenAI API key")).toBeInTheDocument();
   });

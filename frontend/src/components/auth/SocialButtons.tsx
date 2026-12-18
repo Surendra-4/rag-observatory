@@ -1,59 +1,30 @@
 "use client";
 
-import * as React from "react";
+import { buttonClass } from "@/components/ui/Button";
 import { authApi } from "@/lib/api";
 import { GithubIcon, GoogleIcon } from "./brandIcons";
 
+const PROVIDERS = [
+  { id: "google", label: "Continue with Google", Icon: GoogleIcon },
+  { id: "github", label: "Continue with GitHub", Icon: GithubIcon },
+] as const;
+
 /**
- * OAuth sign-in buttons. Only providers the deployment has configured are
- * shown. These are real top-level navigations (full-page redirect to the
- * backend's /auth/{provider}), so the state cookie + provider redirect work.
+ * Sign-in with another account. Only what this server has set up is shown. These
+ * leave the page on purpose: the state cookie and the redirect need a real visit.
  */
-export function SocialButtons({
-  google,
-  github,
-}: {
-  google: boolean;
-  github: boolean;
-}) {
-  if (!google && !github) return null;
-
-  const go = (provider: "google" | "github") => {
-    window.location.href = authApi.oauthStartUrl(provider);
-  };
-
+export function SocialButtons(enabled: { google: boolean; github: boolean }) {
+  const shown = PROVIDERS.filter((p) => enabled[p.id]);
+  if (!shown.length) return null;
   return (
-    <div className="grid gap-2">
-      {google && (
-        <button
-          type="button"
-          onClick={() => go("google")}
-          className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-border/80 bg-surface-raised/60 px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:border-accent/40 hover:bg-surface-raised"
-        >
-          <GoogleIcon />
-          Continue with Google
+    <div className="grid gap-3">
+      {shown.map(({ id, label, Icon }) => (
+        <button key={id} type="button" onClick={() => { window.location.href = authApi.oauthStartUrl(id); }} className={buttonClass({ variant: "secondary" }, "w-full")}>
+          <Icon />
+          {label}
         </button>
-      )}
-      {github && (
-        <button
-          type="button"
-          onClick={() => go("github")}
-          className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-border/80 bg-surface-raised/60 px-4 py-2.5 text-sm font-medium text-fg transition-colors hover:border-accent/40 hover:bg-surface-raised"
-        >
-          <GithubIcon />
-          Continue with GitHub
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function OrDivider({ label = "or" }: { label?: string }) {
-  return (
-    <div className="flex items-center gap-3 text-xs text-fg-muted">
-      <span className="h-px flex-1 bg-border" />
-      {label}
-      <span className="h-px flex-1 bg-border" />
+      ))}
+      <p className="mt-2 flex items-center gap-3 text-sm text-fg-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or with email</p>
     </div>
   );
 }

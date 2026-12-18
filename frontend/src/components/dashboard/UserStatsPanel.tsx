@@ -1,84 +1,60 @@
 "use client";
 
 import * as React from "react";
-import { Button } from "@/components/ui/Button";
-import { Card, CardTitle } from "@/components/ui/Card";
-import { ErrorBox } from "@/components/ui/ErrorBox";
-import { StatCard } from "@/components/ui/StatCard";
-import { ActivityIcon, ChatIcon, DocsIcon, SearchIcon } from "@/components/ui/icons";
 import { authApi, type UserStats } from "@/lib/api";
-import { useAuth } from "@/lib/auth/AuthContext";
+import { Button } from "@/components/ui/Button";
+import { ErrorBox } from "@/components/ui/ErrorBox";
+import { Panel, Stat } from "@/components/ui/Page";
+import { useToast } from "@/components/ui/Toast";
 import { formatNumber } from "@/lib/utils/format";
 
-/**
- * Per-user activity (from the database) with a "reset my statistics" action —
- * distinct from the process-wide metrics below it. Only the signed-in user's
- * own counters; resetting affects nobody else.
- */
+/** What the signed-in person has done. Clearing it affects nobody else. */
 export function UserStatsPanel() {
-  const { user } = useAuth();
+  const toast = useToast();
   const [stats, setStats] = React.useState<UserStats | null>(null);
   const [error, setError] = React.useState<Error | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
 
-  const load = React.useCallback(async () => {
+  const fetchInto = React.useCallback(async (request: () => Promise<{ stats: UserStats }>) => {
     setError(null);
     try {
-      const res = await authApi.getMyStats();
-      setStats(res.stats);
+      setStats((await request()).stats);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
+      return false;
     }
   }, []);
+  const load = React.useCallback(() => fetchInto(authApi.getMyStats), [fetchInto]);
+  React.useEffect(() => { void load(); }, [load]);
 
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  const reset = async () => {
+  const clear = async () => {
     setBusy(true);
-    try {
-      const res = await authApi.resetMyStats();
-      setStats(res.stats);
-      setConfirming(false);
-    } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
-    } finally {
-      setBusy(false);
-    }
+    if (await fetchInto(authApi.resetMyStats)) toast("Your activity was cleared");
+    setBusy(false);
+    setConfirming(false);
   };
 
+  const since = stats?.reset_at ? `Since ${new Date(stats.reset_at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` : "Since you joined";
   return (
-    <Card variant="gradient" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <CardTitle className="mb-0.5">Your activity</CardTitle>
-          <p className="text-xs text-fg-muted">
-            {user?.email} · {stats?.reset_at ? `last reset ${new Date(stats.reset_at).toLocaleDateString()}` : "since you joined"}
-          </p>
-        </div>
-        {confirming ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-fg-muted">Reset all your stats?</span>
-            <Button size="sm" variant="danger" loading={busy} onClick={reset}>Confirm</Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancel</Button>
-          </div>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>
-            Reset my statistics
-          </Button>
-        )}
-      </div>
-
+    <Panel
+      title="Your activity" description={since}
+      actions={confirming ? (
+        <>
+          <span className="font-semibold">Set your counts back to zero?</span>
+          <Button size="sm" variant="danger" loading={busy} onClick={clear}>Clear</Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep</Button>
+        </>
+      ) : <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>Clear my activity</Button>}
+    >
       <ErrorBox error={error} onRetry={load} />
-
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Searches" value={stats?.searches ?? 0} icon={<SearchIcon />} />
-        <StatCard label="Questions" value={stats?.asks ?? 0} icon={<ChatIcon />} tone="success" />
-        <StatCard label="Documents" value={stats?.documents_ingested ?? 0} icon={<DocsIcon />} tone="warning" />
-        <StatCard label="Chunks" value={stats?.chunks_ingested ?? 0} icon={<ActivityIcon />} hint={`${formatNumber(stats?.retrievals ?? 0)} retrievals`} />
+        <Stat label="Questions asked" value={stats ? formatNumber(stats.asks) : "–"} />
+        <Stat label="Searches" value={stats ? formatNumber(stats.searches) : "–"} />
+        <Stat label="Files added" value={stats ? formatNumber(stats.documents_ingested) : "–"} />
+        <Stat label="Passages added" value={stats ? formatNumber(stats.chunks_ingested) : "–"} />
       </div>
-    </Card>
+    </Panel>
   );
 }

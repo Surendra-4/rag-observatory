@@ -1,24 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { Badge } from "@/components/ui/Badge";
+import { StatusBadge } from "@/components/layout/StatusBadge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardTitle } from "@/components/ui/Card";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { Input } from "@/components/ui/Input";
-import { Spinner } from "@/components/ui/Spinner";
+import { Field, Input } from "@/components/ui/Input";
+import { Waiting } from "@/components/ui/Section";
+import { Panel, Stat } from "@/components/ui/Page";
+import { useToast } from "@/components/ui/Toast";
 import { cacheApi, statusApi, ApiError, type CacheStatsResponse, type StatusResponse } from "@/lib/api";
 import { resolveBaseUrl } from "@/lib/api/client";
 import { formatNumber, formatPercent, formatUptime } from "@/lib/utils/format";
 
-/**
- * Read-only pipeline status + runtime backend URL override.
- *
- * Phase 10 doesn't switch models or backends from the UI — those still
- * live in the backend's env. The override here is purely client-side
- * (localStorage) so a Vercel-hosted frontend can point at any backend.
- */
+/** Server status, cache, and a backend address kept in this browser. */
 export function SettingsPanel() {
+  const toast = useToast();
   const [status, setStatus] = React.useState<StatusResponse | null>(null);
   const [cache, setCache] = React.useState<CacheStatsResponse | null>(null);
   const [error, setError] = React.useState<ApiError | Error | null>(null);
@@ -56,7 +52,7 @@ export function SettingsPanel() {
       } else {
         window.localStorage.removeItem("vfr_api_base_url");
       }
-      setSavedHint("Saved — will take effect on next request. Reload for full effect.");
+      setSavedHint("Saved. Reload the page to use it everywhere.");
     } catch (e) {
       setSavedHint(`Could not save: ${(e as Error).message}`);
     }
@@ -65,104 +61,63 @@ export function SettingsPanel() {
   const clearCache = async () => {
     try {
       await cacheApi.clearCache();
+      toast("Cache cleared");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
     }
   };
 
-  if (loading && !status) return <Spinner label="Loading status…" />;
+  if (loading && !status) return <Waiting label="Loading the server status" />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <ErrorBox error={error} onRetry={load} />
-
-      <Card>
-        <CardTitle>Backend URL (client-side override)</CardTitle>
-        <p className="mb-2 text-xs text-fg-muted">
-          Persisted in this browser only. Leave blank to fall back to
-          <code className="mx-1">NEXT_PUBLIC_API_BASE_URL</code>.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            value={baseUrlInput}
-            onChange={(e) => setBaseUrlInput(e.target.value)}
-            placeholder="http://localhost:8000"
-            className="max-w-md"
-          />
-          <Button size="sm" variant="secondary" onClick={saveBaseUrl}>
-            Save
-          </Button>
-        </div>
-        {savedHint && <p className="mt-2 text-xs text-fg-muted">{savedHint}</p>}
-      </Card>
-
       {status && (
-        <Card>
-          <CardTitle>Pipeline status</CardTitle>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            <Row label="App" value={`${status.app_name} ${status.app_version}`} />
-            <Row label="Uptime" value={formatUptime(status.uptime_s)} />
-            <Row label="Vector backend" value={status.vector_store_backend} />
-            <Row label="Embedder model" value={status.embedder_model} />
-            <Row
-              label="Reranker"
-              value={
-                status.reranker_enabled
-                  ? `on · ${status.reranker_model ?? ""}`
-                  : "off"
-              }
-            />
-            <Row label="Expansion" value={status.expansion_enabled ? "on" : "off"} />
-            <Row label="Cache backend" value={status.cache_backend} />
-            <Row label="Documents" value={formatNumber(status.documents_ingested)} />
-            <Row label="Chunks" value={formatNumber(status.chunks_indexed)} />
-            <Row
-              label="Corpus fingerprint"
-              value={
-                <code className="break-all font-mono text-xs">
-                  {status.corpus_fingerprint ?? "—"}
-                </code>
-              }
-            />
+        <Panel title="Server" actions={<StatusBadge />}>
+          <dl className="grid gap-x-10 sm:grid-cols-2">
+            {([
+              ["Version", `${status.app_name} ${status.app_version}`],
+              ["Running for", formatUptime(status.uptime_s)],
+              ["Files", formatNumber(status.documents_ingested)],
+              ["Passages", formatNumber(status.chunks_indexed)],
+              ["Stored in", status.vector_store_backend],
+              ["Reads meaning with", status.embedder_model],
+              ["Second reading", status.reranker_enabled ? `On, ${status.reranker_model ?? ""}` : "Off"],
+              ["Other wordings", status.expansion_enabled ? "On" : "Off"],
+            ] as Array<[string, string]>).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-6 border-b border-border py-2.5"><dt className="text-fg-muted">{k}</dt><dd className="min-w-0 break-words text-right font-bold">{v}</dd></div>
+            ))}
           </dl>
-        </Card>
+          <p className="mt-4 break-all text-sm text-fg-muted">Library fingerprint <span className="font-mono">{status.corpus_fingerprint ?? "—"}</span></p>
+        </Panel>
       )}
-
       {cache && (
-        <Card>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Cache</CardTitle>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={clearCache}
-              disabled={cache.backend === "null"}
-            >
-              Clear cache
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge tone="accent">{cache.backend}</Badge>
-            <Badge tone="neutral">hits {formatNumber(cache.hits)}</Badge>
-            <Badge tone="neutral">misses {formatNumber(cache.misses)}</Badge>
-            <Badge tone="neutral">sets {formatNumber(cache.sets)}</Badge>
-            <Badge tone={cache.errors > 0 ? "warning" : "neutral"}>
-              errors {formatNumber(cache.errors)}
-            </Badge>
-            <Badge tone="success">hit ratio {formatPercent(cache.hit_ratio)}</Badge>
-          </div>
-        </Card>
+        <Panel
+          title="Cache" description={cache.backend === "null" ? "Off. Every search runs in full." : `Recent searches are kept in ${cache.backend}.`}
+          actions={<Button size="sm" variant="secondary" onClick={clearCache} disabled={cache.backend === "null"}>Clear cache</Button>}
+        >
+          {cache.backend !== "null" && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="From cache" value={formatPercent(cache.hit_ratio)} hint={`${formatNumber(cache.hits)} searches`} />
+              <Stat label="Searched in full" value={formatNumber(cache.misses)} />
+              <Stat label="Saved" value={formatNumber(cache.sets)} />
+              <Stat label="Errors" value={formatNumber(cache.errors)} />
+            </div>
+          )}
+        </Panel>
       )}
+      <Panel title="Use a different backend" description="Changes this browser only. Leave it empty to use the normal address.">
+        <form onSubmit={(e) => { e.preventDefault(); saveBaseUrl(); }}>
+          <Field label="Backend address" htmlFor="backend-url" className="max-w-xl">
+            <div className="flex gap-2">
+              <Input id="backend-url" value={baseUrlInput} onChange={(e) => setBaseUrlInput(e.target.value)} placeholder="http://localhost:8000" inputMode="url" />
+              <Button type="submit" variant="secondary">Save</Button>
+            </div>
+          </Field>
+        </form>
+        {savedHint && <p role="status" className="mt-2">{savedHint}</p>}
+      </Panel>
     </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </>
   );
 }

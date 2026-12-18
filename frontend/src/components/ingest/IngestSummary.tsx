@@ -1,43 +1,26 @@
-"use client";
-
-import { Badge } from "@/components/ui/Badge";
-import { Card, CardTitle } from "@/components/ui/Card";
+import Link from "next/link";
 import type { IngestionResponse } from "@/lib/api";
+import { plural } from "@/lib/utils/format";
 
-export function IngestSummary({ result }: { result: IngestionResponse }) {
-  const ok = result.failures.length === 0;
+export function IngestSummary({ result: { successes, failures, chunks } }: { result: IngestionResponse }) {
   return (
-    <Card>
-      <CardTitle>Ingestion result</CardTitle>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Badge tone={ok ? "success" : "warning"}>
-          {ok ? "All succeeded" : `${result.failures.length} failed`}
-        </Badge>
-        <Badge tone="neutral">{result.successes.length} succeeded</Badge>
-        <Badge tone="neutral">{result.chunks} chunks indexed</Badge>
-        <Badge tone="neutral">{result.documents_ingested} docs total</Badge>
-      </div>
-
-      {result.failures.length > 0 && (
-        <details className="rounded border border-warning/40 bg-warning/10 p-3 text-sm">
-          <summary className="cursor-pointer font-medium text-warning">
-            Show failures
-          </summary>
-          <ul className="mt-2 space-y-1 text-fg-muted">
-            {result.failures.map((f, i) => (
-              <li key={`${i}-${f.path}`} className="break-all">
-                <code className="text-xs">{f.path}</code> — {f.reason}
+    <div role="status" className="space-y-3 rounded-card border border-border bg-surface-raised p-4">
+      <p className="text-lg font-semibold">
+        {successes.length === 0 ? "Nothing was added." : chunks === 0 ? "No new text was found, so nothing changed." : <>Added {plural(successes.length, "file")}. <Link href="/ask" className="link">Ask a question</Link></>}
+      </p>
+      {failures.length > 0 && (
+        <div>
+          <p className="font-semibold text-danger">{plural(failures.length, "file")} couldn’t be read:</p>
+          <ul className="mt-1 space-y-2">
+            {failures.map((f, i) => (
+              <li key={`${i}-${f.path}`} className="break-words text-sm">
+                <span className="font-semibold">{f.path.split(/[\\/]/).pop()}</span>
+                <span className="block whitespace-pre-line text-fg-muted">{f.reason}</span>
               </li>
             ))}
           </ul>
-        </details>
+        </div>
       )}
-
-      {result.corpus_fingerprint && (
-        <p className="mt-3 break-all font-mono text-[10px] text-fg-muted">
-          fingerprint: {result.corpus_fingerprint} · request_id: {result.request_id}
-        </p>
-      )}
-    </Card>
+    </div>
   );
 }

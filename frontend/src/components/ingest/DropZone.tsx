@@ -1,87 +1,45 @@
 "use client";
 
 import * as React from "react";
+import { ArrowUpIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils/cn";
-import { UploadIcon } from "@/components/ui/icons";
 
 const SUPPORTED_EXTENSIONS = [
-  ".txt", ".md", ".log", ".json",
-  ".csv", ".tsv", ".xlsx", ".xlsm",
-  ".db", ".sqlite", ".sqlite3",
-  ".pdf", ".docx",
+  ".txt", ".md", ".log", ".json", ".csv", ".tsv", ".xlsx", ".xlsm", ".db", ".sqlite", ".sqlite3", ".pdf", ".docx",
   ".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp", ".webp",
 ];
 
-interface DropZoneProps {
-  onFiles: (files: File[]) => void;
-  disabled?: boolean;
-}
-
-export function DropZone({ onFiles, disabled }: DropZoneProps) {
+/** Click or drop. Shaped like a file card so it sits in the gallery. */
+export function DropZone({ onFiles, disabled, className, children }: { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; children?: React.ReactNode }) {
   const [hover, setHover] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleFiles = React.useCallback(
-    (files: FileList | null) => {
-      if (!files || files.length === 0) return;
-      onFiles(Array.from(files));
-    },
-    [onFiles]
-  );
-
+  const take = (files: FileList | null) => { if (files?.length) onFiles(Array.from(files)); };
   return (
     <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (!disabled) setHover(true);
-      }}
+      role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-label="Add files"
+      onDragOver={(e) => { e.preventDefault(); if (!disabled) setHover(true); }}
       onDragLeave={() => setHover(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setHover(false);
-        if (!disabled) handleFiles(e.dataTransfer.files);
-      }}
+      onDrop={(e) => { e.preventDefault(); setHover(false); if (!disabled) take(e.dataTransfer.files); }}
       onClick={() => !disabled && inputRef.current?.click()}
       onKeyDown={(e) => {
-        if (disabled) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          inputRef.current?.click();
-        }
+        if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        inputRef.current?.click();
       }}
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled}
-      aria-label="Upload files by clicking or dropping"
       className={cn(
-        "group relative flex min-h-[200px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl2 border-2 border-dashed px-4 py-8 text-center transition-all duration-300",
-        hover
-          ? "border-accent/70 bg-accent/[0.07] shadow-glow"
-          : "border-border/70 bg-surface/60 backdrop-blur-sm hover:border-accent/40",
-        disabled && "cursor-not-allowed opacity-60"
+        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed p-6 text-center transition-colors",
+        hover ? "border-accent bg-accent-soft" : "border-border-strong/60 hover:border-fg",
+        disabled && "cursor-not-allowed opacity-60",
+        className,
       )}
     >
-      <span
-        className={cn(
-          "grid h-14 w-14 place-items-center rounded-2xl border border-border/60 bg-surface-raised/60 text-accent transition-transform duration-300",
-          hover ? "scale-110 animate-float" : "group-hover:scale-105"
-        )}
-      >
-        <UploadIcon className="h-6 w-6" />
-      </span>
-      <p className="text-sm font-semibold text-fg">
-        Drop files here or click to browse
-      </p>
-      <p className="max-w-sm text-xs text-fg-muted">
-        Supported: TXT · MD · JSON · CSV · XLSX · SQLite · PDF · DOCX · images (if OCR is installed)
-      </p>
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-sunken text-xl"><ArrowUpIcon /></span>
+      <p className="text-lg font-bold">Drop files here or click to browse</p>
+      <p className="text-sm text-fg-muted">PDF, Word, Excel, CSV, text and more</p>
+      {children}
       <input
-        ref={inputRef}
-        type="file"
-        multiple
-        className="hidden"
-        accept={SUPPORTED_EXTENSIONS.join(",")}
-        onChange={(e) => handleFiles(e.target.files)}
+        ref={inputRef} type="file" multiple className="hidden" accept={SUPPORTED_EXTENSIONS.join(",")}
+        onClick={(e) => e.stopPropagation()} onChange={(e) => { take(e.target.files); e.target.value = ""; }}
       />
     </div>
   );

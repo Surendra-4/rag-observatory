@@ -431,7 +431,7 @@ class RAGPipeline:
     # Retrieval
     # ------------------------------------------------------------------ #
 
-    def _retrieval_cache_key(self, query: str, k: int) -> Optional[str]:
+    def _retrieval_cache_key(self, query: str, k: int, document_ids: Optional[Sequence[str]] = None) -> Optional[str]:
         """Cache key for ``(corpus, config, query, k)``; ``None`` when uncacheable.
 
         Any new knob that affects search output must be added to ``config``.
@@ -452,15 +452,23 @@ class RAGPipeline:
             ]
         if self.enable_reranker:
             config["reranker"] = [s.reranker.model_name, s.reranker.top_n]
+        if document_ids:
+            config["documents"] = sorted(document_ids)
         return CacheKeys.retrieval(self.corpus_fingerprint, config, query, k)
 
-    def search(self, query: str, k: int = 5, return_trace: bool = False):
+    def search(
+        self, query: str, k: int = 5, return_trace: bool = False, document_ids: Optional[Sequence[str]] = None,
+    ):
         """
         Retrieve the top-``k`` chunks for ``query``.
 
         Hybrid (BM25 + vector, RRF-fused) retrieval, preceded by query expansion
         and followed by cross-encoder reranking when those are enabled. With
         ``return_trace=True`` returns ``(results, RetrievalTrace)``.
+
+        ``document_ids`` limits the answer to those documents. Both searches then
+        rank the whole corpus, so a passage is found however low it would place
+        overall; ranks stay those of the whole corpus.
         """
         if self.hybrid_retriever is None:
             raise ValueError("No documents ingested! Call ingest_documents() first.")
@@ -468,7 +476,9 @@ class RAGPipeline:
         t0 = time.perf_counter()
         trace = RetrievalTrace(original_query=query, sanitized_query=query)
 
-        cache_key = self._retrieval_cache_key(query, k)
+        wanted = set(document_ids or ())
+        everything = len(self.corpus) if wanted else None
+        cache_key = self._retrieval_cache_key(query, k, document_ids)
         cached = self.cache.get(cache_key) if cache_key else None
         if cached is not None:
             results = cached
@@ -476,10 +486,13 @@ class RAGPipeline:
         else:
             reranker = self._get_reranker()
             if self.enable_expansion:
-                pool = self._expanded_search(query, k, trace)
+                pool = self._expanded_search(query, k, trace, pool_size=everything)
             else:
                 pool_size = max(k, self.settings.retrieval.candidates_per_modality) if reranker else k
-                pool = self.hybrid_retriever.search(query, k=pool_size)
+                pool = self.hybrid_retriever.search(query, k=everything or pool_size, pool_size=everything)
+            if wanted:
+                pool = [hit for hit in pool if hit.get("doc_id") in wanted]
+                pool = pool[: max(k, self.settings.retrieval.candidates_per_modality)]
             trace.fused_pool = list(pool)
             results = self._rerank(reranker, query, pool, k, trace) if reranker else pool[:k]
 
@@ -503,7 +516,9 @@ class RAGPipeline:
         trace.rerank_latency_ms = (time.perf_counter() - t0) * 1000
         return results
 
-    def _expanded_search(self, query: str, k: int, trace: RetrievalTrace) -> List[Dict[str, Any]]:
+    def _expanded_search(
+        self, query: str, k: int, trace: RetrievalTrace, pool_size: Optional[int] = None,
+    ) -> List[Dict[str, Any]]:
         """Retrieve for every query variant and HyDE document, then RRF-fuse all lists."""
         assert self.hybrid_retriever is not None
         expanded = self._get_expansion_pipeline().expand(query)
@@ -514,7 +529,7 @@ class RAGPipeline:
         trace.expansion_errors = list(expanded.errors)
         trace.expansion_latency_ms = expanded.expansion_latency_ms
 
-        pool_size = max(self.settings.retrieval.candidates_per_modality, k)
+        pool_size = max(self.settings.retrieval.candidates_per_modality, k, pool_size or 0)
         chunk_lookup: Dict[str, Dict[str, Any]] = {}
         ranked_lists: Dict[str, List[str]] = {}
 
@@ -531,7 +546,7 @@ class RAGPipeline:
         for idx, q in enumerate(expanded.queries):
             name = "original" if idx == 0 else f"variant_{idx}"
             t0 = time.perf_counter()
-            hits = self.hybrid_retriever.search(q, k=pool_size)
+            hits = self.hybrid_retriever.search(q, k=pool_size, pool_size=pool_size)
             latency_ms = (time.perf_counter() - t0) * 1000
             # Split back into per-modality rankings so the final fusion is flat.
             for modality in ("vector", "bm25"):
@@ -580,10 +595,12 @@ class RAGPipeline:
     # Generation
     # ------------------------------------------------------------------ #
 
-    def ask(self, question: str, k_docs: int = 3, return_sources: bool = True) -> Dict[str, Any]:
+    def ask(
+        self, question: str, k_docs: int = 3, return_sources: bool = True, document_ids: Optional[Sequence[str]] = None,
+    ) -> Dict[str, Any]:
         """Retrieve relevant chunks and generate a grounded answer."""
         t0 = time.perf_counter()
-        results = self.search(question, k=k_docs)
+        results = self.search(question, k=k_docs, document_ids=document_ids)
         t1 = time.perf_counter()
         answer = self.llm.generate(
             prompt=question, context=[r["text"] for r in results], max_tokens=512, temperature=0.7,

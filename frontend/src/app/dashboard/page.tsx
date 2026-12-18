@@ -1,27 +1,17 @@
 import { MetricsPanel } from "@/components/dashboard/MetricsPanel";
 import { UserStatsPanel } from "@/components/dashboard/UserStatsPanel";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Reveal } from "@/components/ui/motion";
-import { ActivityIcon } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/Page";
 
 export const metadata = { title: "Dashboard" };
 
 export default function DashboardPage() {
   return (
-    <section aria-label="Dashboard" className="space-y-8">
-      <PageHeader
-        eyebrow="Observability"
-        title="Live"
-        highlight="metrics"
-        icon={<ActivityIcon />}
-        description="Your personal activity plus live process metrics — throughput, latency percentiles, cache, streams, and platform activity."
-      />
-      <Reveal>
+    <>
+      <PageHeader title="Dashboard" description="What you have done, and how this server is doing." />
+      <div className="space-y-6">
         <UserStatsPanel />
-      </Reveal>
-      <Reveal delay={80}>
         <MetricsPanel />
-      </Reveal>
-    </section>
+      </div>
+    </>
   );
 }
