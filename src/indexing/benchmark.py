@@ -11,6 +11,11 @@ Metrics per index:
 * **Recall@K** — fraction of the exact top-K neighbors the index returns.
 * **NDCG@K** — rank quality vs. the exact ordering (graded; 1.0 = identical).
 * **MRR** — mean reciprocal rank of the true nearest neighbor.
+
+Passages with identical vectors (the same file held by two accounts) are
+interchangeable to any index, so a returned passage is judged by its exact
+similarity to the query, not by its id: an exact index scores 1.0 whatever the
+ties.
 * **search latency** — mean / p50 / p95 (ms) and queries/sec.
 * **build/ingest speed** — chunks/sec during construction.
 * **index size** — on-disk bytes (when persisted) + estimated memory.
@@ -22,6 +27,7 @@ Results are JSON-serializable and persisted (schema-versioned) under
 from __future__ import annotations
 
 import json
+import shutil
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -98,20 +104,56 @@ def _percentile(values: List[float], pct: float) -> float:
     return float(np.percentile(np.asarray(values), pct))
 
 
-def _ndcg_at_k(got: Sequence[str], truth: Sequence[str]) -> float:
+# Similarities closer than this (relative) count as a tie: float32 rounding
+# differs between FAISS and numpy, and between two copies of one vector.
+TIE_TOLERANCE = 1e-5
+
+
+def _places_by_id(got: Sequence[str], truth: Sequence[str]) -> List[Optional[int]]:
+    """The truth place (0 = nearest) each returned id fills, by id alone."""
+    place = {tid: r for r, tid in enumerate(truth)}
+    return [place.get(g) for g in got]
+
+
+def _similarities(vectors: np.ndarray, rows: Sequence[int], query: np.ndarray) -> List[float]:
+    """Exact similarities of the corpus ``rows`` to ``query``, computed in
+    float64 so rounding stays far below the tie tolerance."""
+    return [float(s) for s in vectors[list(rows)].astype(np.float64) @ np.asarray(query, dtype=np.float64)]
+
+
+def _places_by_similarity(got_sims: Sequence[float], truth_sims: Sequence[float]) -> List[Optional[int]]:
+    """The truth place (0 = nearest) each returned passage fills, by similarity.
+
+    In returned order, a passage takes the nearest place still free whose true
+    neighbour it is as close to as (within ``TIE_TOLERANCE``). Each place is
+    filled once, so ten copies of one passage cannot pass for the ten nearest.
+    Without ties this is exactly the place of its id.
+    """
+    order = sorted(truth_sims, reverse=True)
+    tol = TIE_TOLERANCE * max([1.0, *(abs(s) for s in order)])
+    free = [True] * len(order)
+    places: List[Optional[int]] = []
+    for sim in got_sims:
+        place = next((r for r, s in enumerate(order) if free[r] and sim >= s - tol), None)
+        if place is not None:
+            free[place] = False
+        places.append(place)
+    return places
+
+
+def _ndcg(places: Sequence[Optional[int]], n_truth: int) -> float:
     """Graded NDCG@k using exact search as the ideal ranking.
 
-    Relevance of a doc = its gain in the exact top-k (nearest neighbour gets
-    ``len(truth)``, …, the k-th gets ``1``). DCG over the approximate result
-    order is normalized by the ideal DCG (the exact order), so an index that
+    The nearest place is worth ``n_truth``, …, the k-th ``1``; a returned
+    passage earns the worth of the place it fills. DCG over the returned order
+    is normalized by the ideal DCG (the exact order), so an index that
     reproduces exact ranking scores 1.0 and one that mis-orders or misses the
     true neighbours scores lower. This rewards *rank quality*, not just recall.
     """
-    if not truth:
+    if not n_truth:
         return 0.0
-    rel = {tid: (len(truth) - r) for r, tid in enumerate(truth)}
-    dcg = sum(rel.get(g, 0) / np.log2(j + 2) for j, g in enumerate(got))
-    idcg = sum((len(truth) - r) / np.log2(r + 2) for r in range(len(truth)))
+    dcg = sum((n_truth - p) / np.log2(j + 2) for j, p in enumerate(places) if p is not None)
+    idcg = sum((n_truth - r) / np.log2(r + 2) for r in range(n_truth))
     return float(dcg / idcg) if idcg > 0 else 0.0
 
 
@@ -120,11 +162,22 @@ def evaluate_store(
     queries: np.ndarray,
     truth_ids: Sequence[Sequence[str]],
     k: int,
+    *,
+    corpus: Optional[np.ndarray] = None,
+    ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, float]:
     """Score a store's search results against per-query ground-truth ids.
 
     ``truth_ids[i]`` is the exact top-``k`` chunk-id list for query ``i``.
+    Given the ``corpus`` vectors and their ``ids``, a returned passage is judged
+    by its exact similarity to the query, so identical vectors are
+    interchangeable; without them only the very ids in the truth count.
     """
+    vectors = position = None
+    if corpus is not None and ids is not None:
+        vectors = np.asarray(corpus)
+        position = {cid: i for i, cid in enumerate(ids)}
+
     recalls: List[float] = []
     rr: List[float] = []
     ndcgs: List[float] = []
@@ -137,16 +190,19 @@ def evaluate_store(
 
         got = list(res.get("ids", []))
         truth = list(truth_ids[i])
-        truth_set = set(truth)
-        if truth_set:
-            hit = sum(1 for g in got if g in truth_set)
-            recalls.append(hit / min(k, len(truth)))
-        # Reciprocal rank of the true nearest neighbor (truth[0]).
-        if truth:
-            target = truth[0]
-            rank = next((j + 1 for j, g in enumerate(got) if g == target), None)
-            rr.append(1.0 / rank if rank else 0.0)
-            ndcgs.append(_ndcg_at_k(got, truth))
+        if not truth:
+            continue
+        if vectors is None or position is None:
+            places = _places_by_id(got, truth)
+        else:
+            known = [g for g in got if g in position]
+            sim = dict(zip(known, _similarities(vectors, [position[g] for g in known], queries[i])))
+            truth_sims = _similarities(vectors, [position[t] for t in truth], queries[i])
+            places = _places_by_similarity([sim.get(g, -np.inf) for g in got], truth_sims)
+        recalls.append(sum(p is not None for p in places) / min(k, len(truth)))
+        # Reciprocal rank of the first passage as close as the true nearest neighbour.
+        rr.append(next((1.0 / (j + 1) for j, p in enumerate(places) if p == 0), 0.0))
+        ndcgs.append(_ndcg(places, len(truth)))
 
     total_s = sum(latencies) / 1000.0
     qps = (queries.shape[0] / total_s) if total_s > 0 else 0.0
@@ -239,7 +295,7 @@ def benchmark_recipes(
             store.add_documents(texts=texts, embeddings=corpus.tolist(), ids=ids)
             build_s = time.perf_counter() - t_build
 
-            scores = evaluate_store(store, queries, truth_ids, k)
+            scores = evaluate_store(store, queries, truth_ids, k, corpus=corpus, ids=ids)
         except Exception as exc:
             # A recipe that can't be built on this corpus (most often: too few
             # vectors to train an IVF/PQ index) shouldn't sink the whole sweep.
@@ -248,8 +304,13 @@ def benchmark_recipes(
             logger.warning("Skipping recipe %r in benchmark: %s", recipe_id, reason)
             if skipped is not None:
                 skipped.append({"recipe": recipe_id, "reason": reason})
+            shutil.rmtree(idx_dir, ignore_errors=True)
             continue
 
+        size_bytes = _dir_size_bytes(idx_dir)
+        # A scratch copy of the library's vectors: measured, then gone. Left
+        # behind, it would outlive the files those vectors were made from.
+        shutil.rmtree(idx_dir, ignore_errors=True)
         results.append(BenchmarkResult(
             index_name=recipe_id,
             recipe=recipe_id,
@@ -260,7 +321,7 @@ def benchmark_recipes(
             **scores,
             build_seconds=build_s,
             ingest_vectors_per_sec=(n / build_s) if build_s > 0 else 0.0,
-            index_size_bytes=_dir_size_bytes(idx_dir),
+            index_size_bytes=size_bytes,
             estimated_memory_bytes=estimate(recipe_id, rparams, dim, n).memory_bytes,
         ))
 
@@ -269,6 +330,10 @@ def benchmark_recipes(
 
     if persist_path is not None:
         persist_benchmark(results, persist_path, dim=dim, n_vectors=n, k=k)
+    try:
+        workdir.rmdir()  # only if nothing else is in it
+    except OSError:
+        pass
 
     return results
 

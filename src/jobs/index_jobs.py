@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from src.indexing.profile import IndexProfile
+from src.indexing.registry import IndexRegistryError
 from src.jobs.base import JobContext
 from src.logging_setup import get_logger
 
@@ -57,7 +58,12 @@ def build_index_job(
     overwrite: bool = False,
     batch_size: int = 256,
 ) -> Dict[str, Any]:
-    """Build a named index from a corpus."""
+    """Build a named index from a corpus.
+
+    Fails, leaving nothing behind, if its documents are deleted while it builds
+    (see ``IndexManager.forget_documents``) or the index is deleted while it is
+    being measured.
+    """
     n = len(texts)
     emb = _corpus_embeddings(ctx, texts, embedder, embeddings, until_pct=60.0, batch_size=batch_size)
 
@@ -71,10 +77,18 @@ def build_index_job(
 
     ctx.set_progress(90.0, "Measuring it against an exact search")
     try:
-        profile.metrics = measure_index(manager.load_index(profile.name), emb, ids)
-        manager.registry.register(profile, overwrite=True)
+        metrics = measure_index(manager.load_index(profile.name), emb, ids)
     except Exception as exc:  # the index is built and usable; only its score is missing
         logger.warning("Could not measure index %r: %s", profile.name, exc)
+        metrics = {}
+    try:
+        recorded = manager.registry.record_metrics(profile, metrics)
+    except Exception as exc:  # the index is saved; only its score could not be
+        logger.warning("Could not save the measurements of index %r: %s", profile.name, exc)
+        recorded = True
+    if not recorded:
+        # Someone deleted it (or its documents) meanwhile; that stands.
+        raise IndexRegistryError(f"Index {profile.name!r} was deleted while it was being measured")
     ctx.set_progress(100.0, f"Index '{profile.name}' ready ({n} chunks)")
 
     return {
@@ -101,7 +115,8 @@ def measure_index(store, embeddings: np.ndarray, ids: Sequence[str], *, k: int =
     k = min(k, n)
     queries = embeddings[np.unique(np.linspace(0, n - 1, num=min(sample, n)).astype(int))]
     truth = [[ids[j] for j in row] for row in exact_neighbors(embeddings, queries, k)]
-    scores = evaluate_store(store, queries, truth, k)
+    # Judged by similarity, not id: copies of one passage are interchangeable.
+    scores = evaluate_store(store, queries, truth, k, corpus=embeddings, ids=ids)
     return {
         "k": k,
         "queries": int(queries.shape[0]),
