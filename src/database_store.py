@@ -9,7 +9,7 @@ transaction, so a failed ingest changes nothing.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Collection, Dict, List, Optional, Sequence
 
 import numpy as np
 from sqlalchemy import delete, insert, select
@@ -40,6 +40,7 @@ class DatabaseVectorStore:
         self.metadatas: List[Dict[str, Any]] = [r[2] for r in rows]
         vectors = [np.frombuffer(r[3], dtype=np.float32) for r in rows]
         self._matrix = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
+        self._doc_of = np.array([(m or {}).get("document_id") for m in self.metadatas], dtype=object)
 
     def records(self) -> List[Dict[str, Any]]:
         """Every stored chunk, in ingestion order."""
@@ -82,11 +83,16 @@ class DatabaseVectorStore:
     ) -> None:
         self._write(texts, embeddings, metadatas, ids, replace=True)
 
-    def search(self, query_embedding, n_results: int = 5) -> Dict[str, List[Any]]:
-        if not self.ids:
+    def search(
+        self, query_embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
+    ) -> Dict[str, List[Any]]:
+        if not self.ids or (doc_ids is not None and not doc_ids):
             return {"documents": [], "distances": [], "metadatas": [], "ids": []}
         similarity = self._matrix @ np.asarray(query_embedding, dtype=np.float32)
-        top = np.argsort(-similarity, kind="stable")[:max(1, int(n_results))]
+        order = np.argsort(-similarity, kind="stable")
+        if doc_ids is not None:
+            order = order[np.isin(self._doc_of[order], list(doc_ids))]
+        top = order[:max(1, int(n_results))]
         return {
             "documents": [self.documents[i] for i in top],
             "distances": [float(1.0 - similarity[i]) for i in top],
@@ -99,6 +105,16 @@ class DatabaseVectorStore:
         if not ids or any(cid not in position for cid in ids):
             return None
         return self._matrix[[position[cid] for cid in ids]]
+
+    def delete(self, ids: Sequence[str]) -> None:
+        keys = list(ids)
+        if not keys:
+            return
+        with session_scope() as db:
+            for start in range(0, len(keys), 500):  # stay under the driver's parameter limit
+                db.execute(delete(Chunk).where(Chunk.chunk_id.in_(keys[start:start + 500])))
+            bump_version(db, CORPUS)
+        self.reload()
 
     def delete_collection(self, name: Optional[str] = None) -> None:
         with session_scope() as db:

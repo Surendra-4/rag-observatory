@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
 
-async function ingestText({ replace = false } = {}) {
+async function ingestText({ replace = false, share = false } = {}) {
   const spy = vi.spyOn(ingestApi, "ingestText").mockResolvedValue({
     successes: [], failures: [], chunks: 1, documents_ingested: 1, request_id: "r",
   });
@@ -30,8 +30,9 @@ async function ingestText({ replace = false } = {}) {
   render(<IngestForm />);
   fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "First paragraph.\n\nSecond one." } });
-  if (replace) fireEvent.click(screen.getByLabelText("Delete everything else in the library first"));
-  fireEvent.click(screen.getByRole("button", { name: replace ? "Delete the rest and add" : "Add to the library" }));
+  if (share) fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
+  if (replace) fireEvent.click(screen.getByLabelText(/^Delete every file on this server first/));
+  fireEvent.click(screen.getByRole("button", { name: replace ? "Delete everything and add" : "Add to the library" }));
   await waitFor(() => expect(spy).toHaveBeenCalled());
   return spy.mock.calls[0][0];
 }
@@ -61,9 +62,11 @@ describe("member", () => {
     expect(screen.queryByText("secret settings")).toBeNull();
   });
 
-  it("adds to the library and is never offered to replace it", async () => {
-    expect((await ingestText()).reset).toBe(false);
-    expect(screen.queryByLabelText("Delete everything else in the library first")).toBeNull();
+  it("adds files of their own and is never offered to replace or share", async () => {
+    const sent = await ingestText();
+    expect([sent.reset, sent.share]).toEqual([false, false]);
+    expect(screen.queryByLabelText(/^Delete every file on this server first/)).toBeNull();
+    expect(screen.queryByLabelText("Share with everyone on this server")).toBeNull();
   });
 
   it("keeps pasted text together as one named document", async () => {
@@ -72,9 +75,9 @@ describe("member", () => {
     expect(sent.metadatas).toEqual([{ document_name: "First paragraph." }]);
   });
 
-  it("is told that the library is shared", () => {
+  it("is told that what they add is theirs alone", () => {
     render(<IngestForm />);
-    expect(screen.getByText(/Everyone with an account can search what you add/)).toBeInTheDocument();
+    expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();
   });
 });
 
@@ -94,5 +97,19 @@ describe("admin", () => {
     expect((await ingestText()).reset).toBe(false);
     cleanup();
     expect((await ingestText({ replace: true })).reset).toBe(true);
+  });
+
+  it("keeps files private unless it chooses to share them, and says which", async () => {
+    expect((await ingestText()).share).toBe(false);
+    cleanup();
+    expect((await ingestText({ share: true })).share).toBe(true);
+    cleanup();
+
+    render(<IngestForm />);
+    fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Something." } });
+    expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
+    expect(screen.getByText("Everyone with an account will be able to search these.")).toBeInTheDocument();
   });
 });

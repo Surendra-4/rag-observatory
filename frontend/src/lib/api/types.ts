@@ -86,9 +86,17 @@ export interface IngestTextRequest {
   documents: string[];
   metadatas?: Array<Record<string, unknown>> | null;
   reset?: boolean;
+  /** Let everyone search these (admin only). Otherwise only the person adding them can. */
+  share?: boolean;
 }
 
 // ---- Ask (blocking + streaming) -------------------------------------- //
+
+/** One earlier question and its answer, sent along with a follow-up. */
+export interface ConversationTurn {
+  question: string;
+  answer: string;
+}
 
 export interface AskRequest {
   query: string;
@@ -96,6 +104,8 @@ export interface AskRequest {
   return_sources?: boolean;
   /** Only search these documents. */
   document_ids?: string[];
+  /** Earlier turns, oldest first, when this is a follow-up. */
+  history?: ConversationTurn[];
   stream?: boolean;
 }
 
@@ -110,6 +120,9 @@ export interface AskMetrics {
 export interface SourcesSseEvent {
   type: "sources";
   request_id: string;
+  /** What was searched for: the question, or a follow-up restated on its own. */
+  search_query?: string;
+  /** The answer cites these by position: "[1]" is the first. */
   sources: RetrievalResult[];
 }
 export interface TokenSseEvent {
@@ -149,6 +162,11 @@ export interface DocumentSummary {
   document_name?: string | null;
   source_path?: string | null;
   chunk_count: number;
+  /** Everyone can search it. Otherwise it is the reader's own. */
+  shared?: boolean;
+  can_delete?: boolean;
+  /** Unix seconds, when known. */
+  added_at?: number | null;
 }
 
 export interface DocumentsResponse {

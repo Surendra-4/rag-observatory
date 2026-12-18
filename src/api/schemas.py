@@ -86,11 +86,16 @@ class IngestTextRequest(BaseModel):
         default=True,
         description="Wipe the index before ingesting.",
     )
+    share: bool = Field(
+        default=False,
+        description="Let everyone search these documents (admin only). Otherwise only the caller can.",
+    )
 
 
 class IngestPathsRequest(BaseModel):
     paths: List[str] = Field(..., min_length=1, description="Absolute or working-tree-relative paths.")
     reset: bool = True
+    share: bool = False
     fail_fast: Optional[bool] = Field(
         default=None,
         description="Override settings.ingestion.fail_fast. If None, uses config default.",
@@ -141,7 +146,7 @@ class SearchRequest(BaseModel):
     k: int = Field(default=5, ge=1, le=100)
     return_trace: bool = False
     # Limit the search to these documents (ids from GET /documents). Empty or
-    # missing means the whole library.
+    # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
 
 
@@ -152,13 +157,20 @@ class SearchResponse(BaseModel):
     request_id: str
 
 
+class ConversationTurn(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)
+    answer: str = Field(..., max_length=20000)
+
+
 class AskRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     k_docs: int = Field(default=3, ge=1, le=20)
     return_sources: bool = True
     # Limit the search to these documents (ids from GET /documents). Empty or
-    # missing means the whole library.
+    # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
+    # Earlier turns, oldest first, when this is a follow-up question.
+    history: Optional[List[ConversationTurn]] = Field(default=None, max_length=12)
     stream: bool = Field(
         default=False,
         description="If True, response is text/event-stream with token events.",
@@ -174,6 +186,9 @@ class AskMetrics(BaseModel):
 
 class AskResponse(BaseModel):
     question: str
+    # What was searched for: the question itself, or a follow-up restated on its own.
+    search_query: Optional[str] = None
+    # Cites its sources by position: "[1]" is the first entry of ``sources``.
     answer: str
     sources: Optional[List[RetrievalResult]] = None
     metrics: AskMetrics
@@ -212,13 +227,26 @@ class DocumentSummary(BaseModel):
     document_name: Optional[str] = None
     source_path: Optional[str] = None
     chunk_count: int
+    # True when everyone can search it; otherwise it is the caller's own.
+    shared: bool = False
+    can_delete: bool = False
+    added_at: Optional[int] = Field(default=None, description="Unix time it was added, when known.")
 
 
 class DocumentListResponse(BaseModel):
+    """The documents the caller may see: their own and the shared ones."""
+
     documents: List[DocumentSummary]
     total_documents: int
     total_chunks: int
     corpus_fingerprint: Optional[str]
+    request_id: str
+
+
+class DocumentDeleteResponse(BaseModel):
+    deleted: bool
+    doc_id: str
+    chunks_removed: int
     request_id: str
 
 

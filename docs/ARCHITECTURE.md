@@ -30,7 +30,17 @@ doc_id   = "doc_" + sha256(normalized text)[:16]
 chunk_id = doc_id : chunk_index : sha256(normalized chunk)[:8]
 ```
 
-Normalization (Unicode NFC and whitespace collapsing) applies only to the hash input. `doc_id` is part of `chunk_id`, so identical boilerplate in two documents stays individually citable.
+Normalization (Unicode NFC and whitespace collapsing) applies only to the hash input. `doc_id` is part of `chunk_id`, so identical boilerplate in two documents stays individually citable. A private document also hashes its owner, so the same file added by two people is two documents.
+
+**Where it is kept.** Vectors, text and metadata go under `indices/` in the project root, whatever directory the server is started from, and are read back when it restarts. Deleting a document removes its chunks from the store and rebuilds BM25.
+
+## Who sees what
+
+Each chunk's metadata carries the `owner_id` of the account that added it. A document with no owner is shared with everyone: that is what the admin's "share" option does, and what documents added without a login or before ownership existed are. A client cannot set the owner through metadata.
+
+A search first works out which documents the caller may read (their own and the shared ones) and asks both retrievers for those only, so ranks and scores are the ones a corpus of just those documents would give. When the caller can read everything, no filter is applied. The "look in" choice narrows the same set and can never widen it: naming someone else's document finds nothing, exactly like an id that does not exist. The retrieval cache is keyed on the set as well.
+
+People delete their own documents; a shared one needs the admin. Wiping or replacing the whole library, which removes everyone's, stays with the admin.
 
 The **corpus fingerprint** is a hash of all chunk IDs. It keys the retrieval cache and decides whether a named index still matches the corpus.
 
@@ -60,6 +70,12 @@ ChromaDB is the default and needs no setup. FAISS defaults to HNSW, which needs 
 
 Every provider implements `generate` and `stream_generate`. OpenAI, Groq and OpenRouter share one implementation. API keys live in an encrypted server-side store and are injected when a provider is constructed; API responses only show whether a key is set and its last four characters.
 
+**Models change faster than this code.** Current hosted models think before they answer and count that against the output limit, and several refuse a temperature. Each provider starts with what its current models expect, and lists the settings a model may refuse. When a provider's 400 names one, it is left out and the request repeated, and the lesson is kept per model (`src/providers/online_base.py`). The built-in model lists are only what is offered before a key is saved; after that the provider's own list is read.
+
+**Citations.** Passages are numbered in the prompt and the model is asked to cite them, so `[2]` in an answer is the second source the API returned.
+
+**Follow-up questions.** `/ask` takes the earlier turns as `history`. The chat model first restates the follow-up so that it can be searched for on its own ("and for pets?" becomes a full question); the answer is then written with the conversation in front of it. Nothing about a conversation is stored on the server.
+
 Chat model, reranker, expansion and retrieval settings can change at runtime. They are stored in `var/runtime_config.json`, on top of the environment defaults.
 
 ## Accounts
@@ -71,9 +87,9 @@ With `VFR_AUTH__REQUIRED=true`, every route except sign-in needs a token, and ro
 | | Can |
 |---|---|
 | **Admin** (the first account created) | everything |
-| **Member** (everyone else) | search, ask, list and add documents, see metrics and their own stats |
+| **Member** (everyone else) | search, ask, add and delete their own documents, see metrics and their own stats |
 
-Replacing or wiping the corpus, reading server paths, models and API keys, runtime settings, named indexes, jobs and search traces are admin-only. `src/api/app.py` attaches the rule to each router, and `tests/test_access_control.py` walks the whole API to catch a route left open. With auth off, which is the default for local use, everything is open.
+Sharing a document with everyone, replacing or wiping the corpus, reading server paths, models and API keys, runtime settings, named indexes, jobs and search traces are admin-only. `src/api/app.py` attaches the rule to each router, and `tests/test_access_control.py` walks the whole API to catch a route left open. With auth off, which is the default for local use, everything is open.
 
 Password-reset links are emailed. Without SMTP settings they are written to the server log and never returned by the API.
 
@@ -85,7 +101,7 @@ Password-reset links are emailed. Without SMTP settings they are written to the 
 - **Settings and API keys** live in `app_state`. Keys are encrypted with `VFR_SECRET_KEY`, which must be set.
 - **Keeping instances in step.** Every write bumps a version. Each request compares versions with one small query and reloads only what changed (`src/api/sync.py`).
 - **Models** run on ONNX Runtime instead of PyTorch, because serverless functions have tight size limits. The embedder gives the same vectors; the reranker uses 8-bit weights.
-- **Limits.** `VFR_INGESTION__MAX_CHUNKS` caps the corpus, so uploads can't use up the free compute. Metrics and traces are per instance and reset when it stops.
+- **Limits.** `VFR_INGESTION__MAX_CHUNKS` caps the corpus, so uploads can't use up the free compute, and `VFR_INGESTION__MAX_CHUNKS_PER_USER` caps each member's share of it. Metrics and traces are per instance and reset when it stops.
 
 Named indexes, background jobs and Ollama are switched off.
 

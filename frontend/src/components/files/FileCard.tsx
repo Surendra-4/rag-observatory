@@ -5,20 +5,27 @@ import { cn } from "@/lib/utils/cn";
 import { FileCover, fileKind, fileTitle } from "./FileCover";
 
 /** A file as a card: its cover, its name, its type, and whatever the caller adds. */
-export function FileCard({ name, onAsk, highlighted, children, small }: {
+export function FileCard({ name, onAsk, onOpen, highlighted, children, small }: {
   name: string | null | undefined;
   onAsk?: () => void;
+  /** Pressing the cover or the name opens the file. */
+  onOpen?: () => void;
   highlighted?: boolean;
   children?: React.ReactNode;
   small?: boolean;
 }) {
   const title = fileTitle(name);
-  return (
-    <div className="group relative">
+  const face = (
+    <>
       <div className={cn("overflow-hidden rounded-card", highlighted && "ring-2 ring-accent ring-offset-2 ring-offset-bg")}>
         <FileCover name={name} className="transition-transform duration-300 group-hover:scale-[1.03]" />
       </div>
       <p className={cn("mt-2.5 truncate font-bold", small ? "text-sm" : "text-[1.0625rem]")} title={name ?? undefined}><bdi dir="auto">{title}</bdi></p>
+    </>
+  );
+  return (
+    <div className="group relative">
+      {onOpen ? <button type="button" onClick={onOpen} aria-label={`Open ${title}`} className="block w-full rounded-card text-left">{face}</button> : face}
       <p className={cn("text-fg-muted", small ? "text-[0.8125rem]" : "text-[0.9375rem]")}>{fileKind(name).label}</p>
       {children}
       {onAsk && (

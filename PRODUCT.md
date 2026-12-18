@@ -25,12 +25,13 @@ Every question is searched two ways at once: by the words it uses (BM25) and by 
 - Signed-out visitors see a public home page (confirmed, new). Everything else needs an account.
 - Runs in two forms: hosted on Vercel, or in full on the owner's machine.
 - Hosted form: 4.5 MB per upload, 3,000 passages in total, no local models, no index lab, no OCR. First request after a quiet spell takes a few seconds.
-- Single-question chat. There is no conversation history.
+- A question can be followed up: the conversation is carried in the browser tab and sent along. Nothing is saved, so reloading starts afresh.
 
 ## Capabilities and Constraints
 
-- **The library is shared.** There is no per-user separation: anyone with an account can search everything uploaded. Members can add documents; only the admin can replace or wipe. Never describe uploads as private. Say this where people upload.
-- Answers are plain text. The model is given the passages but answers do not carry inline citation marks. Sources arrive first, then the answer streams in.
+- **Files are private.** What someone adds, only they can search, list and delete. The admin can share a file with everyone, and can wipe the whole server (other people's files included) but cannot read them. Files added before this existed are shared. Say who can search a file where people upload and wherever a file is shown.
+- The admin can read the questions asked on the server (traces). Do not promise that questions are private.
+- Answers are plain text with numbered citations: "[2]" is the second passage, shown as a small numbered button that brings that passage into view. Sources arrive first, then the answer streams in.
 - Chat works only after the admin has chosen a provider. Search works without one.
 - Formats: PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text; images only where OCR is installed.
 - Providers: OpenAI, Anthropic, Google Gemini, Groq, OpenRouter; Ollama on the owner's machine.
@@ -47,7 +48,7 @@ Every question is searched two ways at once: by the words it uses (BM25) and by 
 
 ## Evidence on Hand
 
-- Public repository: github.com/Surendra-4/vectorflow-rag (no licence file yet, so do not claim a licence).
+- Public repository: github.com/Surendra-4/vectorflow-rag, MIT licensed.
 - Measured retrieval benchmarks in README.md.
 - No customers, testimonials, press, usage numbers or pricing exist. Do not invent any. The service costs nothing to sign up for; do not promise it always will.
 - Worked examples may be authored from public-domain text and must be labelled as examples.

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Union, runtime_checkable
+from typing import Any, Collection, Dict, List, Optional, Protocol, Sequence, Union, runtime_checkable
 
 import numpy as np
 
@@ -12,7 +12,8 @@ Embeddings = Union[np.ndarray, Sequence[Sequence[float]]]
 
 @runtime_checkable
 class VectorStoreProtocol(Protocol):
-    """Implemented by ``VectorStore`` (ChromaDB) and ``FAISSVectorStore``."""
+    """Implemented by ``VectorStore`` (ChromaDB), ``FAISSVectorStore`` and
+    ``DatabaseVectorStore``."""
 
     persist_directory: str
     collection_name: str
@@ -35,9 +36,24 @@ class VectorStoreProtocol(Protocol):
         """Swap in new contents. If this fails, the old contents stay intact."""
         ...
 
-    def search(self, query_embedding: Embedding, n_results: int = 5) -> Dict[str, List[Any]]:
+    def search(
+        self, query_embedding: Embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
+    ) -> Dict[str, List[Any]]:
         """Return positionally aligned ``documents``, ``distances`` (smaller =
-        closer), ``metadatas`` and ``ids`` lists."""
+        closer), ``metadatas`` and ``ids`` lists.
+
+        ``doc_ids`` limits the search to chunks of those documents (matched on
+        the ``document_id`` metadata); ``None`` searches everything.
+        """
+        ...
+
+    def records(self) -> List[Dict[str, Any]]:
+        """Every stored chunk as ``{"text", "chunk_id", "metadata"}``, oldest
+        first. This is what lets a restarted process serve the same corpus."""
+        ...
+
+    def delete(self, ids: Sequence[str]) -> None:
+        """Remove the chunks with these ids. Unknown ids are ignored."""
         ...
 
     def get_embeddings(self, ids: Sequence[str]) -> Optional[np.ndarray]:

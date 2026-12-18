@@ -221,6 +221,9 @@ class IngestionSettings(BaseModel):
     fail_fast: bool = False
     # Upper bound on the whole corpus. None = unlimited.
     max_chunks: Optional[int] = None
+    # Upper bound on one account's private documents, so that a single person
+    # cannot fill a small shared server. The admin is exempt. None = unlimited.
+    max_chunks_per_user: Optional[int] = None
 
     # Tesseract OCR language(s), e.g. "eng", "fra", "eng+fra". Language data
     # files (tessdata) are operator-installed; we never auto-download them.

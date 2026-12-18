@@ -1,14 +1,18 @@
-"""GET /api/v1/documents — list ingested documents grouped by doc_id."""
+"""The caller's library: the documents they may see, and removing one."""
 
 from __future__ import annotations
 
-from collections import defaultdict
-from typing import Dict
+from fastapi import APIRouter, Depends, HTTPException
 
-from fastapi import APIRouter, Depends
-
-from src.api.dependencies import get_pipeline, get_request_id
-from src.api.schemas import DocumentListResponse, DocumentSummary
+from src.api.dependencies import (
+    can_administer,
+    get_ingest_lock,
+    get_pipeline,
+    get_request_id,
+    require_user_if_enabled,
+    viewer_id,
+)
+from src.api.schemas import DocumentDeleteResponse, DocumentListResponse, DocumentSummary
 
 router = APIRouter(tags=["documents"])
 
@@ -16,54 +20,56 @@ router = APIRouter(tags=["documents"])
 @router.get("/documents", response_model=DocumentListResponse)
 def list_documents(
     pipeline=Depends(get_pipeline),
+    user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> DocumentListResponse:
+    """The caller's own documents and the ones shared with everyone, newest first.
+
+    Other people's private documents are left out, of the list and of the
+    totals. An empty library is an empty list, not a 404.
     """
-    Group all known chunks by ``doc_id`` and return a per-document summary.
-
-    Uses the BM25 retriever's metadata index as the source of truth — it
-    already mirrors the canonical chunk metadata. When no documents have
-    been ingested, returns an empty list (not a 404).
-    """
-    if pipeline.bm25_retriever is None:
-        return DocumentListResponse(
-            documents=[],
-            total_documents=0,
-            total_chunks=0,
-            corpus_fingerprint=None,
-            request_id=request_id,
-        )
-
-    by_doc: Dict[str, Dict] = defaultdict(lambda: {"chunk_count": 0, "document_name": None, "source_path": None})
-    total_chunks = 0
-    for meta in pipeline.bm25_retriever._metadatas:
-        if not meta:
-            continue
-        doc_id = meta.get("document_id")
-        if not doc_id:
-            continue
-        entry = by_doc[doc_id]
-        entry["chunk_count"] += 1
-        # First non-None wins; chunks within a doc share these.
-        if entry["document_name"] is None:
-            entry["document_name"] = meta.get("document_name")
-        if entry["source_path"] is None:
-            entry["source_path"] = meta.get("source_path")
-        total_chunks += 1
-
+    admin = can_administer(user)
     docs = [
         DocumentSummary(
-            doc_id=doc_id,
-            document_name=info["document_name"],
-            source_path=info["source_path"],
-            chunk_count=info["chunk_count"],
+            doc_id=d["doc_id"],
+            document_name=d["document_name"],
+            source_path=d["source_path"],
+            chunk_count=d["chunk_count"],
+            shared=d["owner_id"] is None,
+            can_delete=admin or d["owner_id"] is not None,
+            added_at=d["added_at"],
         )
-        for doc_id, info in sorted(by_doc.items())
+        for d in pipeline.documents(viewer_id(user))
     ]
     return DocumentListResponse(
         documents=docs,
         total_documents=len(docs),
-        total_chunks=total_chunks,
+        total_chunks=sum(d.chunk_count for d in docs),
         corpus_fingerprint=pipeline.corpus_fingerprint,
         request_id=request_id,
     )
+
+
+@router.delete("/documents/{doc_id}", response_model=DocumentDeleteResponse)
+def delete_document(
+    doc_id: str,
+    pipeline=Depends(get_pipeline),
+    lock=Depends(get_ingest_lock),
+    user=Depends(require_user_if_enabled),
+    request_id: str = Depends(get_request_id),
+) -> DocumentDeleteResponse:
+    """Remove one document and its passages.
+
+    People delete their own; a shared one needs the admin. Someone else's
+    private document answers 404, like an id that never existed.
+    """
+    doc = pipeline.document(doc_id)
+    if doc is None or doc["owner_id"] not in (None, viewer_id(user)):
+        raise HTTPException(status_code=404, detail="No such document.")
+    if doc["owner_id"] is None and not can_administer(user):
+        raise HTTPException(
+            status_code=403, detail="Only the admin account can delete a document that is shared with everyone.",
+        )
+    with lock:
+        removed = pipeline.delete_documents([doc_id])
+    return DocumentDeleteResponse(deleted=True, doc_id=doc_id, chunks_removed=removed, request_id=request_id)

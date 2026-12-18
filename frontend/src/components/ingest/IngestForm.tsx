@@ -4,7 +4,7 @@ import * as React from "react";
 import { ingestApi, statusApi, type IngestionResponse } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { CloseIcon, FileIcon, PeopleIcon } from "@/components/ui/icons";
+import { CloseIcon, FileIcon, LockIcon, PeopleIcon } from "@/components/ui/icons";
 import { Field, Input, Textarea } from "@/components/ui/Input";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { formatBytes } from "@/lib/utils/format";
@@ -13,7 +13,7 @@ import { IngestSummary } from "./IngestSummary";
 
 const HOSTED_LIMIT = 4.5 * 1024 * 1024;
 
-/** Add files or pasted text. Members add to the shared library; only the admin may replace it. */
+/** Add files or pasted text. They are private to whoever adds them, unless the admin shares them with everyone. */
 export function IngestForm({ onAdded }: { onAdded?: () => void }) {
   const isAdmin = useAuth().user?.is_admin ?? false;
   const [mode, setMode] = React.useState<"files" | "text">("files");
@@ -22,6 +22,7 @@ export function IngestForm({ onAdded }: { onAdded?: () => void }) {
   const [text, setText] = React.useState("");
   const [split, setSplit] = React.useState(false);
   const [replace, setReplace] = React.useState(false);
+  const [share, setShare] = React.useState(false);
   const [hosted, setHosted] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<IngestionResponse | null>(null);
@@ -37,22 +38,24 @@ export function IngestForm({ onAdded }: { onAdded?: () => void }) {
 
   const submit = async () => {
     const reset = isAdmin && replace;
+    const shared = isAdmin && share;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       if (mode === "files") {
-        setResult(await ingestApi.ingestFiles(files, reset));
+        setResult(await ingestApi.ingestFiles(files, reset, shared));
         setFiles([]);
       } else {
         const documents = (split ? text.split(/\n\s*\n/) : [text]).map((s) => s.trim()).filter(Boolean);
         const name = title.trim() || documents[0].split("\n")[0].slice(0, 60);
         const metadatas = documents.map((_, i) => ({ document_name: documents.length > 1 ? `${name} (${i + 1})` : name }));
-        setResult(await ingestApi.ingestText({ documents, metadatas, reset }));
+        setResult(await ingestApi.ingestText({ documents, metadatas, reset, share: shared }));
         setText("");
         setTitle("");
       }
       setReplace(false);
+      setShare(false);
       onAdded?.();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -94,18 +97,25 @@ export function IngestForm({ onAdded }: { onAdded?: () => void }) {
         </div>
       )}
 
-      {hasSomething && isAdmin && <Check checked={replace} onChange={setReplace} disabled={busy} label="Delete everything else in the library first" />}
+      {hasSomething && isAdmin && (
+        <div className="space-y-2.5">
+          <Check checked={share} onChange={setShare} disabled={busy} label="Share with everyone on this server" />
+          <Check checked={replace} onChange={setReplace} disabled={busy} label="Delete every file on this server first, other people’s too" />
+        </div>
+      )}
       <ErrorBox error={error} />
       {result && <IngestSummary result={result} />}
 
       {hasSomething && (
         <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className="w-full">
-          {busy ? "Adding" : isAdmin && replace ? "Delete the rest and add" : "Add to the library"}
+          {busy ? "Adding" : isAdmin && replace ? "Delete everything and add" : "Add to the library"}
         </Button>
       )}
 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted">
-        <span className="inline-flex items-center gap-2"><PeopleIcon />Everyone with an account can search what you add.</span>
+        {isAdmin && share
+          ? <span className="inline-flex items-center gap-2"><PeopleIcon />Everyone with an account will be able to search these.</span>
+          : <span className="inline-flex items-center gap-2"><LockIcon />Only you can search what you add.</span>}
         <button type="button" disabled={busy} onClick={() => setMode(mode === "files" ? "text" : "files")} className="link text-fg">{mode === "files" ? "Paste text instead" : "Choose files instead"}</button>
       </p>
     </div>

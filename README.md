@@ -9,7 +9,9 @@ FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online 
 ## Features
 
 - **Hybrid retrieval.** BM25 and dense vectors, fused with Reciprocal Rank Fusion. Optional cross-encoder reranking and LLM query expansion (multi-query, HyDE).
-- **Citations.** Every result carries its document, page, chunk and per-retriever rank.
+- **Citations.** An answer cites the passages it used by number, and every passage carries its document, page, chunk and per-retriever rank.
+- **Follow-up questions.** A follow-up is read in the light of the conversation so far and restated on its own before it is searched for.
+- **Private files.** What someone adds is theirs alone to search and delete. The admin can share a file with everyone.
 - **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
 - **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
 - **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
@@ -123,12 +125,12 @@ experiments/        benchmark script and results
 
 ## Limitations
 
-- With local storage, the searchable corpus lives in memory: re-ingest your documents after a restart. Set `VFR_STORAGE=database` to keep them.
-- All users of one instance share a single corpus.
+- Everyone's documents are held in one index and filtered per person at search time, which suits thousands of passages rather than millions.
 - Ingestion is synchronous: an upload request stays open until it finishes.
-- Chat is single-turn, with no saved conversations.
+- A conversation lives in the browser tab. Nothing is saved, and reloading the page starts a new one.
+- The admin can read the questions asked on an instance (search traces), though not other people's files.
 - There is no rate limiting. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
 
 ## License
 
-MIT
+[MIT](LICENSE)

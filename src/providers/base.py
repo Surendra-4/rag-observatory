@@ -32,6 +32,10 @@ class ProviderError(Exception):
         self.message = message
         self.provider = provider
         self.retriable = retriable
+        # Set when the failure was an HTTP response, so a caller can read what
+        # the provider objected to.
+        self.status_code: Optional[int] = None
+        self.body: str = ""
 
 
 class ProviderUnavailableError(ProviderError):
@@ -273,11 +277,17 @@ class ModelProvider(abc.ABC):
 
     @staticmethod
     def _system_prompt(context: List[str]) -> str:
-        """Grounding instruction + retrieved context, for providers with a system role."""
+        """Grounding instruction + numbered passages.
+
+        The numbers are how an answer cites its sources: passage 1 is the first
+        source the API returns, so ``[1]`` in the answer points at it.
+        """
+        passages = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(context, 1))
         return (
-            "Answer the question using only the context below. "
-            "If the answer is not in the context, say so.\n\n"
-            "Context:\n" + "\n\n".join(context)
+            "Answer the question using only the numbered passages below. "
+            "After each statement, cite the passage it comes from by its number in square brackets, "
+            "like [1] or [2][3]. If the answer is not in the passages, say so.\n\n"
+            "Passages:\n" + passages
         )
 
     # -- optional offline operations (default: unsupported) ------------------ #

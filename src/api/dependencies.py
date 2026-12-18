@@ -17,7 +17,7 @@ Concurrency model:
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, FrozenSet, Optional, Sequence
 
 from fastapi import Depends, HTTPException, Request, status
 
@@ -157,6 +157,26 @@ def can_administer(user: "Optional[User]") -> bool:
     if not get_settings().auth.required:
         return True
     return user is not None and is_admin(user.id)
+
+
+def viewer_id(user: "Optional[User]") -> Optional[str]:
+    return user.id if user is not None else None
+
+
+def search_scope(
+    pipeline: "RAGPipeline", user: "Optional[User]", requested: Optional[Sequence[str]] = None,
+) -> Optional[FrozenSet[str]]:
+    """The documents this caller's search may read: what they asked for, within
+    what they may see. ``None`` means every document; an empty set means none.
+
+    Asking for someone else's document is not an error: it just finds nothing,
+    which says no more than an id that never existed.
+    """
+    visible = pipeline.visible_document_ids(viewer_id(user))
+    if not requested:
+        return visible
+    wanted = frozenset(requested)
+    return wanted if visible is None else wanted & visible
 
 
 def require_admin_if_enabled(

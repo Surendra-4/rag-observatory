@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
@@ -17,6 +17,7 @@ from src.api.dependencies import (
     get_request_id,
     require_admin_if_enabled,
     require_user_if_enabled,
+    viewer_id,
 )
 from src.api.schemas import (
     IngestionFailure,
@@ -48,12 +49,27 @@ def _record_ingest_metrics(mode: str, elapsed_ms: float, chunks: int, failure_co
 
 
 def _check_may_replace(reset: bool, user) -> None:
-    """The corpus is shared, so only the admin may replace it."""
+    """Replacing wipes everyone's documents, so only the admin may do it."""
     if reset and not can_administer(user):
         raise HTTPException(
             status_code=403,
             detail="Only the admin account can replace the index. Send reset=false to add documents.",
         )
+
+
+def _owner(user, share: bool) -> Optional[str]:
+    """Who the new documents belong to: the caller, or no one when shared.
+
+    Sharing puts text in front of every account, so only the admin may. Without
+    a login (an open local instance) there is no one to own them.
+    """
+    if share and not can_administer(user):
+        raise HTTPException(status_code=403, detail="Only the admin account can share documents with everyone.")
+    return None if share else viewer_id(user)
+
+
+def _owner_cap(pipeline, user) -> Optional[int]:
+    return None if can_administer(user) else pipeline.settings.ingestion.max_chunks_per_user
 
 
 @router.post("/text", response_model=IngestionResponse)
@@ -65,6 +81,7 @@ def ingest_text(
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
     _check_may_replace(body.reset, user)
+    owner = _owner(user, body.share)
     if body.metadatas is not None and len(body.metadatas) != len(body.documents):
         raise HTTPException(
             status_code=400,
@@ -72,7 +89,10 @@ def ingest_text(
         )
     t0 = time.perf_counter()
     with lock:
-        chunks = pipeline.ingest_documents(body.documents, metadatas=body.metadatas, reset=body.reset)
+        chunks = pipeline.ingest_documents(
+            body.documents, metadatas=body.metadatas, reset=body.reset,
+            owner_id=owner, owner_cap=_owner_cap(pipeline, user),
+        )
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("text", elapsed_ms, chunks, 0)
     if user is not None:
@@ -83,7 +103,7 @@ def ingest_text(
         successes=[f"text:{i}" for i in range(len(body.documents))],
         failures=[],
         chunks=chunks,
-        documents_ingested=pipeline.document_count,
+        documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=pipeline.corpus_fingerprint,
         request_id=request_id,
     )
@@ -97,7 +117,7 @@ def ingest_paths(
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
-    kwargs = {"reset": body.reset}
+    kwargs = {"reset": body.reset, "owner_id": _owner(user, body.share)}
     if body.fail_fast is not None:
         kwargs["fail_fast"] = body.fail_fast
     t0 = time.perf_counter()
@@ -113,7 +133,7 @@ def ingest_paths(
         successes=result["successes"],
         failures=_to_failures(result["failures"]),
         chunks=result["chunks"],
-        documents_ingested=pipeline.document_count,
+        documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=pipeline.corpus_fingerprint,
         request_id=request_id,
     )
@@ -123,12 +143,14 @@ def ingest_paths(
 def ingest_files(
     files: List[UploadFile] = File(..., description="Files to ingest."),
     reset: bool = Form(True),
+    share: bool = Form(False),
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
     _check_may_replace(reset, user)
+    owner = _owner(user, share)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
 
@@ -146,7 +168,9 @@ def ingest_files(
 
         t0 = time.perf_counter()
         with lock:
-            result = pipeline.ingest_files(paths, reset=reset)
+            result = pipeline.ingest_files(
+                paths, reset=reset, owner_id=owner, owner_cap=_owner_cap(pipeline, user),
+            )
         elapsed_ms = (time.perf_counter() - t0) * 1000
         _record_ingest_metrics("files", elapsed_ms, result["chunks"], len(result["failures"]))
         if user is not None:
@@ -158,7 +182,7 @@ def ingest_files(
             successes=[Path(p).name for p in result["successes"]],
             failures=_to_failures(result["failures"]),
             chunks=result["chunks"],
-            documents_ingested=pipeline.document_count,
+            documents_ingested=len(pipeline.documents(viewer_id(user))),
             corpus_fingerprint=pipeline.corpus_fingerprint,
             request_id=request_id,
         )

@@ -26,7 +26,7 @@ class TestEndToEnd:
             "Reinforcement learning trains agents to make decisions through rewards and penalties.",
         ]
 
-    def test_full_pipeline(self, sample_docs):
+    def test_full_pipeline(self, sample_docs, tmp_path):
         """Test complete pipeline from documents to answers"""
         # Step 1: Chunk documents
         chunker = TextChunker(chunk_size=200, overlap=30)
@@ -44,7 +44,7 @@ class TestEndToEnd:
         assert embeddings.shape[0] == len(chunks)
 
         # Step 3: Index in vector store
-        vector_store = VectorStore("indices/test_integration")
+        vector_store = VectorStore(str(tmp_path / "test_integration"))
         vector_store.create_collection(reset=True)
         vector_store.add_documents(
             texts=chunk_texts,
@@ -101,9 +101,9 @@ class TestErrorHandling:
         with pytest.raises(Exception):
             BM25Retriever(corpus=[])
 
-    def test_invalid_vector_dimensions(self):
+    def test_invalid_vector_dimensions(self, tmp_path):
         """Test handling of mismatched vector dimensions"""
-        vector_store = VectorStore("indices\\test_error")
+        vector_store = VectorStore(str(tmp_path / "test_error"))
         vector_store.create_collection(reset=True)
 
         # Add documents with correct dimensions

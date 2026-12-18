@@ -10,7 +10,7 @@ English stopwords, so no English morphology is applied to other languages.
 from __future__ import annotations
 
 import unicodedata
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any, Collection, Dict, List, Optional, Sequence, Union
 
 import bm25s
 import Stemmer
@@ -80,28 +80,38 @@ class BM25Retriever:
             text_or_texts, stemmer=None, stopwords=None, show_progress=False
         )
 
-    def search(self, query: str, k: int = 5) -> List[Dict[str, Any]]:
+    def search(self, query: str, k: int = 5, doc_ids: Optional[Collection[str]] = None) -> List[Dict[str, Any]]:
         """
         Retrieve top-k matches.
 
         Each result dict includes ``text``, ``score``, ``rank``,
         ``chunk_id`` (or None) and ``metadata`` (or None).
+
+        ``doc_ids`` keeps only chunks of those documents; ranks then count
+        within them. Scores still use word statistics from the whole corpus.
         """
+        if not self.corpus or (doc_ids is not None and not doc_ids):
+            return []
         qt = self._tokenize(_nfc(query))
-        docs, scores = self.retriever.retrieve(qt, k=k)
+        reach = len(self.corpus) if doc_ids is not None else min(k, len(self.corpus))
+        docs, scores = self.retriever.retrieve(qt, k=reach)
         results: List[Dict[str, Any]] = []
         for i in range(docs.shape[1]):
             idx = int(docs[0, i])
             score = float(scores[0, i])
             if score <= 0:
                 continue
+            if doc_ids is not None and (self._metadatas[idx] or {}).get("document_id") not in doc_ids:
+                continue
             results.append(
                 {
                     "text": self.corpus[idx],
                     "score": score,
-                    "rank": i + 1,
+                    "rank": len(results) + 1,
                     "chunk_id": self._chunk_ids[idx],
                     "metadata": self._metadatas[idx],
                 }
             )
+            if len(results) == k:
+                break
         return results

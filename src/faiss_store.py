@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Collection, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -314,15 +314,20 @@ class FAISSVectorStore:
             vars(self).update(current)
             raise
 
-    def search(self, query_embedding, n_results: int = 5) -> Dict[str, List[Any]]:
-        if self.index is None or len(self.documents) == 0:
+    def search(
+        self, query_embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
+    ) -> Dict[str, List[Any]]:
+        if self.index is None or len(self.documents) == 0 or (doc_ids is not None and not doc_ids):
             return {"documents": [], "distances": [], "metadatas": [], "ids": []}
 
         q = query_embedding.tolist() if hasattr(query_embedding, "tolist") else list(query_embedding)
         q_arr = np.ascontiguousarray(np.asarray([q], dtype=np.float32))
 
         n_results = max(1, min(int(n_results), len(self.documents)))
-        sims, indices = self.index.search(q_arr, n_results)
+        # A scoped search ranks everything and keeps what is in scope: exact for
+        # Flat, and as good as the index's own recall for the approximate ones.
+        reach = len(self.documents) if doc_ids is not None else n_results
+        sims, indices = self.index.search(q_arr, reach)
 
         documents: List[str] = []
         distances: List[float] = []
@@ -332,6 +337,10 @@ class FAISSVectorStore:
             if pos < 0 or pos >= len(self.documents):
                 # FAISS returns -1 for empty slots when fewer than n_results match.
                 continue
+            if doc_ids is not None and (self.metadatas[pos] or {}).get("document_id") not in doc_ids:
+                continue
+            if len(ids) == n_results:
+                break
             documents.append(self.documents[pos])
             # Convert IP similarity → cosine distance for monotonicity parity
             # with downstream code that expects "smaller = closer".
@@ -374,6 +383,35 @@ class FAISSVectorStore:
         except Exception as exc:
             logger.warning("FAISS get_embeddings failed (%s); caller will recompute", exc)
             return None
+
+    def records(self) -> List[Dict[str, Any]]:
+        """Every stored chunk, oldest first."""
+        return [
+            {"text": text, "chunk_id": cid, "metadata": dict(meta or {})}
+            for text, cid, meta in zip(self.documents, self.ids, self.metadatas)
+        ]
+
+    def delete(self, ids: Sequence[str]) -> None:
+        """Remove chunks by rebuilding from the vectors that stay.
+
+        Graph and inverted-file indexes cannot drop single vectors, and the
+        stored vectors are exact for Flat and HNSW, so nothing is lost. A
+        quantizing index only holds approximations and refuses instead.
+        """
+        gone = set(ids) & set(self._id_to_pos)
+        if not gone:
+            return
+        keep = [i for i, cid in enumerate(self.ids) if cid not in gone]
+        if not keep:
+            self.delete_collection()
+            return
+        vectors = None if self.factory_string else self.get_embeddings([self.ids[i] for i in keep])
+        if vectors is None:
+            raise RuntimeError("This index type cannot remove single vectors; rebuild it instead.")
+        self.replace_documents(
+            [self.documents[i] for i in keep], vectors,
+            [self.metadatas[i] for i in keep], [self.ids[i] for i in keep],
+        )
 
     def delete_collection(self, name: Optional[str] = None) -> None:
         target_name = name or self.collection_name

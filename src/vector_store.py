@@ -12,7 +12,7 @@ the ChromaDB-backed implementation for backward compatibility.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Collection, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -155,21 +155,26 @@ class VectorStore:
         self.documents, self.embeddings = staging.documents, staging.embeddings
         self.embedding_dim = staging.embedding_dim
 
-    def search(self, query_embedding, n_results=5):
+    def search(self, query_embedding, n_results=5, doc_ids: Optional[Collection[str]] = None):
         # Empty-store guard checks the COLLECTION, not the in-memory shadow.
         # A freshly reloaded VectorStore has self.documents=[] even when the
         # persisted collection holds data; the old shadow check would
         # short-circuit and silently break persistence.
+        empty: Dict[str, List[Any]] = {"documents": [], "distances": [], "metadatas": [], "ids": []}
         try:
-            if self.collection.count() == 0:
-                return {"documents": [], "distances": [], "metadatas": [], "ids": []}
+            total = self.collection.count()
         except Exception:
-            pass
+            total = None
+        if total == 0 or (doc_ids is not None and not doc_ids):
+            return empty
 
         q_emb = query_embedding.tolist() if hasattr(query_embedding, "tolist") else list(query_embedding)
         n_results = max(1, int(n_results))
+        if total is not None:
+            n_results = min(n_results, total)  # asking for more than exists is an error in Chroma
 
-        res = self.collection.query(query_embeddings=[q_emb], n_results=n_results)
+        where = {"document_id": {"$in": sorted(doc_ids)}} if doc_ids is not None else None
+        res = self.collection.query(query_embeddings=[q_emb], n_results=n_results, where=where)
         documents = res.get("documents", [[]])[0]
         distances = res.get("distances", [[]])[0]
         metadatas = res.get("metadatas", [[]])[0]
@@ -220,12 +225,37 @@ class VectorStore:
             logger.warning("get_embeddings failed (%s); caller will recompute", exc)
             return None
 
+    def records(self) -> List[Dict[str, Any]]:
+        """Every stored chunk, oldest first, read back from disk."""
+        out: List[Dict[str, Any]] = []
+        batch = 2000
+        while True:
+            res = self.collection.get(include=["documents", "metadatas"], limit=batch, offset=len(out))
+            ids = res.get("ids") or []
+            texts = res.get("documents") or []
+            metas = res.get("metadatas") or []
+            out.extend(
+                {"text": text, "chunk_id": cid, "metadata": dict(meta or {})}
+                for cid, text, meta in zip(ids, texts, metas)
+            )
+            if len(ids) < batch:
+                return out
+
+    def delete(self, ids: Sequence[str]) -> None:
+        ids = list(ids)
+        for start in range(0, len(ids), 1000):
+            self.collection.delete(ids=ids[start:start + 1000])
+
     def get_stats(self):
+        try:
+            total = self.collection.count()
+        except Exception:
+            total = len(self.documents)
         return {
             "collection_name": self.collection_name,
-            "num_documents": len(self.documents),
+            "num_documents": total,
             "embedding_dim": self.embedding_dim,
-            "total_documents": len(self.documents),
+            "total_documents": total,
             "backend": "chromadb",
         }
 

@@ -227,7 +227,9 @@ def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests
     _, url, kw = fake_requests.calls[-1]
     assert url == "http://localhost:11434/api/generate"
     assert kw["json"]["model"] == "tinyllama"
-    assert kw["json"]["prompt"] == "a\n\nb\n\nQuestion: Q?\nAnswer:"
+    prompt = kw["json"]["prompt"]
+    assert prompt.startswith("Answer the question using only the numbered passages below.")
+    assert prompt.endswith("Passages:\n[1] a\n\n[2] b\n\nQuestion: Q?\nAnswer:")
     assert kw["json"]["options"] == {"num_predict": 64, "temperature": 0.1}
 
 

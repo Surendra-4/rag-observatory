@@ -31,8 +31,18 @@ _engine: Optional[Engine] = None
 _SessionLocal: Optional[sessionmaker] = None
 
 
+def _under_project_root(url: str) -> str:
+    """Keep a relative SQLite file from the settings under the project root, so
+    the accounts don't depend on the directory the server was started in."""
+    prefix = "sqlite:///"
+    path = url[len(prefix):] if url.startswith(prefix) else ""
+    if not path or path == ":memory:" or Path(path).is_absolute():
+        return url
+    return prefix + str((Path(get_settings().app.project_root) / path).resolve())
+
+
 def resolve_database_url() -> str:
-    raw = os.environ.get("DATABASE_URL") or get_settings().database.url
+    raw = os.environ.get("DATABASE_URL") or _under_project_root(get_settings().database.url)
     if raw.startswith("postgres://"):
         raw = "postgresql+psycopg2://" + raw[len("postgres://"):]
     elif raw.startswith("postgresql://"):

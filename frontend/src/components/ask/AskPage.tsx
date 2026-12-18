@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { SourcePanel } from "@/components/citations/SourcePanel";
+import { SourcePanel, type PassageFocus } from "@/components/citations/SourcePanel";
 import { FileCard } from "@/components/files/FileCard";
 import { FileCover, fileKind, fileTitle } from "@/components/files/FileCover";
 import { IngestForm } from "@/components/ingest/IngestForm";
 import { AppSearch } from "@/components/search/AppSearch";
 import { AnswerCard } from "./AnswerCard";
+import { ChevronIcon } from "@/components/ui/icons";
+import type { ConversationTurn } from "@/lib/api";
 import { COUNTS, useAsk, type Mode } from "@/lib/ask/AskContext";
+import { citedPassages, withoutCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
 import { referenceFor } from "@/lib/utils/evidence";
 
@@ -18,6 +21,8 @@ const MODES: Array<[Mode, string]> = [["answer", "Answer"], ["passages", "Passag
 export function AskPage() {
   const ctx = useAsk();
   const { asked, library } = ctx;
+  const [focus, setFocus] = React.useState<PassageFocus | null>(null);
+  React.useEffect(() => setFocus(null), [asked?.question]);
 
   if (!asked) {
     if (library?.length === 0) {
@@ -50,20 +55,28 @@ export function AskPage() {
   const passagesMode = asked.mode === "passages";
   const sources = passagesMode ? ctx.passages.results ?? [] : ctx.answer.sources;
   const busy = ctx.busy;
-  const reference = passagesMode ? asked.question : referenceFor(asked.question, ctx.answer.answer, sources);
+  const reference = passagesMode ? asked.question : referenceFor(asked.question, withoutCitations(ctx.answer.answer), sources);
   const used = new Set(sources.map((s) => s.doc_id));
   return (
     <div className="grid gap-x-12 gap-y-10 pt-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-8">
         <ModeSwitch />
-        <AnswerCard files={used.size} />
+        {ctx.thread.length > 0 && (
+          <section aria-label="Earlier in this conversation" className="space-y-2">
+            {ctx.thread.map((turn, i) => <EarlierTurn key={i} turn={turn} />)}
+          </section>
+        )}
+        <AnswerCard files={used.size} onCite={(passage) => setFocus({ passage, at: Date.now() })} />
         {(sources.length > 0 || busy) && (
           <section aria-labelledby="sources">
             <h2 id="sources" className="mb-4 text-xl font-extrabold tracking-[-0.01em]">{passagesMode ? "Passages" : "Where it says so"}</h2>
             {busy ? (
               <div className="grid gap-4 sm:grid-cols-2"><div className="waiting h-64 rounded-card" /><div className="waiting h-64 rounded-card" /></div>
             ) : (
-              <SourcePanel key={asked.question} sources={sources} showAll={passagesMode} reference={reference} />
+              <SourcePanel
+                key={asked.question} sources={sources} showAll={passagesMode} reference={reference} focus={focus}
+                cited={passagesMode ? undefined : citedPassages(ctx.answer.answer, sources.length)}
+              />
             )}
           </section>
         )}
@@ -100,6 +113,20 @@ export function AskPage() {
           </section>
         )}
       </aside>
+    </div>
+  );
+}
+
+/** A question already answered in this conversation: there to glance back at, out of the way otherwise. */
+function EarlierTurn({ turn }: { turn: ConversationTurn }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="rounded-card bg-surface-raised px-5 py-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-start justify-between gap-4 rounded text-left">
+        <span dir="auto" className="font-bold">{turn.question}</span>
+        <ChevronIcon className={cn("mt-1 text-fg-muted transition-transform", open && "rotate-180")} />
+      </button>
+      <p dir="auto" className={cn("mt-1 whitespace-pre-wrap break-words text-fg-muted", !open && "line-clamp-2")}>{withoutCitations(turn.answer)}</p>
     </div>
   );
 }

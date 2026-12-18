@@ -8,9 +8,10 @@ the caller (the API holds ``app.state.ingest_lock``).
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from src.bm25_retriever import BM25Retriever
 from src.cache.caching_embedder import CachingEmbedder
@@ -22,6 +23,7 @@ from src.chunker import TextChunker
 from src.config import Settings, get_settings
 from src.embedder import Embedder
 from src.hybrid_retriever import HybridRetriever, build_result
+from src.identity import compute_doc_id
 from src.interfaces import RerankerProtocol, VectorStoreProtocol
 from src.logging_setup import configure_from_settings, get_logger
 from src.observability import get_metrics
@@ -34,6 +36,53 @@ if TYPE_CHECKING:
     import numpy as np
 
 logger = get_logger(__name__)
+
+# How much of a conversation a follow-up question carries along.
+HISTORY_TURNS = 4
+HISTORY_ANSWER_CHARS = 1500
+# "[1]" in an earlier answer pointed at that turn's passages, not at the new ones.
+_CITATION = re.compile(r"\s*\[\d{1,3}(?:\s*,\s*\d{1,3})*\]")
+
+
+def _earlier_turns(history: Sequence[Tuple[str, str]], answer_chars: int) -> List[Tuple[str, str]]:
+    """The last few turns, with the old citation marks taken out of the answers."""
+    return [(q, _CITATION.sub("", a)[:answer_chars]) for q, a in list(history)[-HISTORY_TURNS:]]
+
+
+def _stamped(meta: Optional[Dict[str, Any]], owner_id: Optional[str], added_at: Optional[int]) -> Dict[str, Any]:
+    """Caller metadata, with the fields only the server may set.
+
+    A client can send any metadata it likes, so whatever it says about the
+    owner is dropped: a document is private to ``owner_id`` or, without one,
+    shared with everyone.
+    """
+    out = {k: v for k, v in (meta or {}).items() if k not in ("owner_id", "added_at")}
+    if owner_id:
+        out["owner_id"] = owner_id
+    if added_at is not None:
+        out["added_at"] = added_at
+    return out
+
+
+def _summarize(records: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """One entry per document, oldest first, from its chunks' shared metadata."""
+    documents: Dict[str, Dict[str, Any]] = {}
+    for record in records:
+        meta = record.get("metadata") or {}
+        doc_id = meta.get("document_id")
+        if not doc_id:
+            continue
+        doc = documents.get(doc_id)
+        if doc is None:
+            doc = documents[doc_id] = {
+                "doc_id": doc_id, "document_name": None, "source_path": None,
+                "owner_id": meta.get("owner_id"), "added_at": meta.get("added_at"), "chunk_count": 0,
+            }
+        doc["chunk_count"] += 1
+        for key in ("document_name", "source_path"):
+            if doc[key] is None:
+                doc[key] = meta.get(key)
+    return documents
 
 
 class RAGPipeline:
@@ -53,7 +102,8 @@ class RAGPipeline:
     ):
         """
         Args:
-            index_dir: Where indices are stored. Defaults to ``indices/rag_system``.
+            index_dir: Where indices are stored. Defaults to ``indices/rag_system``
+                under the project root, whatever directory the process starts in.
             llm_model: Ollama model name. Defaults to ``settings.llm.model``.
             settings: Preconfigured ``Settings``; defaults to the cached singleton.
                 Explicit arguments override it.
@@ -66,7 +116,10 @@ class RAGPipeline:
         configure_from_settings(self.settings)
 
         # Tolerate Windows-style separators in user input.
-        index_path = Path(str(index_dir).replace("\\", "/")) if index_dir else Path("indices") / "rag_system"
+        index_path = (
+            Path(str(index_dir).replace("\\", "/")) if index_dir
+            else Path(self.settings.app.project_root) / "indices" / "rag_system"
+        )
         self.index_dir = str(index_path)
 
         self.enable_cache = self.settings.cache.backend != "none" if enable_cache is None else bool(enable_cache)
@@ -111,6 +164,8 @@ class RAGPipeline:
         self.hybrid_retriever: Optional[HybridRetriever] = None
         self.corpus: List[str] = []
         self.document_count = 0
+        # One summary per document, oldest first; see ``_summarize``.
+        self._documents: Dict[str, Dict[str, Any]] = {}
         # Set on ingestion; drives retrieval-cache invalidation.
         self.corpus_fingerprint: Optional[str] = None
 
@@ -129,11 +184,13 @@ class RAGPipeline:
         self._default_vector_store: Optional[VectorStoreProtocol] = None
         self.active_index_name: Optional[str] = None  # None = default store is live
 
-        # Set when documents live in the database: the corpus survives restarts
-        # and other instances may change it.
+        # Set when documents live in the database, where other instances may
+        # change the corpus. Either way it survives a restart.
         self.corpus_version: Optional[int] = None
         if self.settings.vector_store.backend == "database":
             self._adopt(self.vector_store)
+        else:
+            self._restore()
 
         logger.info(
             "Pipeline ready: index_dir=%s llm=%s reranker=%s expansion=%s cache=%s",
@@ -150,16 +207,26 @@ class RAGPipeline:
         documents: List[str],
         metadatas: Optional[List[Dict]] = None,
         reset: bool = True,
+        owner_id: Optional[str] = None,
+        owner_cap: Optional[int] = None,
     ) -> int:
         """Chunk and index raw text. ``reset`` replaces the current corpus;
-        otherwise the documents are added to it. Returns the chunks added."""
+        otherwise the documents are added to it. Returns the chunks added.
+
+        ``owner_id`` makes the documents private to that account; without it
+        they are shared with everyone. ``owner_cap`` bounds how many chunks the
+        owner may hold in total.
+        """
         logger.info("Ingesting %d documents (reset=%s)", len(documents), reset)
+        added_at = int(time.time())
         chunks: List[Dict[str, Any]] = []
         for i, doc in enumerate(documents):
             meta: Dict[str, Any] = dict(metadatas[i]) if metadatas else {}
             meta.setdefault("document_name", f"document_{i}")
-            chunks.extend(self.chunker.chunk_text(doc, metadata=meta))
-        return self._index_chunks(chunks, reset=reset)
+            chunks.extend(self.chunker.chunk_text(
+                doc, metadata=_stamped(meta, owner_id, added_at), doc_id=compute_doc_id(doc, owner=owner_id),
+            ))
+        return self._index_chunks(chunks, reset=reset, owner_id=owner_id, owner_cap=owner_cap)
 
     def ingest_files(
         self,
@@ -168,12 +235,15 @@ class RAGPipeline:
         registry: Optional[Any] = None,
         max_file_size_bytes: Optional[int] = None,
         fail_fast: Optional[bool] = None,
+        owner_id: Optional[str] = None,
+        owner_cap: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Load and index files of any registered format.
 
         Failures are collected per file unless ``fail_fast`` is set. Returns
         ``{"successes": [path…], "failures": [{"path", "reason"}…], "chunks": int}``.
+        ``owner_id`` and ``owner_cap`` work as in :meth:`ingest_documents`.
         """
         from src.loaders import LoaderError, default_registry
 
@@ -186,6 +256,7 @@ class RAGPipeline:
         successes: List[str] = []
         failures: List[Dict[str, str]] = []
         all_chunks: List[Dict[str, Any]] = []
+        added_at = int(time.time())
         for path in map(Path, paths):
             try:
                 resolved = path.expanduser().resolve(strict=True)
@@ -196,7 +267,7 @@ class RAGPipeline:
                     )
                 loader = registry.find(resolved)
                 logger.info("Loading %s with %s", resolved.name, loader.name)
-                all_chunks.extend(self._chunks_from_loaded_document(loader.load(resolved)))
+                all_chunks.extend(self._chunks_from_loaded_document(loader.load(resolved), owner_id, added_at))
                 successes.append(str(resolved))
             except Exception as exc:
                 reason = f"{type(exc).__name__}: {exc}"
@@ -207,21 +278,22 @@ class RAGPipeline:
 
         added = 0
         if all_chunks:
-            added = self._index_chunks(all_chunks, reset=reset)
+            added = self._index_chunks(all_chunks, reset=reset, owner_id=owner_id, owner_cap=owner_cap)
         else:
             logger.warning("No chunks produced (all files failed or empty); index untouched")
 
         return {"successes": successes, "failures": failures, "chunks": added}
 
-    def _chunks_from_loaded_document(self, document) -> List[Dict[str, Any]]:
+    def _chunks_from_loaded_document(
+        self, document, owner_id: Optional[str] = None, added_at: Optional[int] = None,
+    ) -> List[Dict[str, Any]]:
         """Chunk page by page, numbering chunks across pages so ids stay unique."""
-        from src.identity import compute_doc_id
-
-        doc_id = compute_doc_id(document.total_text)
+        doc_id = compute_doc_id(document.total_text, owner=owner_id)
         chunks: List[Dict[str, Any]] = []
         for page in document.pages:
             chunks.extend(self.chunker.chunk_text(
-                page.text, metadata=page.metadata, doc_id=doc_id, chunk_index_offset=len(chunks),
+                page.text, metadata=_stamped(page.metadata, owner_id, added_at),
+                doc_id=doc_id, chunk_index_offset=len(chunks),
             ))
         return chunks
 
@@ -230,7 +302,10 @@ class RAGPipeline:
             persist_directory=self._default_store_dir, backend=self.settings.vector_store.backend,
         )
 
-    def _index_chunks(self, chunks: List[Dict[str, Any]], reset: bool) -> int:
+    def _index_chunks(
+        self, chunks: List[Dict[str, Any]], reset: bool,
+        owner_id: Optional[str] = None, owner_cap: Optional[int] = None,
+    ) -> int:
         """Embed and store chunks, then rebuild BM25. Returns how many were added.
 
         Nothing live changes until the new vectors are safely written, so a
@@ -253,6 +328,13 @@ class RAGPipeline:
                 f"This would bring the index to {len(kept) + len(new):,} chunks; this server allows {cap:,} "
                 "(roughly 500 characters each). Add less text, or replace the index."
             )
+        if owner_cap is not None and owner_id:
+            mine = sum(1 for r in kept if (r["metadata"] or {}).get("owner_id") == owner_id)
+            if mine + len(new) > owner_cap:
+                raise ValueError(
+                    f"This would bring your files to {mine + len(new):,} passages; each account can hold "
+                    f"{owner_cap:,} on this server (roughly 500 characters each). Add less text, or delete a file first."
+                )
 
         if self.settings.ingestion.detect_language:
             # Advisory metadata only — never affects which chunks are retrieved.
@@ -292,7 +374,8 @@ class RAGPipeline:
         )
         self.chunk_records = records
         self.corpus = [r["text"] for r in records]
-        self.document_count = len({r["metadata"]["document_id"] for r in records})
+        self._documents = _summarize(records)
+        self.document_count = len(self._documents)
         self._default_vector_store = store
         self._use_vector_store(store, name=None)
         # Cache entries keyed on the old fingerprint become unreachable.
@@ -307,9 +390,63 @@ class RAGPipeline:
             self._clear()
         self.corpus_version = store.version
 
+    def _restore(self) -> None:
+        """After a restart, serve what the default store already holds on disk."""
+        try:
+            records = [r for r in self.vector_store.records() if r.get("chunk_id") and r.get("text")]
+        except Exception:
+            logger.warning("Could not read the stored corpus; starting empty", exc_info=True)
+            return
+        if records:
+            self._serve(self.vector_store, records)
+            logger.info("Restored %d chunks of %d documents from %s", len(records), self.document_count, self.index_dir)
+
     def reload_corpus(self) -> None:
         """Pick up a corpus that another instance changed (database storage)."""
         self._adopt(self._open_default_store())
+
+    def delete_documents(self, document_ids: Collection[str]) -> int:
+        """Remove whole documents. Returns the chunks removed.
+
+        The default store answers afterwards, as after an ingest: a named index
+        built before no longer matches the corpus until it is rebuilt.
+        """
+        wanted = set(document_ids)
+        gone = [r["chunk_id"] for r in self.chunk_records if (r["metadata"] or {}).get("document_id") in wanted]
+        if not gone:
+            return 0
+        store = self._open_default_store()
+        store.delete(gone)
+        if self.corpus_version is not None:
+            self._adopt(store)
+        else:
+            kept = [r for r in self.chunk_records if (r["metadata"] or {}).get("document_id") not in wanted]
+            if kept:
+                self._serve(store, kept)
+            else:
+                self.vector_store = store
+                self._clear()
+        logger.info("Deleted %d documents (%d chunks); %d chunks remain", len(wanted), len(gone), len(self.corpus))
+        return len(gone)
+
+    # ------------------------------------------------------------------ #
+    # Who may see what
+    # ------------------------------------------------------------------ #
+
+    def documents(self, viewer: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Summaries of the documents ``viewer`` may see, newest first: the
+        shared ones (no owner) and their own."""
+        seen = [d for d in self._documents.values() if d["owner_id"] is None or d["owner_id"] == viewer]
+        return sorted(reversed(seen), key=lambda d: -(d["added_at"] or 0))
+
+    def document(self, doc_id: str) -> Optional[Dict[str, Any]]:
+        return self._documents.get(doc_id)
+
+    def visible_document_ids(self, viewer: Optional[str] = None) -> Optional[FrozenSet[str]]:
+        """Ids of the documents ``viewer`` may search, or ``None`` when that is
+        every document and a search needs no filter."""
+        mine = [doc_id for doc_id, d in self._documents.items() if d["owner_id"] is None or d["owner_id"] == viewer]
+        return None if len(mine) == len(self._documents) else frozenset(mine)
 
     def reset_index(self) -> int:
         """Wipe the corpus. Named indexes on disk are kept. Returns the chunks removed."""
@@ -330,6 +467,7 @@ class RAGPipeline:
         self.hybrid_retriever = None
         self.chunk_records = []
         self.corpus = []
+        self._documents = {}
         self.document_count = 0
         self.corpus_fingerprint = None
 
@@ -431,7 +569,7 @@ class RAGPipeline:
     # Retrieval
     # ------------------------------------------------------------------ #
 
-    def _retrieval_cache_key(self, query: str, k: int, document_ids: Optional[Sequence[str]] = None) -> Optional[str]:
+    def _retrieval_cache_key(self, query: str, k: int, document_ids: Optional[Collection[str]] = None) -> Optional[str]:
         """Cache key for ``(corpus, config, query, k)``; ``None`` when uncacheable.
 
         Any new knob that affects search output must be added to ``config``.
@@ -452,12 +590,12 @@ class RAGPipeline:
             ]
         if self.enable_reranker:
             config["reranker"] = [s.reranker.model_name, s.reranker.top_n]
-        if document_ids:
+        if document_ids is not None:
             config["documents"] = sorted(document_ids)
         return CacheKeys.retrieval(self.corpus_fingerprint, config, query, k)
 
     def search(
-        self, query: str, k: int = 5, return_trace: bool = False, document_ids: Optional[Sequence[str]] = None,
+        self, query: str, k: int = 5, return_trace: bool = False, document_ids: Optional[Collection[str]] = None,
     ):
         """
         Retrieve the top-``k`` chunks for ``query``.
@@ -466,9 +604,9 @@ class RAGPipeline:
         and followed by cross-encoder reranking when those are enabled. With
         ``return_trace=True`` returns ``(results, RetrievalTrace)``.
 
-        ``document_ids`` limits the answer to those documents. Both searches then
-        rank the whole corpus, so a passage is found however low it would place
-        overall; ranks stay those of the whole corpus.
+        ``document_ids`` limits the search to those documents: nothing else is
+        looked at, and ranks count within them. ``None`` searches everything; an
+        empty collection finds nothing.
         """
         if self.hybrid_retriever is None:
             raise ValueError("No documents ingested! Call ingest_documents() first.")
@@ -476,23 +614,21 @@ class RAGPipeline:
         t0 = time.perf_counter()
         trace = RetrievalTrace(original_query=query, sanitized_query=query)
 
-        wanted = set(document_ids or ())
-        everything = len(self.corpus) if wanted else None
-        cache_key = self._retrieval_cache_key(query, k, document_ids)
+        scope = None if document_ids is None else frozenset(document_ids)
+        cache_key = self._retrieval_cache_key(query, k, scope)
         cached = self.cache.get(cache_key) if cache_key else None
         if cached is not None:
             results = cached
             trace.from_cache = True
+        elif scope is not None and not scope:
+            results = []
         else:
             reranker = self._get_reranker()
             if self.enable_expansion:
-                pool = self._expanded_search(query, k, trace, pool_size=everything)
+                pool = self._expanded_search(query, k, trace, scope)
             else:
                 pool_size = max(k, self.settings.retrieval.candidates_per_modality) if reranker else k
-                pool = self.hybrid_retriever.search(query, k=everything or pool_size, pool_size=everything)
-            if wanted:
-                pool = [hit for hit in pool if hit.get("doc_id") in wanted]
-                pool = pool[: max(k, self.settings.retrieval.candidates_per_modality)]
+                pool = self.hybrid_retriever.search(query, k=pool_size, doc_ids=scope)
             trace.fused_pool = list(pool)
             results = self._rerank(reranker, query, pool, k, trace) if reranker else pool[:k]
 
@@ -517,7 +653,7 @@ class RAGPipeline:
         return results
 
     def _expanded_search(
-        self, query: str, k: int, trace: RetrievalTrace, pool_size: Optional[int] = None,
+        self, query: str, k: int, trace: RetrievalTrace, scope: Optional[FrozenSet[str]] = None,
     ) -> List[Dict[str, Any]]:
         """Retrieve for every query variant and HyDE document, then RRF-fuse all lists."""
         assert self.hybrid_retriever is not None
@@ -529,7 +665,8 @@ class RAGPipeline:
         trace.expansion_errors = list(expanded.errors)
         trace.expansion_latency_ms = expanded.expansion_latency_ms
 
-        pool_size = max(self.settings.retrieval.candidates_per_modality, k, pool_size or 0)
+        pool_size = max(self.settings.retrieval.candidates_per_modality, k)
+        scoped: Dict[str, Any] = {} if scope is None else {"doc_ids": scope}
         chunk_lookup: Dict[str, Dict[str, Any]] = {}
         ranked_lists: Dict[str, List[str]] = {}
 
@@ -546,7 +683,7 @@ class RAGPipeline:
         for idx, q in enumerate(expanded.queries):
             name = "original" if idx == 0 else f"variant_{idx}"
             t0 = time.perf_counter()
-            hits = self.hybrid_retriever.search(q, k=pool_size, pool_size=pool_size)
+            hits = self.hybrid_retriever.search(q, k=pool_size, doc_ids=scope)
             latency_ms = (time.perf_counter() - t0) * 1000
             # Split back into per-modality rankings so the final fusion is flat.
             for modality in ("vector", "bm25"):
@@ -558,7 +695,7 @@ class RAGPipeline:
         for idx, hyde_doc in enumerate(expanded.hyde_documents):
             t0 = time.perf_counter()
             emb = self.embedder.encode(hyde_doc, show_progress=False, input_type="query")[0]
-            raw = self.vector_store.search(emb, n_results=pool_size)
+            raw = self.vector_store.search(emb, n_results=pool_size, **scoped)
             hits = [build_result(*row) for row in zip(raw["documents"], raw["ids"], raw["metadatas"])]
             collect(f"vector:hyde_{idx}", hyde_doc[:80] + "…", hits, (time.perf_counter() - t0) * 1000)
 
@@ -595,20 +732,62 @@ class RAGPipeline:
     # Generation
     # ------------------------------------------------------------------ #
 
+    def standalone_question(self, question: str, history: Sequence[Tuple[str, str]]) -> str:
+        """Restate a follow-up so that it can be searched for on its own.
+
+        "And for pets?" finds nothing by itself. The chat model rewrites it from
+        the conversation; if that fails, the previous question is put in front,
+        which at least carries the topic along.
+        """
+        if not history:
+            return question
+        recent = _earlier_turns(history, 400)
+        fallback = f"{recent[-1][0]} {question}"
+        turns = "\n".join(f"Question: {q}\nAnswer: {a}" for q, a in recent)
+        prompt = (
+            "Rewrite the last question so that it can be understood without the conversation. "
+            "Keep its language and meaning, add nothing new, and reply with the rewritten question only.\n\n"
+            f"{turns}\n\nLast question: {question}\nRewritten question:"
+        )
+        try:
+            text = "".join(self.llm.stream_generate(prompt, None, max_tokens=120, temperature=0.0))
+        except Exception as exc:
+            logger.warning("Could not rewrite a follow-up question (%s); searching with the previous one in front", exc)
+            return fallback
+        lines = [line.strip().strip('"“”').strip() for line in text.splitlines() if line.strip()]
+        return lines[0] if lines and 3 <= len(lines[0]) <= 600 else fallback
+
+    @staticmethod
+    def with_history(question: str, history: Sequence[Tuple[str, str]]) -> str:
+        """The question as the chat model should read it: after the conversation so far."""
+        if not history:
+            return question
+        turns = "\n\n".join(f"Question: {q}\nAnswer: {a}" for q, a in _earlier_turns(history, HISTORY_ANSWER_CHARS))
+        return f"The conversation so far:\n\n{turns}\n\nNow answer this follow-up question: {question}"
+
     def ask(
-        self, question: str, k_docs: int = 3, return_sources: bool = True, document_ids: Optional[Sequence[str]] = None,
+        self, question: str, k_docs: int = 3, return_sources: bool = True,
+        document_ids: Optional[Collection[str]] = None, history: Sequence[Tuple[str, str]] = (),
     ) -> Dict[str, Any]:
-        """Retrieve relevant chunks and generate a grounded answer."""
+        """Retrieve relevant chunks and generate a grounded answer.
+
+        The answer cites its passages by number: ``[1]`` is the first source.
+        ``history`` holds the earlier ``(question, answer)`` turns when this is
+        a follow-up.
+        """
         t0 = time.perf_counter()
-        results = self.search(question, k=k_docs, document_ids=document_ids)
+        search_query = self.standalone_question(question, history)
+        results = self.search(search_query, k=k_docs, document_ids=document_ids)
         t1 = time.perf_counter()
         answer = self.llm.generate(
-            prompt=question, context=[r["text"] for r in results], max_tokens=512, temperature=0.7,
+            prompt=self.with_history(question, history), context=[r["text"] for r in results],
+            max_tokens=512, temperature=0.7,
         )
         t2 = time.perf_counter()
 
         response: Dict[str, Any] = {
             "question": question,
+            "search_query": search_query,
             "answer": answer,
             "metrics": {
                 "retrieval_time_ms": round((t1 - t0) * 1000, 2),

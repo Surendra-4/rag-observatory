@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from typing import Optional
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -59,16 +60,20 @@ def _sha256_hex(s: str, *, length: int) -> str:
     return digest[:length]
 
 
-def compute_doc_id(content: str, *, prefix: str = "doc") -> str:
+def compute_doc_id(content: str, *, prefix: str = "doc", owner: Optional[str] = None) -> str:
     """
     Stable, content-derived document identifier.
 
     Returns:
         ``"doc_<16 hex chars>"`` — e.g. ``"doc_3f1a0e9b6c2d4a8e"``.
 
-    Idempotent: same normalized content → same ID, on any machine.
+    Idempotent: same normalized content → same ID, on any machine. A private
+    document also hashes its ``owner``, so the same file added by two people is
+    two documents and neither can see, replace or delete the other's.
     """
     normalized = normalize_text(content)
+    if owner:
+        normalized = f"{owner}\x00{normalized}"
     return f"{prefix}_{_sha256_hex(normalized, length=16)}"
 
 

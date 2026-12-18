@@ -102,10 +102,10 @@ def test_first_account_is_admin(client):
 
 
 def test_members_can_add_documents_but_not_replace_them(client, admin, member):
-    def ingest(headers, text, reset):
-        return client.post(f"{API}/ingest/text", headers=headers, json={"documents": [text], "reset": reset})
+    def ingest(headers, text, reset, **more):
+        return client.post(f"{API}/ingest/text", headers=headers, json={"documents": [text], "reset": reset, **more})
 
-    assert ingest(admin, "Penguins live in Antarctica.", True).status_code == 200
+    assert ingest(admin, "Penguins live in Antarctica.", True, share=True).status_code == 200
     assert ingest(member, "Camels live in deserts.", True).status_code == 403
     upload = client.post(
         f"{API}/ingest/files", headers=member, files={"files": ("a.txt", b"hi there")}, data={"reset": "true"},
@@ -114,7 +114,7 @@ def test_members_can_add_documents_but_not_replace_them(client, admin, member):
     assert ingest(member, "Camels live in deserts.", False).status_code == 200
 
     docs = client.get(f"{API}/documents", headers=member).json()
-    assert docs["total_documents"] == 2
+    assert docs["total_documents"] == 2  # their own, and the one the admin shared
 
 
 def test_member_cannot_read_server_files(client, temp_dir, admin, member):

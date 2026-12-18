@@ -143,7 +143,7 @@ class OllamaProvider(ModelProvider):
     ) -> Iterator[str]:
         """Yield tokens as they arrive. Raises on failure (callers emit an error event)."""
         if context:
-            prompt = "\n\n".join(context) + f"\n\nQuestion: {prompt}\nAnswer:"
+            prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
         response = requests.post(
             f"{self.base_url}/api/generate",
             json={

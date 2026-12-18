@@ -8,7 +8,7 @@ corpora without IDs fall back to joining on text.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Collection, Dict, List, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
@@ -64,24 +64,29 @@ class HybridRetriever:
         )
         self.rrf_k = cfg.rrf_k if rrf_k is None else rrf_k
 
-    def search(self, query: str, k: Optional[int] = None, pool_size: Optional[int] = None) -> List[Dict[str, Any]]:
+    def search(
+        self, query: str, k: Optional[int] = None, doc_ids: Optional[Collection[str]] = None,
+    ) -> List[Dict[str, Any]]:
         """Return the top-``k`` fused results for ``query``.
 
-        ``pool_size`` widens how deep each modality looks, so a filter applied
-        afterwards still finds passages that rank low across the whole corpus.
+        ``doc_ids`` limits both searches to those documents before fusion, so
+        ranks and scores are the ones a corpus of only those documents gives.
+        ``None`` searches everything.
         """
         k_final = k or self.candidates_per_modality
-        pool_size = max(self.candidates_per_modality, k_final, pool_size or 0)
+        pool_size = max(self.candidates_per_modality, k_final)
+        # Only passed on when set, so a store without scoping keeps working.
+        scope: Dict[str, Any] = {} if doc_ids is None else {"doc_ids": doc_ids}
 
         # input_type="query" lets asymmetric embedders (e5) apply their prefix.
         query_emb = self.embedder.encode(query, show_progress=False, input_type="query")[0]
-        dense = self.vector_store.search(query_emb, n_results=pool_size)
+        dense = self.vector_store.search(query_emb, n_results=pool_size, **scope)
         dense_docs = list(dense.get("documents", []))
         dense_ids = list(dense.get("ids") or [])
         dense_metas = list(dense.get("metadatas") or [])
 
         bm25_pool = min(pool_size, len(self.bm25.corpus))
-        sparse = self.bm25.search(query, k=bm25_pool) if bm25_pool > 0 else []
+        sparse = self.bm25.search(query, k=bm25_pool, **scope) if bm25_pool > 0 else []
         sparse_docs = [r["text"] for r in sparse]
         sparse_ids = [r.get("chunk_id") for r in sparse]
         sparse_metas = [r.get("metadata") for r in sparse]
