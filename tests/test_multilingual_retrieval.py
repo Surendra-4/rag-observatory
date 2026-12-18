@@ -2,7 +2,7 @@
 End-to-end multilingual retrieval quality.
 
 These are marked ``slow`` because they load the multilingual embedder
-(intfloat/multilingual-e5-small, ~118 MB). They're skipped in CI but run
+(intfloat/multilingual-e5-small, ~118 MB). They run in CI's weekly job and
 locally with ``pytest -m slow``.
 
 The hard gate lives in TestEnglishRegressionUnderMultilingualProfile: the

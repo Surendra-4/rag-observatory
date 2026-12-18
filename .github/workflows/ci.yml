@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Dependencies are given as ranges, so a release upstream can break a build
+  # that nobody touched. A weekly run finds that out before a user does.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,11 +27,28 @@ jobs:
           python-version: ${{ matrix.python-version }}
           # No pip cache: chroma-hnswlib is compiled for the machine that builds
           # it, and crashes when a runner with another CPU reuses that copy.
+      # Without it the tests that read text out of images skip themselves.
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: pip install -r requirements-dev.txt
       - run: python scripts/fetch_models.py
       - run: ruff check .
       - run: mypy
       - run: pytest -m "not slow" --cov=src
+
+  # The tests that load extra models (the multilingual embedder, the real
+  # reranker) or time things. Too slow and too jumpy for every push, so they run
+  # with the weekly check and whenever someone starts the workflow by hand.
+  slow:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -m slow
 
   frontend:
     runs-on: ubuntu-latest

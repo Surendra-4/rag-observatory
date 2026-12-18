@@ -11,8 +11,6 @@ Two layers of coverage:
 
 from __future__ import annotations
 
-import os
-
 import numpy as np
 import pytest
 
@@ -170,17 +168,14 @@ class TestRerankerConfigOverrides:
 
 
 # --------------------------------------------------------------------------- #
-# Slow tests — load the real default cross-encoder model.
-# Skipped automatically in CI; runnable locally with `pytest -m slow`.
+# Slow tests — load the real default cross-encoder model. They run in CI's
+# weekly job and locally with `pytest -m slow`.
 # --------------------------------------------------------------------------- #
 
 
 @pytest.mark.slow
 class TestRerankerWithRealModel:
     def test_real_model_returns_reasonable_ranking(self):
-        if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
-            pytest.skip("Skipping real-model load in CI")
-
         rr = CrossEncoderReranker()
         candidates = [
             {"text": "Python is a popular programming language used widely in data science."},
