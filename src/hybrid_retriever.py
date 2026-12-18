@@ -8,7 +8,7 @@ corpora without IDs fall back to joining on text.
 
 from __future__ import annotations
 
-from typing import Any, Collection, Dict, List, Optional
+from typing import AbstractSet, Any, Callable, Collection, Dict, List, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
@@ -54,15 +54,57 @@ class HybridRetriever:
         bm25_retriever,
         candidates_per_modality: Optional[int] = None,
         rrf_k: Optional[int] = None,
+        chunk_ids: Optional[AbstractSet[str]] = None,
+        retrieval_settings: Optional[Callable[[], Any]] = None,
     ):
-        cfg = get_settings().retrieval
+        """``chunk_ids``, when given, are the passages this retriever was built
+        for. A store on disk can take in new passages while a search runs (another
+        request adding a file); those belong to a library nobody judged for this
+        search, so vector hits outside ``chunk_ids`` are left out.
+
+        ``candidates_per_modality`` and ``rrf_k`` fix those two for this
+        retriever. Left out, they are read at each search from
+        ``retrieval_settings()`` (by default the global settings), so a change
+        made while the server runs takes effect without rebuilding anything.
+        """
         self.embedder = embedder
         self.vector_store = vector_store
         self.bm25 = bm25_retriever
-        self.candidates_per_modality = (
-            cfg.candidates_per_modality if candidates_per_modality is None else candidates_per_modality
-        )
-        self.rrf_k = cfg.rrf_k if rrf_k is None else rrf_k
+        self.chunk_ids = chunk_ids
+        self._retrieval_settings = retrieval_settings or (lambda: get_settings().retrieval)
+        self._candidates_per_modality = candidates_per_modality
+        self._rrf_k = rrf_k
+
+    @property
+    def candidates_per_modality(self) -> int:
+        fixed = self._candidates_per_modality
+        return self._retrieval_settings().candidates_per_modality if fixed is None else fixed
+
+    @candidates_per_modality.setter
+    def candidates_per_modality(self, value: Optional[int]) -> None:
+        self._candidates_per_modality = value
+
+    @property
+    def rrf_k(self) -> int:
+        return self._retrieval_settings().rrf_k if self._rrf_k is None else self._rrf_k
+
+    @rrf_k.setter
+    def rrf_k(self, value: Optional[int]) -> None:
+        self._rrf_k = value
+
+    def vector_search(
+        self, embedding: Any, n_results: int, doc_ids: Optional[Collection[str]] = None,
+    ) -> Dict[str, List[Any]]:
+        """The store's nearest passages to ``embedding``, within ``doc_ids`` and
+        among the passages this retriever was built for."""
+        # Only passed on when set, so a store without scoping keeps working.
+        scope: Dict[str, Any] = {} if doc_ids is None else {"doc_ids": doc_ids}
+        found = self.vector_store.search(embedding, n_results=n_results, **scope)
+        if self.chunk_ids is None:
+            return found
+        keep = [i for i, cid in enumerate(found.get("ids") or []) if cid in self.chunk_ids]
+        columns = {key: list(values) for key, values in found.items()}
+        return {key: [values[i] for i in keep] for key, values in columns.items()}
 
     def search(
         self, query: str, k: Optional[int] = None, doc_ids: Optional[Collection[str]] = None,
@@ -80,7 +122,7 @@ class HybridRetriever:
 
         # input_type="query" lets asymmetric embedders (e5) apply their prefix.
         query_emb = self.embedder.encode(query, show_progress=False, input_type="query")[0]
-        dense = self.vector_store.search(query_emb, n_results=pool_size, **scope)
+        dense = self.vector_search(query_emb, pool_size, doc_ids)
         dense_docs = list(dense.get("documents", []))
         dense_ids = list(dense.get("ids") or [])
         dense_metas = list(dense.get("metadatas") or [])

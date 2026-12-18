@@ -6,7 +6,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
 
-from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled, search_scope
+from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled, viewer_id
 from src.api.schemas import RetrievalResult, SearchRequest, SearchResponse
 from src.auth import service as auth_service
 
@@ -30,16 +30,14 @@ def search(
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> SearchResponse:
-    if pipeline.hybrid_retriever is None:
-        # Pipeline isn't ingested yet → empty result, not a 500.
-        return SearchResponse(query=req.query, results=[], trace=None, request_id=request_id)
-
-    scope = search_scope(pipeline, user, req.document_ids)
+    # What the caller may read is decided by the search itself, when it runs;
+    # with nothing to read (or nothing ingested yet) it finds nothing.
+    within = {"document_ids": req.document_ids or None, "viewer": viewer_id(user)}
     if req.return_trace:
-        results, trace = pipeline.search(req.query, k=req.k, return_trace=True, document_ids=scope)
+        results, trace = pipeline.search(req.query, k=req.k, return_trace=True, **within)
         trace_dict = trace.to_dict()
     else:
-        results = pipeline.search(req.query, k=req.k, return_trace=False, document_ids=scope)
+        results = pipeline.search(req.query, k=req.k, return_trace=False, **within)
         trace_dict = None
 
     if user is not None:

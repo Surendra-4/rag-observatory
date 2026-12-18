@@ -26,9 +26,9 @@ needs_models = pytest.mark.skipif(
 
 
 @pytest.fixture
-def hosted_env(tmp_path, monkeypatch):
+def hosted_env(tmp_path, monkeypatch, database_url):
     for name, value in {
-        "DATABASE_URL": f"sqlite:///{tmp_path}/hosted.db",
+        "DATABASE_URL": database_url,
         "VFR_STORAGE": "database",
         "VFR_EMBEDDER__ENGINE": "onnx",
         "VFR_INGESTION__MAX_CHUNKS": "5",
@@ -115,7 +115,7 @@ def test_corpus_limit_is_checked_before_any_work(start):
     client = start()
     _ingest(client, PENGUINS)
     r = _ingest(client, *[f"Document number {i}." for i in range(5)], reset=False)
-    assert r.status_code == 400 and "allows 5" in r.json()["message"]
+    assert r.status_code == 400 and "up to 5 passages" in r.json()["message"]
     assert _top(client, "penguins") == PENGUINS
 
 

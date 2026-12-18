@@ -45,7 +45,7 @@ def list_documents(
         documents=docs,
         total_documents=len(docs),
         total_chunks=sum(d.chunk_count for d in docs),
-        corpus_fingerprint=pipeline.corpus_fingerprint,
+        corpus_fingerprint=pipeline.corpus_fingerprint if admin else None,  # it changes with everyone's files
         request_id=request_id,
     )
 

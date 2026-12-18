@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 # --------------------------------------------------------------------------- #
 # Common
@@ -58,6 +59,8 @@ class StatusResponse(BaseModel):
     expansion_enabled: bool
     expansion_strategies: List[str] = Field(default_factory=list)
     cache_backend: str
+    # The whole server for the admin; for anyone else only what they can read
+    # (their own documents and the shared ones), and no fingerprint.
     documents_ingested: int
     chunks_indexed: int
     corpus_fingerprint: Optional[str]
@@ -67,6 +70,12 @@ class StatusResponse(BaseModel):
     active_index_name: Optional[str] = None
     # Running without a lasting disk: no named indexes, jobs or local models.
     hosted: bool = False
+    # The largest file the web form may send, and the size of the parts a
+    # bigger-than-one-request file is sent in.
+    max_upload_bytes: Optional[int] = None
+    upload_part_bytes: Optional[int] = None
+    # Why the stored library is not being served, in plain words (admin only).
+    library_problem: Optional[str] = None
     uptime_s: float
     request_id: str
 
@@ -112,7 +121,34 @@ class IngestionResponse(BaseModel):
     failures: List[IngestionFailure] = Field(default_factory=list)
     chunks: int = Field(0, description="Total chunks added across successful files/docs.")
     documents_ingested: int
-    corpus_fingerprint: Optional[str]
+    corpus_fingerprint: Optional[str] = Field(description="The server's corpus fingerprint; for the admin only.")
+    request_id: str
+
+
+class UploadCreateRequest(BaseModel):
+    filename: str = Field(..., min_length=1, max_length=255)
+    size: int = Field(..., ge=1, description="The whole file, in bytes.")
+
+
+class UploadCreatedResponse(BaseModel):
+    upload_id: str
+    part_size: int = Field(..., description="Bytes in every part but the last.")
+    parts: int = Field(..., description="How many parts to send, numbered from 0.")
+    request_id: str
+
+
+class UploadPartResponse(BaseModel):
+    received: int
+    request_id: str
+
+
+class UploadFinishRequest(BaseModel):
+    reset: bool = False
+    share: bool = False
+
+
+class UploadCancelledResponse(BaseModel):
+    cancelled: bool
     request_id: str
 
 
@@ -157,9 +193,23 @@ class SearchResponse(BaseModel):
     request_id: str
 
 
+# What the server reads of a conversation (HISTORY_TURNS and HISTORY_ANSWER_CHARS
+# in src/rag_pipeline.py, and HISTORY_LIMITS in the browser, say the same): the
+# last few turns, each question whole and the start of each answer. More is cut
+# off, not refused, so one long answer cannot block every follow-up after it.
+HISTORY_TURNS = 4
+HISTORY_QUESTION_CHARS = 2000  # as long as a question may be
+HISTORY_ANSWER_CHARS = 1500
+# Only a history far past any real conversation is refused, so that a request
+# stays under a megabyte or so even in four-byte characters.
+HISTORY_MAX_TURNS = 100
+HISTORY_MAX_CHARS = 200_000
+
+
 class ConversationTurn(BaseModel):
-    question: str = Field(..., min_length=1, max_length=2000)
-    answer: str = Field(..., max_length=20000)
+    question: str = Field(..., min_length=1)
+    # Empty when none was written: the question still says what the talk is about.
+    answer: str
 
 
 class AskRequest(BaseModel):
@@ -170,11 +220,27 @@ class AskRequest(BaseModel):
     # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
     # Earlier turns, oldest first, when this is a follow-up question.
-    history: Optional[List[ConversationTurn]] = Field(default=None, max_length=12)
+    history: Optional[List[ConversationTurn]] = Field(default=None, max_length=HISTORY_MAX_TURNS)
     stream: bool = Field(
         default=False,
         description="If True, response is text/event-stream with token events.",
     )
+
+    @field_validator("history")
+    @classmethod
+    def _as_read(cls, turns: Optional[List[ConversationTurn]]) -> Optional[List[ConversationTurn]]:
+        """The last few turns, each cut to what the server reads."""
+        if turns is None:
+            return None
+        if sum(len(t.question) + len(t.answer) for t in turns) > HISTORY_MAX_CHARS:
+            # Not a ValueError: the error must stay readable as JSON in the 422 it becomes.
+            raise PydanticCustomError(
+                "history_too_long", "The earlier turns hold more than {max_chars} characters.", {"max_chars": HISTORY_MAX_CHARS},
+            )
+        return [
+            ConversationTurn(question=t.question[:HISTORY_QUESTION_CHARS], answer=t.answer[:HISTORY_ANSWER_CHARS])
+            for t in turns[-HISTORY_TURNS:]
+        ]
 
 
 class AskMetrics(BaseModel):

@@ -79,6 +79,8 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
 
             logger.info("Initializing RAGPipeline for HTTP service…")
             app.state.pipeline = RAGPipeline(settings=settings)
+            # None on the hosted site, which has no named indexes.
+            app.state.pipeline.index_manager = getattr(app.state, "index_manager", None)
             app.state.runtime_config = RuntimeConfigStore(settings=settings)
             apply_runtime_config(app.state.pipeline, app.state.runtime_config)
             if settings.storage == "database":
@@ -175,6 +177,7 @@ def create_app(
         observability,
         search,
         status,
+        uploads,
     )
     from src.api.routes import config as config_routes
 
@@ -185,6 +188,7 @@ def create_app(
     routers = [
         (status.router, require_user_if_enabled),
         (ingest.router, require_user_if_enabled),
+        (uploads.router, require_user_if_enabled),
         (search.router, require_user_if_enabled),
         (ask.router, require_user_if_enabled),
         (cache.router, require_user_if_enabled),

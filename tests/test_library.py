@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import re
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+import src.rag_pipeline as rag_pipeline
 from src.api.app import create_app
 from src.config import PROJECT_ROOT, Settings, reset_settings_cache
-from src.db.session import reset_engine, resolve_database_url
+from src.db.session import init_db, reset_engine, resolve_database_url
 from src.identity import compute_doc_id
 from src.providers import reset_secret_store
 from src.rag_pipeline import RAGPipeline
@@ -81,6 +83,118 @@ def test_a_restart_brings_the_library_back(tmp_path, backend):
     assert again.document_count == 3
     assert _names(again.search("stones as tools", k=1)) == ["Otters"]
     assert _names(again.search("store fat in humps", k=1)) == ["Camels"]
+
+
+# --------------------------------------------------------------------------- #
+# A stored library that cannot be served is not served as an empty one
+# --------------------------------------------------------------------------- #
+
+
+def _locked(self):
+    raise RuntimeError("database is locked")
+
+
+class _OtherModel:
+    """Another embedding model, configured before a restart."""
+
+    model_name, dimension = "some-other-model", 768
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def encode(self, texts, show_progress=False, input_type=None, **kwargs):
+        texts = [texts] if isinstance(texts, str) else list(texts)
+        return np.ones((len(texts), self.dimension), dtype=np.float32) / np.sqrt(self.dimension)
+
+
+@pytest.fixture
+def database(tmp_path, monkeypatch):
+    """Documents kept in the database, as on a hosted instance."""
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/library.db")
+    reset_settings_cache()
+    reset_engine()
+    init_db()
+    yield
+    reset_engine()
+    reset_settings_cache()
+
+
+def test_a_damaged_faiss_file_is_not_served_as_an_empty_library(tmp_path):
+    first = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    first.ingest_documents([PENGUINS], metadatas=[{"document_name": "Ann's penguins"}], owner_id="ann")
+    [sidecar] = (tmp_path / "idx").rglob("*.json")
+    good = sidecar.read_bytes()
+    sidecar.write_bytes(good[: len(good) // 2])  # cut short, as after a full disk
+
+    damaged = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    assert damaged.library_problem and damaged.library_problem.startswith("The stored library could not be read")
+    assert damaged.search("penguins", k=3, viewer="ann") == []
+    with pytest.raises(ValueError, match="could not be opened"):
+        damaged.ingest_documents([CAMELS], reset=False, owner_id="bob")
+    assert sidecar.read_bytes() == good[: len(good) // 2]  # nothing was written over it
+
+    sidecar.write_bytes(good)
+    back = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    assert back.library_problem is None and [d["document_name"] for d in back.documents("ann")] == ["Ann's penguins"]
+
+
+@pytest.mark.parametrize("backend", ["chromadb", "faiss"])
+def test_a_library_that_cannot_be_read_back_is_not_served_as_an_empty_one(tmp_path, backend, monkeypatch):
+    first = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))
+    first.ingest_documents([PENGUINS], metadatas=[{"document_name": "Ann's penguins"}], owner_id="ann")
+
+    with monkeypatch.context() as m:
+        m.setattr(type(first.vector_store), "records", _locked)
+        again = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))  # it still starts
+
+    assert again.library_problem == (
+        "The stored library could not be read (database is locked). "
+        "Restart once that is fixed, or delete all files and add them again."
+    )
+    assert (again.document_count, again.documents("ann"), again.hybrid_retriever) == (0, [], None)
+    assert again.search("penguins", k=3) == [] and again.search("penguins", k=3, viewer="ann") == []
+    # Nothing is added next to passages whose owners nobody knows any more.
+    # The refusal is one anyone may read: it does not quote the store's error.
+    with pytest.raises(ValueError, match="could not be opened") as refused:
+        again.ingest_documents([CAMELS], reset=False, owner_id="bob")
+    assert "locked" not in str(refused.value)
+    (tmp_path / "camels.txt").write_text(CAMELS)
+    with pytest.raises(ValueError, match="could not be opened"):
+        again.ingest_files([tmp_path / "camels.txt"], reset=False, owner_id="bob")
+
+    # So once the store reads again, the library is back as it was.
+    back = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))
+    assert back.library_problem is None
+    assert [d["document_name"] for d in back.documents("ann")] == ["Ann's penguins"] and back.document_count == 1
+
+    # Replacing the library is a way out.
+    again.ingest_documents([OTTERS], metadatas=[{"document_name": "Otters"}])
+    assert again.library_problem is None and _names(again.search("stones as tools", k=1)) == ["Otters"]
+
+
+@pytest.mark.parametrize("backend", ["chromadb", "faiss", "database"])
+def test_a_library_made_with_another_embedding_model_is_not_served(tmp_path, backend, monkeypatch, request):
+    if backend == "database":
+        request.getfixturevalue("database")
+    first = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))
+    first.ingest_documents([PENGUINS], metadatas=[{"document_name": "Penguins"}])
+    made_with = first.embedder.dimension
+
+    monkeypatch.setattr(rag_pipeline, "Embedder", _OtherModel)
+    again = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))
+    assert again.library_problem == (
+        f"The stored library was made with a different embedding model ({made_with} numbers per passage; "
+        "the current one makes 768). Switch back, or delete all files and add them again."
+    )
+    assert again.search("penguins", k=1) == [] and again.document_count == 0
+    with pytest.raises(ValueError, match="could not be opened"):
+        again.ingest_documents([CAMELS], reset=False)
+
+    # Wiping it is the other way out: the new model starts afresh.
+    again.reset_index()
+    assert again.library_problem is None
+    again.ingest_documents([CAMELS], metadatas=[{"document_name": "Camels"}], reset=False)
+    assert _names(again.search("camels", k=1)) == ["Camels"] and again.document_count == 1
 
 
 # --------------------------------------------------------------------------- #
@@ -320,6 +434,34 @@ def test_someone_with_nothing_to_read_gets_nothing(client, people):
     assert "No documents ingested" in streamed and "Antarctica" not in streamed
 
 
+def test_the_admin_is_told_why_the_library_is_not_there(client, people, temp_dir, monkeypatch):
+    admin, ann, bob = people
+    _add(client, ann, PENGUINS, "Ann's penguins")
+    with monkeypatch.context() as m:
+        m.setattr(type(client.app.state.pipeline.vector_store), "records", _locked)
+        client.app.state.pipeline = RAGPipeline(index_dir=str(temp_dir / "idx"))  # the server restarts
+
+    problem = client.get(f"{API}/status", headers=admin).json()["library_problem"]
+    assert problem.startswith("The stored library could not be read (database is locked).")
+    # A member is told that it is so, not why: the reason can quote the store's error.
+    notice = client.get(f"{API}/status", headers=ann).json()["library_problem"]
+    assert "could not be opened" in notice and "locked" not in notice
+    assert _library(client, ann) == {} and _search(client, ann, "penguins") == []
+    asked = client.post(f"{API}/ask", headers=ann, json={"query": "penguins"}).json()
+    assert asked["answer"] == notice  # not "No documents have been ingested yet.": hers are still there
+    streamed = client.post(f"{API}/ask", headers=ann, json={"query": "penguins", "stream": True}).text
+    assert "could not be opened" in streamed and "locked" not in streamed
+
+    refused = _add(client, bob, CAMELS, "Bob's camels")
+    assert (refused.status_code, refused.json()["message"]) == (400, notice)
+
+    # The admin replaces the library, and it works again for everyone.
+    assert _add(client, admin, OTTERS, "Handbook", share=True, reset=True).status_code == 200
+    assert client.get(f"{API}/status", headers=admin).json()["library_problem"] is None
+    assert _add(client, bob, CAMELS, "Bob's camels").status_code == 200
+    assert set(_library(client, bob)) == {"Handbook", "Bob's camels"}
+
+
 def test_replacing_the_library_stays_with_the_admin_and_clears_everything(client, people):
     admin, ann, _ = people
     _add(client, ann, PENGUINS, "Ann's penguins")
@@ -495,7 +637,26 @@ def test_the_api_takes_the_conversation_and_reports_what_it_searched_for(tmp_pat
             # A first question is searched for as it is, with no extra model call.
             rag.llm = _Scripted("Fish [1].")
             assert c.post(f"{API}/ask", json={"query": "What do penguins eat?", "k_docs": 1}).json()["search_query"] == "What do penguins eat?"
-            assert c.post(f"{API}/ask", json={**body, "history": [{"question": "x", "answer": "y"}] * 13}).status_code == 422
+            # More turns than are read: the oldest are dropped, not refused (more in test_follow_ups.py).
+            rag.llm = _Scripted("What do penguins eat?", "Fish [1].")
+            assert c.post(f"{API}/ask", json={**body, "history": [{"question": "x", "answer": "y"}] * 13}).status_code == 200
     finally:
         reset_engine()
         reset_settings_cache()
+
+
+def test_changing_the_search_settings_while_running_reaches_plain_searches(tmp_path):
+    """They used to stay at their startup values until the next ingest."""
+    from src.runtime_config import LiveQuerySettings
+
+    rag = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    rag.ingest_documents([PENGUINS, CAMELS, OTTERS])
+    before = rag.search("where do penguins live", k=1)[0]["rrf_score"]
+
+    live = LiveQuerySettings.from_settings(rag.settings)
+    live.retrieval_rrf_k, live.retrieval_candidates_per_modality = 1, 2
+    rag.apply_live_settings(live)
+
+    assert (rag.hybrid_retriever.rrf_k, rag.hybrid_retriever.candidates_per_modality) == (1, 2)
+    # Fused scores are sums of 1 / (rrf_k + rank): far larger with 1 than with 60.
+    assert rag.search("where do penguins live", k=1)[0]["rrf_score"] > before * 10
