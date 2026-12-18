@@ -59,6 +59,11 @@ class ModelNotFoundError(ProviderError):
         super().__init__(message, provider=provider, retriable=False)
 
 
+class NoAnswerError(ProviderError):
+    """The model stopped without writing an answer: it declined, ran out of
+    room, or wrote nothing. Its message says which, in words for a person."""
+
+
 class UnknownProviderError(ProviderError):
     """The named provider is not registered. Maps to 404 at the API layer."""
 
@@ -271,7 +276,26 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield answer tokens as they arrive."""
+        """Yield answer tokens as they arrive. Raises ``ProviderError`` on failure."""
+
+    def complete(
+        self,
+        prompt: str,
+        context: Optional[List[str]] = None,
+        max_tokens: int = 512,
+        temperature: float = 0.7,
+    ) -> str:
+        """The model's answer, for code that uses the text rather than shows it.
+
+        :meth:`generate` turns every failure into a sentence for the answer box,
+        and such a sentence must never be taken for an answer. This raises
+        ``ProviderError`` on any failure instead, and ``NoAnswerError`` when the
+        model wrote nothing.
+        """
+        text = "".join(self.stream_generate(prompt, context, max_tokens, temperature)).strip()
+        if not text:
+            raise NoAnswerError(f"{self.capabilities.label} returned an empty answer.", provider=self.name)
+        return text
 
     # -- shared prompt helper ------------------------------------------------ #
 

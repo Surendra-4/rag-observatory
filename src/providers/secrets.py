@@ -184,8 +184,10 @@ class SecretStore:
     def set_secret(self, provider: str, value: str) -> None:
         if not provider:
             raise ValueError("provider name is required")
+        # A key pasted with a stray newline or space would fail every request.
+        value = (value or "").strip()
         if not value:
-            raise ValueError("secret value must be non-empty")
+            raise ValueError("The API key is empty.")
         with self._lock:
             self._refresh()
             self._cache[provider] = value
@@ -195,7 +197,11 @@ class SecretStore:
     def get_secret(self, provider: str) -> Optional[str]:
         with self._lock:
             self._refresh()
-            return self._cache.get(provider)
+            value = self._cache.get(provider)
+        if value is None:
+            return None
+        # Also for keys saved before they were stripped on the way in.
+        return value.strip() or None
 
     def delete_secret(self, provider: str) -> bool:
         with self._lock:

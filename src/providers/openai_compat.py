@@ -10,8 +10,8 @@ The settings are where models differ. OpenAI's current models reason before
 they answer: they call the output limit ``max_completion_tokens``, count their
 reasoning against it, and refuse a temperature. The open-weights models behind
 Groq and OpenRouter mostly take the older settings. Each provider starts with
-what its current models expect, and a model that refuses one gets the request
-again without it.
+what its current models expect, and a model that refuses a setting, or the
+limit's name, or that much room, gets the request again changed to suit it.
 
 OpenRouter additionally accepts (but does not require) ``HTTP-Referer`` and
 ``X-Title`` headers for attribution — we send a polite ``X-Title`` so usage
@@ -38,13 +38,6 @@ _NOT_CHAT = (
     "moderation", "guard", "orpheus", "rerank",
 )
 
-
-def _swap_limit_name(payload: Dict[str, Any]) -> None:
-    """Send the output limit under the other of its two names."""
-    old = "max_completion_tokens" if "max_completion_tokens" in payload else "max_tokens"
-    if old in payload:
-        payload["max_tokens" if old == "max_completion_tokens" else "max_completion_tokens"] = payload.pop(old)
-
 # --------------------------------------------------------------------------- #
 # Shared OpenAI-compatible implementation
 # --------------------------------------------------------------------------- #
@@ -55,6 +48,8 @@ class OpenAICompatibleProvider(HTTPChatProvider):
 
     #: What the provider's current models call the output limit.
     LIMIT_NAME: str = "max_tokens"
+    #: Both names the API takes for it; a model may refuse either.
+    LIMIT_NAMES = ("max_completion_tokens", "max_tokens")
     #: Whether a request starts out with a temperature.
     SENDS_TEMPERATURE: bool = True
     #: How hard a reasoning model should think, where the provider's current
@@ -93,7 +88,6 @@ class OpenAICompatibleProvider(HTTPChatProvider):
         return {
             "temperature": (("temperature",), lambda payload: payload.pop("temperature", None)),
             "reasoning_effort": (("reasoning_effort", "reasoning effort"), lambda payload: payload.pop("reasoning_effort", None)),
-            "the output limit's name": (("max_tokens", "max_completion_tokens"), _swap_limit_name),
         }
 
     def _finish_reason(self, data: Dict[str, Any]) -> Optional[str]:

@@ -94,14 +94,18 @@ class LLMExpander:
         ))
 
     def _generate(self, prompt: str, *, max_tokens: int, temperature: float) -> str:
-        """Run one generation; raises ``TimeoutError`` past ``timeout_s``."""
-        with ThreadPoolExecutor(max_workers=1) as ex:
-            future = ex.submit(
-                self._llm.generate, prompt=prompt, context=None,
+        """The text the model wrote for one prompt.
+
+        Raises ``TimeoutError`` past ``timeout_s``, and ``ProviderError`` when the
+        model failed or wrote nothing: a sentence saying so is no search query.
+        """
+        pool = ThreadPoolExecutor(max_workers=1)
+        try:
+            future = pool.submit(
+                self._llm.complete, prompt=prompt, context=None,
                 max_tokens=max_tokens, temperature=temperature,
             )
-            output = future.result(timeout=self.timeout_s) or ""
-        # Providers report failures as text; that must not become a search query.
-        if output.startswith("[Error communicating with"):
-            raise RuntimeError(output.strip("[]"))
-        return output
+            return future.result(timeout=self.timeout_s)
+        finally:
+            # Not waiting: a model past its time would hold the search up until it answered.
+            pool.shutdown(wait=False)

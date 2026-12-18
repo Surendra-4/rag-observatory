@@ -3,16 +3,18 @@ Google Gemini (Generative Language API) provider.
 
 Three quirks the base needs to know about:
 
-* Auth is a ``?key=`` **query parameter**, not a header — ``_auth_headers``
-  returns only ``Content-Type`` and the key is folded into each URL.
+* Auth is the ``x-goog-api-key`` **header**. Google also takes the key as a
+  ``?key=`` URL parameter, but never use that: ``requests`` puts the URL in the
+  text of a failed request, and that text reaches the person asking and the log.
 * The model id is part of the **path**: ``/models/<model>:generateContent``.
 * Streaming uses a **different path** (``:streamGenerateContent?alt=sse``)
   from the non-streaming one — that's exactly what the ``stream`` flag on
   :meth:`_chat_url` is for.
 
 Current Gemini models think before they answer and count that against
-``maxOutputTokens``, so a request asks for more room than the answer needs.
-Google advises leaving their temperature alone, so none is sent.
+``maxOutputTokens``, so a request asks for more room than the answer needs
+(a model that allows less says so, and gets what it allows). Google advises
+leaving their temperature alone, so none is sent.
 
 Everything else (SSE ``data:`` parsing, error mapping, generate parity) reuses
 the :class:`HTTPChatProvider` plumbing.
@@ -20,7 +22,7 @@ the :class:`HTTPChatProvider` plumbing.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.providers.base import (
     ModelKind,
@@ -36,7 +38,7 @@ GEMINI_CAPABILITIES = ProviderCapabilities(
     requires_api_key=True, supports_install=False, base_url_configurable=True,
     default_base_url="https://generativelanguage.googleapis.com/v1beta",
     docs_url="https://ai.google.dev/gemini-api/docs",
-    notes="Generative Language API. The key is sent as a URL parameter.",
+    notes="Generative Language API. The key is sent in a request header.",
 )
 
 # Checked against Google's model list in December 2026.
@@ -67,22 +69,20 @@ class GeminiProvider(HTTPChatProvider):
     MIN_OUTPUT_TOKENS = 8192  # thinking and the answer share it
 
     def _auth_headers(self) -> Dict[str, str]:
-        # Key travels in the URL — the only fixed header is content type. We
-        # still call ``_require_api_key`` here so missing-key requests fail
-        # consistently with the rest of the providers.
-        self._require_api_key()
-        return {"Content-Type": "application/json"}
+        # A header, never the URL: see the module docstring.
+        return {"x-goog-api-key": self._require_api_key(), "Content-Type": "application/json"}
 
     def _chat_url(self, stream: bool = False) -> str:
-        model = self.config.model
-        path = "streamGenerateContent" if stream else "generateContent"
-        url = f"{self.base_url}/models/{model}:{path}?key={self._require_api_key()}"
         if stream:
-            url += "&alt=sse"
-        return url
+            return f"{self.base_url}/models/{self.config.model}:streamGenerateContent?alt=sse"
+        return f"{self.base_url}/models/{self.config.model}:generateContent"
 
     def _models_url(self) -> str:
-        return f"{self.base_url}/models?key={self._require_api_key()}"
+        return f"{self.base_url}/models"
+
+    def _limit_slot(self, payload: Dict[str, Any]) -> Optional[Tuple[Dict[str, Any], str]]:
+        config = payload.get("generationConfig")
+        return (config, "maxOutputTokens") if isinstance(config, dict) and "maxOutputTokens" in config else None
 
     def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
         payload: Dict[str, Any] = {

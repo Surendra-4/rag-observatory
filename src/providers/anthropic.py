@@ -14,7 +14,8 @@ plenty of room, sets no temperature, and asks for low effort, which is enough to
 answer from a handful of passages and keeps the wait short. A request a safety
 classifier declines is retried by Anthropic on the model it recommends
 (``fallbacks``), so a false alarm does not leave a question unanswered. Older
-models that refuse either setting get the request again without it.
+models that refuse either setting get the request again without it, and one
+that allows less room says how much, and gets that.
 
 Everything else (model listing, error mapping, generate parity) reuses the
 :class:`HTTPChatProvider` plumbing.
@@ -100,7 +101,7 @@ class AnthropicProvider(HTTPChatProvider):
     def _refusable(self) -> Dict[str, Refusable]:
         return {
             "output_config": (("output_config", "effort"), lambda payload: payload.pop("output_config", None)),
-            "fallbacks": (("fallback",), lambda payload: payload.pop("fallbacks", None)),
+            "fallbacks": (("fallbacks",), lambda payload: payload.pop("fallbacks", None)),
         }
 
     def _chat_headers(self, payload: Dict[str, Any]) -> Dict[str, str]:
@@ -111,6 +112,8 @@ class AnthropicProvider(HTTPChatProvider):
 
     def _finish_reason(self, data: Dict[str, Any]) -> Optional[str]:
         # A whole response carries it at the top; a stream, in ``message_delta``.
+        if not isinstance(data, dict):
+            return None
         return data.get("stop_reason") or (data.get("delta") or {}).get("stop_reason")
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:

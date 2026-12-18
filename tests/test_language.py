@@ -73,6 +73,10 @@ class TestMultiQueryLanguageHint:
                 self.last_prompt = prompt
                 return response
 
+            # What query expansion calls: the text, or an error raised.
+            def complete(self, prompt, context=None, max_tokens=512, temperature=0.7):
+                return self.generate(prompt, context, max_tokens, temperature)
+
         return _M()
 
     def test_hint_off_by_default_no_language_clause(self):

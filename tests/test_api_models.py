@@ -276,6 +276,18 @@ def test_set_get_delete_api_key(client):
     assert r.json()["configured"] is False
 
 
+def test_a_pasted_key_is_saved_without_surrounding_whitespace(client, temp_secret_store):
+    r = client.put("/api/v1/models/online/openai/key", json={"api_key": "  sk-secret-123\n"})
+    assert r.status_code == 200 and r.json()["hint"] == "****-123"
+    # A stray newline would make every request fail before it is sent.
+    assert temp_secret_store.get_secret("openai") == "sk-secret-123"
+
+    r = client.put("/api/v1/models/online/anthropic/key", json={"api_key": " \n\t "})
+    assert r.status_code == 400
+    assert "empty" in r.json()["message"]
+    assert temp_secret_store.get_secret("anthropic") is None
+
+
 def test_set_api_key_rejected_for_offline_provider(client):
     r = client.put("/api/v1/models/online/ollama/key", json={"api_key": "x"})
     # ProviderError (not auth/unavailable/not-found) → 502 provider_error

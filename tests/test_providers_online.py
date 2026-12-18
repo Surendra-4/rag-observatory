@@ -8,7 +8,10 @@ APIs documented in each provider module.
 from __future__ import annotations
 
 import copy
-from typing import Any, Dict, List, Optional
+import logging
+import traceback
+from typing import Any, Callable, Dict, List, Optional, Union
+from urllib.parse import urlsplit
 
 import pytest
 import requests as _real_requests
@@ -24,6 +27,7 @@ from src.providers import (
     make_chat_provider,
 )
 from src.providers.anthropic import AnthropicProvider
+from src.providers.base import NoAnswerError, ProviderError
 from src.providers.gemini import GeminiProvider
 from src.providers.openai_compat import (
     GroqProvider,
@@ -57,7 +61,8 @@ class FakeReq:
 
     def __init__(self):
         self.next_response: Optional[FakeResp] = None
-        self.next_exc: Optional[Exception] = None
+        # An exception, or a function that builds one from the request.
+        self.next_exc: Union[Exception, Callable[..., Exception], None] = None
         # Keyed by (method, idx) when the test wants distinct responses per call.
         self.scripted: List[FakeResp] = []
         self.calls: List[Dict[str, Any]] = []
@@ -69,19 +74,34 @@ class FakeReq:
         self.calls.append({"method": method, "url": url, **copy.deepcopy(kw)})
         if self.next_exc is not None:
             exc, self.next_exc = self.next_exc, None
-            raise exc
+            raise exc(method, url, kw) if callable(exc) else exc
         if self.scripted:
             return self.scripted.pop(0)
         return self.next_response
+
+
+def _fails_like_requests(method: str, url: str, kw: Dict[str, Any]) -> Exception:
+    """The failure ``requests`` would report for this request when nothing answers.
+
+    A header value it cannot send is refused before anything goes out, with the
+    value quoted in the message; otherwise the connection is refused, and the
+    message holds the path and query of the URL.
+    """
+    prepared = _real_requests.Request(method, url, headers=kw.get("headers")).prepare()
+    return _real_requests.exceptions.ConnectionError(
+        f"HTTPSConnectionPool(host='{urlsplit(url).hostname}', port=443): Max retries exceeded with url: "
+        f"{prepared.path_url} (Caused by NewConnectionError('Failed to establish a new connection: "
+        "[Errno 111] Connection refused'))"
+    )
 
 
 @pytest.fixture
 def http(monkeypatch):
     fr = FakeReq()
     monkeypatch.setattr(online_base, "requests", fr)
-    online_base.forget_refused_settings()  # what one test's model refused is not another's
+    online_base.forget_what_models_need()  # what one test's model needed is not another's
     yield fr
-    online_base.forget_refused_settings()
+    online_base.forget_what_models_need()
 
 
 # --------------------------------------------------------------------------- #
@@ -308,6 +328,191 @@ def test_a_400_about_something_else_is_not_retried(http):
     assert len(http.calls) == 2
 
 
+# What the APIs say, word for word, when a model will not take a setting by that
+# name, and when it takes the setting but not the value.
+OPENAI_NAME_REFUSED = (
+    '{"error":{"message":"Unsupported parameter: \'max_tokens\' is not supported with this model. '
+    'Use \'max_completion_tokens\' instead.","type":"invalid_request_error","param":"max_tokens",'
+    '"code":"unsupported_parameter"}}'
+)
+OPENAI_TEMPERATURE_REFUSED = (
+    '{"error":{"message":"Unsupported value: \'temperature\' does not support 0.7 with this model. '
+    'Only the default (1) value is supported.","type":"invalid_request_error","param":"temperature",'
+    '"code":"unsupported_value"}}'
+)
+OPENAI_LIMIT_TOO_LARGE = (
+    '{"error":{"message":"Invalid \'max_completion_tokens\': integer above maximum value. Expected a value '
+    '<= 4096, but got 8000 instead.","type":"invalid_request_error","param":"max_completion_tokens",'
+    '"code":"integer_above_max_value"}}'
+)
+
+
+@pytest.mark.parametrize("text, word, refused", [
+    ("Unsupported parameter: 'reasoning_effort' is not supported with this model.", "reasoning_effort", True),
+    ("Unrecognized request argument supplied: reasoning_effort", "reasoning_effort", True),
+    ("property 'reasoning_effort' is unsupported, did you mean 'reasoning_format'?", "reasoning_effort", True),
+    ("`temperature` is not supported with this model", "temperature", True),
+    (OPENAI_TEMPERATURE_REFUSED, "temperature", True),
+    ("fallbacks: Extra inputs are not permitted", "fallbacks", True),
+    ("output_config.effort is not supported by this model", "output_config", True),
+    ('{"error":{"message":"Invalid JSON payload received. Unknown name \\"temperature\\" at '
+     '\'generation_config\': Cannot find field."}}', "temperature", True),
+    # Named, but not refused.
+    ("consider lowering the temperature of your prompt", "temperature", False),
+    (OPENAI_LIMIT_TOO_LARGE, "max_completion_tokens", False),
+    ("max_tokens: 16000 > 8192, which is the maximum allowed number of output tokens", "max_tokens", False),
+    (OPENAI_NAME_REFUSED, "max_completion_tokens", False),  # the name to use instead
+])
+def test_a_setting_counts_as_refused_only_when_the_error_says_so(text, word, refused):
+    assert online_base._refuses(text, word) is refused
+
+
+def test_a_limit_that_is_too_large_is_lowered_not_renamed(http):
+    http.scripted = [_refusal(OPENAI_LIMIT_TOO_LARGE), _openai_nonstream_resp("answer")]
+    assert _openai().generate("Q?") == "answer"
+    asked, retried = (call["json"] for call in http.calls)
+    assert asked["max_completion_tokens"] == 8000
+    # The name was right all along: only the value changes, to the most the error allows.
+    assert retried["max_completion_tokens"] == 4096 and "max_tokens" not in retried
+
+    # It worked, so it is remembered: the next request goes straight out with the lower limit.
+    http.next_response = FakeResp(lines=_openai_stream_lines(["a", "b"]))
+    assert list(_openai().stream_generate("Q?")) == ["a", "b"]
+    assert len(http.calls) == 3 and http.calls[-1]["json"]["max_completion_tokens"] == 4096
+
+    # A streamed request is answered the same way: its 400 comes before any token.
+    online_base.forget_what_models_need()
+    http.scripted = [_refusal(OPENAI_LIMIT_TOO_LARGE), FakeResp(lines=_openai_stream_lines(["c"]))]
+    assert list(_openai().stream_generate("Q?")) == ["c"]
+    assert [call["json"]["max_completion_tokens"] for call in http.calls[3:]] == [8000, 4096]
+
+
+def test_a_limit_too_large_with_no_maximum_stated_goes_back_to_what_was_asked(http):
+    http.scripted = [_refusal('{"error":{"message":"max_completion_tokens: integer above maximum value"}}'),
+                     _openai_nonstream_resp("answer")]
+    assert _openai().generate("Q?", max_tokens=700) == "answer"
+    # 8000 is the room a reasoning model is given; 700 is what the caller asked for.
+    assert [call["json"]["max_completion_tokens"] for call in http.calls] == [8000, 700]
+
+
+@pytest.mark.parametrize("make, says, ok, limit_of, lowered", [
+    (_anthropic,
+     '{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: 16000 > 8192, which is the '
+     'maximum allowed number of output tokens for claude-sonnet-5-5"}}',
+     FakeResp(json_data={"content": [{"type": "text", "text": "ok"}]}), lambda sent: sent["max_tokens"], 8192),
+    (_openai,
+     '{"error":{"message":"max_tokens is too large: 8000. This model supports at most 4096 completion tokens, '
+     'whereas you provided 8000.","type":"invalid_request_error","param":"max_tokens","code":null}}',
+     _openai_nonstream_resp("ok"), lambda sent: sent["max_completion_tokens"], 4096),
+    (_groq,
+     '{"error":{"message":"`max_completion_tokens` must be less than or equal to `2048`, the maximum value for '
+     '`max_completion_tokens` is less than the `context_window` for this model","type":"invalid_request_error"}}',
+     _openai_nonstream_resp("ok"), lambda sent: sent["max_completion_tokens"], 2048),
+    (_openrouter,  # another provider's error, passed through inside OpenRouter's own
+     '{"error":{"message":"Provider returned error","code":400,"metadata":{"raw":"{\\"type\\":\\"error\\",'
+     '\\"error\\":{\\"type\\":\\"invalid_request_error\\",\\"message\\":\\"max_tokens: 4096 > 2048, which is the '
+     'maximum allowed number of output tokens for claude-x\\"}}","provider_name":"Anthropic"}}}',
+     _openai_nonstream_resp("ok"), lambda sent: sent["max_tokens"], 2048),
+    (_gemini,
+     '{"error":{"code":400,"message":"Unable to submit request because it has a maxOutputTokens value of 8192 but '
+     'the supported range is from 1 (inclusive) to 2049 (exclusive). Update the value and try again.",'
+     '"status":"INVALID_ARGUMENT"}}',
+     FakeResp(json_data={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}),
+     lambda sent: sent["generationConfig"]["maxOutputTokens"], 2048),
+])
+def test_each_api_saying_the_limit_is_too_large_gets_it_lowered(http, make, says, ok, limit_of, lowered):
+    http.scripted = [_refusal(says), ok]
+    assert make().generate("Q?") == "ok"
+    assert limit_of(http.calls[-1]["json"]) == lowered
+
+
+def test_real_refusals_still_adjust_and_are_remembered_once_they_work(http):
+    http.scripted = [_refusal(OPENAI_TEMPERATURE_REFUSED), _refusal(OPENAI_NAME_REFUSED), _openai_nonstream_resp("answer")]
+    assert _openrouter().generate("Q?") == "answer"
+    first, second, third = (call["json"] for call in http.calls)
+    assert first["temperature"] == 0.7 and "temperature" not in second
+    # The error names the setting to use instead, and that is the one used.
+    assert second["max_tokens"] == 4096 and third["max_completion_tokens"] == 4096 and "max_tokens" not in third
+
+    http.next_response = _openai_nonstream_resp("again")
+    assert _openrouter().generate("Q?") == "again"
+    assert len(http.calls) == 4
+    assert "temperature" not in http.calls[-1]["json"] and http.calls[-1]["json"]["max_completion_tokens"] == 4096
+
+
+def test_an_adjustment_is_remembered_only_once_a_request_with_it_works(http):
+    http.scripted = [_refusal(OPENAI_TEMPERATURE_REFUSED), FakeResp(status_code=503, text="overloaded")]
+    # A failure that says nothing about the request is raised as it is: it may be worth trying again.
+    with pytest.raises(ProviderUnavailableError):
+        list(_openrouter().stream_generate("Q?"))
+
+    http.next_response = _openai_nonstream_resp("answer")
+    _openrouter().generate("Q?")
+    assert http.calls[-1]["json"]["temperature"] == 0.7  # nothing was learned from a request that never worked
+
+
+def test_a_remembered_adjustment_that_stops_working_is_forgotten(http):
+    http.scripted = [
+        _refusal("Unsupported parameter: 'max_completion_tokens' is not supported with this model. Use 'max_tokens' instead."),
+        _openai_nonstream_resp("one"),
+    ]
+    assert _groq().generate("Q?") == "one"
+
+    # Later the model behind the name changes, and refuses what it once asked for.
+    http.scripted = [_refusal(OPENAI_NAME_REFUSED), _openai_nonstream_resp("two")]
+    assert _groq().generate("Q?") == "two"
+    remembered, fresh = (call["json"] for call in http.calls[2:])
+    assert "max_tokens" in remembered and "max_completion_tokens" in fresh  # the request as the caller made it
+
+    # What is remembered now is what worked.
+    http.next_response = _openai_nonstream_resp("three")
+    assert _groq().generate("Q?") == "three"
+    assert len(http.calls) == 5 and "max_completion_tokens" in http.calls[-1]["json"]
+
+
+def test_when_asking_again_fails_the_first_error_is_the_one_raised(http):
+    # Leaving the temperature out was our idea: an error about that would mislead.
+    about_our_change = '{"error":{"message":"\'temperature\' is required for this model."}}'
+    http.scripted = [_refusal(OPENAI_TEMPERATURE_REFUSED), _refusal(about_our_change)]
+    out = _openrouter().generate("Q?")
+    assert "does not support 0.7" in out and "is required" not in out
+
+    http.scripted = [_refusal(OPENAI_TEMPERATURE_REFUSED), _refusal(about_our_change)]
+    with pytest.raises(ProviderError, match="does not support 0.7"):
+        list(_openrouter().stream_generate("Q?"))
+
+
+def test_a_400_that_names_a_setting_in_passing_changes_nothing(http):
+    http.scripted = [
+        _refusal('{"error":{"message":"Your prompt could not be processed; consider lowering the temperature of '
+                 'your prompt or rewording it.","type":"invalid_request_error"}}'),
+        _openai_nonstream_resp("never sent"),
+    ]
+    out = _groq().generate("Q?", temperature=0.7)
+    assert out.startswith("[Error communicating with Groq") and "lowering the temperature" in out
+    assert len(http.calls) == 1
+
+
+def test_asking_again_is_bounded(http):
+    # Learn one thing first, so the worst case includes starting over without it.
+    http.scripted = [_refusal(OPENAI_TEMPERATURE_REFUSED), _openai_nonstream_resp("ok")]
+    assert _groq().generate("Q?") == "ok"
+    before = len(http.calls)
+
+    http.scripted = [
+        _refusal('{"error":{"message":"Something about this request is wrong."}}'),  # starts over, unadjusted
+        _refusal(OPENAI_TEMPERATURE_REFUSED),
+        _refusal("Unsupported parameter: 'max_completion_tokens' is not supported with this model. Use 'max_tokens' instead."),
+        _refusal("`max_tokens` must be less than or equal to `1000`, the maximum value for `max_tokens` is less than "
+                 "the `context_window` for this model"),
+    ] + [_refusal(OPENAI_TEMPERATURE_REFUSED)] * 10
+    assert _groq().generate("Q?").startswith("[Error communicating with Groq")
+    # One request, one more from the start, and one for each kind of change:
+    # the temperature, the limit's name, the limit's value. Never more.
+    assert len(http.calls) - before == 5
+    assert len(http.scripted) == 9
+
+
 def test_a_model_that_writes_nothing_says_why(http):
     http.next_response = FakeResp(json_data={"choices": [{"message": {"content": ""}, "finish_reason": "length"}]})
     assert _openai().generate("Q?") == "OpenAI ran out of room before it wrote an answer. Try a shorter question or fewer passages."
@@ -368,6 +573,68 @@ def test_connection_refused_maps_to_unavailable(http):
     http.next_exc = _real_requests.exceptions.ConnectionError("refused")
     with pytest.raises(ProviderUnavailableError):
         list(_openai().stream_generate("Q?"))
+
+
+def test_complete_gives_only_text_the_model_wrote(http):
+    http.next_response = _openai_nonstream_resp(" Hi ")
+    assert _openai().complete("Q?") == "Hi"
+
+    # Each way of writing nothing is an error, never a sentence that reads like an answer.
+    for choice, says in [
+        ({"message": {"content": ""}, "finish_reason": "content_filter"}, "declined to answer"),
+        ({"message": {"content": ""}, "finish_reason": "length"}, "ran out of room"),
+        ({"message": {"content": "  "}}, "returned an empty answer"),
+    ]:
+        http.next_response = FakeResp(json_data={"choices": [choice]})
+        with pytest.raises(NoAnswerError, match=says):
+            _openai().complete("Q?")
+        # The answer box still gets the reason, in words.
+        http.next_response = FakeResp(json_data={"choices": [choice]})
+        assert says in _openai().generate("Q?")
+
+    http.next_exc = _fails_like_requests
+    with pytest.raises(ProviderUnavailableError):
+        _openai().complete("Q?")
+
+
+class _DropsPartway(FakeResp):
+    """A stream whose connection breaks after the first token, as ``requests`` reports it."""
+
+    def iter_lines(self):
+        yield b'data: {"choices":[{"delta":{"content":"Hel"}}]}'
+        raise _real_requests.exceptions.ChunkedEncodingError(
+            "('Connection broken: IncompleteRead(0 bytes read, 2 more expected)', key sk-test)"
+        )
+
+
+class _NotJson(FakeResp):
+    """A 200 whose body is not JSON: a proxy's page, say, or the wrong base URL."""
+
+    def json(self):
+        raise _real_requests.exceptions.JSONDecodeError("Expecting value", "<html>Sign in</html>", 0)
+
+
+def test_a_stream_that_breaks_partway_ends_in_a_provider_error(http):
+    http.next_response = _DropsPartway()
+    tokens: List[str] = []
+    with pytest.raises(ProviderUnavailableError, match="partway") as info:
+        for token in _openai().stream_generate("Q?"):
+            tokens.append(token)
+    assert tokens == ["Hel"]
+    assert "sk-test" not in str(info.value)
+
+
+def test_a_body_that_is_not_json_is_a_provider_error(http):
+    http.next_response = _NotJson()
+    assert _openai().generate("Q?").startswith("[Error communicating with OpenAI: OpenAI answered with something that is not JSON")
+    http.next_response = _NotJson()
+    with pytest.raises(ProviderError, match="not JSON"):
+        _openai().complete("Q?")
+    http.next_response = _NotJson()
+    status = _openai().validate_connection()
+    assert status.ok is False and "not JSON" in status.message
+    http.next_response = _NotJson()
+    assert len(_openai().list_models()) == len(OpenAIProvider.STATIC_MODELS)
 
 
 def test_nonstream_generate_returns_graceful_error_on_auth(http):
@@ -478,23 +745,129 @@ def test_anthropic_nonstream_concatenates_text_blocks(http):
 # --------------------------------------------------------------------------- #
 
 
-def test_gemini_url_contains_key_and_picks_stream_path(http):
-    http.next_response = FakeResp(json_data={"candidates": []})
+def test_gemini_sends_the_key_in_a_header_and_never_in_a_url(http):
     p = _gemini()
-
+    http.next_response = FakeResp(json_data={"candidates": []})
     p.generate("Q?")
-    url1 = http.calls[-1]["url"]
-    assert ":generateContent" in url1
-    assert "key=goog-test" in url1
-    assert "alt=sse" not in url1
-
-    # Streaming uses a different path.
     http.next_response = FakeResp(lines=[b'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}'])
     list(p.stream_generate("Q?"))
-    url2 = http.calls[-1]["url"]
-    assert ":streamGenerateContent" in url2
-    assert "alt=sse" in url2
-    assert "key=goog-test" in url2
+    http.next_response = FakeResp(json_data={"models": []})
+    p.list_models()
+
+    chat, stream, models = http.calls
+    assert chat["url"].endswith("/models/gemini-4-hydrogen:generateContent")
+    # Streaming uses a different path, and asks for server-sent events.
+    assert stream["url"].endswith("/models/gemini-4-hydrogen:streamGenerateContent?alt=sse")
+    assert models["url"].endswith("/models")
+    # A URL ends up in error messages and logs; a header does not.
+    for call in http.calls:
+        assert call["headers"]["x-goog-api-key"] == "goog-test"
+        assert "goog-test" not in call["url"]
+
+
+# A made-up value in the shape of a Google key. It is put together here, piece
+# by piece, so that a secret scanner reading this file does not take it for a
+# real one.
+GOOGLE_SHAPED = "AIza" + "Made" + "Up" + "For" + "Tests" + "123"
+
+
+def test_a_gemini_network_failure_leaks_no_key(http, caplog):
+    caplog.set_level(logging.DEBUG)
+    p = _gemini(key=GOOGLE_SHAPED)
+    http.next_exc = _fails_like_requests
+    answer = p.generate("Q?")
+    http.next_exc = _fails_like_requests
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(p.stream_generate("Q?"))
+
+    # The asker still learns what failed and where.
+    assert answer.startswith("[Error communicating with Google Gemini: Google Gemini unreachable")
+    assert "with url: /v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse" in str(info.value)
+    assert "generate failed" in caplog.text
+    # The asker sees ``str(exc)``; a traceback in a log also shows what it was raised from.
+    shown = "".join(traceback.format_exception(info.type, info.value, info.tb))
+    for text in (answer, str(info.value), shown, caplog.text):
+        assert GOOGLE_SHAPED not in text
+
+
+def test_validate_connection_says_what_went_wrong_without_the_key(http):
+    p = _gemini(key=GOOGLE_SHAPED)
+    http.next_exc = _fails_like_requests
+    unreachable = p.validate_connection()
+    http.next_response = _refusal('{"error":{"message":"API key not valid: %s"}}' % GOOGLE_SHAPED)
+    rejected = p.validate_connection()
+
+    assert "unreachable" in unreachable.message and "API key not valid" in rejected.message
+    for status in (unreachable, rejected):
+        assert status.ok is False and GOOGLE_SHAPED not in status.message
+
+
+def test_an_error_body_that_echoes_the_key_is_scrubbed(http):
+    # Some APIs repeat the request in their error, key and all.
+    http.next_response = _refusal('{"error":{"message":"API key not valid.","request":{"x-goog-api-key":"%s"}}}' % GOOGLE_SHAPED)
+    with pytest.raises(online_base.ProviderError) as info:
+        list(_gemini(key=GOOGLE_SHAPED).stream_generate("Q?"))
+    err = info.value
+    assert "API key not valid" in err.message and online_base.KEY_PLACEHOLDER in err.body
+    for text in (str(err), err.message, err.body):
+        assert GOOGLE_SHAPED not in text
+
+    # The message quotes only the start of the body. The key is taken out
+    # before the cut, so not even its first letters are left where it falls.
+    http.next_response = _refusal("x" * 195 + GOOGLE_SHAPED)
+    with pytest.raises(online_base.ProviderError) as info:
+        list(_gemini(key=GOOGLE_SHAPED).stream_generate("Q?"))
+    assert GOOGLE_SHAPED[:4] not in info.value.message
+
+
+def test_a_refused_setting_is_still_found_in_an_error_that_echoes_the_key(http):
+    # The body is read for a refused setting after the key is out of it. The
+    # second error is about something the change did not touch, so it is the
+    # one the caller needs to see.
+    http.scripted = [
+        _refusal('{"error":{"message":"`temperature` is not supported with this model","authorization":"Bearer gsk-test"}}'),
+        _refusal('{"error":{"message":"This model\'s maximum context length is 131072 tokens.","authorization":"Bearer gsk-test"}}'),
+    ]
+    out = _groq().generate("Q?", temperature=0.7)
+    assert "temperature" in http.calls[0]["json"] and "temperature" not in http.calls[1]["json"]
+    assert "maximum context length" in out and "gsk-test" not in out
+
+
+@pytest.mark.parametrize("make", [_openai, _groq, _openrouter, _anthropic, _gemini])
+def test_a_key_saved_with_a_stray_newline_is_not_quoted_back(http, caplog, make):
+    """``requests`` refuses a header value that ends in a newline, and quotes the
+    value in its error; the quote escapes the newline, so the saved key itself is
+    not in the text, only the key without it."""
+    caplog.set_level(logging.DEBUG)
+    p = make(key="pasted-key-123\n")
+    http.next_exc = _fails_like_requests
+    answer = p.generate("Q?")
+    http.next_exc = _fails_like_requests
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(p.stream_generate("Q?"))
+    http.next_exc = _fails_like_requests
+    status = p.validate_connection()
+
+    assert "Invalid leading whitespace" in answer
+    shown = "".join(traceback.format_exception(info.type, info.value, info.tb))
+    for text in (answer, shown, status.message, caplog.text):
+        assert "pasted-key-123" not in text
+
+
+def test_the_scrub_leaves_text_alone_when_there_is_no_key(http):
+    for p in (_gemini(key=None), _openai(key="")):
+        assert p._scrub("Google Gemini unreachable: /v1beta/models") == "Google Gemini unreachable: /v1beta/models"
+        assert p._scrub("") == ""
+    # Nor does a key of only whitespace put the placeholder between every letter.
+    assert _gemini(key=" \n")._scrub("no key here") == "no key here"
+
+    # Without a key nothing is sent, and the reason given is the same as before.
+    assert _gemini(key=None).generate("Q?") == (
+        "[Error communicating with Google Gemini: Google Gemini requires an API key but none is configured.]"
+    )
+    with pytest.raises(ProviderAuthError, match="requires an API key"):
+        list(_gemini(key=None).stream_generate("Q?"))
+    assert http.calls == []
 
 
 def test_gemini_payload_shape(http):
