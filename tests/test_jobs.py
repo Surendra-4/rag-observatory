@@ -234,6 +234,11 @@ def test_build_index_job_with_precomputed_embeddings(registry, index_manager):
     assert job.result["num_vectors"] == 20
     assert index_manager.registry.active_name == "job_built"
 
+    # A new index is measured against an exact search, and the score is kept with it.
+    metrics = IndexRegistry(path=index_manager.registry.path).get("job_built").metrics
+    assert (metrics["k"], metrics["queries"], metrics["recall_at_k"], metrics["mrr"]) == (10, 20, 1.0, 1.0)
+    assert job.result["metrics"] == metrics
+
 
 def test_build_index_job_uses_embedder_in_batches(registry, index_manager):
     class FakeEmbedder:
