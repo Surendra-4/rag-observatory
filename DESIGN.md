@@ -280,7 +280,7 @@ Results rise in by a few pixels and fade in. Everything respects reduced motion.
 
 - Say it in one sentence. Detail is one press away.
 - Name things by what people want ("Files", "Where it says so", "Second reading"), and keep technical names (RRF, HNSW, NDCG) in tables and details.
-- Explain a limit where it bites: the shared library at upload, the index lab on the hosted server, the 4.5 MB upload cap.
+- Explain a limit where it bites: who can search a file at upload, the index lab on the hosted server, a file over the size limit when it is chosen.
 - Give every action visible feedback: a toast, a progress bar, or a changed state.
 
 ### Don't:

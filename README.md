@@ -12,11 +12,12 @@ FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online 
 - **Citations.** An answer cites the passages it used by number, and every passage carries its document, page, chunk and per-retriever rank.
 - **Follow-up questions.** A follow-up is read in the light of the conversation so far and restated on its own before it is searched for.
 - **Private files.** What someone adds is theirs alone to search and delete. The admin can share a file with everyone.
+- **Large files.** The web form sends a big file in parts, so the 4.5 MB request limit of a serverless host is not the limit on a file.
 - **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
 - **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
 - **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
 - **Accounts.** Email/password and Google/GitHub sign-in, admin and member roles, and per-user usage stats.
-- **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint.
+- **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint, for the admin.
 - **Multilingual.** An opt-in profile swaps in multilingual models and leaves the English defaults alone.
 
 ## Quickstart
@@ -128,7 +129,8 @@ experiments/        benchmark script and results
 - Everyone's documents are held in one index and filtered per person at search time, which suits thousands of passages rather than millions.
 - Ingestion is synchronous: an upload request stays open until it finishes.
 - A conversation lives in the browser tab. Nothing is saved, and reloading the page starts a new one.
-- The admin can read the questions asked on an instance (search traces), though not other people's files.
+- Private means private from other members, not from whoever runs the server. The app never shows the admin another person's files, but the admin can read what people searched for (search traces), including a follow-up as it was restated, which can repeat words from an earlier answer; and the files sit unencrypted on the server's disk or database.
+- Without sign-in required (`VFR_AUTH__REQUIRED=false`, the default for a local install) everyone who can reach the server may administer it, including replacing or emptying the library. Turn sign-in on before sharing a server with people you would not hand that to.
 - There is no rate limiting. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
 
 ## License

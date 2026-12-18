@@ -24,7 +24,7 @@ Every question is searched two ways at once: by the words it uses (BM25) and by 
 
 - Signed-out visitors see a public home page (confirmed, new). Everything else needs an account.
 - Runs in two forms: hosted on Vercel, or in full on the owner's machine.
-- Hosted form: 4.5 MB per upload, 3,000 passages in total, no local models, no index lab, no OCR. First request after a quiet spell takes a few seconds.
+- Hosted form: files up to 32 MB (sent in parts), 3,000 passages in total and 1,000 per member, no local models, no index lab, no OCR. First request after a quiet spell takes a few seconds.
 - A question can be followed up: the conversation is carried in the browser tab and sent along. Nothing is saved, so reloading starts afresh.
 
 ## Capabilities and Constraints

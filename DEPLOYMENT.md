@@ -28,7 +28,7 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 
 Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
 
-**Limits of the free plan.** Uploads are capped at 4.5 MB each, and the corpus at 3,000 chunks, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
+**Limits of the free plan.** A file can be up to 32 MB (`VFR_INGESTION__MAX_UPLOAD_BYTES`): Vercel refuses requests over 4.5 MB, so the web form sends a larger file in parts. The server holds 3,000 passages in all, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`), and 1,000 per member (`VFR_INGESTION__MAX_CHUNKS_PER_USER`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
 
 ## Your own machine
 
@@ -101,4 +101,6 @@ Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provid
 | `curl` returns an ngrok HTML page | Add `-H "ngrok-skip-browser-warning: 1"` (the frontend already does) |
 | Login works, then calls return 401 | Check `NEXT_PUBLIC_API_BASE_URL` and redeploy the frontend |
 | Database SSL errors | Keep `?sslmode=require`; a paused Neon project wakes on the next connection |
-| Search is empty after a restart | Expected with local storage: re-ingest your documents |
+| The Files page says the stored files could not be opened | The admin sees the reason there. Fix it and restart, or delete all files and add them again |
+| Everyone is signed out after an update | Expected once: a session now ends when its password changes, and sessions from before that rule are not accepted. Sign in again |
+| A member sees no server figures on the dashboard | Intended: counters that add up everyone's activity are for the admin |
