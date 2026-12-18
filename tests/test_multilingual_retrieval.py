@@ -41,7 +41,8 @@ def _ids(results):
 @pytest.mark.slow
 class TestMultilingualMonolingual:
     @pytest.fixture(scope="class")
-    def rag(self, tmp_path_factory):
+    @classmethod
+    def rag(cls, tmp_path_factory):
         return _build("multilingual", tmp_path_factory.mktemp("ml_mono"))
 
     @pytest.mark.parametrize(
@@ -63,7 +64,8 @@ class TestMultilingualMonolingual:
 @pytest.mark.slow
 class TestCrossLingual:
     @pytest.fixture(scope="class")
-    def rag(self, tmp_path_factory):
+    @classmethod
+    def rag(cls, tmp_path_factory):
         return _build("multilingual", tmp_path_factory.mktemp("ml_cross"))
 
     def test_english_query_finds_french_paris(self, rag):
@@ -81,7 +83,8 @@ class TestCrossLingual:
 @pytest.mark.slow
 class TestCodeSwitching:
     @pytest.fixture(scope="class")
-    def rag(self, tmp_path_factory):
+    @classmethod
+    def rag(cls, tmp_path_factory):
         return _build("multilingual", tmp_path_factory.mktemp("ml_mix"))
 
     def test_code_switched_query_retrieves_mixed_doc(self, rag):
@@ -98,7 +101,8 @@ class TestEnglishRegressionUnderMultilingualProfile:
     """
 
     @pytest.fixture(scope="class")
-    def rag(self, tmp_path_factory):
+    @classmethod
+    def rag(cls, tmp_path_factory):
         return _build("multilingual", tmp_path_factory.mktemp("ml_eng_gate"))
 
     def test_english_photosynthesis_top1(self, rag):
