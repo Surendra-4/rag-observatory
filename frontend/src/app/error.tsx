@@ -3,24 +3,13 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    console.error("[global error boundary]", error);
-  }, [error]);
-
+export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { console.error("[page error]", error); }, [error]);
   return (
-    <div className="mx-auto max-w-xl space-y-4 py-12 text-center">
-      <h1 className="text-xl font-semibold">Something went wrong</h1>
-      <p className="text-sm text-fg-muted">{error.message}</p>
-      <Button onClick={reset} variant="secondary" size="sm">
-        Try again
-      </Button>
+    <div className="mx-auto max-w-[40rem] space-y-4 p-6 sm:p-10">
+      <h1 className="text-3xl font-extrabold tracking-[-0.02em]">This page stopped working</h1>
+      <p className="text-lg text-fg-muted">Your documents are safe. Try again, and reload the page if it keeps happening.</p>
+      <Button onClick={reset}>Try again</Button>
     </div>
   );
 }

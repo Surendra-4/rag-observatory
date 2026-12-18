@@ -50,3 +50,23 @@ export function formatUptime(seconds: number | null | undefined): string {
   parts.push(`${sec}s`);
   return parts.join(" ");
 }
+
+/** 1 → "1st". Ranks read more easily as places than as "#1". */
+export function formatPlace(n: number): string {
+  const tail = n % 100 > 10 && n % 100 < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
+  return `${n}${tail}`;
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
+}
+
+/** Seconds since 1970 → "today", "yesterday", "12 Mar". */
+export function formatWhen(epochSeconds: number | null | undefined): string {
+  if (!epochSeconds) return "—";
+  const date = new Date(epochSeconds * 1000);
+  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
+  if (days <= 0) return `today, ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  if (days === 1) return "yesterday";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}

@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardTitle } from "@/components/ui/Card";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { Input } from "@/components/ui/Input";
+import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { Field, Input } from "@/components/ui/Input";
+import { Waiting } from "@/components/ui/Section";
+import { Panel } from "@/components/ui/Page";
+import { useToast } from "@/components/ui/Toast";
+import { CheckIcon, SparkIcon } from "@/components/ui/icons";
+import { cn } from "@/lib/utils/cn";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Select } from "@/components/ui/Select";
-import { Spinner } from "@/components/ui/Spinner";
 import { modelsApi } from "@/lib/api";
 import type {
   ActiveModelResponse,
@@ -17,11 +20,7 @@ import type {
 } from "@/lib/api/types";
 import { formatBytes } from "@/lib/utils/format";
 
-/**
- * Model management: pick any local (Ollama) open-source model, or a
- * closed-source model through a provider API key — exactly the choice the
- * brief calls for. The frontend never sees provider internals or raw keys.
- */
+/** Pick a local Ollama model, or an online one through a provider key. Keys are never sent back to the browser. */
 export function ModelsTab() {
   const [providers, setProviders] = React.useState<ProviderCapabilities[] | null>(null);
   const [active, setActive] = React.useState<ActiveModelResponse | null>(null);
@@ -53,53 +52,35 @@ export function ModelsTab() {
     void load();
   }, [load]);
 
-  if (loading && !providers) return <Spinner label="Loading providers…" />;
+  if (loading && !providers) return <Waiting label="Loading providers" />;
 
   const current = providers?.find((p) => p.name === providerName) ?? null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <ErrorBox error={error} onRetry={load} />
-
-      {providers && !active && (
-        <Card>
-          <CardTitle>No chat model yet</CardTitle>
-          <p className="text-sm text-fg-muted">
-            Choose a provider, add its API key, then pick a model to start asking questions.
-          </p>
-        </Card>
-      )}
-
-      {active && (
-        <Card>
-          <CardTitle>Active chat model</CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="accent">{active.provider}</Badge>
-            <span className="font-mono text-sm">{active.model}</span>
-            {active.location && <Badge tone="neutral">{active.location}</Badge>}
+      <Panel>
+        <div className="flex flex-wrap items-center gap-4">
+          <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full text-xl", active ? "bg-[#1E9E6A]/15 text-[#167A52] dark:text-[#6FD3A8]" : "bg-accent-soft text-accent-text")}>
+            {active ? <CheckIcon /> : <SparkIcon />}
+          </span>
+          <div className="min-w-0">
+            <h2 className="break-all text-2xl font-extrabold tracking-[-0.02em]">{active ? active.model : "No chat model yet"}</h2>
+            <p className="text-fg-muted">
+              {active ? `Writes every answer, through ${providers?.find((p) => p.name === active.provider)?.label ?? active.provider}.` : "Answers need one. Choose a provider, add its key, then pick a model."}
+            </p>
           </div>
-        </Card>
-      )}
-
-      <Card>
-        <CardTitle>Provider</CardTitle>
-        <Select
-          aria-label="Provider"
-          value={providerName}
-          onChange={(e) => setProviderName(e.target.value)}
-          options={(providers ?? []).map((p) => ({
-            value: p.name,
-            label: `${p.label}${p.location === "offline" ? " · local" : " · API"}`,
-          }))}
-          className="max-w-sm"
-        />
-        {current?.notes && <p className="mt-2 text-xs text-fg-muted">{current.notes}</p>}
-      </Card>
-
+        </div>
+      </Panel>
+      <Panel title="Provider" description={current?.location === "offline" ? current.notes : current && `${current.label} sees each question and the passages found for it.`}>
+        <Field label="Provider" htmlFor="provider" className="max-w-md">
+          <Select id="provider" value={providerName} onChange={(e) => setProviderName(e.target.value)} options={(providers ?? []).map((p) => ({ value: p.name, label: p.location === "offline" ? `${p.label}` : `${p.label} (online)` }))} />
+        </Field>
+      </Panel>
       {current?.location === "offline" ? (
-        <OfflineModels provider={current} onActivated={load} />
+        <OfflineModels key={current.name} provider={current} onActivated={load} />
       ) : current ? (
-        <OnlineModels provider={current} onActivated={load} onKeyChange={load} />
+        <OnlineModels key={current.name} provider={current} onActivated={load} onKeyChange={load} />
       ) : null}
     </div>
   );
@@ -116,6 +97,7 @@ function OfflineModels({
   provider: ProviderCapabilities;
   onActivated: () => void;
 }) {
+  const toast = useToast();
   const [installed, setInstalled] = React.useState<ProviderModel[]>([]);
   const [catalog, setCatalog] = React.useState<ProviderModel[]>([]);
   const [error, setError] = React.useState<Error | null>(null);
@@ -156,6 +138,7 @@ function OfflineModels({
           setError(new Error(String(data.message ?? "install failed")));
         }
       }, { provider: provider.name });
+      toast(`Installed ${name}`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -168,6 +151,7 @@ function OfflineModels({
     setBusy(true);
     try {
       await modelsApi.deleteModel(name, provider.name);
+      toast(`Deleted ${name}`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -180,6 +164,7 @@ function OfflineModels({
     setBusy(true);
     try {
       await modelsApi.selectModel({ provider: provider.name, model: name });
+      toast(`Now answering with ${name}`);
       onActivated();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -192,78 +177,54 @@ function OfflineModels({
   const downloadable = catalog.filter((m) => !installedIds.has(m.id) && !m.installed);
 
   return (
-    <Card>
-      <CardTitle>Offline models ({provider.label})</CardTitle>
-      <ErrorBox error={error} />
+    <Panel title="Models on this computer" description="Answers are written here, so nothing leaves the machine.">
+      <div className="space-y-8">
+        <ErrorBox error={error} />
+        {installName && <ProgressBar value={installPct} label={`Installing ${installName}: ${installMsg}`} />}
 
-      {installName && (
-        <div className="mb-3">
-          <ProgressBar value={installPct} label={`Installing ${installName} · ${installMsg}`} />
+        <div>
+          <h3 className="font-semibold">Installed</h3>
+          {installed.length === 0 ? (
+            <p className="mt-1 text-fg-muted">None yet. Install one from the list below.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {installed.map((m) => (
+                <ModelRow
+                  key={m.id} model={m}
+                  detail={[m.kind !== "chat" && m.kind, m.parameter_size, m.quantization, m.size_bytes != null && formatBytes(m.size_bytes)]}
+                >
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => activate(m.id)}>Use</Button>
+                  <ConfirmButton disabled={busy} confirm="Really delete" onConfirm={() => remove(m.id)}>Delete</ConfirmButton>
+                </ModelRow>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
 
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-muted">Installed</p>
-      {installed.length === 0 ? (
-        <p className="mb-3 text-sm text-fg-muted">No models installed yet. Install one below.</p>
-      ) : (
-        <ul className="mb-4 divide-y divide-border">
-          {installed.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm">{m.id}</span>
-                  {m.kind !== "chat" && <Badge tone="neutral">{m.kind}</Badge>}
-                  {m.multilingual && <Badge tone="accent">multilingual</Badge>}
-                </div>
-                <div className="text-xs text-fg-muted">
-                  {m.parameter_size && <span>{m.parameter_size} · </span>}
-                  {m.quantization && <span>{m.quantization} · </span>}
-                  {m.size_bytes != null && <span>{formatBytes(m.size_bytes)}</span>}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => activate(m.id)}>
-                  Use
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => remove(m.id)}>
-                  Delete
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+        <div>
+          <h3 className="font-semibold">Ready to install</h3>
+          <ul className="divide-y divide-border">
+            {downloadable.map((m) => (
+              <ModelRow key={m.id} model={m} detail={[m.description, m.ram_estimate_bytes != null && `needs about ${formatBytes(m.ram_estimate_bytes)} of memory`]}>
+                <Button size="sm" variant="secondary" disabled={!!installName} loading={installName === m.id} onClick={() => install(m.id)}>Install</Button>
+              </ModelRow>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </Panel>
+  );
+}
 
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-muted">
-        Downloadable
-      </p>
-      <ul className="divide-y divide-border">
-        {downloadable.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-sm">{m.id}</span>
-                {m.multilingual && <Badge tone="accent">multilingual</Badge>}
-              </div>
-              <div className="text-xs text-fg-muted">
-                {m.description}
-                {m.ram_estimate_bytes != null && (
-                  <span> · ~{formatBytes(m.ram_estimate_bytes)} RAM</span>
-                )}
-              </div>
-            </div>
-            <Button
-              size="sm"
-              disabled={!!installName}
-              loading={installName === m.id}
-              onClick={() => install(m.id)}
-            >
-              Install
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Card>
+function ModelRow({ model, detail, children }: { model: ProviderModel; detail: Array<string | false | null | undefined>; children: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="break-all font-semibold">{model.id}</p>
+        <p className="text-sm text-fg-muted">{[...detail, model.multilingual && "many languages"].filter(Boolean).join(", ")}</p>
+      </div>
+      <div className="flex gap-2">{children}</div>
+    </li>
   );
 }
 
@@ -280,6 +241,7 @@ function OnlineModels({
   onActivated: () => void;
   onKeyChange: () => void;
 }) {
+  const toast = useToast();
   const [apiKey, setApiKey] = React.useState("");
   const [models, setModels] = React.useState<ProviderModel[]>([]);
   const [selected, setSelected] = React.useState<string>("");
@@ -308,6 +270,7 @@ function OnlineModels({
     try {
       await modelsApi.setApiKey(provider.name, apiKey);
       setApiKey("");
+      toast("Key saved");
       onKeyChange();
       await loadModels();
     } catch (e) {
@@ -321,6 +284,7 @@ function OnlineModels({
     setBusy(true);
     try {
       await modelsApi.deleteApiKey(provider.name);
+      toast("Key removed");
       onKeyChange();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -334,9 +298,9 @@ function OnlineModels({
     setValidateMsg(null);
     try {
       const res = await modelsApi.validateConnection(provider.name);
-      setValidateMsg(res.ok ? `✓ ${res.message}` : `✗ ${res.message}`);
+      setValidateMsg(res.message);
     } catch (e) {
-      setValidateMsg(`✗ ${(e as Error).message}`);
+      setValidateMsg((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -348,6 +312,7 @@ function OnlineModels({
     setError(null);
     try {
       await modelsApi.selectModel({ provider: provider.name, model: selected });
+      toast(`Now answering with ${selected}`);
       onActivated();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
@@ -357,64 +322,35 @@ function OnlineModels({
   };
 
   return (
-    <Card>
-      <CardTitle>Online models ({provider.label})</CardTitle>
-      <ErrorBox error={error} />
-
-      <div className="mb-4">
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-muted">API key</p>
+    <Panel title={`${provider.label} key and model`}>
+      <div className="space-y-6">
+        <ErrorBox error={error} />
         {provider.key_configured ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="success">configured · {provider.key_hint}</Badge>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={removeKey}>
-              Remove key
-            </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={validate}>
-              Test connection
-            </Button>
+          <div>
+            <p><span className="font-semibold">API key saved</span> <span className="text-fg-muted">{provider.key_hint}</span></p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" disabled={busy} onClick={validate}>Test connection</Button>
+              <ConfirmButton disabled={busy} confirm="Really remove" onConfirm={removeKey}>Remove key</ConfirmButton>
+            </div>
+            {validateMsg && <p role="status" className="mt-2">{validateMsg}</p>}
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={`${provider.label} API key`}
-              className="max-w-md"
-              autoComplete="off"
-            />
-            <Button size="sm" disabled={busy || !apiKey} onClick={saveKey}>
-              Save key
-            </Button>
-          </div>
+          <form onSubmit={(e) => { e.preventDefault(); void saveKey(); }}>
+            <Field label="API key" htmlFor="api-key" hint="Kept encrypted on the server.">
+              <div className="flex gap-2">
+                <Input id="api-key" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={`${provider.label} API key`} autoComplete="off" />
+                <Button type="submit" disabled={busy || !apiKey}>Save key</Button>
+              </div>
+            </Field>
+          </form>
         )}
-        <p className="mt-1 text-xs text-fg-muted">
-          Stored server-side only — never in the browser, never logged.
-        </p>
-        {validateMsg && <p className="mt-1 text-xs">{validateMsg}</p>}
+        <Field label="Model" htmlFor="online-model" hint={!provider.key_configured && "Save a key to see every model you can use."}>
+          <div className="flex gap-2">
+            <Select id="online-model" value={selected} onChange={(e) => setSelected(e.target.value)} options={models.map((m) => ({ value: m.id, label: m.label ?? m.id }))} />
+            <Button variant={provider.key_configured ? "primary" : "secondary"} disabled={busy || !selected} onClick={activate}>Use this model</Button>
+          </div>
+        </Field>
       </div>
-
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-muted">Model</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          aria-label="Online model"
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-          options={models.map((m) => ({
-            value: m.id,
-            label: m.label ?? m.id,
-          }))}
-          className="max-w-sm"
-        />
-        <Button size="sm" disabled={busy || !selected} onClick={activate}>
-          Use this model
-        </Button>
-      </div>
-      {!provider.key_configured && (
-        <p className="mt-2 text-xs text-fg-muted">
-          Save an API key to enable live model listing and chat.
-        </p>
-      )}
-    </Card>
+    </Panel>
   );
 }

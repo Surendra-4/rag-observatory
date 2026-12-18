@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MetricsPanel } from "@/components/dashboard/MetricsPanel";
+
+vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { is_admin: true } }) }));
 
 const fetchMock = vi.fn();
 
@@ -61,18 +63,18 @@ describe("MetricsPanel", () => {
     );
 
     render(<MetricsPanel />);
-    await waitFor(() => {
-      expect(screen.getByText(/Throughput/i)).toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText("Throughput since start")).toBeInTheDocument());
+    // The searches counter (42) is the first number on the overview.
+    expect(screen.getAllByText(/\b42\b/).length).toBeGreaterThan(0);
 
-    // Latency card values are uniquely formatted.
+    fireEvent.click(screen.getByRole("tab", { name: "Speed" }));
     expect(screen.getByText("12 ms")).toBeInTheDocument(); // p50
     expect(screen.getByText("46 ms")).toBeInTheDocument(); // p95 (rounded)
-    // Endpoint table renders a row for /api/v1/search.
+
+    fireEvent.click(screen.getByRole("tab", { name: "Requests" }));
     expect(screen.getByText("/api/v1/search")).toBeInTheDocument();
-    // The retrievals_total counter (42) appears at least once.
-    expect(screen.getAllByText(/\b42\b/).length).toBeGreaterThan(0);
   });
+
 
   it("renders an error box on failed fetch", async () => {
     fetchMock.mockResolvedValue(

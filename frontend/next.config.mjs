@@ -9,6 +9,14 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Addresses from before the redesign.
+  redirects: async () => [
+    { source: "/search", destination: "/ask?mode=passages", permanent: true },
+    { source: "/ingest", destination: "/library", permanent: true },
+    { source: "/documents", destination: "/library", permanent: true },
+    { source: "/activity", destination: "/dashboard", permanent: true },
+    { source: "/traces", destination: "/dashboard?tab=traces", permanent: true },
+  ],
   headers: async () => [
     {
       source: "/(.*)",

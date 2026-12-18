@@ -1,68 +1,59 @@
 "use client";
 
 import * as React from "react";
-import { ApiError, type IngestionResponse, ingestApi } from "@/lib/api";
+import { ingestApi, statusApi, type IngestionResponse } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
-import { Card, CardTitle } from "@/components/ui/Card";
-import { Textarea } from "@/components/ui/Input";
 import { ErrorBox } from "@/components/ui/ErrorBox";
+import { CloseIcon, FileIcon, PeopleIcon } from "@/components/ui/icons";
+import { Field, Input, Textarea } from "@/components/ui/Input";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { formatBytes } from "@/lib/utils/format";
 import { DropZone } from "./DropZone";
 import { IngestSummary } from "./IngestSummary";
-import { useAuth } from "@/lib/auth/AuthContext";
 
-type Mode = "files" | "text";
+const HOSTED_LIMIT = 4.5 * 1024 * 1024;
 
-/**
- * Combined ingest UI:
- *   - File-drop tab: drag-and-drop or browse → multipart upload
- *   - Text-paste tab: blank lines separate documents
- *
- * The reset toggle (admin only) controls whether this batch replaces the index.
- */
-export function IngestForm() {
-  const [mode, setMode] = React.useState<Mode>("files");
+/** Add files or pasted text. Members add to the shared library; only the admin may replace it. */
+export function IngestForm({ onAdded }: { onAdded?: () => void }) {
   const isAdmin = useAuth().user?.is_admin ?? false;
-  const [replace, setReplace] = React.useState(true);
-  const reset = isAdmin && replace; // members can only add to the shared corpus
+  const [mode, setMode] = React.useState<"files" | "text">("files");
   const [files, setFiles] = React.useState<File[]>([]);
+  const [title, setTitle] = React.useState("");
   const [text, setText] = React.useState("");
+  const [split, setSplit] = React.useState(false);
+  const [replace, setReplace] = React.useState(false);
+  const [hosted, setHosted] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<IngestionResponse | null>(null);
-  const [error, setError] = React.useState<ApiError | Error | null>(null);
+  const [error, setError] = React.useState<Error | null>(null);
 
-  const onFiles = (incoming: File[]) => {
-    setFiles((prev) => [...prev, ...incoming]);
-  };
+  React.useEffect(() => {
+    statusApi.getStatus().then((s) => setHosted(!!s.hosted)).catch(() => {});
+  }, []);
 
-  const removeFile = (idx: number) =>
-    setFiles((prev) => prev.filter((_, i) => i !== idx));
+  const size = files.reduce((sum, f) => sum + f.size, 0);
+  const tooBig = hosted && mode === "files" && size > HOSTED_LIMIT;
+  const ready = mode === "files" ? files.length > 0 && !tooBig : !!text.trim();
 
   const submit = async () => {
+    const reset = isAdmin && replace;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       if (mode === "files") {
-        if (files.length === 0) {
-          setError(new Error("Select at least one file."));
-          return;
-        }
-        const res = await ingestApi.ingestFiles(files, reset);
-        setResult(res);
+        setResult(await ingestApi.ingestFiles(files, reset));
         setFiles([]);
       } else {
-        const docs = text
-          .split(/\n\s*\n/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (docs.length === 0) {
-          setError(new Error("Enter at least one document (blank line separates docs)."));
-          return;
-        }
-        const res = await ingestApi.ingestText({ documents: docs, reset });
-        setResult(res);
+        const documents = (split ? text.split(/\n\s*\n/) : [text]).map((s) => s.trim()).filter(Boolean);
+        const name = title.trim() || documents[0].split("\n")[0].slice(0, 60);
+        const metadatas = documents.map((_, i) => ({ document_name: documents.length > 1 ? `${name} (${i + 1})` : name }));
+        setResult(await ingestApi.ingestText({ documents, metadatas, reset }));
         setText("");
+        setTitle("");
       }
+      setReplace(false);
+      onAdded?.();
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
     } finally {
@@ -70,97 +61,62 @@ export function IngestForm() {
     }
   };
 
+  const hasSomething = mode === "files" ? files.length > 0 : !!text.trim();
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" aria-label="Ingestion mode" className="flex gap-1">
-            {(["files", "text"] as Mode[]).map((m) => (
-              <button
-                key={m}
-                role="tab"
-                aria-selected={mode === m}
-                onClick={() => setMode(m)}
-                className={
-                  mode === m
-                    ? "rounded bg-accent px-3 py-1 text-xs font-medium text-accent-fg"
-                    : "rounded px-3 py-1 text-xs text-fg-muted hover:bg-surface-raised"
-                }
-              >
-                {m === "files" ? "Upload files" : "Paste text"}
-              </button>
-            ))}
-          </div>
-          {isAdmin && (
-            <label className="flex items-center gap-2 text-xs text-fg-muted">
-              <input
-                type="checkbox"
-                checked={replace}
-                onChange={(e) => setReplace(e.target.checked)}
-                disabled={busy}
-              />
-              Reset index before ingesting
-            </label>
-          )}
-        </div>
-
-        {mode === "files" && (
-          <div className="space-y-3">
-            <DropZone onFiles={onFiles} disabled={busy} />
-            {files.length > 0 && (
-              <ul className="divide-y divide-border rounded border border-border">
-                {files.map((f, i) => (
-                  <li
-                    key={`${i}-${f.name}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+      {mode === "files" ? (
+        <>
+          <DropZone onFiles={(added) => setFiles((prev) => [...prev, ...added])} disabled={busy} className="min-h-[13rem]" />
+          {files.length > 0 && (
+            <ul className="divide-y divide-border rounded-card border border-border px-4">
+              {files.map((f, i) => (
+                <li key={`${i}-${f.name}`} className="flex items-center gap-3 py-2.5">
+                  <FileIcon className="text-fg-muted" />
+                  <span className="min-w-0 flex-1 truncate font-semibold" title={f.name}>{f.name}</span>
+                  <span className="shrink-0 text-sm text-fg-muted">{formatBytes(f.size)}</span>
+                  <button
+                    type="button" disabled={busy} aria-label={`Remove ${f.name}`} onClick={() => setFiles((prev) => prev.filter((_, n) => n !== i))}
+                    className="grid h-9 w-9 place-items-center rounded-full text-fg-muted hover:bg-sunken hover:text-danger"
                   >
-                    <span className="truncate text-fg" title={f.name}>
-                      {f.name}
-                    </span>
-                    <span className="shrink-0 text-xs text-fg-muted">
-                      {(f.size / 1024).toFixed(1)} KB
-                    </span>
-                    <button
-                      onClick={() => removeFile(i)}
-                      disabled={busy}
-                      className="ml-2 text-xs text-fg-muted hover:text-danger"
-                      aria-label={`Remove ${f.name}`}
-                    >
-                      remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {mode === "text" && (
-          <div>
-            <CardTitle>Paste documents</CardTitle>
-            <p className="mb-2 text-xs text-fg-muted">
-              Separate documents with a blank line.
-            </p>
-            <Textarea
-              rows={10}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="First document goes here.&#10;&#10;Second document starts after a blank line."
-              disabled={busy}
-            />
-          </div>
-        )}
-
-        <div className="mt-4 flex justify-end">
-          <Button onClick={submit} loading={busy}>
-            {busy ? "Ingesting…" : "Ingest"}
-          </Button>
+                    <CloseIcon />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tooBig && <p role="alert" className="font-semibold text-danger">That is {formatBytes(size)}. This site takes 4.5 MB at a time, so remove some or add them in turns.</p>}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <Field label="Title" htmlFor="paste-title"><Input id="paste-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} /></Field>
+          <Field label="Text" htmlFor="paste-text"><Textarea id="paste-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} dir="auto" autoFocus /></Field>
+          {/\n\s*\n/.test(text.trim()) && <Check checked={split} onChange={setSplit} disabled={busy} label="Save each paragraph as its own file" />}
         </div>
-      </Card>
+      )}
 
+      {hasSomething && isAdmin && <Check checked={replace} onChange={setReplace} disabled={busy} label="Delete everything else in the library first" />}
       <ErrorBox error={error} />
-
       {result && <IngestSummary result={result} />}
+
+      {hasSomething && (
+        <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className="w-full">
+          {busy ? "Adding" : isAdmin && replace ? "Delete the rest and add" : "Add to the library"}
+        </Button>
+      )}
+
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted">
+        <span className="inline-flex items-center gap-2"><PeopleIcon />Everyone with an account can search what you add.</span>
+        <button type="button" disabled={busy} onClick={() => setMode(mode === "files" ? "text" : "files")} className="link text-fg">{mode === "files" ? "Paste text instead" : "Choose files instead"}</button>
+      </p>
     </div>
+  );
+}
+
+function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (c: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4" />
+      {label}
+    </label>
   );
 }

@@ -11,7 +11,7 @@ npm test
 npm run build        # OUTPUT=export npm run build for a static export
 ```
 
-The backend URL comes from `NEXT_PUBLIC_API_BASE_URL`. To point a deployed build at another backend without rebuilding, use the override in **Settings**, or run this in the browser console:
+The backend URL comes from `NEXT_PUBLIC_API_BASE_URL`. To point a deployed build at another backend without rebuilding, use **Settings → Server**, or run this in the browser console:
 
 ```js
 localStorage.vfr_api_base_url = "https://your-backend"
@@ -19,12 +19,26 @@ localStorage.vfr_api_base_url = "https://your-backend"
 
 ```
 src/
-  app/          pages: chat, search, ingest, documents, dashboard, traces, settings, auth
+  app/          public home page, sign-in pages, and the app: ask, library (Files), indexes, dashboard, settings
   components/
   lib/
+    example.ts  the examples on the home page
+    ask/        AskContext: one question, "Look in" choice and answer shared by every search bar
     api/        typed client, one module per resource; types.ts mirrors the backend schemas
     auth/       token storage and session context
     hooks/      streaming answers, polling, job progress, theme
 ```
 
-`AppFrame` redirects signed-out visitors to `/login`. User content is rendered with `dir="auto"`, so right-to-left text displays correctly.
+`AppFrame` sends signed-out visitors to `/login` from every page except the home page. Addresses from before the redesign (`/search`, `/ingest`, `/documents`, `/activity`, `/traces`) redirect to the new ones. `/indexes` and `/settings` are for the admin; on the hosted server the index lab explains that it needs the full version. User content is rendered with `dir="auto"`, so right-to-left text displays correctly.
+
+## Design
+
+[`DESIGN.md`](../DESIGN.md) describes the look and the reasons for it; the colours live in `src/app/globals.css`. Three rules matter most:
+
+- **Say less.** One sentence where three would fit. Scores, ranks and other passages stay closed until someone asks.
+- **One orange thing per screen.** Orange is the Ask button. Every other button is black or outlined.
+- **Peach means evidence.** It marks the sentence in a source that supports the answer, and nothing else.
+
+Every app page is built from `src/components/ui/Page.tsx` (`PageHeader`, `Panel`, `Stat`, `EmptyState`, `DataTable`), with `Sheet` for side panels and `useToast()` for confirmations.
+
+The sentence marked in a source is chosen in the browser by shared words (`src/lib/utils/evidence.ts`), and is left unmarked when the match is weak.

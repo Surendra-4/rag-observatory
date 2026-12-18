@@ -8,59 +8,33 @@ export interface TabItem {
   label: string;
 }
 
-interface TabsProps {
-  tabs: TabItem[];
-  active: string;
-  onChange: (id: string) => void;
-  className?: string;
-}
-
-/** Accessible tab strip (role=tablist). Panels are rendered by the caller. */
-export function Tabs({ tabs, active, onChange, className }: TabsProps) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Settings sections"
-      className={cn("flex flex-wrap gap-1 border-b border-border", className)}
-    >
-      {tabs.map((t) => {
-        const selected = t.id === active;
-        return (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={selected}
-            aria-controls={`panel-${t.id}`}
-            id={`tab-${t.id}`}
-            onClick={() => onChange(t.id)}
-            className={cn(
-              "-mb-px rounded-t px-4 py-2 text-sm font-medium transition-colors",
-              selected
-                ? "border-b-2 border-accent text-fg"
-                : "text-fg-muted hover:text-fg"
-            )}
-          >
-            {t.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function TabPanel({
-  id,
-  active,
-  children,
-}: {
-  id: string;
-  active: string;
-  children: React.ReactNode;
+/** A row of pills with arrow-key movement. Panels are rendered by the caller. */
+export function Tabs({ tabs, active, onChange, label = "Sections", className }: {
+  tabs: TabItem[]; active: string; onChange: (id: string) => void; label?: string; vertical?: boolean; className?: string;
 }) {
-  if (id !== active) return null;
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(tabs.findIndex((t) => t.id === active) + step + tabs.length) % tabs.length];
+    onChange(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  };
   return (
-    <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className="pt-4">
-      {children}
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn("flex gap-2 overflow-x-auto pb-1", className)}>
+      {tabs.map((t) => (
+        <button
+          key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={t.id === active} aria-controls={`panel-${t.id}`}
+          tabIndex={t.id === active ? 0 : -1} onClick={() => onChange(t.id)} className="chip"
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   );
+}
+
+export function TabPanel({ id, active, children }: { id: string; active: string; children: React.ReactNode }) {
+  if (id !== active) return null;
+  return <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`}>{children}</div>;
 }

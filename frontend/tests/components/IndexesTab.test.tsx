@@ -35,7 +35,7 @@ vi.mock("@/lib/api", async () => {
 });
 
 import { ApiError } from "@/lib/api";
-import { IndexesTab } from "@/components/settings/IndexesTab";
+import { IndexLab } from "@/components/indexes/IndexLab";
 
 function idx(over: Record<string, unknown> = {}) {
   return {
@@ -64,10 +64,27 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("IndexesTab (Phase 13)", () => {
+describe("IndexLab", () => {
   it("shows the default store as live when no named index is active", async () => {
-    render(<IndexesTab />);
+    render(<IndexLab />);
     expect(await screen.findByText("default index")).toBeInTheDocument();
+    expect(screen.getByText("faiss_hnsw")).toBeInTheDocument();
+  });
+
+  it("explains, instead of failing, when the server can't run the lab", async () => {
+    mocks.getStatus.mockResolvedValue({ hosted: true, chunks_indexed: 5 });
+    render(<IndexLab />);
+    expect(await screen.findByText("The index lab runs on the full version")).toBeInTheDocument();
+    expect(mocks.listIndexes).not.toHaveBeenCalled();
+  });
+
+  it("deletes only after a second press", async () => {
+    mocks.deleteIndex.mockResolvedValue({});
+    render(<IndexLab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(mocks.deleteIndex).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Really delete" }));
+    await waitFor(() => expect(mocks.deleteIndex).toHaveBeenCalledWith("faiss_hnsw"));
   });
 
   it("shows the live index + a Use-default button when one is active", async () => {
@@ -78,7 +95,7 @@ describe("IndexesTab (Phase 13)", () => {
       cache_backend: "none", documents_ingested: 1, corpus_fingerprint: "fp",
       uptime_s: 1, request_id: "x",
     });
-    render(<IndexesTab />);
+    render(<IndexLab />);
     expect(await screen.findByRole("button", { name: "Use default retrieval" })).toBeInTheDocument();
   });
 
@@ -95,7 +112,7 @@ describe("IndexesTab (Phase 13)", () => {
         },
       })
     );
-    render(<IndexesTab />);
+    render(<IndexLab />);
     const useBtn = await screen.findByRole("button", { name: "Use" });
     fireEvent.click(useBtn);
     expect(await screen.findByText(/Create a new index\?/)).toBeInTheDocument();
@@ -111,7 +128,7 @@ describe("IndexesTab (Phase 13)", () => {
       uptime_s: 1, request_id: "x",
     });
     mocks.activateDefault.mockResolvedValue({ index_name: "(default)", action: "activated_default", active: null, request_id: "x" });
-    render(<IndexesTab />);
+    render(<IndexLab />);
     const btn = await screen.findByRole("button", { name: "Use default retrieval" });
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.activateDefault).toHaveBeenCalled());

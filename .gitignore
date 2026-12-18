@@ -29,3 +29,6 @@ htmlcov/
 /models/
 
 .vercel/
+
+# Design tool workspace
+/.impeccable/

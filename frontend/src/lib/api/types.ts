@@ -56,6 +56,8 @@ export interface SearchRequest {
   query: string;
   k?: number;
   return_trace?: boolean;
+  /** Only search these documents. */
+  document_ids?: string[];
 }
 
 export interface SearchResponse {
@@ -92,6 +94,8 @@ export interface AskRequest {
   query: string;
   k_docs?: number;
   return_sources?: boolean;
+  /** Only search these documents. */
+  document_ids?: string[];
   stream?: boolean;
 }
 

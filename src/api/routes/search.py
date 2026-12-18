@@ -35,10 +35,10 @@ def search(
         return SearchResponse(query=req.query, results=[], trace=None, request_id=request_id)
 
     if req.return_trace:
-        results, trace = pipeline.search(req.query, k=req.k, return_trace=True)
+        results, trace = pipeline.search(req.query, k=req.k, return_trace=True, document_ids=req.document_ids)
         trace_dict = trace.to_dict()
     else:
-        results = pipeline.search(req.query, k=req.k, return_trace=False)
+        results = pipeline.search(req.query, k=req.k, return_trace=False, document_ids=req.document_ids)
         trace_dict = None
 
     if user is not None:

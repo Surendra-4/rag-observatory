@@ -172,3 +172,28 @@ def test_onnx_models_match_the_torch_ones():
         expected = CrossEncoderReranker(device="cpu").model.predict(pairs, show_progress_bar=False)
         assert texts[int(np.argmax(expected))] == texts[int(np.argmax(reranker.predict(pairs)))] == best
     assert get_settings().embedder.engine == "torch"
+
+
+@needs_models
+def test_questions_can_be_limited_to_some_files(start):
+    client = start()
+    body = {
+        "documents": ["Rent is due on the first day of every month.", "The boiler needs a service every year.", "Bins go out on Tuesday night."],
+        "metadatas": [{"document_name": name} for name in ("Lease", "Manual", "Rules")],
+        "reset": True,
+    }
+    client.post(f"{API}/ingest/text", json=body)
+    ids = {d["document_name"]: d["doc_id"] for d in client.get(f"{API}/documents").json()["documents"]}
+    question = {"query": "When is the rent due?", "k": 3}
+
+    everywhere = client.post(f"{API}/search", json=question).json()["results"]
+    assert everywhere[0]["document_name"] == "Lease"
+
+    only = client.post(f"{API}/search", json={**question, "document_ids": [ids["Rules"]]}).json()["results"]
+    assert [r["document_name"] for r in only] == ["Rules"]
+
+    both = client.post(f"{API}/search", json={**question, "document_ids": [ids["Rules"], ids["Manual"]]}).json()["results"]
+    assert {r["document_name"] for r in both} == {"Rules", "Manual"}
+
+    streamed = client.post(f"{API}/ask", json={"query": "rent", "stream": True, "document_ids": [ids["Manual"]]}).text
+    assert '"document_name": "Manual"' in streamed and '"document_name": "Lease"' not in streamed

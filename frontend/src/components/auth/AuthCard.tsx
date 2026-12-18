@@ -4,10 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { OrDivider, SocialButtons } from "./SocialButtons";
+import { safeNext } from "@/lib/utils/paths";
+import { SocialButtons } from "./SocialButtons";
 
 type Mode = "login" | "signup";
 
@@ -46,7 +47,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
     try {
       if (mode === "signup") await signup(email, password, name || undefined);
       else await login(email, password);
-      router.replace(params.get("next") || "/");
+      router.replace(safeNext(params.get("next")));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
     } finally {
@@ -57,99 +58,50 @@ export function AuthCard({ mode }: { mode: Mode }) {
   const isSignup = mode === "signup";
 
   return (
-    <div className="animate-fade-up">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">
-        {isSignup ? "Create your account" : "Welcome back"}
-      </h1>
-      <p className="mt-1.5 text-sm text-fg-muted">
-        {isSignup ? "Start exploring your documents in seconds." : "Sign in to continue to VectorFlow."}
+    <div>
+      <h1 className="text-3xl font-extrabold tracking-[-0.02em]">{isSignup ? "Create your account" : "Welcome back"}</h1>
+      <p className="mt-2 text-fg-muted">
+        {isSignup
+          ? "Files you add can be searched by everyone with an account."
+          : "Sign in to ask a question."}
       </p>
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-8 space-y-5">
         <SocialButtons google={providers.google} github={providers.github} />
-        {(providers.google || providers.github) && <OrDivider label="or continue with email" />}
 
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-5">
           {isSignup && (
             <Field label="Name" htmlFor="name">
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ada Lovelace" autoComplete="name" />
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
           )}
           <Field label="Email" htmlFor="email">
-            <Input
-              id="email" type="email" required value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com" autoComplete="email"
-            />
+            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </Field>
           <Field
-            label="Password" htmlFor="password"
-            aside={
-              !isSignup ? (
-                <Link href="/reset" className="text-xs font-medium text-accent hover:underline">
-                  Forgot?
-                </Link>
-              ) : undefined
-            }
+            label="Password" htmlFor="password" hint={isSignup ? "At least 8 characters." : undefined}
+            aside={!isSignup && <Link href="/reset" className="link text-sm">Forgot it?</Link>}
           >
             <Input
-              id="password" type="password" required value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={isSignup ? "At least 8 characters" : "••••••••"}
+              id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete={isSignup ? "new-password" : "current-password"}
-              minLength={8}
             />
           </Field>
-
-          {error && (
-            <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
-              {error}
-            </p>
-          )}
-
-          <Button type="submit" loading={busy} className="w-full" size="md">
-            {isSignup ? "Create account" : "Sign in"}
-          </Button>
+          {error && <FormError>{error}</FormError>}
+          <Button type="submit" loading={busy} className="w-full">{isSignup ? "Create account" : "Sign in"}</Button>
         </form>
       </div>
 
-      <p className="mt-6 text-center text-sm text-fg-muted">
+      <p className="mt-8 text-fg-muted">
         {isSignup ? "Already have an account? " : "New to VectorFlow? "}
-        <Link
-          href={isSignup ? "/login" : "/signup"}
-          className="font-medium text-accent hover:underline"
-        >
-          {isSignup ? "Sign in" : "Create one"}
-        </Link>
+        <Link href={isSignup ? "/login" : "/signup"} className="link">{isSignup ? "Sign in" : "Create an account"}</Link>
       </p>
     </div>
   );
 }
 
-function Field({
-  label,
-  htmlFor,
-  aside,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  // The aside (e.g. "Forgot?") is a sibling of the <label>, not a child, so it
-  // never pollutes the associated input's accessible name.
-  return (
-    <div className="block">
-      <div className="mb-1 flex items-center justify-between">
-        <label htmlFor={htmlFor} className="text-xs font-medium text-fg-muted">
-          {label}
-        </label>
-        {aside}
-      </div>
-      {children}
-    </div>
-  );
+export function FormError({ children }: { children: React.ReactNode }) {
+  return <p role="alert" className="rounded border border-danger/50 bg-danger/10 px-4 py-3 font-medium">{children}</p>;
 }
 
 function oauthErrorMessage(code: string): string {

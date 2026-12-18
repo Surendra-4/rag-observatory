@@ -1,120 +1,110 @@
 "use client";
 
 import * as React from "react";
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
-import { ErrorBox } from "@/components/ui/ErrorBox";
 import { metricsApi } from "@/lib/api";
+import { Badge } from "@/components/ui/Badge";
+import { ChevronIcon } from "@/components/ui/icons";
+import { ErrorBox } from "@/components/ui/ErrorBox";
+import { Waiting } from "@/components/ui/Section";
 import { usePolling } from "@/lib/hooks/usePolling";
-import { formatLatencyMs, truncate } from "@/lib/utils/format";
+import { formatLatencyMs } from "@/lib/utils/format";
 
 interface TraceRow {
   original_query?: string;
   total_latency_ms?: number;
   expansion_latency_ms?: number;
+  fusion_latency_ms?: number;
   rerank_latency_ms?: number;
   reranker_used?: boolean;
   from_cache?: boolean;
   final_result_count?: number;
   fused_pool_size?: number;
   strategies_used?: string[];
+  per_strategy?: Array<{ label: string; latency_ms: number; candidate_count: number }>;
+  expanded_queries?: string[];
+  rerank_input_size?: number;
+  rerank_output_size?: number;
   [key: string]: unknown;
 }
 
+/** How each recent search ran, newest first, with where the time went. */
 export function TraceTable() {
   const [limit, setLimit] = React.useState(20);
-  const { data, error } = usePolling(
-    (s) => metricsApi.getRecentTraces(limit, s),
-    5000
-  );
-  const [open, setOpen] = React.useState<number | null>(null);
-
+  const { data, error } = usePolling((signal) => metricsApi.getRecentTraces(limit, signal), 5000);
   if (error) return <ErrorBox error={error} />;
-  if (!data) return <p className="text-sm text-fg-muted">Loading traces…</p>;
-
+  if (!data) return <Waiting label="Loading traces" />;
   const traces = (data.traces as TraceRow[]) ?? [];
-
   return (
-    <Card>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-fg-muted">
-          Recent retrievals
-        </h2>
-        <label className="text-xs text-fg-muted">
-          Limit:{" "}
-          <select
-            className="ml-1 rounded border border-border bg-surface px-2 py-1 text-xs"
-            value={limit}
-            onChange={(e) => setLimit(parseInt(e.target.value, 10))}
-          >
-            {[10, 20, 50, 100].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-fg-muted">Every search on this server, from everyone. Only the admin can see this.</p>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          Show the latest
+          <select className="field !w-auto !py-1.5" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+            {[10, 20, 50, 100].map((n) => <option key={n}>{n}</option>)}
           </select>
         </label>
       </div>
-
-      {traces.length === 0 ? (
-        <p className="text-sm text-fg-muted">No recent retrievals yet.</p>
-      ) : (
-        <table className="w-full text-left text-xs">
-          <thead className="text-fg-muted">
-            <tr>
-              <th className="py-1 font-normal">Query</th>
-              <th className="py-1 font-normal">Total</th>
-              <th className="py-1 font-normal">Cache</th>
-              <th className="py-1 font-normal">Pool</th>
-              <th className="py-1 font-normal">Returned</th>
-              <th className="py-1 font-normal">Strategies</th>
-              <th className="py-1 font-normal" />
-            </tr>
-          </thead>
-          <tbody>
-            {traces.map((t, i) => {
-              const isOpen = open === i;
-              return (
-                <React.Fragment key={i}>
-                  <tr className="border-t border-border align-top">
-                    <td className="py-1 font-mono">
-                      {truncate(String(t.original_query ?? ""), 60)}
-                    </td>
-                    <td className="py-1">{formatLatencyMs(t.total_latency_ms ?? null)}</td>
-                    <td className="py-1">
-                      {t.from_cache ? <Badge tone="success">hit</Badge> : <Badge tone="neutral">miss</Badge>}
-                    </td>
-                    <td className="py-1">{t.fused_pool_size ?? "—"}</td>
-                    <td className="py-1">{t.final_result_count ?? "—"}</td>
-                    <td className="py-1">
-                      {(t.strategies_used ?? []).length === 0
-                        ? "—"
-                        : (t.strategies_used ?? []).join(", ")}
-                    </td>
-                    <td className="py-1">
-                      <button
-                        className="text-xs text-accent hover:underline"
-                        onClick={() => setOpen(isOpen ? null : i)}
-                      >
-                        {isOpen ? "hide" : "details"}
-                      </button>
-                    </td>
-                  </tr>
-                  {isOpen && (
-                    <tr className="border-t border-border bg-surface-raised">
-                      <td colSpan={7} className="py-2">
-                        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-surface p-3 text-[11px] text-fg-muted">
-                          {JSON.stringify(t, null, 2)}
-                        </pre>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+      {!traces.length ? <p className="text-fg-muted">No searches since the server last started. They show up here within a few seconds.</p> : (
+        <ul className="divide-y divide-border rounded-card border border-border">
+          {traces.map((t, i) => <Trace key={i} trace={t} />)}
+        </ul>
       )}
-    </Card>
+    </div>
+  );
+}
+
+function Trace({ trace: t }: { trace: TraceRow }) {
+  const [open, setOpen] = React.useState(false);
+  const total = Math.max(t.total_latency_ms ?? 0, 0.001);
+  const stages: Array<[string, number]> = [
+    ...(t.expansion_latency_ms ? [["Other wordings", t.expansion_latency_ms] as [string, number]] : []),
+    ...(t.per_strategy ?? []).map((s) => [`Search: ${s.label}`, s.latency_ms] as [string, number]),
+    ...(t.fusion_latency_ms ? [["Merging", t.fusion_latency_ms] as [string, number]] : []),
+    ...(t.rerank_latency_ms ? [["Second reading", t.rerank_latency_ms] as [string, number]] : []),
+  ];
+  return (
+    <li>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 text-left hover:bg-surface-raised">
+        <span dir="auto" className="min-w-0 flex-1 break-words font-semibold">{String(t.original_query ?? "")}</span>
+        <span className="flex flex-wrap items-center gap-2 text-sm">
+          {t.from_cache && <Badge tone="accent">From cache</Badge>}
+          {t.reranker_used && <Badge>Reranked</Badge>}
+          {(t.strategies_used?.length ?? 0) > 0 && <Badge>{t.strategies_used!.join(", ")}</Badge>}
+          <span className="text-fg-muted">{t.final_result_count ?? "—"} of {t.fused_pool_size ?? "—"} kept</span>
+          <span className="w-16 text-right font-bold">{formatLatencyMs(t.total_latency_ms)}</span>
+          <ChevronIcon className={open ? "rotate-180" : ""} />
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-4 border-t border-border bg-surface-raised px-4 py-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+            {([
+              ["Other wordings", t.expanded_queries?.length ? `${t.expanded_queries.length}` : "None"],
+              ["Passages", `${t.fused_pool_size ?? "—"} found, ${t.final_result_count ?? "—"} kept`],
+              ["Second reading", t.reranker_used ? `${t.rerank_input_size ?? "—"} → ${t.rerank_output_size ?? "—"}` : "Off"],
+              ["Cache", t.from_cache ? "Answered from cache" : "Searched in full"],
+            ] as Array<[string, string]>).map(([k, v]) => (
+              <div key={k}><dt className="text-fg-muted">{k}</dt><dd className="font-bold">{v}</dd></div>
+            ))}
+          </dl>
+          {stages.length > 0 && (
+            <ul className="space-y-2">
+              {stages.map(([label, ms], i) => (
+                <li key={i} className="grid grid-cols-[minmax(0,12rem)_1fr_4.5rem] items-center gap-3 text-sm">
+                  <span className="truncate">{label}</span>
+                  <span aria-hidden="true" className="h-2 rounded-full bg-sunken"><span className="block h-full rounded-full bg-ink" style={{ width: `${Math.min(100, (ms / total) * 100)}%` }} /></span>
+                  <span className="text-right font-semibold">{formatLatencyMs(ms)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <details>
+            <summary className="text-sm font-semibold">Raw data<ChevronIcon /></summary>
+            <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-card bg-surface p-4 font-mono text-sm">{JSON.stringify(t, null, 2)}</pre>
+          </details>
+        </div>
+      )}
+    </li>
   );
 }

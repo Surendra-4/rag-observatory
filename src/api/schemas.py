@@ -140,6 +140,9 @@ class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     k: int = Field(default=5, ge=1, le=100)
     return_trace: bool = False
+    # Limit the search to these documents (ids from GET /documents). Empty or
+    # missing means the whole library.
+    document_ids: Optional[List[str]] = Field(default=None, max_length=200)
 
 
 class SearchResponse(BaseModel):
@@ -153,6 +156,9 @@ class AskRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     k_docs: int = Field(default=3, ge=1, le=20)
     return_sources: bool = True
+    # Limit the search to these documents (ids from GET /documents). Empty or
+    # missing means the whole library.
+    document_ids: Optional[List[str]] = Field(default=None, max_length=200)
     stream: bool = Field(
         default=False,
         description="If True, response is text/event-stream with token events.",

@@ -1,55 +1,16 @@
 import { cn } from "@/lib/utils/cn";
 
-/**
- * VectorFlow mark: a node retrieving from a small field of points — an arrow of
- * connected vectors converging on a highlighted result. Uses the aurora
- * gradient; the result node gently pulses (disabled under reduced-motion).
- */
-export function LogoMark({ className, animated = true }: { className?: string; animated?: boolean }) {
+/** A page with its answer marked, on an orange tile. */
+export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      role="img"
-      aria-label="VectorFlow logo"
-      className={cn("h-7 w-7", className)}
-    >
-      <defs>
-        <linearGradient id="vf-grad" x1="2" y1="4" x2="30" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stopColor="rgb(var(--accent-3))" />
-          <stop offset="0.5" stopColor="rgb(var(--accent))" />
-          <stop offset="1" stopColor="rgb(var(--accent-2))" />
-        </linearGradient>
-      </defs>
-      {/* connecting vectors */}
-      <path
-        d="M6 23 L14 9 L20 19 L26 7"
-        stroke="url(#vf-grad)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* field nodes */}
-      <circle cx="6" cy="23" r="2.1" fill="rgb(var(--accent-3))" />
-      <circle cx="14" cy="9" r="2.1" fill="rgb(var(--accent))" />
-      <circle cx="20" cy="19" r="2.1" fill="rgb(var(--accent))" />
-      {/* highlighted result */}
-      <circle
-        cx="26"
-        cy="7"
-        r="3.2"
-        fill="rgb(var(--accent-2))"
-        className={animated ? "origin-center animate-pulse-glow" : undefined}
-        style={{ transformBox: "fill-box" }}
-      />
-    </svg>
-  );
-}
-
-export function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn("font-display text-[1.05rem] font-semibold tracking-tight", className)}>
-      Vector<span className="gradient-text">Flow</span>
+    <span className={cn("inline-flex items-center gap-2.5 text-[1.375rem] font-extrabold tracking-[-0.02em]", className)}>
+      <svg viewBox="0 0 32 32" className="h-9 w-9 shrink-0" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="rgb(var(--accent))" />
+        <path d="M9 7.5A2.5 2.5 0 0 1 11.5 5H18l6 6v13.5a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 9 24.5z" fill="#fff" />
+        <rect x="12" y="14" width="9" height="2.6" rx="1.3" fill="#EE5A1F" />
+        <rect x="12" y="19" width="6" height="2.2" rx="1.1" fill="#FFD2BC" />
+      </svg>
+      <span className={cn(compact && "max-sm:sr-only")}>VectorFlow</span>
     </span>
   );
 }

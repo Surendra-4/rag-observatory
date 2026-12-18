@@ -50,7 +50,7 @@ describe("AuthCard", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(mocks.login).toHaveBeenCalledWith("a@b.com", "password123"));
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
   });
 
   it("shows an error when login fails", async () => {
