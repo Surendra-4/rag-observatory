@@ -54,7 +54,9 @@ describe("apiFetch", () => {
 
   it("explains errors that come from the host, not the app", async () => {
     fetchMock.mockResolvedValue(new Response("FUNCTION_PAYLOAD_TOO_LARGE", { status: 413 }));
-    await expect(apiFetch("/api/v1/ingest/files")).rejects.toThrow(/4\.5 MB/);
+    await expect(apiFetch("/api/v1/ingest/files")).rejects.toMatchObject({
+      message: "That upload is too large for this server.",
+    });
   });
 
   it("returns parsed JSON on success", async () => {
@@ -87,6 +89,15 @@ describe("apiFetch", () => {
     expect(init.body).toBe(fd);
     // Browser sets multipart boundary; we must NOT set Content-Type manually.
     expect(init.headers["Content-Type"]).toBeUndefined();
+  });
+
+  it("sends raw bytes as-is with the given Content-Type", async () => {
+    fetchMock.mockResolvedValue(mockResponse({ body: {} }));
+    const bytes = new Blob(["abc"]);
+    await apiFetch("/api/v1/x", { method: "PUT", body: bytes, contentType: "application/octet-stream" });
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.body).toBe(bytes);
+    expect(init.headers["Content-Type"]).toBe("application/octet-stream");
   });
 
   it("throws structured ApiError on non-OK response", async () => {

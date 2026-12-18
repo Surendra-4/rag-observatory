@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -116,6 +116,34 @@ class Chunk(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     details: Mapped[dict] = mapped_column(JSON, nullable=False)
     embedding: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class Upload(Base):
+    """A file on its way in, sent in parts; see :mod:`src.api.routes.uploads`."""
+
+    __tablename__ = "uploads"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    # Who is sending it. Null when there is no login.
+    user_id: Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Unix seconds: compared the same way by every database. Indexed for the sweep.
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+
+
+class UploadPart(Base):
+    """One part of an :class:`Upload`, kept until the last one is in."""
+
+    __tablename__ = "upload_parts"
+
+    # Where foreign keys are enforced (Postgres) a part cannot outlive its
+    # upload; elsewhere (SQLite) one that does is swept with stale uploads.
+    upload_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("uploads.id", ondelete="CASCADE"), primary_key=True
+    )
+    n: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class AppState(Base):

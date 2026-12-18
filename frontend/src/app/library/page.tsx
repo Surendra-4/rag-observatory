@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileCard } from "@/components/files/FileCard";
 import { fileKind } from "@/components/files/FileCover";
 import { FileSheet, fileOrigin } from "@/components/files/FileSheet";
+import { LibraryProblem } from "@/components/files/LibraryProblem";
 import { IngestForm } from "@/components/ingest/IngestForm";
 import { Button } from "@/components/ui/Button";
 import { ArrowUpIcon, LockIcon, PeopleIcon } from "@/components/ui/icons";
@@ -39,12 +40,19 @@ export default function LibraryPage() {
   const [deleting, setDeleting] = React.useState(false);
   /** Every file on the server, other people's included: what "delete all" removes. */
   const [onServer, setOnServer] = React.useState<number | null>(null);
+  /** Why the server started without its stored files, if it did. */
+  const [problem, setProblem] = React.useState<string | null>(null);
+  /** Some files went in and others wait in the form with the reason: keep the form where it is until that is dealt with. */
+  const [unfinished, setUnfinished] = React.useState(false);
 
   React.useEffect(() => { refreshLibrary(); }, [refreshLibrary]);
   React.useEffect(() => { document.title = "Files · VectorFlow"; }, []);
   React.useEffect(() => {
-    if (!isAdmin) return;
-    statusApi.getStatus().then((s) => setOnServer(s.documents_ingested)).catch(() => setOnServer(null));
+    statusApi.getStatus().then((s) => {
+      // Only the admin's count covers the whole server; anyone else's is their own.
+      setOnServer(isAdmin ? s.documents_ingested : null);
+      setProblem(s.library_problem ?? null);
+    }).catch(() => setOnServer(null));
   }, [isAdmin, library]);
 
   if (!library) return <><PageHeader title="Files" /><div className="grid grid-cols-2 gap-6 md:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <div key={i} className="waiting aspect-[10/7] rounded-card" />)}</div></>;
@@ -68,17 +76,26 @@ export default function LibraryPage() {
   };
 
   const others = onServer != null ? Math.max(0, onServer - library.length) : 0;
+  // In one place in the tree, so the form keeps what it holds when the first files arrive and the gallery appears below it.
+  const showForm = library.length === 0 || unfinished;
   return (
     <>
       <PageHeader
         title="Files"
         description={library.length ? `${plural(library.length, "file")}, ${plural(library.reduce((n, d) => n + d.chunk_count, 0), "passage")}. ${privacy(library)}` : "Files you add are yours: only you can search them."}
-        actions={library.length > 0 && <Button onClick={() => setAdding(true)}><ArrowUpIcon />Add files</Button>}
+        actions={!showForm && <Button onClick={() => setAdding(true)}><ArrowUpIcon />Add files</Button>}
       />
+      <LibraryProblem problem={problem} className="mb-8" />
 
-      {library.length === 0 ? (
-        <div className="max-w-[44rem]"><IngestForm onAdded={refreshLibrary} /></div>
-      ) : (
+      {showForm && (
+        <div className={cn("max-w-[44rem]", library.length > 0 && "mb-14")}>
+          <IngestForm
+            onAdded={() => { setUnfinished(false); refreshLibrary(); }}
+            onPartlyAdded={() => { setUnfinished(true); refreshLibrary(); }}
+          />
+        </div>
+      )}
+      {library.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             {kinds.length > 2 && kinds.map((k) => <button key={k} type="button" className="chip" aria-pressed={k === kind} onClick={() => setKind(k)}>{k}</button>)}
@@ -145,7 +162,7 @@ export default function LibraryPage() {
       )}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, split into passages and ready to ask about in a few seconds.">
-        <IngestForm onAdded={() => { refreshLibrary(); toast("Added to your files"); }} />
+        <IngestForm onAdded={() => { refreshLibrary(); toast("Added to your files"); }} onPartlyAdded={refreshLibrary} />
       </Sheet>
       <FileSheet
         file={opened} onClose={() => setOpened(null)}

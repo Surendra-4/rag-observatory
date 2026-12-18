@@ -9,8 +9,8 @@ from src.db.session import init_db
 
 
 @pytest.fixture
-def temp_db(temp_dir, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/test.db")
+def temp_db(temp_dir, monkeypatch, database_url):
+    monkeypatch.setenv("DATABASE_URL", database_url)
     reset_engine()
     init_db()
     yield

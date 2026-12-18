@@ -30,6 +30,12 @@ export interface StatusResponse {
   active_index_name?: string | null;
   /** Serverless backend: no named indexes, background jobs or local models. */
   hosted?: boolean;
+  /** The largest file the add-files form may send. */
+  max_upload_bytes?: number | null;
+  /** Bytes in each part when a file is sent a few megabytes at a time. */
+  upload_part_bytes?: number | null;
+  /** Why the stored files could not be opened at startup (admins only); null when they were. */
+  library_problem?: string | null;
   uptime_s: number;
   request_id: string;
 }
@@ -82,6 +88,26 @@ export interface IngestionResponse {
   request_id: string;
 }
 
+/** A file too big for one request, sent in parts numbered from 0. */
+export interface UploadCreatedResponse {
+  upload_id: string;
+  /** Bytes in every part but the last. */
+  part_size: number;
+  /** How many parts to send. */
+  parts: number;
+  request_id: string;
+}
+
+export interface UploadPartResponse {
+  received: number;
+  request_id: string;
+}
+
+export interface UploadCancelledResponse {
+  cancelled: boolean;
+  request_id: string;
+}
+
 export interface IngestTextRequest {
   documents: string[];
   metadatas?: Array<Record<string, unknown>> | null;
@@ -95,6 +121,7 @@ export interface IngestTextRequest {
 /** One earlier question and its answer, sent along with a follow-up. */
 export interface ConversationTurn {
   question: string;
+  /** Empty when none was written: stopped at once, failed, or "Passages only". */
   answer: string;
 }
 
