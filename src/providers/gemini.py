@@ -10,13 +10,17 @@ Three quirks the base needs to know about:
   from the non-streaming one — that's exactly what the ``stream`` flag on
   :meth:`_chat_url` is for.
 
+Current Gemini models think before they answer and count that against
+``maxOutputTokens``, so a request asks for more room than the answer needs.
+Google advises leaving their temperature alone, so none is sent.
+
 Everything else (SSE ``data:`` parsing, error mapping, generate parity) reuses
 the :class:`HTTPChatProvider` plumbing.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from src.providers.base import (
     ModelKind,
@@ -35,18 +39,20 @@ GEMINI_CAPABILITIES = ProviderCapabilities(
     notes="Generative Language API. The key is sent as a URL parameter.",
 )
 
+# Checked against Google's model list in December 2026.
 _STATIC: List[ProviderModel] = [
-    ProviderModel(id="gemini-1.5-flash", label="Gemini 1.5 Flash",
+    ProviderModel(id="gemini-4-hydrogen", label="Gemini 4 Hydrogen",
                   context_window=1_000_000, supports_tools=True, multilingual=True,
-                  description="Fast, long-context model."),
-    ProviderModel(id="gemini-1.5-pro", label="Gemini 1.5 Pro",
-                  context_window=2_000_000, supports_tools=True, multilingual=True,
-                  description="Highest-quality long-context model."),
-    ProviderModel(id="gemini-2.0-flash", label="Gemini 2.0 Flash",
+                  description="Fast and efficient, for everyday work."),
+    ProviderModel(id="gemini-4-neon", label="Gemini 4 Neon",
                   context_window=1_000_000, supports_tools=True, multilingual=True,
-                  description="Next-generation Flash model."),
-    ProviderModel(id="gemini-2.0-flash-lite", label="Gemini 2.0 Flash-Lite",
-                  context_window=1_000_000, multilingual=True),
+                  description="More capable, still quick."),
+    ProviderModel(id="gemini-4-carbon", label="Gemini 4 Carbon",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Google's strongest reasoning model."),
+    ProviderModel(id="gemini-3.5-flash-lite", label="Gemini 3.5 Flash-Lite",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Fastest and lowest cost."),
 ]
 
 
@@ -58,6 +64,7 @@ class GeminiProvider(HTTPChatProvider):
     capabilities = GEMINI_CAPABILITIES
     DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     STATIC_MODELS = _STATIC
+    MIN_OUTPUT_TOKENS = 8192  # thinking and the answer share it
 
     def _auth_headers(self) -> Dict[str, str]:
         # Key travels in the URL — the only fixed header is content type. We
@@ -80,14 +87,18 @@ class GeminiProvider(HTTPChatProvider):
     def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
         payload: Dict[str, Any] = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "maxOutputTokens": max_tokens,
-                "temperature": temperature,
-            },
+            "generationConfig": {"maxOutputTokens": max(max_tokens, self.MIN_OUTPUT_TOKENS)},
         }
         if context:
             payload["systemInstruction"] = {"parts": [{"text": self._system_prompt(context)}]}
         return payload
+
+    def _finish_reason(self, data: Dict[str, Any]) -> Optional[str]:
+        if not isinstance(data, dict):
+            return None
+        candidates = data.get("candidates") or []
+        # A prompt blocked outright has no candidates, only the reason.
+        return (candidates[0].get("finishReason") if candidates else None) or (data.get("promptFeedback") or {}).get("blockReason")
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
         return self._extract_candidates_text(data)
@@ -113,7 +124,9 @@ class GeminiProvider(HTTPChatProvider):
                 continue
             raw_name = entry.get("name") or ""
             mid = _strip_models_prefix(raw_name)
-            if not mid:
+            # The list also holds embedding, image and speech models.
+            methods = entry.get("supportedGenerationMethods")
+            if not mid or (methods is not None and "generateContent" not in methods):
                 continue
             out.append(ProviderModel(
                 id=mid,

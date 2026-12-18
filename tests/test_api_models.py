@@ -285,11 +285,11 @@ def test_set_api_key_rejected_for_offline_provider(client):
 
 def test_online_models_with_key(client, fake_online, temp_secret_store):
     temp_secret_store.set_secret("openai", "sk-live")
-    fake_online.next_response = FakeResp(json_data={"data": [{"id": "gpt-4o-mini"}]})
+    fake_online.next_response = FakeResp(json_data={"data": [{"id": "gpt-6-luna"}]})
     r = client.get("/api/v1/models/online/openai")
     assert r.status_code == 200
     by_id = {m["id"]: m for m in r.json()["models"]}
-    assert by_id["gpt-4o-mini"]["context_window"] == 128_000  # merged metadata
+    assert by_id["gpt-6-luna"]["context_window"] == 1_050_000  # merged metadata
 
 
 def test_online_models_without_key_returns_static(client):

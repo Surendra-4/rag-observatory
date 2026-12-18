@@ -344,10 +344,14 @@ function OnlineModels({
             </Field>
           </form>
         )}
-        <Field label="Model" htmlFor="online-model" hint={!provider.key_configured && "Save a key to see every model you can use."}>
+        <Field
+          label="Model" htmlFor="online-model"
+          hint={provider.key_configured ? models.find((m) => m.id === selected)?.description : "Save the key first. Then every model your key can use is listed here."}
+        >
           <div className="flex gap-2">
             <Select id="online-model" value={selected} onChange={(e) => setSelected(e.target.value)} options={models.map((m) => ({ value: m.id, label: m.label ?? m.id }))} />
-            <Button variant={provider.key_configured ? "primary" : "secondary"} disabled={busy || !selected} onClick={activate}>Use this model</Button>
+            {/* Without a key the choice could not answer anything, so it cannot be made yet. */}
+            <Button disabled={busy || !selected || !provider.key_configured} onClick={activate}>Use this model</Button>
           </div>
         </Field>
       </div>

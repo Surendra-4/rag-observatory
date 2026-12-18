@@ -8,13 +8,21 @@ Wire shape differs from OpenAI in three ways the base needs to know about:
 * ``system`` is a top-level field, not a message with role=system
 * SSE events are typed (``content_block_delta`` carries text deltas)
 
+Current Claude models think before they answer, and that thinking is paid for
+out of ``max_tokens``; they also refuse a ``temperature``. So a request asks for
+plenty of room, sets no temperature, and asks for low effort, which is enough to
+answer from a handful of passages and keeps the wait short. A request a safety
+classifier declines is retried by Anthropic on the model it recommends
+(``fallbacks``), so a false alarm does not leave a question unanswered. Older
+models that refuse either setting get the request again without it.
+
 Everything else (model listing, error mapping, generate parity) reuses the
 :class:`HTTPChatProvider` plumbing.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from src.providers.base import (
     ModelKind,
@@ -22,10 +30,12 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
 )
-from src.providers.online_base import HTTPChatProvider
+from src.providers.online_base import HTTPChatProvider, Refusable
 from src.providers.registry import register_provider
 
 ANTHROPIC_API_VERSION = "2023-06-01"
+# Needed for ``fallbacks: "default"``, and sent only with it.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 ANTHROPIC_CAPABILITIES = ProviderCapabilities(
     name="anthropic", label="Anthropic", location=ProviderLocation.ONLINE,
@@ -35,18 +45,20 @@ ANTHROPIC_CAPABILITIES = ProviderCapabilities(
     notes="Anthropic Messages API. system prompt is sent as a top-level field.",
 )
 
+# Checked against Anthropic's model list in December 2026.
 _STATIC: List[ProviderModel] = [
-    ProviderModel(id="claude-3-5-sonnet-latest", label="Claude 3.5 Sonnet",
-                  context_window=200_000, supports_tools=True, multilingual=True,
-                  description="Strong general-purpose model."),
-    ProviderModel(id="claude-3-5-haiku-latest", label="Claude 3.5 Haiku",
-                  context_window=200_000, supports_tools=True, multilingual=True,
-                  description="Fast, cost-efficient model."),
-    ProviderModel(id="claude-3-opus-latest", label="Claude 3 Opus",
-                  context_window=200_000, supports_tools=True, multilingual=True,
-                  description="Highest-capability Opus generation."),
-    ProviderModel(id="claude-3-haiku-20240307", label="Claude 3 Haiku",
-                  context_window=200_000, supports_tools=True, multilingual=True),
+    ProviderModel(id="claude-opus-5-5", label="Claude Opus 5.5",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Anthropic's default model for demanding work."),
+    ProviderModel(id="claude-sonnet-5-5", label="Claude Sonnet 5.5",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Balanced speed and capability."),
+    ProviderModel(id="claude-haiku-5-5", label="Claude Haiku 5.5",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Fastest and lowest cost."),
+    ProviderModel(id="claude-fable-5-2", label="Claude Fable 5.2",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Most capable, at a higher price."),
 ]
 
 
@@ -54,6 +66,7 @@ class AnthropicProvider(HTTPChatProvider):
     capabilities = ANTHROPIC_CAPABILITIES
     DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
     STATIC_MODELS = _STATIC
+    MIN_OUTPUT_TOKENS = 16_000  # thinking and the answer share it
 
     def _auth_headers(self) -> Dict[str, str]:
         return {
@@ -71,16 +84,34 @@ class AnthropicProvider(HTTPChatProvider):
     def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
         # Anthropic wants system as a TOP-LEVEL field; messages contains only
         # user/assistant turns. We fold any retrieved context into system.
+        # No temperature: current models refuse one.
         payload: Dict[str, Any] = {
             "model": self.config.model,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
+            "max_tokens": max(max_tokens, self.MIN_OUTPUT_TOKENS),
             "stream": stream,
             "messages": [{"role": "user", "content": prompt}],
+            "output_config": {"effort": "low"},
+            "fallbacks": "default",
         }
         if context:
             payload["system"] = self._system_prompt(context)
         return payload
+
+    def _refusable(self) -> Dict[str, Refusable]:
+        return {
+            "output_config": (("output_config", "effort"), lambda payload: payload.pop("output_config", None)),
+            "fallbacks": (("fallback",), lambda payload: payload.pop("fallbacks", None)),
+        }
+
+    def _chat_headers(self, payload: Dict[str, Any]) -> Dict[str, str]:
+        headers = self._auth_headers()
+        if "fallbacks" in payload:
+            headers["anthropic-beta"] = FALLBACK_BETA
+        return headers
+
+    def _finish_reason(self, data: Dict[str, Any]) -> Optional[str]:
+        # A whole response carries it at the top; a stream, in ``message_delta``.
+        return data.get("stop_reason") or (data.get("delta") or {}).get("stop_reason")
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
         blocks = data.get("content", []) if isinstance(data, dict) else []
