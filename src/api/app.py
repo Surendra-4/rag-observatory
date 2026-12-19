@@ -27,11 +27,12 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api import ratelimit
 from src.api.dependencies import require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
@@ -53,6 +54,11 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         app.state.ingest_lock = threading.Lock()
         app.state.settings = settings
 
+        if settings.database.encrypt_passages and settings.storage != "database":
+            logger.warning(
+                "VFR_DATABASE__ENCRYPT_PASSAGES is on, but files are kept on this machine's disk (VFR_STORAGE=local), "
+                "where it does nothing. Encrypt the disk instead, or use VFR_STORAGE=database."
+            )
         if settings.storage == "local":  # both need a lasting disk and process
             from src.indexing import IndexManager
             from src.jobs import JobRegistry
@@ -61,11 +67,13 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
             app.state.job_registry = JobRegistry()
             _wire_job_metrics(app.state.job_registry)
 
-        # Ensure the users + stats tables exist. Best-effort: a DB
+        # A database setting that cannot work stops the start (building the
+        # engine does not connect). Creating the tables is best-effort: a DB
         # outage must not block the rest of the service from starting.
-        try:
-            from src.db.session import init_db
+        from src.db.session import get_engine, init_db
 
+        get_engine()
+        try:
             init_db()
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("DB init skipped/failed: %s", exc)
@@ -161,9 +169,11 @@ def create_app(
     app.add_middleware(CorrelationIdMiddleware)
 
     register_error_handlers(app)
+    app.add_exception_handler(ratelimit.TooManyRequests, ratelimit.refusal)
 
     # Routes — local imports keep the public package surface minimal.
     from src.api.routes import (
+        account,
         admin,
         ask,
         auth,
@@ -182,15 +192,18 @@ def create_app(
     from src.api.routes import config as config_routes
 
     app.include_router(health.router)
+    # First, so its /auth/logout answers and /auth/{provider} does not take its paths.
+    app.include_router(account.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
     # Access control lives here, so a new route is never open by accident. Single
-    # admin-only routes inside the member routers declare it themselves.
-    routers = [
+    # admin-only routes inside the member routers declare it themselves. Rate
+    # limits for what costs money or fills the server follow the guard.
+    routers: list[tuple[Any, ...]] = [
         (status.router, require_user_if_enabled),
-        (ingest.router, require_user_if_enabled),
-        (uploads.router, require_user_if_enabled),
-        (search.router, require_user_if_enabled),
-        (ask.router, require_user_if_enabled),
+        (ingest.router, require_user_if_enabled, ratelimit.adding),
+        (uploads.router, require_user_if_enabled, ratelimit.adding),
+        (search.router, require_user_if_enabled, ratelimit.searches),
+        (ask.router, require_user_if_enabled, ratelimit.questions),
         (cache.router, require_user_if_enabled),
         (documents.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),
@@ -200,8 +213,8 @@ def create_app(
     ]
     if resolved.storage == "local":
         routers += [(indexes.router, require_admin_if_enabled), (jobs.router, require_admin_if_enabled)]
-    for router, guard in routers:
-        app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard)])
+    for router, *guards in routers:
+        app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard) for guard in guards])
 
     return app
 

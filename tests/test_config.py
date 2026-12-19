@@ -167,3 +167,25 @@ class TestCachedSingleton:
         second = get_settings()
         assert second is not first
         assert second.llm.model == "llama3.2:1b"
+
+
+def test_encrypting_passages_on_a_local_server_says_that_it_does_nothing(monkeypatch, caplog, tmp_path):
+    """The option only reaches passages kept in the database; nobody should
+    think their files on disk are encrypted because they switched it on."""
+    from fastapi.testclient import TestClient
+
+    from src.api.app import create_app
+    from src.config import reset_settings_cache
+    from src.db.session import reset_engine
+
+    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "true")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/app.db")
+    reset_settings_cache()
+    reset_engine()
+    try:
+        with caplog.at_level("WARNING"), TestClient(create_app(init_pipeline=False)):
+            pass
+    finally:
+        reset_settings_cache()
+        reset_engine()
+    assert "VFR_DATABASE__ENCRYPT_PASSAGES is on" in caplog.text and "does nothing" in caplog.text

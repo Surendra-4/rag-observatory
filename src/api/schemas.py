@@ -43,6 +43,9 @@ class HealthResponse(BaseModel):
     app_version: str
     uptime_s: float
     request_id: str
+    preview: bool = Field(
+        default=False, description="True on a preview build, whose accounts and files are apart from the live site's.",
+    )
 
 
 class StatusResponse(BaseModel):
@@ -76,6 +79,10 @@ class StatusResponse(BaseModel):
     upload_part_bytes: Optional[int] = None
     # Why the stored library is not being served, in plain words (admin only).
     library_problem: Optional[str] = None
+    # How many of the passages stored in the database are encrypted: "all",
+    # "some" or "none". For the admin of a hosted server only. With none
+    # stored, "all" while encryption is on.
+    passages_encrypted: Optional[str] = None
     uptime_s: float
     request_id: str
 
@@ -145,6 +152,7 @@ class UploadPartResponse(BaseModel):
 class UploadFinishRequest(BaseModel):
     reset: bool = False
     share: bool = False
+    background: bool = Field(default=False, description="Answer at once with a job that adds the file, where the server runs jobs.")
 
 
 class UploadCancelledResponse(BaseModel):
@@ -189,6 +197,7 @@ class SearchRequest(BaseModel):
 class SearchResponse(BaseModel):
     query: str
     results: List[RetrievalResult]
+    # Without its ``*_ms`` timings for a member on a server with sign-in.
     trace: Optional[Dict[str, Any]] = None
     request_id: str
 
@@ -244,6 +253,8 @@ class AskRequest(BaseModel):
 
 
 class AskMetrics(BaseModel):
+    # Exact for the admin and on a server without sign-in; for a member, rounded
+    # up to the next 50 ms (see ``routes/ask.py``).
     retrieval_time_ms: float
     generation_time_ms: float
     total_time_ms: float

@@ -224,6 +224,7 @@ def test_abandoned_uploads_are_swept_and_one_person_cannot_hoard(client, people,
     _start(client, ann, data=b"x" * 1400)
     full = client.post(UP, headers=ann, json={"filename": "Third.txt", "size": 1400})
     assert full.status_code == 429 and "still waiting to finish" in full.json()["message"]
+    assert full.json()["code"] == "busy"  # not "too_many_requests": that one is the rate limiter's
     assert client.post(UP, headers=bob, json={"filename": "Mine.txt", "size": 10}).status_code == 201  # someone else's is their own
 
 

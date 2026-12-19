@@ -16,8 +16,17 @@ for _name, _value in {
     "VFR_INGESTION__MAX_CHUNKS_PER_USER": "1000",
     "VFR_INGESTION__MAX_UPLOAD_BYTES": str(32 * 1024 * 1024),
     "VFR_LOGGING__FORMAT": "json",
+    # Vercel puts the caller's address in X-Forwarded-For, overwriting what was sent.
+    "VFR_API__TRUSTED_PROXIES": "1",
 }.items():
     os.environ.setdefault(_name, _value)
+
+# Preview builds, and `vercel dev`, are given the live site's DATABASE_URL, so
+# they keep their tables in a schema of their own and never read or write the
+# live data. Only an environment Vercel names gets one: where it names none,
+# this is taken for the live site, which must stay where its data is.
+if os.environ.get("VERCEL_ENV") in ("preview", "development"):
+    os.environ.setdefault("VFR_DATABASE__SCHEMA_NAME", "preview")
 
 from src.api.app import create_app  # noqa: E402
 

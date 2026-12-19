@@ -22,9 +22,10 @@ Override examples::
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import List, Literal, NamedTuple, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -132,6 +133,10 @@ class LLMSettings(BaseModel):
     max_tokens: int = 512
     temperature: float = 0.7
     request_timeout_s: int = 120
+    # Other addresses the chat model may be pointed at from Settings on a
+    # server that requires sign-in (a proxy, a compatible server of your own).
+    # Questions and the passages they are answered from are sent there.
+    allowed_base_urls: List[str] = Field(default_factory=list)
 
 
 class RetrievalSettings(BaseModel):
@@ -245,6 +250,10 @@ class APISettings(BaseModel):
     port: int = 8000
     reload: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    # How many proxies in front of the server append to X-Forwarded-For. With
+    # N > 0 the caller is the Nth address from the right (the one the outermost
+    # trusted proxy saw); with 0 the header is ignored, as anyone can send it.
+    trusted_proxies: int = Field(default=0, ge=0)
 
 
 class DatabaseSettings(BaseModel):
@@ -258,6 +267,25 @@ class DatabaseSettings(BaseModel):
 
     url: str = "sqlite:///./var/app.db"
     echo: bool = False
+    # A Postgres schema that holds every table instead of ``public``, so a Vercel
+    # preview build sharing the live site's database never touches its data.
+    schema_name: Optional[str] = None
+    # Hosted mode: encrypt the text, metadata and vector of each stored passage
+    # with a key derived from VFR_SECRET_KEY (see src/sealing.py).
+    encrypt_passages: bool = False
+
+    @field_validator("schema_name")
+    @classmethod
+    def _plain_schema_name(cls, v):
+        # Checked strictly, because the name also goes into hand-written SQL.
+        if v is not None and (
+            not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", v) or v in ("public", "information_schema") or v.startswith("pg_")
+        ):
+            raise ValueError(
+                "VFR_DATABASE__SCHEMA_NAME must be at most 40 lower-case letters, digits and underscores, "
+                "start with a letter, and not be public, information_schema or start with pg_."
+            )
+        return v
 
 
 class AuthSettings(BaseModel):
@@ -294,6 +322,27 @@ class AuthSettings(BaseModel):
     smtp_from: Optional[str] = None
     reset_token_expiry_minutes: int = 60
 
+    # Who administers the instance: comma-separated addresses, e.g.
+    # "a@example.com,b@example.com". Empty: the first account created does.
+    admin_emails: str = ""
+
+    @field_validator("admin_emails")
+    @classmethod
+    def _normalise_admin_emails(cls, value: str) -> str:
+        """Each address in the one form accounts are stored in; a typo stops the
+        server from starting rather than leaving the instance without its admin."""
+        from src.auth.service import normalize_email  # the service reads these settings
+
+        addresses = []
+        for n, entry in enumerate(value.split(","), start=1):
+            if not entry.strip():
+                continue
+            try:
+                addresses.append(normalize_email(entry))
+            except ValueError:
+                raise ValueError(f"VFR_AUTH__ADMIN_EMAILS: entry {n} is not an email address.") from None
+        return ",".join(addresses)
+
     @model_validator(mode="after")
     def _require_private_jwt_secret(self):
         """A guessable signing key lets anyone mint a token for any account."""
@@ -303,6 +352,64 @@ class AuthSettings(BaseModel):
                 "VFR_AUTH__REQUIRED=true needs a private VFR_AUTH__JWT_SECRET of at least 32 characters. "
                 'Generate one: python -c "import secrets; print(secrets.token_urlsafe(48))"'
             )
+        return self
+
+
+class Limit(NamedTuple):
+    """At most ``times`` in each window of ``seconds``. 0 times means no limit."""
+
+    times: int
+    seconds: int
+
+
+class LimitsSettings(BaseModel):
+    """How often the same caller may sign in, ask, search and add files.
+
+    Counted in the accounts database, so a limit holds across every instance of
+    the server. Each rule is set as ``[times, seconds]``, for example
+    ``VFR_LIMITS__QUESTIONS=[20,60]`` for 20 a minute; ``[0,60]`` switches it off.
+    """
+
+    # None: on exactly when sign-in is required. An open local server has one
+    # trusted user and stays as it was.
+    enabled: Optional[bool] = None
+
+    # Per the address typed (whether or not it has an account), per caller (an
+    # IPv4 address or IPv6 /64) and, for IPv6 only, per block: the /48 a caller
+    # is in, which holds 65,536 /64s and usually belongs to one site.
+    sign_in_per_address_and_caller: Limit = Limit(10, 15 * 60)
+    sign_in_per_caller: Limit = Limit(50, 15 * 60)
+    sign_in_per_block: Limit = Limit(150, 15 * 60)
+    sign_in_per_address: Limit = Limit(100, 60 * 60)
+    sign_up_per_caller: Limit = Limit(10, 60 * 60)
+    sign_up_per_block: Limit = Limit(30, 60 * 60)
+    reset_request_per_address: Limit = Limit(3, 60 * 60)
+    reset_request_per_caller: Limit = Limit(10, 60 * 60)
+    reset_request_per_block: Limit = Limit(30, 60 * 60)
+    reset_confirm_per_caller: Limit = Limit(20, 60 * 60)
+    reset_confirm_per_block: Limit = Limit(60, 60 * 60)
+    # Google and GitHub sign-in: going to the provider, and coming back from it
+    # (which makes the server ask the provider for a token).
+    oauth_start_per_caller: Limit = Limit(30, 15 * 60)
+    oauth_start_per_block: Limit = Limit(90, 15 * 60)
+    oauth_callback_per_caller: Limit = Limit(30, 15 * 60)
+    oauth_callback_per_block: Limit = Limit(90, 15 * 60)
+    # Per account. The admin is exempt from these.
+    questions: Limit = Limit(20, 60)
+    questions_per_day: Limit = Limit(300, 24 * 60 * 60)
+    searches: Limit = Limit(60, 60)
+    # With query expansion on, every search asks the chat model too.
+    searches_per_day: Limit = Limit(2000, 24 * 60 * 60)
+    adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload
+    upload_parts: Limit = Limit(400, 10 * 60)
+    # Per account, the admin included: each try is a guess at the current password.
+    password_change: Limit = Limit(10, 15 * 60)
+
+    @model_validator(mode="after")
+    def _check_rules(self):
+        for name, rule in self:
+            if isinstance(rule, Limit) and (rule.times < 0 or rule.seconds < 1):
+                raise ValueError(f"VFR_LIMITS__{name.upper()} needs 0 times or more, in at least 1 second.")
         return self
 
 
@@ -345,6 +452,9 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        # A setting that fails validation is named, not quoted: the values
+        # include the signing secret and the mail password.
+        hide_input_in_errors=True,
     )
 
     # Capability profile. ``english`` (default) is the extensively-validated
@@ -373,6 +483,7 @@ class Settings(BaseSettings):
     query_expansion: QueryExpansionSettings = Field(default_factory=QueryExpansionSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
+    limits: LimitsSettings = Field(default_factory=LimitsSettings)
 
     @model_validator(mode="after")
     def _apply_storage(self):
