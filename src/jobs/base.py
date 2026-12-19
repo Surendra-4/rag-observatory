@@ -41,6 +41,11 @@ class JobCancelled(Exception):
     """Raised inside a job function when cancellation is requested."""
 
 
+class JobFailed(Exception):
+    """Raised by a job function to fail with a message meant for the person who
+    started the job, recorded as its error as it is."""
+
+
 # Cap on retained progress events per job — bounds memory for chatty jobs.
 _MAX_EVENTS = 2000
 
@@ -48,10 +53,19 @@ _MAX_EVENTS = 2000
 class Job:
     """A single background unit of work + its observable state."""
 
-    def __init__(self, job_type: str, *, label: str = "", job_id: Optional[str] = None):
+    def __init__(
+        self, job_type: str, *, label: str = "", job_id: Optional[str] = None,
+        owner: Optional[str] = None, private: Optional[Dict[str, Any]] = None,
+    ):
         self.id = job_id or f"job_{uuid.uuid4().hex[:12]}"
         self.type = job_type
         self.label = label or job_type
+        # A job someone started for themselves, such as adding their files, has
+        # ``private`` set: what only they may see besides its result and error.
+        # ``owner`` is their account, or None on a server without sign-in.
+        # Nothing of the three goes into what the shared job views show.
+        self.owner = owner
+        self.private = private
         self.status = JobStatus.PENDING
         self.progress: float = 0.0
         self.message: str = ""
@@ -98,10 +112,11 @@ class Job:
 
     def _finalize(self, status: JobStatus, *, result: Any = None, error: Optional[str] = None) -> None:
         with self._cond:
-            self.status = status
+            # The outcome before the status: whoever reads a finished status without the lock finds it.
             self.result = result
             self.error = error
             self.finished_at = time.time()
+            self.status = status
             if status == JobStatus.SUCCEEDED:
                 self.progress = 100.0
             self._terminal = True
@@ -110,8 +125,7 @@ class Job:
                 "status": self.status.value,
                 "progress": self.progress,
                 "message": self.message,
-                "result": result,
-                "error": error,
+                **({} if self.is_personal else {"result": result, "error": error}),
                 "ts": time.time(),
                 "terminal": True,
             })
@@ -130,6 +144,10 @@ class Job:
     @property
     def cancel_requested(self) -> bool:
         return self._cancel_event.is_set()
+
+    @property
+    def is_personal(self) -> bool:
+        return self.private is not None
 
     # ------------------------------------------------------------------ #
     # Streaming
@@ -159,6 +177,7 @@ class Job:
     # ------------------------------------------------------------------ #
 
     def to_dict(self, include_history: bool = False) -> Dict[str, Any]:
+        """The job as the shared job views show it: a personal job without its result or error."""
         d = {
             "id": self.id,
             "type": self.type,
@@ -166,8 +185,8 @@ class Job:
             "status": self.status.value,
             "progress": self.progress,
             "message": self.message,
-            "result": self.result,
-            "error": self.error,
+            "result": None if self.is_personal else self.result,
+            "error": None if self.is_personal else self.error,
             "created_at": self.created_at,
             "started_at": self.started_at,
             "finished_at": self.finished_at,

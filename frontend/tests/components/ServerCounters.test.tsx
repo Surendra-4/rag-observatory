@@ -31,6 +31,7 @@ const REPLIES: Array<[RegExp, object]> = [
   [/\/cache\/stats$/, { backend: "memory", hits: 3, misses: 1, sets: 1, deletes: 0, errors: 0, hit_ratio: 0.75, request_id: "r" }],
   [/\/status$/, { app_name: "VectorFlow", app_version: "1.0", vector_store_backend: "faiss", embedder_model: "e5", reranker_enabled: false, expansion_enabled: false, cache_backend: "memory", documents_ingested: 0, chunks_indexed: 0, uptime_s: 5, request_id: "r", library_problem: null }],
   [/\/documents$/, { documents: [], total_documents: 0, total_chunks: 0, request_id: "r" }],
+  [/\/ingest\/jobs$/, { jobs: [], request_id: "r" }],
 ];
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

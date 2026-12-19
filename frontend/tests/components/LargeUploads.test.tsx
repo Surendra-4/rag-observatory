@@ -1,11 +1,16 @@
+import * as React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { IngestForm } from "@/components/ingest/IngestForm";
-import { ApiError, ingestApi, statusApi, type IngestionResponse, type StatusResponse } from "@/lib/api";
+import { UploadsDock } from "@/components/ingest/UploadsDock";
+import { ApiError, documentsApi, ingestApi, statusApi, type IngestionResponse, type StatusResponse } from "@/lib/api";
+import { AskProvider } from "@/lib/ask/AskContext";
+import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsContext";
 
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u", email: "admin@example.com", is_admin: true } }),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/library" }));
 
 const MB = 1024 * 1024;
 
@@ -20,24 +25,44 @@ const added = (successes: string[]): IngestionResponse => ({
   successes, failures: [], chunks: successes.length * 3, documents_ingested: successes.length, request_id: "r",
 });
 
+/** A promise to settle from the test, for a request still on its way. */
+function later<T>() {
+  let settle!: (value: T) => void;
+  let fail!: (error: unknown) => void;
+  const promise = new Promise<T>((resolve, reject) => { settle = resolve; fail = reject; });
+  return { promise, settle, fail };
+}
+
 let getStatus: MockInstance<typeof statusApi.getStatus>;
 let ingestFiles: MockInstance<typeof ingestApi.ingestFiles>;
 let uploadInParts: MockInstance<typeof ingestApi.uploadInParts>;
+let listDocuments: MockInstance<typeof documentsApi.listDocuments>;
 
 beforeEach(() => {
   getStatus = vi.spyOn(statusApi, "getStatus").mockResolvedValue({ hosted: true, max_upload_bytes: 32 * MB, upload_part_bytes: 3 * MB } as StatusResponse);
   ingestFiles = vi.spyOn(ingestApi, "ingestFiles").mockImplementation(async (files) => added(files.map((f) => f.name)));
   uploadInParts = vi.spyOn(ingestApi, "uploadInParts").mockImplementation(async (f) => added([f.name]));
+  listDocuments = vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
+  vi.spyOn(ingestApi, "listIngestJobs").mockResolvedValue({ jobs: [], request_id: "r" });
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Each test is someone new: a person's queue lasts as long as the tab, so it would carry over.
+let people = 0;
+
+/** The form where it always is: inside the app's uploads, with the dock beside it. */
+function App({ children = <IngestForm /> }: { children?: React.ReactNode }) {
+  const [account] = React.useState(() => `person-${++people}`);
+  return <UploadsProvider account={account}><AskProvider><LibraryFollowsUploads />{children}<UploadsDock /></AskProvider></UploadsProvider>;
+}
+
 async function choose(...files: File[]) {
   // Inside act, so the server's status has arrived before anything is sent.
-  await act(async () => { render(<IngestForm />); });
-  fireEvent.drop(screen.getByRole("button", { name: "Add files" }), { dataTransfer: { files } });
+  await act(async () => { render(<App />); });
+  chooseMore(...files);
 }
 
 const chooseMore = (...files: File[]) => fireEvent.drop(screen.getByRole("button", { name: "Add files" }), { dataTransfer: { files } });
@@ -45,22 +70,25 @@ const add = () => fireEvent.click(screen.getByRole("button", { name: "Add to the
 const offline = () => new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" });
 const replaceBox = () => screen.getByLabelText(/^Delete every file on this server first/);
 const chosen = () => screen.queryAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label"));
+const dock = () => within(screen.getByRole("region"));
+const dockSays = (text: string) => waitFor(() => expect(dock().getByText(text)).toBeInTheDocument());
 
 describe("adding large files to the hosted site", () => {
-  it("sends the small files together and the big one in parts", async () => {
+  it("sends the small files together and the big one in parts, with the form free at once", async () => {
     const a = file("a.txt", 10 * 1024);
     const big = file("Boiler manual.pdf", 20 * MB);
     const b = file("b.txt", 1 * MB);
     await choose(a, big, b);
-    fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 3 files."));
-    expect(ingestFiles).toHaveBeenCalledTimes(1);
-    expect(ingestFiles).toHaveBeenCalledWith([a, b], false, false);
-    expect(uploadInParts).toHaveBeenCalledTimes(1);
-    expect(uploadInParts).toHaveBeenCalledWith(big, expect.objectContaining({ reset: false, share: false }));
-    expect(ingestFiles.mock.invocationCallOrder[0]).toBeLessThan(uploadInParts.mock.invocationCallOrder[0]);
+    add();
     expect(chosen()).toEqual([]);
+
+    await dockSays("Added 3 files, 9 passages.");
+    expect(ingestFiles).toHaveBeenCalledTimes(1);
+    expect(ingestFiles).toHaveBeenCalledWith([a, b], false, false, expect.objectContaining({ background: true }));
+    expect(uploadInParts).toHaveBeenCalledTimes(1);
+    expect(uploadInParts).toHaveBeenCalledWith(big, expect.objectContaining({ reset: false, share: false, background: true }));
+    expect(ingestFiles.mock.invocationCallOrder[0]).toBeLessThan(uploadInParts.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("a.txt and 2 more files: Added 3 files, 9 passages."));
   });
 
   it.each([
@@ -74,25 +102,39 @@ describe("adding large files to the hosted site", () => {
     fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
     fireEvent.click(screen.getByRole("button", { name: "Delete everything and add" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 2 files."));
-    expect(ingestFiles).toHaveBeenCalledWith([small], !bigFirst, true);
+    await dockSays("Added 2 files, 6 passages.");
+    expect(ingestFiles).toHaveBeenCalledWith([small], !bigFirst, true, expect.objectContaining({ background: true }));
     expect(uploadInParts).toHaveBeenCalledWith(big, expect.objectContaining({ reset: bigFirst, share: true }));
   });
 
+  it("lets the choices go with the files, so the next files start afresh", async () => {
+    await choose(file("a.txt", 1024));
+    fireEvent.click(replaceBox());
+    fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete everything and add" }));
+
+    chooseMore(file("b.txt", 1024));
+    expect(replaceBox()).not.toBeChecked();
+    expect(screen.getByLabelText("Share with everyone on this server")).not.toBeChecked();
+    expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();
+  });
+
   it("shows how far a big file has gone", async () => {
-    let finish!: (r: IngestionResponse) => void;
+    const sent = later<IngestionResponse>();
     uploadInParts.mockImplementation((_f, options) => {
       options?.onProgress?.(0, 7);
       options?.onProgress?.(2, 7);
-      return new Promise((resolve) => { finish = resolve; });
+      return sent.promise;
     });
     await choose(file("Boiler manual.pdf", 20 * MB));
-    fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
+    add();
 
     const bar = await screen.findByRole("progressbar", { name: "Sending Boiler manual.pdf, part 3 of 7" });
     expect(bar).toHaveAttribute("aria-valuenow", "29");
-    await act(async () => finish(added(["Boiler manual.pdf"])));
+    expect(dock().getByRole("heading")).toHaveTextContent("Adding files");
+    await act(async () => sent.settle(added(["Boiler manual.pdf"])));
     expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(dock().getByRole("heading")).toHaveTextContent("Files added");
   });
 
   it("refuses a file over the server's limit, by name, until it is removed", async () => {
@@ -105,7 +147,7 @@ describe("adding large files to the hosted site", () => {
     expect(screen.getByRole("button", { name: "Add to the library" })).toBeEnabled();
   });
 
-  it("stops at a failed request, keeps what was added, and leaves only the rest chosen", async () => {
+  it("stops at a failed request, keeps what was added, and tries again only what is left", async () => {
     uploadInParts.mockRejectedValueOnce(new ApiError({ status: 500, message: "Boiler manual.pdf could not be read.", requestId: "req-9" }));
     const a = file("a.txt", 1024);
     const big = file("Boiler manual.pdf", 20 * MB);
@@ -114,17 +156,65 @@ describe("adding large files to the hosted site", () => {
     fireEvent.click(replaceBox());
     fireEvent.click(screen.getByRole("button", { name: "Delete everything and add" }));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf could not be read."));
-    expect(screen.getByRole("status")).toHaveTextContent("Added 2 files.");
-    expect(chosen()).toEqual(["Remove Boiler manual.pdf"]);
-    // The first request already emptied the library; trying again must not empty it a second time.
-    expect(replaceBox()).not.toBeChecked();
+    await dockSays("Boiler manual.pdf could not be read.");
+    expect(dock().getByText("req-9")).toBeInTheDocument();
+    expect(dock().getByText("Added 2 files, 6 passages.")).toBeInTheDocument();
+    expect(dock().getByText("1 file not added yet")).toBeInTheDocument();
+    expect(dock().getByRole("heading")).toHaveTextContent("Not everything was added");
+    expect(ingestFiles).toHaveBeenCalledWith([a, c], true, false, expect.objectContaining({ background: true }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 1 file."));
+    fireEvent.click(dock().getByRole("button", { name: "Try again" }));
+    await dockSays("Added 3 files, 9 passages.");
+    // The library was emptied once already: trying again must not empty it a second time.
     expect(uploadInParts).toHaveBeenLastCalledWith(big, expect.objectContaining({ reset: false }));
     expect(ingestFiles).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(dock().queryByText("Boiler manual.pdf could not be read.")).toBeNull();
+  });
+
+  it("sends files chosen while others are on their way after them, in turn", async () => {
+    const sent = later<IngestionResponse>();
+    uploadInParts.mockReturnValueOnce(sent.promise);
+    await choose(file("Boiler manual.pdf", 20 * MB));
+    add();
+    chooseMore(file("b.txt", 1024));
+    add();
+
+    await dockSays("Waiting to start");
+    expect(ingestFiles).not.toHaveBeenCalled();
+    await act(async () => sent.settle(added(["Boiler manual.pdf"])));
+    await waitFor(() => expect(dock().getAllByText("Added 1 file, 3 passages.")).toHaveLength(2));
+    expect(ingestFiles).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a batch on its way", () => {
+  it("carries on after the form that chose it is gone, and still says how it ended", async () => {
+    const sent = later<IngestionResponse>();
+    uploadInParts.mockReturnValueOnce(sent.promise);
+    const onAdded = vi.fn();
+    function Closable() {
+      const [open, setOpen] = React.useState(true);
+      return <>{open && <IngestForm onAdded={onAdded} />}<button type="button" onClick={() => setOpen(false)}>Close</button></>;
+    }
+    await act(async () => { render(<App><Closable /></App>); });
+    chooseMore(file("Boiler manual.pdf", 20 * MB));
+    add();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
+
+    const readBefore = listDocuments.mock.calls.length;
+    await act(async () => sent.settle(added(["Boiler manual.pdf"])));
+    await dockSays("Added 1 file, 3 passages.");
+    expect(onAdded).toHaveBeenCalledTimes(1);
+    expect(listDocuments.mock.calls.length).toBeGreaterThan(readBefore);
+  });
+
+  it("can be dismissed once it has ended", async () => {
+    await choose(file("a.txt", 1024));
+    add();
+    await dockSays("Added 1 file, 3 passages.");
+    fireEvent.click(dock().getByRole("button", { name: "Dismiss a.txt" }));
+    expect(screen.queryByRole("region")).toBeNull();
   });
 });
 
@@ -133,11 +223,11 @@ describe("adding files to a server of one's own", () => {
     getStatus.mockResolvedValue({ hosted: false, max_upload_bytes: 100 * MB } as StatusResponse);
     const files = [file("a.txt", 1024), file("Boiler manual.pdf", 20 * MB), file("b.txt", 3 * MB)];
     await choose(...files);
-    fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
+    add();
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 3 files."));
+    await dockSays("Added 3 files, 9 passages.");
     expect(ingestFiles).toHaveBeenCalledTimes(1);
-    expect(ingestFiles).toHaveBeenCalledWith(files, false, false);
+    expect(ingestFiles).toHaveBeenCalledWith(files, false, false, expect.objectContaining({ background: true }));
     expect(uploadInParts).not.toHaveBeenCalled();
   });
 });
@@ -153,44 +243,9 @@ describe("before the server has said what it is", () => {
     await choose(small, big);
     add();
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 2 files."));
-    expect(ingestFiles).toHaveBeenCalledWith([small], false, false);
+    await dockSays("Added 2 files, 6 passages.");
+    expect(ingestFiles).toHaveBeenCalledWith([small], false, false, expect.objectContaining({ background: true }));
     expect(uploadInParts).toHaveBeenCalledWith(big, expect.objectContaining({ reset: false }));
-  });
-});
-
-describe("choosing again", () => {
-  it("clears the last summary, so a refused file never reads as added", async () => {
-    await choose(file("a.txt", 1024));
-    add();
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added 1 file."));
-
-    chooseMore(file("Boiler manual.pdf", 41 * MB));
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf is 41 MB.");
-  });
-
-  it("clears the summary and error of a failed attempt", async () => {
-    uploadInParts.mockRejectedValueOnce(offline());
-    await choose(file("a.txt", 1024), file("Boiler manual.pdf", 20 * MB));
-    add();
-    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-
-    chooseMore(file("b.txt", 1024));
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(chosen()).toEqual(["Remove Boiler manual.pdf", "Remove b.txt"]);
-  });
-
-  it("keeps them when a file still waiting is removed", async () => {
-    uploadInParts.mockRejectedValueOnce(offline());
-    await choose(file("a.txt", 1024), file("Boiler manual.pdf", 20 * MB), file("Floor plan.pdf", 21 * MB));
-    add();
-    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove Floor plan.pdf" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Added 1 file.");
-    expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf did not finish uploading.");
   });
 });
 
@@ -200,21 +255,9 @@ describe("when sending fails", () => {
     await choose(file("a.txt", 1024), file("Boiler manual.pdf", 20 * MB));
     add();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Boiler manual.pdf did not finish uploading. Check your connection, then press “Add to the library” to try again.");
-    expect(alert).not.toHaveTextContent("Network error");
-  });
-
-  it("names the button as it then reads", async () => {
-    ingestFiles.mockRejectedValueOnce(offline());
-    await choose(file("a.txt", 1024), file("b.txt", 2048));
-    fireEvent.click(replaceBox());
-    fireEvent.click(screen.getByRole("button", { name: "Delete everything and add" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "a.txt and 1 other file did not finish uploading. Check your connection, then press “Delete everything and add” to try again.",
-    );
-    expect(screen.getByRole("button", { name: "Delete everything and add" })).toBeEnabled();
+    await dockSays("Boiler manual.pdf did not finish uploading. Check your connection, then try again.");
+    expect(dock().queryByText(/Network error/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Boiler manual.pdf did not finish uploading."));
   });
 
   it("keeps the server's own message, with the file's name in front and the reference", async () => {
@@ -224,9 +267,8 @@ describe("when sending fails", () => {
     await choose(file("Boiler manual.pdf", 20 * MB));
     add();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Boiler manual.pdf: Earlier uploads are still waiting to finish. Try again in a few minutes.");
-    expect(alert).toHaveTextContent("Reference: req-7");
+    await dockSays("Boiler manual.pdf: Earlier uploads are still waiting to finish. Try again in a few minutes.");
+    expect(dock().getByText("req-7")).toBeInTheDocument();
   });
 });
 
@@ -246,7 +288,7 @@ describe("progress", () => {
     const label = bar.previousElementSibling as HTMLElement;
     expect(within(label).getByText(LONG)).toHaveClass("min-w-0", "truncate");
     expect(within(label).getByText(", part 2 of 2")).toHaveClass("shrink-0", "whitespace-nowrap");
-    expect(screen.getByText("50%")).toHaveClass("shrink-0");
+    expect(within(label).getByText("50%")).toHaveClass("shrink-0");
   });
 
   it("shows the server reading the file as activity without a number", async () => {

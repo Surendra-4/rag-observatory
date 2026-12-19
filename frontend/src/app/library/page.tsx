@@ -42,8 +42,6 @@ export default function LibraryPage() {
   const [onServer, setOnServer] = React.useState<number | null>(null);
   /** Why the server started without its stored files, if it did. */
   const [problem, setProblem] = React.useState<string | null>(null);
-  /** Some files went in and others wait in the form with the reason: keep the form where it is until that is dealt with. */
-  const [unfinished, setUnfinished] = React.useState(false);
 
   React.useEffect(() => { refreshLibrary(); }, [refreshLibrary]);
   React.useEffect(() => { document.title = "Files · VectorFlow"; }, []);
@@ -76,8 +74,8 @@ export default function LibraryPage() {
   };
 
   const others = onServer != null ? Math.max(0, onServer - library.length) : 0;
-  // In one place in the tree, so the form keeps what it holds when the first files arrive and the gallery appears below it.
-  const showForm = library.length === 0 || unfinished;
+  // Files on their way show in the uploads dock, so once one has arrived the gallery takes the form's place.
+  const showForm = library.length === 0;
   return (
     <>
       <PageHeader
@@ -88,11 +86,8 @@ export default function LibraryPage() {
       <LibraryProblem problem={problem} className="mb-8" />
 
       {showForm && (
-        <div className={cn("max-w-[44rem]", library.length > 0 && "mb-14")}>
-          <IngestForm
-            onAdded={() => { setUnfinished(false); refreshLibrary(); }}
-            onPartlyAdded={() => { setUnfinished(true); refreshLibrary(); }}
-          />
+        <div className="max-w-[44rem]">
+          <IngestForm onAdded={refreshLibrary} onPartlyAdded={refreshLibrary} />
         </div>
       )}
       {library.length > 0 && (
@@ -162,7 +157,8 @@ export default function LibraryPage() {
       )}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, split into passages and ready to ask about in a few seconds.">
-        <IngestForm onAdded={() => { refreshLibrary(); toast("Added to your files"); }} onPartlyAdded={refreshLibrary} />
+        {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
+        <IngestForm onAdded={refreshLibrary} onPartlyAdded={refreshLibrary} onQueued={() => setAdding(false)} />
       </Sheet>
       <FileSheet
         file={opened} onClose={() => setOpened(null)}

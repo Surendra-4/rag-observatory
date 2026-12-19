@@ -1,3 +1,4 @@
+import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
@@ -5,6 +6,7 @@ import { Header } from "@/components/layout/Header";
 import { IngestForm } from "@/components/ingest/IngestForm";
 import { documentsApi, ingestApi, statusApi } from "@/lib/api";
 import { AskProvider } from "@/lib/ask/AskContext";
+import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 
 const auth = vi.hoisted(() => ({ is_admin: false, path: "/" }));
 
@@ -22,12 +24,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
 
+/** Where the form always is in the app: inside the queue it hands files to. */
+const inApp = ({ children }: { children: React.ReactNode }) => <AskProvider><UploadsProvider account="u">{children}</UploadsProvider></AskProvider>;
+
 async function ingestText({ replace = false, share = false } = {}) {
   const spy = vi.spyOn(ingestApi, "ingestText").mockResolvedValue({
     successes: [], failures: [], chunks: 1, documents_ingested: 1, request_id: "r",
   });
   spy.mockClear(); // spying twice returns the same spy, calls included
-  render(<IngestForm />);
+  render(<IngestForm />, { wrapper: inApp });
   fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "First paragraph.\n\nSecond one." } });
   if (share) fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
@@ -76,7 +81,7 @@ describe("member", () => {
   });
 
   it("is told that what they add is theirs alone", () => {
-    render(<IngestForm />);
+    render(<IngestForm />, { wrapper: inApp });
     expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();
   });
 });
@@ -105,7 +110,7 @@ describe("admin", () => {
     expect((await ingestText({ share: true })).share).toBe(true);
     cleanup();
 
-    render(<IngestForm />);
+    render(<IngestForm />, { wrapper: inApp });
     fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Something." } });
     expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();

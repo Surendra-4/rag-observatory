@@ -10,6 +10,10 @@ together and ingested like any other upload.
 * ``POST   /ingest/uploads/{id}/finish``         — put it together and ingest it
 * ``DELETE /ingest/uploads/{id}``                — give up
 
+Finishing with ``"background": true`` on a server that runs jobs puts the file
+together and takes the upload as usual, then answers 202 with a job that adds
+it (see :mod:`src.api.routes.ingest`).
+
 An upload belongs to whoever started it. To anyone else it does not exist.
 
 What waits is held to the sizes people declare: every part must be exactly as
@@ -48,7 +52,14 @@ from src.api.dependencies import (
     require_user_if_enabled,
     viewer_id,
 )
-from src.api.routes.ingest import check_may_replace, ingest_saved_files, owner_for
+from src.api.routes.ingest import (
+    STARTED,
+    background_jobs,
+    check_may_replace,
+    ingest_saved_files,
+    owner_for,
+    start_ingest_job,
+)
 from src.api.schemas import (
     IngestionResponse,
     UploadCancelledResponse,
@@ -60,7 +71,7 @@ from src.api.schemas import (
 from src.api.upload_names import safe_filename
 from src.config import Settings, get_settings
 from src.db.models import Upload, UploadPart
-from src.db.session import session_scope
+from src.db.session import qualified_name, session_scope
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -176,7 +187,7 @@ def _one_at_a_time(db: Session) -> None:
     reads or with storing a part.
     """
     if db.get_bind().dialect.name == "postgresql":
-        db.execute(text(f"LOCK TABLE {Upload.__tablename__} IN SHARE ROW EXCLUSIVE MODE"))
+        db.execute(text(f"LOCK TABLE {qualified_name(Upload)} IN SHARE ROW EXCLUSIVE MODE"))
 
 
 def _waiting(db: Session, *where: Any) -> Tuple[int, int]:
@@ -296,28 +307,43 @@ def _put_together(upload_id: str, user, folder: Path) -> Path:
                     if part is None:  # cancelled or finished meanwhile
                         raise _no_such_upload()
                     out.write(part)
-        except OSError:
-            logger.exception("Could not put upload %s together", upload_id)
+        except OSError as exc:
+            # The reason without the path, which holds the file's name.
+            logger.error("Could not put upload %s together: %s", upload_id, exc.strerror or type(exc).__name__)
             raise HTTPException(
                 status_code=500, detail="The file could not be put together. Try again in a few minutes.",
             ) from None
     return target
 
 
-@router.post("/{upload_id}/finish", response_model=IngestionResponse)
+@router.post("/{upload_id}/finish", response_model=IngestionResponse, responses=STARTED)
 def finish_upload(
     upload_id: str,
     body: UploadFinishRequest = Body(default_factory=UploadFinishRequest),
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
+    registry=Depends(background_jobs),
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
-) -> IngestionResponse:
+):
     check_may_replace(body.reset, user)
     owner = owner_for(user, body.share)
     tmp_dir = Path(tempfile.mkdtemp(prefix="vfr_upload_"))
+    handed_over = False
     try:
         target = _put_together(upload_id, user, tmp_dir)
+        if body.background and registry is not None:
+            # The job waits its turn however long that takes, so the upload is
+            # taken now: a second finish finds nothing to finish.
+            with session_scope() as db:
+                if not _take(db, upload_id, user):
+                    raise _no_such_upload()
+            started = start_ingest_job(
+                registry, [target], tmp_dir, reset=body.reset, owner=owner, pipeline=pipeline, lock=lock,
+                user=user, request_id=request_id,
+            )
+            handed_over = True
+            return started
         if not lock.acquire(timeout=BUSY_WAIT_SECONDS):
             with session_scope() as db:
                 _mine(db, upload_id, user)  # a 404 if a request like this one finished it meanwhile
@@ -337,7 +363,8 @@ def finish_upload(
         finally:
             lock.release()
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        if not handed_over:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 @router.delete("/{upload_id}", response_model=UploadCancelledResponse)

@@ -15,9 +15,9 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
-from src.jobs.base import Job, JobCancelled, JobContext, JobStatus
+from src.jobs.base import Job, JobCancelled, JobContext, JobFailed, JobStatus
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -31,6 +31,8 @@ class JobRegistry:
             max_workers=max_workers, thread_name_prefix="vfr-job"
         )
         self._jobs: "OrderedDict[str, Job]" = OrderedDict()
+        # One thread each, made when first asked for: see ``submit``'s ``queue``.
+        self._queues: Dict[str, ThreadPoolExecutor] = {}
         self._lock = threading.RLock()
         self._max_retained = max_retained
         self._metrics_hook: Optional[Callable[[Job], None]] = None
@@ -43,17 +45,28 @@ class JobRegistry:
     # Submission
     # ------------------------------------------------------------------ #
 
-    def submit(self, job_type: str, fn: Callable, *, label: str = "", **kwargs) -> Job:
+    def submit(
+        self, job_type: str, fn: Callable, *, label: str = "",
+        owner: Optional[str] = None, private: Optional[Dict[str, Any]] = None, queue: Optional[str] = None,
+        **kwargs,
+    ) -> Job:
         """Schedule ``fn(ctx, **kwargs)`` on the pool and return its Job.
 
         ``fn`` receives a :class:`JobContext` as its first argument and may
         return any JSON-serializable result, which becomes ``job.result``.
+        ``owner`` and ``private`` make it a personal job (see :class:`Job`).
+        Jobs given the same ``queue`` run one after another on a thread of
+        their own, so jobs that may wait a long time (for the ingest lock, say)
+        never hold the pool's threads.
         """
-        job = Job(job_type, label=label)
+        job = Job(job_type, label=label, owner=owner, private=private)
         with self._lock:
             self._jobs[job.id] = job
             self._evict_if_needed()
-        self._executor.submit(self._run, job, fn, kwargs)
+            if queue is not None and queue not in self._queues:
+                self._queues[queue] = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"vfr-{queue}")
+            executor = self._executor if queue is None else self._queues[queue]
+        executor.submit(self._run, job, fn, kwargs)
         logger.info("Submitted job %s (type=%s)", job.id, job_type)
         return job
 
@@ -71,6 +84,9 @@ class JobRegistry:
         except JobCancelled:
             job._finalize(JobStatus.CANCELLED)
             logger.info("Job %s cancelled", job.id)
+        except JobFailed as exc:  # already said in plain words, and logged by the job if need be
+            job._finalize(JobStatus.FAILED, error=str(exc))
+            logger.info("Job %s failed", job.id)
         except Exception as exc:  # noqa: BLE001 - jobs must never crash the pool
             job._finalize(JobStatus.FAILED, error=f"{type(exc).__name__}: {exc}")
             logger.exception("Job %s failed", job.id)
@@ -104,10 +120,14 @@ class JobRegistry:
         return jobs
 
     def cancel(self, job_id: str) -> bool:
-        """Request cancellation. Returns False if unknown or already terminal."""
+        """Request cancellation. Returns False if unknown, already terminal, or personal.
+
+        A personal job is never stopped by someone else: its owner started it,
+        and it may hold things of theirs that only its own function lets go of.
+        """
         with self._lock:
             job = self._jobs.get(job_id)
-        if job is None or job.status.is_terminal:
+        if job is None or job.status.is_terminal or job.is_personal:
             return False
         job.request_cancel()
         return True
@@ -130,4 +150,5 @@ class JobRegistry:
             del self._jobs[victim]
 
     def shutdown(self, wait: bool = False) -> None:
-        self._executor.shutdown(wait=wait, cancel_futures=True)
+        for executor in [self._executor, *self._queues.values()]:
+            executor.shutdown(wait=wait, cancel_futures=True)
