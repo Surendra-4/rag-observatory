@@ -104,7 +104,8 @@ class DatabaseVectorStore:
         """
         with session_scope() as db:
             state = db.get(AppState, CORPUS)
-            rows: Sequence[Tuple[Any, ...]] = db.execute(
+            # A row is a sequence on every SQLAlchemy 2.x, a tuple only from 2.1.
+            rows: Sequence[Sequence[Any]] = db.execute(
                 select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding).order_by(Chunk.position)
             ).all()
         self.version = state.version if state else 0
