@@ -5,24 +5,32 @@ Two response modes:
 
 1. ``stream=false`` (default): standard JSON :class:`AskResponse`.
 2. ``stream=true``: ``text/event-stream`` SSE with event types:
-   - ``sources`` — JSON-encoded retrieval results (sent once at start)
+   - ``sources`` — JSON-encoded retrieval results (sent once at start), with
+     the ``search_query`` they were found with
    - ``token``   — one event per LLM token
    - ``done``    — final event with answer + metrics
 
-The streaming variant requires LLM availability (Ollama). When the LLM
-fails the stream still emits ``done`` with an error in metrics.
+The answer cites its sources by position: ``[1]`` is the first source. A
+follow-up question sends the earlier turns as ``history``; it is restated on its
+own before searching, and answered in the light of the conversation.
+
+The streaming variant requires a chat model. When it fails the stream still
+emits ``done``, after an ``error`` event.
+
+Who may read what is decided by the search, when it runs: a question that takes
+a while to restate must not be answered from a decision made before.
 """
 
 from __future__ import annotations
 
 import json
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled
+from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled, viewer_id
 from src.api.routes.search import _to_result
 from src.api.schemas import AskMetrics, AskRequest, AskResponse
 from src.auth import service as auth_service
@@ -42,38 +50,35 @@ def ask(
         # the SSE generator) but the question is the user-facing unit.
         auth_service.record_for_user_id(user.id, asks=1, retrievals=1)
 
+    viewer, document_ids = viewer_id(user), req.document_ids or None
+    history = [(turn.question, turn.answer) for turn in (req.history or [])]
+
     if req.stream:
-        return _stream_ask_response(req, pipeline, request_id)
+        return _stream_ask_response(req, pipeline, request_id, viewer, document_ids, history)
 
-    if pipeline.hybrid_retriever is None:
-        # No documents to ground on — answer says so, sources empty.
-        return AskResponse(
-            question=req.query,
-            answer="No documents have been ingested yet.",
-            sources=[] if req.return_sources else None,
-            metrics=AskMetrics(
-                retrieval_time_ms=0.0, generation_time_ms=0.0,
-                total_time_ms=0.0, num_context_docs=0,
-            ),
-            request_id=request_id,
-        )
-
+    # Saying there is nothing to read needs no chat model.
     missing = _missing_chat_model(pipeline)
-    if missing:
+    if missing and pipeline.can_read_anything(viewer, document_ids):
         raise HTTPException(status_code=503, detail=missing)
 
+    # With no passages the chat model is not asked: the answer says there is
+    # nothing to read, and the sources are empty.
     response = pipeline.ask(
         question=req.query,
         k_docs=req.k_docs,
-        document_ids=req.document_ids,
+        document_ids=document_ids,
         return_sources=req.return_sources,
+        history=history,
+        viewer=viewer,
     )
-    _record_provider_chat(pipeline, "success")
+    if response["metrics"]["num_context_docs"]:
+        _record_provider_chat(pipeline, "success")
     sources_payload = None
     if req.return_sources and "sources" in response:
         sources_payload = [_to_result(s) for s in response["sources"]]
     return AskResponse(
         question=response["question"],
+        search_query=response["search_query"],
         answer=response["answer"],
         sources=sources_payload,
         metrics=AskMetrics(**response["metrics"]),
@@ -110,7 +115,10 @@ def _record_provider_chat(pipeline, status: str) -> None:
         pass
 
 
-def _stream_ask_response(req: AskRequest, pipeline, request_id: str) -> StreamingResponse:
+def _stream_ask_response(
+    req: AskRequest, pipeline, request_id: str,
+    viewer: Optional[str], document_ids: Optional[Collection[str]], history: List[Tuple[str, str]],
+) -> StreamingResponse:
     # Lazy import to keep observability optional at the route level —
     # this whole route still works if the registry isn't initialized.
     from src.observability import get_metrics
@@ -128,21 +136,34 @@ def _stream_ask_response(req: AskRequest, pipeline, request_id: str) -> Streamin
             m = None
 
         try:
-            if pipeline.hybrid_retriever is None:
-                yield _sse_event("error", {"message": "No documents ingested", "request_id": request_id})
+            # Retrieval phase. A follow-up is first restated on its own, which
+            # needs the chat model; without one it is searched for as it stands.
+            # Restating is skipped when there is plainly nothing to read; what
+            # may be read is decided by the search itself.
+            t_ret = time.perf_counter()
+            missing = _missing_chat_model(pipeline)
+            search_query, retrieval_results = req.query, []
+            if pipeline.can_read_anything(viewer, document_ids):
+                if not missing:
+                    search_query = pipeline.standalone_question(req.query, history)
+                retrieval_results = pipeline.search(
+                    search_query, k=req.k_docs, return_trace=False, document_ids=document_ids, viewer=viewer,
+                )
+            retrieval_ms = (time.perf_counter() - t_ret) * 1000
+
+            if not retrieval_results:
+                # Nothing ingested, or nothing this caller may read: no chat model call.
+                message = pipeline.library_notice or "No documents ingested"
+                yield _sse_event("error", {"message": message, "request_id": request_id})
                 yield _sse_event("done", {"request_id": request_id})
                 return
-
-            # Retrieval phase
-            t_ret = time.perf_counter()
-            retrieval_results = pipeline.search(req.query, k=req.k_docs, return_trace=False, document_ids=req.document_ids)
-            retrieval_ms = (time.perf_counter() - t_ret) * 1000
 
             if req.return_sources:
                 yield _sse_event(
                     "sources",
                     {
                         "request_id": request_id,
+                        "search_query": search_query,
                         "sources": [_to_result(r).model_dump(mode="json") for r in retrieval_results],
                     },
                 )
@@ -152,11 +173,10 @@ def _stream_ask_response(req: AskRequest, pipeline, request_id: str) -> Streamin
             full_text = ""
             t_gen = time.perf_counter()
             try:
-                missing = _missing_chat_model(pipeline)
                 if missing:
                     raise RuntimeError(missing)
                 for token in pipeline.llm.stream_generate(
-                    prompt=req.query,
+                    prompt=pipeline.with_history(req.query, history),
                     context=context_texts,
                 ):
                     if token:

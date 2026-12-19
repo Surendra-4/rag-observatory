@@ -13,6 +13,8 @@ for _name, _value in {
     "VFR_EMBEDDER__ENGINE": "onnx",
     "VFR_AUTH__REQUIRED": "true",
     "VFR_INGESTION__MAX_CHUNKS": "3000",
+    "VFR_INGESTION__MAX_CHUNKS_PER_USER": "1000",
+    "VFR_INGESTION__MAX_UPLOAD_BYTES": str(32 * 1024 * 1024),
     "VFR_LOGGING__FORMAT": "json",
 }.items():
     os.environ.setdefault(_name, _value)

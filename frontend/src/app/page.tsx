@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { HomeSearch } from "@/components/home/HomeSearch";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { buttonClass } from "@/components/ui/Button";
-import { ArrowUpIcon, PeopleIcon, SearchIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, LockIcon, SearchIcon } from "@/components/ui/icons";
 
 const REPO = "https://github.com/Surendra-4/vectorflow-rag";
 
@@ -47,7 +47,7 @@ export default function HomePage() {
             ))}
           </ol>
           <p className="mx-auto mt-10 flex max-w-[44rem] items-start justify-center gap-3 text-lg text-fg-muted">
-            <PeopleIcon className="mt-1 shrink-0" /><span><strong className="text-fg">Files are shared.</strong> Everyone with an account can search what is added, so keep private files out.</span>
+            <LockIcon className="mt-1 shrink-0" /><span><strong className="text-fg">Your files stay yours.</strong> Only you can search what you add.</span>
           </p>
           <div className="mt-10 text-center"><Link href="/signup" className={buttonClass({ variant: "ask", size: "lg" })}>Get started, it’s quick</Link></div>
         </section>

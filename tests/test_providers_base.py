@@ -117,10 +117,11 @@ def test_reranker_defaults():
     assert r.top_n == 3
 
 
-def test_system_prompt_contains_instruction_and_context():
+def test_system_prompt_numbers_the_passages_it_asks_to_be_cited():
     out = ModelProvider._system_prompt(["a", "b"])
-    assert out.startswith("Answer the question using only the context below.")
-    assert out.endswith("Context:\na\n\nb")
+    assert out.startswith("Answer the question using only the numbered passages below.")
+    assert "like [1] or [2][3]" in out
+    assert out.endswith("Passages:\n[1] a\n\n[2] b")
 
 
 # --------------------------------------------------------------------------- #

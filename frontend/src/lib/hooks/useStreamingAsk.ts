@@ -9,6 +9,8 @@ export interface UseStreamingAskResult {
   state: StreamState;
   answer: string;
   sources: RetrievalResult[];
+  /** What the server searched for; differs from the question for a follow-up. */
+  searchQuery: string | null;
   metrics: AskMetrics | null;
   errorMessage: string | null;
   start: (req: AskRequest) => Promise<void>;
@@ -27,6 +29,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
   const [state, setState] = useState<StreamState>("idle");
   const [answer, setAnswer] = useState("");
   const [sources, setSources] = useState<RetrievalResult[]>([]);
+  const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<AskMetrics | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const ctrlRef = useRef<AbortController | null>(null);
@@ -41,6 +44,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     cancel();
     setAnswer("");
     setSources([]);
+    setSearchQuery(null);
     setMetrics(null);
     setErrorMessage(null);
     setState("idle");
@@ -60,6 +64,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
           switch (evt.type) {
             case "sources":
               setSources(evt.sources);
+              setSearchQuery(evt.search_query ?? null);
               break;
             case "token":
               accumulated += evt.token;
@@ -106,6 +111,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     state,
     answer,
     sources,
+    searchQuery,
     metrics,
     errorMessage,
     start,

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { LibraryProblem } from "@/components/files/LibraryProblem";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
@@ -72,6 +73,7 @@ export function SettingsPanel() {
 
   return (
     <div className="space-y-6">
+      <LibraryProblem problem={status?.library_problem} />
       <ErrorBox error={error} onRetry={load} />
       {status && (
         <Panel title="Server" actions={<StatusBadge />}>

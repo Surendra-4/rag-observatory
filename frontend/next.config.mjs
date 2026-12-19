@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   // Allow the frontend to be served either by `next start` or exported as
   // static assets (for desktop packaging via Tauri/Electron).
   // Set OUTPUT=export at build time to switch.

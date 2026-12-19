@@ -62,7 +62,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
       <h1 className="text-3xl font-extrabold tracking-[-0.02em]">{isSignup ? "Create your account" : "Welcome back"}</h1>
       <p className="mt-2 text-fg-muted">
         {isSignup
-          ? "Files you add can be searched by everyone with an account."
+          ? "Files you add are private: only you can search them."
           : "Sign in to ask a question."}
       </p>
 

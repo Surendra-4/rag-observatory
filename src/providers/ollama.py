@@ -21,11 +21,13 @@ from src.providers.base import (
     ChatModelConfig,
     ConnectionStatus,
     ModelKind,
+    ModelNotFoundError,
     ModelProvider,
     ProviderCapabilities,
     ProviderError,
     ProviderLocation,
     ProviderModel,
+    ProviderUnavailableError,
 )
 from src.providers.registry import register_provider
 
@@ -141,24 +143,54 @@ class OllamaProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield tokens as they arrive. Raises on failure (callers emit an error event)."""
+        """Yield tokens as they arrive. Raises ``ProviderError`` on failure
+        (callers emit an error event)."""
         if context:
-            prompt = "\n\n".join(context) + f"\n\nQuestion: {prompt}\nAnswer:"
-        response = requests.post(
-            f"{self.base_url}/api/generate",
-            json={
-                "model": self.model,
-                "prompt": prompt,
-                "options": {"num_predict": max_tokens, "temperature": temperature},
-                "stream": True,
-            },
-            stream=True,
-            timeout=self.request_timeout_s,
-        )
-        response.raise_for_status()
-        for data in self._iter_json_lines(response):
-            if data.get("response"):
-                yield data["response"]
+            prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/generate",
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "options": {"num_predict": max_tokens, "temperature": temperature},
+                    "stream": True,
+                },
+                stream=True,
+                timeout=self.request_timeout_s,
+            )
+            response.raise_for_status()
+        except requests.exceptions.HTTPError as exc:
+            raise self._refused(exc.response) from exc
+        except requests.exceptions.RequestException as exc:
+            raise ProviderUnavailableError(
+                f"Ollama not reachable at {self.base_url}: {exc}", provider=self.name
+            ) from exc
+        try:
+            for data in self._iter_json_lines(response):
+                # A failure partway through comes as one more line.
+                if data.get("error"):
+                    raise ProviderError(f"Ollama: {data['error']}", provider=self.name)
+                if data.get("response"):
+                    yield data["response"]
+        except requests.exceptions.RequestException as exc:
+            raise ProviderUnavailableError(
+                f"Ollama stopped sending partway through the answer: {exc}", provider=self.name
+            ) from exc
+
+    def _refused(self, response) -> ProviderError:
+        """The error for a chat request Ollama refused, in its words when it gives them."""
+        status = getattr(response, "status_code", 0) or 0
+        try:
+            said = response.json().get("error") or ""
+        except (AttributeError, ValueError):  # no body, or not one Ollama wrote
+            said = ""
+        message = f"Ollama: {said}" if said else f"Ollama refused the request (HTTP {status})."
+        if status == 404:
+            return ModelNotFoundError(message, provider=self.name)
+        if status == 429 or status >= 500:
+            return ProviderUnavailableError(message, provider=self.name)
+        return ProviderError(message, provider=self.name)
 
     @staticmethod
     def _iter_json_lines(response) -> Iterator[Dict[str, Any]]:
@@ -197,13 +229,14 @@ class OllamaProvider(ModelProvider):
         try:
             resp = requests.get(f"{self.base_url}/api/tags", timeout=10)
             resp.raise_for_status()
+            entries = resp.json().get("models", [])
         except Exception as exc:
             raise ProviderError(
                 f"Could not list Ollama models: {exc}", provider=self.name, retriable=True
             ) from exc
 
         out: List[ProviderModel] = []
-        for entry in resp.json().get("models", []):
+        for entry in entries:
             details = entry.get("details", {}) or {}
             name = entry.get("name") or entry.get("model") or ""
             family = (details.get("family") or "").lower()

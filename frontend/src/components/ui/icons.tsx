@@ -35,3 +35,5 @@ export const SystemIcon = icon(<><rect x="2" y="4" width="20" height="13" rx="2"
 export const CheckIcon = icon(<path d="M20 6 9 17l-5-5" />);
 export const CloseIcon = icon(<path d="M18 6 6 18M6 6l12 12" />);
 export const ChevronIcon = icon(<path d="m6 9 6 6 6-6" />);
+export const LockIcon = icon(<><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>);
+export const TrashIcon = icon(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />);

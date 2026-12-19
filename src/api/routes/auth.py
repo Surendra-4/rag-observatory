@@ -4,12 +4,15 @@ Authentication API: email/password accounts and Google/GitHub OAuth.
 Stateless JWT — the client stores the access token and sends it as
 ``Authorization: Bearer <token>``. Logout is therefore client-side (drop the
 token); the endpoint exists for symmetry. Password reset is opaque: the request
-endpoint behaves identically whether or not the email exists.
+endpoint behaves identically whether or not the email exists, and the email is
+sent after the response so it takes no longer either.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+import secrets
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
@@ -28,7 +31,7 @@ from src.api.auth_schemas import (
 from src.api.dependencies import can_administer, get_current_user, get_db_session, get_request_id, unauthorized
 from src.auth import oauth, service
 from src.auth.emails import send_password_reset
-from src.auth.security import create_access_token, generate_state
+from src.auth.security import generate_state
 from src.config import get_settings
 from src.db.models import User
 from src.logging_setup import get_logger
@@ -43,7 +46,7 @@ _OAUTH_STATE_COOKIE = "vfr_oauth_state"
 def _token_response(user, request_id: str) -> TokenResponse:
     cfg = get_settings().auth
     return TokenResponse(
-        access_token=create_access_token(user.id),
+        access_token=service.issue_token(user),
         expires_in=cfg.jwt_expiry_minutes * 60,
         user=UserPublic(**user.to_public(), is_admin=can_administer(user)),
         request_id=request_id,
@@ -100,16 +103,37 @@ def logout(request_id: str = Depends(get_request_id)) -> MessageResponse:
     return MessageResponse(message="Signed out.", request_id=request_id)
 
 
+def _reset_after_response(email: str) -> None:
+    """Look the account up, set a token and mail it, once the response has gone.
+
+    Runs for every request, so neither the lookup and write nor the mail server
+    shows in how long the request took. Failures are logged by type only (their
+    text could quote the message) and never reach the caller.
+    """
+    from src.db.session import session_scope
+
+    try:
+        with session_scope() as db:
+            pending = service.begin_password_reset(db, email)
+    except Exception as exc:
+        logger.error("Password reset could not be started (%s)", type(exc).__name__)
+        return
+    if pending is None:
+        return
+    try:
+        # To the stored address, not the caller's spelling of it.
+        send_password_reset(*pending)
+    except Exception as exc:
+        logger.error("Password-reset email could not be sent (%s)", type(exc).__name__)
+
+
 @router.post("/reset/request", response_model=MessageResponse)
 def reset_request(
     req: ResetRequest,
-    db: Session = Depends(get_db_session),
+    background: BackgroundTasks,
     request_id: str = Depends(get_request_id),
 ) -> MessageResponse:
-    token = service.begin_password_reset(db, req.email)
-    db.commit()
-    if token is not None:
-        send_password_reset(req.email, token)
+    background.add_task(_reset_after_response, req.email)
     # Same response either way: never reveal the link or whether the account exists.
     return MessageResponse(
         message="If an account exists for that email, a reset link has been sent.",
@@ -172,7 +196,8 @@ def oauth_start(provider: str):
     """Redirect the browser to the provider's consent screen.
 
     A random ``state`` is set as a SameSite=Lax, HttpOnly cookie and echoed in
-    the authorize URL; the callback verifies they match (CSRF protection).
+    the authorize URL; the callback verifies they match (CSRF protection) and
+    clears the cookie whatever the outcome, so each state is good for one try.
     """
     if not oauth.supported(provider):
         raise HTTPException(status_code=404, detail=f"Unknown provider: {provider}")
@@ -204,17 +229,27 @@ def oauth_callback(
     (fragments never reach servers, so the token stays out of access logs)."""
     cfg = get_settings().auth
     front = cfg.frontend_url.rstrip("/")
+    # The path segment is caller-controlled: only a known name goes in the log
+    # or in a cookie path (the state cookie only ever exists under one).
+    known = oauth.supported(provider)
+    label = provider if known else "unknown"
 
-    def _fail(reason: str) -> RedirectResponse:
-        logger.warning("OAuth %s failed: %s", provider, reason)
-        return RedirectResponse(f"{front}/login?error={reason}", status_code=307)
+    def _done(url: str) -> RedirectResponse:
+        resp = RedirectResponse(url, status_code=307)
+        if known:
+            resp.delete_cookie(_OAUTH_STATE_COOKIE, path=f"/api/v1/auth/{provider}/callback")
+        return resp
+
+    def _fail(reason: str, detail: str = "") -> RedirectResponse:
+        logger.warning("OAuth %s failed: %s%s", label, reason, f" ({detail})" if detail else "")
+        return _done(f"{front}/login?error={reason}")
 
     if error:
         return _fail("access_denied")
     if not oauth.supported(provider) or not oauth.is_configured(provider):
         return _fail("provider_unavailable")
     cookie_state = request.cookies.get(_OAUTH_STATE_COOKIE)
-    if not state or not cookie_state or state != cookie_state:
+    if not state or not cookie_state or not secrets.compare_digest(state.encode(), cookie_state.encode()):
         return _fail("state_mismatch")
     if not code:
         return _fail("missing_code")
@@ -222,18 +257,15 @@ def oauth_callback(
     try:
         token = oauth.exchange_code(provider, code)
         info = oauth.fetch_user(provider, token)
-    except oauth.OAuthError:
-        return _fail("oauth_error")
-
-    user = service.upsert_oauth_user(
-        db, email=info.email, provider=provider, name=info.name, avatar_url=info.avatar_url
-    )
+        user = service.upsert_oauth_user(
+            db, email=info.email, provider=provider, name=info.name, avatar_url=info.avatar_url
+        )
+    except (oauth.OAuthError, service.AuthError) as exc:
+        # Both messages are built without exception text, so they are safe to log.
+        return _fail("oauth_error", exc.message)
     service.record_event(db, user)
     db.commit()
     db.refresh(user)
 
-    jwt_token = create_access_token(user.id)
     # Fragment carries the token to the SPA without hitting the server/logs.
-    resp = RedirectResponse(f"{front}/auth/callback#access_token={jwt_token}", status_code=307)
-    resp.delete_cookie(_OAUTH_STATE_COOKIE, path=f"/api/v1/auth/{provider}/callback")
-    return resp
+    return _done(f"{front}/auth/callback#access_token={service.issue_token(user)}")

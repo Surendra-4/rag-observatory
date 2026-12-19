@@ -91,12 +91,13 @@ class TestFullRetrievalCache:
         assert rag.cache.stats.misses >= 2
         assert rag.cache.stats.hits == 0
 
-    def test_trace_includes_cache_stats(self, tmp_path):
+    def test_trace_reports_this_search_not_the_whole_cache(self, tmp_path):
+        # The server-wide counters would tell a member what others have cached.
         rag = _build_pipeline_with_memory_cache(tmp_path)
-        _, trace = rag.search("BM25", k=3, return_trace=True)
-        assert "hits" in trace.cache_stats
-        assert "misses" in trace.cache_stats
-        assert "hit_ratio" in trace.cache_stats
+        _, first = rag.search("BM25", k=3, return_trace=True)
+        _, again = rag.search("BM25", k=3, return_trace=True)
+        assert "cache_stats" not in first.to_dict()
+        assert (first.to_dict()["from_cache"], again.to_dict()["from_cache"]) == (False, True)
 
 
 # --------------------------------------------------------------------------- #

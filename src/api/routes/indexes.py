@@ -18,6 +18,7 @@ index?" safety UX.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -161,6 +162,9 @@ def create_index(
     # Build from the pipeline's actual chunk records so the named index carries
     # identical chunk_ids + provenance — required for a correct live switch
     # (RRF joins on chunk_id; citations read metadata).
+    # Taken before the passages are read: a file deleted from here on must not
+    # end up in the index, and the manager checks that against this moment.
+    read_at = time.time()
     texts, ids, metas = pipeline.iter_chunk_records()
     if not texts:
         raise HTTPException(status_code=400, detail="No documents ingested to build an index from.")
@@ -194,6 +198,7 @@ def create_index(
         chunk_overlap=pipeline.settings.chunker.overlap,
         corpus_fingerprint=getattr(pipeline, "corpus_fingerprint", None),
         description=req.description,
+        created_at=read_at,
     )
 
     # Reuse the ingest-time embeddings instead of re-embedding the whole corpus
@@ -311,6 +316,14 @@ def switch_index(
     try:
         store = manager.load_index(name)
         with lock:
+            # Loading took a while and ran outside the lock. A file deleted
+            # meanwhile took this index with it, and any other change to the
+            # library made it stale: check again before it goes live.
+            if not _check_live_compatibility(manager.registry.get(name), pipeline).compatible:
+                raise HTTPException(
+                    status_code=409,
+                    detail="The library changed while this index was loading. Build the index again, then switch to it.",
+                )
             pipeline.activate_named_index(name, store)
             manager.registry.set_active(name)
     except IndexRegistryError as exc:

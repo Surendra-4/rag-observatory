@@ -9,7 +9,7 @@ transaction, so a failed ingest changes nothing.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Collection, Dict, List, Optional, Sequence
 
 import numpy as np
 from sqlalchemy import delete, insert, select
@@ -40,6 +40,14 @@ class DatabaseVectorStore:
         self.metadatas: List[Dict[str, Any]] = [r[2] for r in rows]
         vectors = [np.frombuffer(r[3], dtype=np.float32) for r in rows]
         self._matrix = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
+        # A scoped search picks its rows by comparing small integers, not
+        # strings: each document id gets a code, and -1 marks a chunk without
+        # one, which no scope can select.
+        self._doc_code: Dict[Any, int] = {}
+        self._doc_codes = np.array([
+            -1 if doc is None else self._doc_code.setdefault(doc, len(self._doc_code))
+            for doc in ((m or {}).get("document_id") for m in self.metadatas)
+        ], dtype=np.int64)
 
     def records(self) -> List[Dict[str, Any]]:
         """Every stored chunk, in ingestion order."""
@@ -82,11 +90,20 @@ class DatabaseVectorStore:
     ) -> None:
         self._write(texts, embeddings, metadatas, ids, replace=True)
 
-    def search(self, query_embedding, n_results: int = 5) -> Dict[str, List[Any]]:
-        if not self.ids:
+    def search(
+        self, query_embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
+    ) -> Dict[str, List[Any]]:
+        if not self.ids or (doc_ids is not None and not doc_ids):
             return {"documents": [], "distances": [], "metadatas": [], "ids": []}
         similarity = self._matrix @ np.asarray(query_embedding, dtype=np.float32)
-        top = np.argsort(-similarity, kind="stable")[:max(1, int(n_results))]
+        if doc_ids is None:
+            order = np.argsort(-similarity, kind="stable")
+        else:
+            rows = self._rows_in_scope(doc_ids)
+            # Rows come in ingestion order and the sort is stable, so ties keep
+            # that order, as they do in an unscoped search.
+            order = rows[np.argsort(-similarity[rows], kind="stable")]
+        top = order[:max(1, int(n_results))]
         return {
             "documents": [self.documents[i] for i in top],
             "distances": [float(1.0 - similarity[i]) for i in top],
@@ -94,11 +111,29 @@ class DatabaseVectorStore:
             "ids": [self.ids[i] for i in top],
         }
 
+    def _rows_in_scope(self, doc_ids: Collection[str]) -> np.ndarray:
+        """Rows of the chunks of ``doc_ids``, in ingestion order."""
+        codes = [self._doc_code[doc] for doc in doc_ids if doc in self._doc_code]
+        # One flag per code, plus a last one that stays False: code -1 reads it.
+        wanted = np.zeros(len(self._doc_code) + 1, dtype=bool)
+        wanted[codes] = True
+        return np.flatnonzero(wanted[self._doc_codes])
+
     def get_embeddings(self, ids: Sequence[str]) -> Optional[np.ndarray]:
         position = {cid: i for i, cid in enumerate(self.ids)}
         if not ids or any(cid not in position for cid in ids):
             return None
         return self._matrix[[position[cid] for cid in ids]]
+
+    def delete(self, ids: Sequence[str]) -> None:
+        keys = list(ids)
+        if not keys:
+            return
+        with session_scope() as db:
+            for start in range(0, len(keys), 500):  # stay under the driver's parameter limit
+                db.execute(delete(Chunk).where(Chunk.chunk_id.in_(keys[start:start + 500])))
+            bump_version(db, CORPUS)
+        self.reload()
 
     def delete_collection(self, name: Optional[str] = None) -> None:
         with session_scope() as db:

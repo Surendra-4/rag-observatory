@@ -92,7 +92,9 @@ class Embedder:
             self.model_name, self.device, self.query_prefix, self.passage_prefix,
         )
         self.model = self._load_model(cfg.engine)
-        self.dimension = self.model.get_sentence_embedding_dimension()
+        # sentence-transformers renamed this; the ONNX model and older releases have the old name.
+        dimension = getattr(self.model, "get_embedding_dimension", None) or self.model.get_sentence_embedding_dimension
+        self.dimension = dimension()
         logger.debug("Embedder ready: dim=%d", self.dimension)
 
     def _load_model(self, engine: str) -> Any:

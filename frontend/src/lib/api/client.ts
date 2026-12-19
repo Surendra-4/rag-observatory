@@ -5,7 +5,7 @@ const DEFAULT_BASE_URL = "http://localhost:8000";
 
 /** Responses that come from the host rather than the app, so carry no message. */
 const PLATFORM_ERRORS: Record<number, string> = {
-  413: "That upload is too large for this server. Online, the limit is 4.5 MB per upload.",
+  413: "That upload is too large for this server.",
   504: "The server took too long. Try again with less text at once.",
 };
 
@@ -66,6 +66,8 @@ export interface ApiRequestInit {
   // When true, expects multipart form-data; `body` is sent as-is and the
   // browser sets the boundary automatically.
   formData?: boolean;
+  // When set, `body` is raw bytes (a Blob) sent as-is with this Content-Type.
+  contentType?: string;
   // Per-request base URL override (useful for tests).
   baseUrl?: string;
 }
@@ -73,7 +75,7 @@ export interface ApiRequestInit {
 /**
  * Thin fetch wrapper that:
  * - prepends the base URL
- * - JSON-encodes the body (unless `formData` is set)
+ * - JSON-encodes the body (unless `formData` or `contentType` is set)
  * - normalizes errors into `ApiError`
  * - propagates `X-Request-ID` when the caller provides one
  */
@@ -92,6 +94,9 @@ export async function apiFetch<T = unknown>(
 
   if (init.body !== undefined) {
     if (init.formData) {
+      body = init.body as BodyInit;
+    } else if (init.contentType) {
+      headers["Content-Type"] = init.contentType;
       body = init.body as BodyInit;
     } else {
       headers["Content-Type"] = "application/json";

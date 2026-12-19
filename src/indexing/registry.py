@@ -20,7 +20,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from src.indexing.profile import IndexProfile
 from src.logging_setup import get_logger
@@ -127,6 +127,40 @@ class IndexRegistry:
                 self._active = next(iter(self._profiles), None)
             self._persist()
             return profile
+
+    def remove_many(self, names: Iterable[str]) -> List[IndexProfile]:
+        """Remove every listed index that exists, in one save.
+
+        As in :meth:`remove`, a removed active index hands over to any
+        remaining one, else None: never to a name that is gone.
+        """
+        with self._lock:
+            removed = [self._profiles.pop(n) for n in dict.fromkeys(names) if n in self._profiles]
+            if removed:
+                if self._active not in self._profiles:
+                    self._active = next(iter(self._profiles), None)
+                self._persist()
+            return removed
+
+    def record_metrics(self, profile: IndexProfile, metrics: Dict[str, Any]) -> bool:
+        """Store measured numbers on ``profile`` if it is still the registered one.
+
+        Returns ``False``, changing nothing, when the index was deleted (or
+        replaced by another of the same name) in the meantime: measuring must
+        never bring an index back or make it active. If saving fails, memory
+        is rolled back so it never disagrees with the file.
+        """
+        with self._lock:
+            if self._profiles.get(profile.name) is not profile:
+                return False
+            previous = profile.metrics
+            profile.metrics = metrics
+            try:
+                self._persist()
+            except Exception:
+                profile.metrics = previous
+                raise
+            return True
 
     # ------------------------------------------------------------------ #
     # Persistence

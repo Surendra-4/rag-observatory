@@ -8,15 +8,18 @@ from __future__ import annotations
 import json
 
 import pytest
+import requests as _real_requests
 
 import src.providers.ollama as ollama_mod
 from src.providers import (
     ChatModelConfig,
+    ModelNotFoundError,
     ProviderError,
+    ProviderUnavailableError,
     list_provider_capabilities,
     make_chat_provider,
 )
-from src.providers.base import ModelKind
+from src.providers.base import ModelKind, NoAnswerError
 from src.providers.ollama import OllamaProvider
 from src.providers.registry import get_provider_capabilities
 
@@ -26,14 +29,14 @@ from src.providers.registry import get_provider_capabilities
 
 
 class FakeResp:
-    def __init__(self, json_data=None, lines=None, status_ok=True):
+    def __init__(self, json_data=None, lines=None, status_ok=True, status_code=None):
         self._json = json_data
         self._lines = lines or []
-        self._status_ok = status_ok
+        self.status_code = status_code or (200 if status_ok else 500)
 
     def raise_for_status(self):
-        if not self._status_ok:
-            raise RuntimeError("HTTP 500")
+        if self.status_code >= 400:
+            raise _real_requests.exceptions.HTTPError(f"{self.status_code} Error", response=self)
 
     def json(self):
         return self._json
@@ -52,23 +55,25 @@ class FakeRequests:
         self.delete_resp = None
         self.raise_on = set()  # {"get", "post", "delete"}
         self.calls = []
+        # Real requests.exceptions, so the provider catches what we raise.
+        self.exceptions = _real_requests.exceptions
 
     def get(self, url, **kw):
         self.calls.append(("get", url, kw))
         if "get" in self.raise_on:
-            raise ConnectionError("refused")
+            raise _real_requests.exceptions.ConnectionError("refused")
         return self.get_resp
 
     def post(self, url, **kw):
         self.calls.append(("post", url, kw))
         if "post" in self.raise_on:
-            raise ConnectionError("refused")
+            raise _real_requests.exceptions.ConnectionError("refused")
         return self.post_resp
 
     def delete(self, url, **kw):
         self.calls.append(("delete", url, kw))
         if "delete" in self.raise_on:
-            raise ConnectionError("refused")
+            raise _real_requests.exceptions.ConnectionError("refused")
         return self.delete_resp
 
 
@@ -227,7 +232,9 @@ def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests
     _, url, kw = fake_requests.calls[-1]
     assert url == "http://localhost:11434/api/generate"
     assert kw["json"]["model"] == "tinyllama"
-    assert kw["json"]["prompt"] == "a\n\nb\n\nQuestion: Q?\nAnswer:"
+    prompt = kw["json"]["prompt"]
+    assert prompt.startswith("Answer the question using only the numbered passages below.")
+    assert prompt.endswith("Passages:\n[1] a\n\n[2] b\n\nQuestion: Q?\nAnswer:")
     assert kw["json"]["options"] == {"num_predict": 64, "temperature": 0.1}
 
 
@@ -245,8 +252,41 @@ def test_stream_generate_yields_tokens_and_skips_bad_lines(provider, fake_reques
 def test_generate_degrades_to_message_but_stream_raises(provider, fake_requests):
     fake_requests.raise_on.add("post")
     assert provider.generate("Q").startswith("[Error communicating with Ollama")
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ProviderUnavailableError, match="not reachable"):
         list(provider.stream_generate("Q"))
+
+
+class _DropsPartway(FakeResp):
+    def iter_lines(self):
+        yield b'{"response": "Hel"}'
+        raise _real_requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead")
+
+
+def test_every_chat_failure_is_a_provider_error(provider, fake_requests):
+    fake_requests.post_resp = FakeResp(status_code=404, json_data={"error": 'model "tinyllama" not found, try pulling it first'})
+    with pytest.raises(ModelNotFoundError, match="try pulling it first"):
+        list(provider.stream_generate("Q"))
+    fake_requests.post_resp = FakeResp(status_code=500, json_data={"error": "llama runner process has terminated"})
+    with pytest.raises(ProviderUnavailableError, match="runner process has terminated"):
+        list(provider.stream_generate("Q"))
+    # Ollama reports a failure partway through as one more line.
+    fake_requests.post_resp = FakeResp(lines=[b'{"response": "Hel"}', b'{"error": "out of memory"}'])
+    with pytest.raises(ProviderError, match="out of memory"):
+        list(provider.stream_generate("Q"))
+    fake_requests.post_resp = _DropsPartway()
+    with pytest.raises(ProviderUnavailableError, match="partway"):
+        list(provider.stream_generate("Q"))
+
+
+def test_complete_gives_only_text_the_model_wrote(provider, fake_requests):
+    fake_requests.post_resp = _tokens(" Hello", " world ")
+    assert provider.complete("Q") == "Hello world"
+    fake_requests.post_resp = _tokens(" ", "")
+    with pytest.raises(NoAnswerError, match="empty answer"):
+        provider.complete("Q")
+    fake_requests.raise_on.add("post")
+    with pytest.raises(ProviderUnavailableError):
+        provider.complete("Q")
 
 
 def test_empty_answer(provider, fake_requests):

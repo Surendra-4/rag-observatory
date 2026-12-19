@@ -1,0 +1,469 @@
+"""Deleting a file, or replacing or emptying the library, removes every named
+index (and server-side export) holding its text. Synthetic vectors; no models."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import threading
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from src.indexing import IndexManager, IndexProfile, IndexRegistry, IndexRegistryError
+from src.jobs import index_jobs
+from src.jobs.base import Job, JobContext
+
+DIM = 8
+
+
+def _passages(*docs, per_doc=3):
+    """Texts, ids and metadata as the pipeline makes them, with a marker per
+    document so its text can be searched for on disk."""
+    texts, ids, metas = [], [], []
+    for doc in docs:
+        for i in range(per_doc):
+            texts.append(f"secret-{doc}-passage-{i}")
+            ids.append(f"{doc}:{i}:h{i}")
+            metas.append({"document_id": doc, "chunk_index": i, "owner_id": "alice"})
+    return texts, ids, metas
+
+
+def _vectors(n, seed=0):
+    rng = np.random.default_rng(seed)
+    v = rng.standard_normal((n, DIM)).astype(np.float32)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+def _profile(name, backend="faiss"):
+    index_type = "default" if backend == "chromadb" else "flat"
+    return IndexProfile(name=name, backend=backend, index_type=index_type, embedding_model="synthetic")
+
+
+def _create(manager, name, *docs, backend="faiss", make_active=False, profile=None):
+    texts, ids, metas = _passages(*docs)
+    return manager.create_index(profile or _profile(name, backend), texts, _vectors(len(texts)), metas, ids,
+                                make_active=make_active)
+
+
+def _text_found(root: Path, needle: str) -> bool:
+    """Whether any file under ``root`` (recursively) contains ``needle``."""
+    data = needle.encode("utf-8")
+    return root.exists() and any(data in f.read_bytes() for f in root.rglob("*") if f.is_file())
+
+
+@pytest.fixture
+def manager(temp_dir):
+    return IndexManager(
+        registry=IndexRegistry(path=temp_dir / "reg.json"),
+        indices_root=temp_dir / "named", exports_root=temp_dir / "exports",
+    )
+
+
+# --------------------------------------------------------------------------- #
+# One file deleted
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("backend", ["faiss", "chromadb"])
+def test_only_indexes_holding_the_file_are_removed(manager, backend):
+    _create(manager, "before", "doc_a", "doc_b", backend=backend)          # built before doc_c was added
+    _create(manager, "after", "doc_a", "doc_b", "doc_c", backend=backend)
+    assert _text_found(manager.indices_root, "secret-doc_c-")
+
+    assert manager.forget_documents(["doc_c"]) == ["after"]
+
+    assert manager.registry.names() == ["before"]
+    assert not manager.index_dir("after").exists()
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+    assert _text_found(manager.indices_root, "secret-doc_a-")              # the search does see text
+    assert len(manager.load_index("before").records()) == 6
+    assert IndexRegistry(path=manager.registry.path).names() == ["before"]
+
+
+def test_a_single_id_is_not_read_as_characters(manager):
+    _create(manager, "one", "doc_c")
+    assert manager.forget_documents("doc_c") == ["one"]
+
+
+def test_forgetting_a_file_no_index_holds_changes_nothing(manager):
+    _create(manager, "kept", "doc_a")
+    assert manager.forget_documents(["doc_zzz"]) == []
+    assert manager.forget_documents([]) == []
+    assert manager.registry.names() == ["kept"]
+
+
+def test_document_found_from_the_chunk_id_when_metadata_lacks_it(manager):
+    texts, ids, _ = _passages("doc_a")
+    manager.create_index(_profile("bare"), texts, _vectors(3), None, ids)
+    assert manager.forget_documents(["doc_a"]) == ["bare"]
+    assert not _text_found(manager.indices_root, "secret-doc_a-")
+
+
+def test_passages_without_any_document_are_only_removed_with_everything(manager):
+    manager.create_index(_profile("anon"), ["one", "two"], _vectors(2), None, ["c0", "c1"])
+    assert manager.forget_documents(["c0"]) == []
+    assert manager.forget_all() == ["anon"]
+
+
+# --------------------------------------------------------------------------- #
+# The active index
+# --------------------------------------------------------------------------- #
+
+
+def test_removing_the_active_index_never_leaves_a_removed_name_active(manager):
+    _create(manager, "before", "doc_a")
+    _create(manager, "after", "doc_a", "doc_c", make_active=True)
+    _create(manager, "also", "doc_c")
+    assert manager.registry.active_name == "after"
+
+    assert manager.forget_documents(["doc_c"]) == ["after", "also"]
+
+    # As when an index is deleted by hand: a remaining one, else none. The
+    # pipeline itself answers from its default index after any delete.
+    assert manager.registry.active_name == "before"
+    assert IndexRegistry(path=manager.registry.path).active_name == "before"
+    assert manager.registry.names() == ["before"]
+
+    _create(manager, "only_c", "doc_c", make_active=True)
+    manager.forget_all()
+    assert manager.registry.active_name is None
+    assert IndexRegistry(path=manager.registry.path).active_name is None
+
+
+def test_an_active_index_that_is_kept_stays_active(manager):
+    _create(manager, "before", "doc_a", make_active=True)
+    _create(manager, "after", "doc_a", "doc_c")
+    manager.forget_documents(["doc_c"])
+    assert manager.registry.active_name == "before"
+
+
+# --------------------------------------------------------------------------- #
+# Library replaced or emptied
+# --------------------------------------------------------------------------- #
+
+
+def test_forget_all_removes_every_index_its_files_and_exports(manager):
+    _create(manager, "one", "doc_a", make_active=True)
+    _create(manager, "two", "doc_b", backend="chromadb")
+    manager.export_index("one", manager.exports_root)
+    manager.export_index("two", manager.exports_root)
+    shutil.copytree(manager.index_dir("one"), manager.indices_root / "orphan")  # left by a crashed build
+
+    assert manager.forget_all() == ["one", "orphan", "two"]
+
+    assert manager.registry.names() == [] and manager.registry.active_name is None
+    assert IndexRegistry(path=manager.registry.path).names() == []
+    assert list(manager.indices_root.iterdir()) == []
+    assert list(manager.exports_root.iterdir()) == []
+    for marker in ("secret-doc_a-", "secret-doc_b-"):
+        assert not _text_found(manager.indices_root, marker)
+        assert not _text_found(manager.exports_root, marker)
+
+
+def test_forget_all_with_nothing_there(temp_dir):
+    manager = IndexManager(registry=IndexRegistry(path=temp_dir / "r.json"), indices_root=temp_dir / "n")
+    assert manager.exports_root is None
+    assert manager.forget_all() == []
+
+
+# --------------------------------------------------------------------------- #
+# Exports kept on the server
+# --------------------------------------------------------------------------- #
+
+
+def test_exports_holding_the_file_are_removed(manager):
+    _create(manager, "before", "doc_a")
+    _create(manager, "after", "doc_a", "doc_c")
+    for name in ("before", "after"):
+        manager.export_index(name, manager.exports_root)
+    manager.delete_index("after")  # an export outlives its index
+
+    manager.forget_documents(["doc_c"])
+
+    assert sorted(p.name for p in manager.exports_root.iterdir()) == ["before.zip"]
+    assert not _text_found(manager.exports_root, "secret-doc_c-")
+
+
+def test_an_archive_that_is_not_an_index_export_is_never_removed(manager):
+    import zipfile
+
+    _create(manager, "one", "doc_a")
+    manager.export_index("one", manager.exports_root)
+    with zipfile.ZipFile(manager.exports_root / "holiday photos.zip", "w") as zf:
+        zf.writestr("beach.txt", "not an index")
+    (manager.exports_root / "half written.zip").write_bytes(b"PK\x03\x04 cut short")
+
+    manager.forget_documents(["doc_zzz"])  # in nothing: only what cannot be read goes
+    assert sorted(p.name for p in manager.exports_root.iterdir()) == ["holiday photos.zip", "one.zip"]
+
+    manager.forget_all()
+    assert sorted(p.name for p in manager.exports_root.iterdir()) == ["holiday photos.zip"]
+
+
+def test_old_export_without_a_manifest_is_read_from_its_metadata(manager):
+    import zipfile
+
+    _create(manager, "old", "doc_a", "doc_c")
+    _create(manager, "older", "doc_a")
+    for name in ("old", "older"):
+        archive = manager.export_index(name, manager.exports_root)
+        stripped = archive.with_suffix(".tmp")
+        with zipfile.ZipFile(archive) as src, zipfile.ZipFile(stripped, "w") as dst:
+            for item in src.namelist():
+                if not item.endswith("_documents.json"):
+                    dst.writestr(item, src.read(item))
+        stripped.replace(archive)
+
+    manager.forget_documents(["doc_c"])
+    assert sorted(p.name for p in manager.exports_root.iterdir()) == ["older.zip"]
+
+
+def test_export_and_import_keep_the_record_of_documents(manager, temp_dir):
+    _create(manager, "orig", "doc_a", "doc_c")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+    manager.import_index(archive, name="copy")
+    assert manager.forget_documents(["doc_c"]) == ["copy", "orig"]
+
+
+# --------------------------------------------------------------------------- #
+# Missing, half-written or old files
+# --------------------------------------------------------------------------- #
+
+
+def test_missing_files_do_not_raise(manager):
+    _create(manager, "gone", "doc_a", "doc_c")
+    _create(manager, "kept", "doc_a")
+    shutil.rmtree(manager.index_dir("gone"))
+    manager.exports_root.mkdir()
+    (manager.exports_root / "broken.zip").write_bytes(b"not a zip")
+
+    # A registered index with no files holds no text: it is left alone.
+    assert manager.forget_documents(["doc_c"]) == []
+    assert manager.registry.names() == ["gone", "kept"]
+    assert list(manager.exports_root.iterdir()) == []  # unreadable: it might hold the text
+
+    assert manager.forget_all() == ["gone", "kept"]
+
+
+def test_half_written_index_is_removed_when_it_cannot_be_read(manager):
+    _create(manager, "half", "doc_a")
+    _create(manager, "kept", "doc_a")
+    (manager.index_dir("half") / "_documents.json").unlink()
+    (manager.index_dir("half") / "index.json").write_text('{"ids": ["doc_a:0:h0"], "metad')
+
+    assert manager.forget_documents(["doc_c"]) == ["half"]
+    assert manager.registry.names() == ["kept"]
+    assert not manager.index_dir("half").exists()
+
+
+@pytest.mark.parametrize("backend", ["faiss", "chromadb"])
+def test_index_built_before_manifests_is_read_from_its_metadata(manager, backend, monkeypatch):
+    from src.faiss_store import FAISSVectorStore
+
+    _create(manager, "legacy_hit", "doc_a", "doc_c", backend=backend)
+    _create(manager, "legacy_miss", "doc_a", backend=backend)
+    for name in ("legacy_hit", "legacy_miss"):
+        (manager.index_dir(name) / "_documents.json").unlink()
+
+    def no_vectors(self):
+        raise AssertionError("loaded vectors to find the documents")
+
+    monkeypatch.setattr(FAISSVectorStore, "_load", no_vectors)
+    assert manager.forget_documents(["doc_c"]) == ["legacy_hit"]
+    assert (manager.index_dir("legacy_miss") / "_documents.json").exists()  # written for next time
+    assert manager.forget_documents(["doc_c"]) == []
+
+
+def test_finding_documents_never_loads_vectors(manager, monkeypatch):
+    from src.faiss_store import FAISSVectorStore
+
+    _create(manager, "a", "doc_a", "doc_c")
+    _create(manager, "b", "doc_b")
+
+    def no_vectors(self):
+        raise AssertionError("loaded vectors to find the documents")
+
+    monkeypatch.setattr(FAISSVectorStore, "_load", no_vectors)
+    assert manager.forget_documents(["doc_c"]) == ["a"]
+
+
+def test_orphan_directory_holding_the_file_is_removed(manager):
+    _create(manager, "crashed", "doc_a", "doc_c")
+    _create(manager, "clean", "doc_b")
+    for name in ("crashed", "clean"):  # files left without a registry entry
+        manager.registry.remove(name)
+    (manager.indices_root / "not a name").mkdir()
+
+    assert manager.forget_documents(["doc_c"]) == ["crashed"]
+    assert sorted(p.name for p in manager.indices_root.iterdir()) == ["clean", "not a name"]
+
+
+# --------------------------------------------------------------------------- #
+# A build still running
+# --------------------------------------------------------------------------- #
+
+
+def test_build_started_before_a_delete_does_not_register(manager):
+    profile = _profile("late")          # made when the corpus is read
+    manager.forget_documents(["doc_c"])  # the file is deleted while the job waits or embeds
+
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        _create(manager, "late", "doc_a", "doc_c", profile=profile)
+
+    assert not manager.registry.exists("late")
+    assert not manager.index_dir("late").exists()
+
+
+def test_delete_while_the_index_is_being_written(manager, monkeypatch):
+    real_build_store = manager._build_store
+    calls = []
+
+    def build_store(profile, *, persist_directory):
+        store = real_build_store(profile, persist_directory=persist_directory)
+        real_add = store.add_documents
+
+        def add_documents(**kwargs):
+            real_add(**kwargs)
+            calls.append(manager.forget_documents(["doc_c"]))  # lands mid-build
+
+        store.add_documents = add_documents
+        return store
+
+    monkeypatch.setattr(manager, "_build_store", build_store)
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        _create(manager, "midway", "doc_a", "doc_c")
+
+    assert calls == [[]]   # the build's own files are left to the build
+    assert not manager.registry.exists("midway")
+    assert not manager.index_dir("midway").exists()
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+
+
+def test_build_without_the_deleted_file_is_unaffected(manager):
+    profile = _profile("fine")
+    manager.forget_documents(["doc_c"])
+    _create(manager, "fine", "doc_a", profile=profile)
+    assert manager.registry.exists("fine")
+
+
+def test_build_after_the_file_is_added_again_is_allowed(manager):
+    manager.forget_documents(["doc_c"])
+    _create(manager, "again", "doc_a", "doc_c")  # its profile is made after the delete
+    assert manager.registry.exists("again")
+
+
+def test_replace_stops_builds_of_the_old_library(manager):
+    old = _profile("old")
+    manager.forget_all()
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        _create(manager, "old", "doc_a", profile=old)
+    _create(manager, "new", "doc_a")
+    assert manager.registry.names() == ["new"]
+
+
+def test_build_job_fails_cleanly_when_its_files_were_deleted(manager):
+    texts, ids, metas = _passages("doc_a", "doc_c")
+    profile = _profile("job")
+    manager.forget_documents(["doc_c"])
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        index_jobs.build_index_job(JobContext(Job("index_build")), manager=manager, profile=profile, texts=texts,
+                                   embeddings=_vectors(len(texts)), metadatas=metas, ids=ids)
+    assert manager.registry.names() == [] and list(manager.indices_root.iterdir()) == []
+
+
+def test_index_removed_while_measured_fails_the_job(manager, monkeypatch):
+    real = index_jobs.measure_index
+
+    def measure(store, embeddings, ids, **kwargs):
+        manager.forget_documents(["doc_c"])
+        return real(store, embeddings, ids, **kwargs)
+
+    monkeypatch.setattr(index_jobs, "measure_index", measure)
+    texts, ids, metas = _passages("doc_a", "doc_c")
+    with pytest.raises(IndexRegistryError, match="deleted while it was being measured"):
+        index_jobs.build_index_job(JobContext(Job("index_build")), manager=manager, profile=_profile("m"),
+                                   texts=texts, embeddings=_vectors(len(texts)), metadatas=metas, ids=ids,
+                                   make_active=True)
+    assert manager.registry.names() == [] and manager.registry.active_name is None
+
+
+def test_a_second_build_of_the_same_name_waits_its_turn(manager, monkeypatch):
+    real_build_store = manager._build_store
+    inner = []
+
+    def build_store(profile, *, persist_directory):
+        if not inner:
+            inner.append(True)
+            with pytest.raises(IndexRegistryError, match="already being built"):
+                _create(manager, "same", "doc_b")
+        return real_build_store(profile, persist_directory=persist_directory)
+
+    monkeypatch.setattr(manager, "_build_store", build_store)
+    _create(manager, "same", "doc_a")
+    assert manager.registry.exists("same")
+    assert _text_found(manager.index_dir("same"), "secret-doc_a-")
+
+
+def test_failed_build_leaves_no_files(manager, monkeypatch):
+    real_build_store = manager._build_store
+
+    def build_store(profile, *, persist_directory):
+        store = real_build_store(profile, persist_directory=persist_directory)
+
+        def add_documents(**kwargs):
+            raise RuntimeError("disk full")
+
+        store.add_documents = add_documents
+        return store
+
+    monkeypatch.setattr(manager, "_build_store", build_store)
+    with pytest.raises(RuntimeError):
+        _create(manager, "broken", "doc_a")
+    assert not manager.index_dir("broken").exists()
+
+
+# --------------------------------------------------------------------------- #
+# Concurrency
+# --------------------------------------------------------------------------- #
+
+
+def test_concurrent_builds_and_deletes_never_keep_deleted_text(manager):
+    with_c = [_profile(f"with_c_{i}") for i in range(4)]
+    without_c = [_profile(f"without_c_{i}") for i in range(4)]  # all read before the delete
+    errors: list = []
+
+    def build(profile, docs):
+        try:
+            _create(manager, profile.name, *docs, profile=profile)
+        except IndexRegistryError as exc:
+            errors.append(str(exc))
+
+    threads = [threading.Thread(target=build, args=(p, ("doc_a", "doc_c"))) for p in with_c]
+    threads += [threading.Thread(target=build, args=(p, ("doc_b",))) for p in without_c]
+    threads.append(threading.Thread(target=manager.forget_documents, args=(["doc_c"],)))
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert sorted(manager.registry.names()) == sorted(p.name for p in without_c)
+    assert all("deleted while it was being built" in e for e in errors)
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+    assert sorted(p.name for p in manager.indices_root.iterdir()) == sorted(p.name for p in without_c)
+
+
+def test_export_root_defaults_to_the_servers_export_folder(monkeypatch, temp_dir):
+    from src.config import get_settings
+
+    monkeypatch.setattr(get_settings().app, "project_root", temp_dir)
+    manager = IndexManager(registry=IndexRegistry(path=temp_dir / "r.json"))
+    assert manager.exports_root == temp_dir / "var" / "exports"
+    assert manager.indices_root == temp_dir / "indices" / "named"
+
+
+def test_manifest_lists_each_document_once(manager):
+    _create(manager, "m", "doc_b", "doc_a")
+    data = json.loads((manager.index_dir("m") / "_documents.json").read_text())
+    assert data["document_ids"] == ["doc_a", "doc_b"]

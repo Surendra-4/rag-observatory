@@ -165,7 +165,7 @@ Two jobs share the app and are kept apart. **Asking and adding** (the home page,
 ### Secondary
 
 - **Peach marker** `#FFE3D1`: the sentence in a source that supports the answer, and text selection. Nothing decorative is peach.
-- **Accent soft / text** `#FFF0E8` / `#B03A0B`: small tags tied to the answer ("Found in 2 files", "Used").
+- **Accent soft / text** `#FFF0E8` / `#B03A0B`: small tags tied to the answer ("Found in 2 files", "Used"), and the numbers that tie an answer to its passages: the citation in the answer and the badge on the passage card are the same small round chip.
 
 ### Neutral
 
@@ -204,15 +204,15 @@ The signed-in app uses one sticky header: logo, the search bar (question plus "L
 
 - **Home:** headline, the big search bar, example chips, a gallery of four example files each with a marked answer, three steps, one call to action.
 - **Ask, start:** a centred question and your files as covers.
-- **Ask, answer:** the answer card and "Where it says so" on the left; a compact list of the files it looked in, with the ones it used tagged, on the right.
-- **Files:** covers in a grid, or a details table; adding files opens a side sheet.
+- **Ask, answer:** the answer card and "Where it says so" on the left; a compact list of the files it looked in, with the ones it used tagged, on the right. Earlier turns of the conversation sit above the card as quiet grey rows; the follow-up field sits inside the card, under the answer.
+- **Files:** covers in a grid, or a details table; adding files opens a side sheet, and so does pressing a file: what it is, who can search it, "Ask about this file" and delete.
 - **Indexes:** the index answering questions now, then your indexes as cards, then the recipe comparison. "New index" opens a side sheet with three numbered steps: recipe, settings, cost.
 - **Dashboard:** your activity as four stats, then the server in tabs (Overview, Speed, Requests, Traces).
 - **Settings:** a side menu (Chat model, Search, Server) beside a column of panels; on phones the menu becomes a row of tabs.
 
 ### What stays closed
 
-Scores, ranks and chunk IDs sit behind "Details" on each source; other passages behind "Show N other passages"; the raw trace behind "Raw data"; extra recipes behind "Show all 11 recipes".
+Scores, ranks and chunk IDs sit behind "Details" on each source; passages the answer neither cites nor is echoed by, behind "Show N other passages"; an earlier answer beyond its first two lines, behind its row; the raw trace behind "Raw data"; extra recipes behind "Show all 11 recipes".
 
 ## Elevation & Depth
 
@@ -255,6 +255,17 @@ Header links are pills; the current page gets the sunken grey. Tabs inside a pag
 - `Sheet`: a white panel that slides in from the right over a dimmed page; Escape closes it.
 - Loading placeholders take the shape of what is coming (cover tiles, rows), never a lone spinner on a blank page.
 
+### Citations and follow-ups
+
+- A citation is a 1.5rem round chip in accent soft with the passage number, placed after the full stop of the sentence it supports. Pressing it shows that passage (revealing it if it was tucked away) and rings its card in orange for two seconds. On hover the chip inverts; it never turns solid orange.
+- Each passage card carries the same chip beside its title, so the numbers match by sight.
+- The follow-up field is a sunken pill with a round black send button: black, because the orange Ask button in the header is still on screen.
+- "Searched for …" appears in small muted type under the question only when a follow-up was restated before searching.
+
+### Who can search a file
+
+Every file says it in the same two ways everywhere: a lock and "Only you", or the people icon and "Everyone". The add-files form says which it will be before anything is sent.
+
 ### Marked sentence
 
 The supporting sentence in a source is wrapped in `mark.marked`: a peach background that draws in from the left once. It is chosen in the browser by shared words (`src/lib/utils/evidence.ts`) and left unmarked when the match is weak.
@@ -269,12 +280,13 @@ Results rise in by a few pixels and fade in. Everything respects reduced motion.
 
 - Say it in one sentence. Detail is one press away.
 - Name things by what people want ("Files", "Where it says so", "Second reading"), and keep technical names (RRF, HNSW, NDCG) in tables and details.
-- Explain a limit where it bites: the shared library at upload, the index lab on the hosted server, the 4.5 MB upload cap.
+- Explain a limit where it bites: who can search a file at upload, the index lab on the hosted server, a file over the size limit when it is chosen.
 - Give every action visible feedback: a toast, a progress bar, or a changed state.
 
 ### Don't:
 
 - Bring back gradients, glow, glass, gradient text, constellation lines or grids of icon cards.
 - Use orange for anything but asking, or peach for anything but evidence.
+- Show a file without saying who can search it, or delete anything in one press.
 - Put white text on orange below the large button size.
 - Show a page without its title and one-sentence explanation.

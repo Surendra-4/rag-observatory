@@ -12,8 +12,8 @@ from src.db.session import reset_engine
 
 
 @pytest.fixture
-def client(temp_dir, monkeypatch) -> Iterator[TestClient]:
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/auth.db")
+def client(temp_dir, monkeypatch, database_url) -> Iterator[TestClient]:
+    monkeypatch.setenv("DATABASE_URL", database_url)
     reset_engine()
     app = create_app(init_pipeline=False)
     with TestClient(app) as c:
@@ -131,6 +131,72 @@ def test_reset_request_never_reveals_the_link_or_the_account(client):
     assert "token=" not in str(known)
     known.pop("request_id"), unknown.pop("request_id")
     assert known == unknown
+
+
+def test_reset_work_happens_after_the_response(temp_dir, monkeypatch):
+    """Looking the account up, writing the token or sending mail inside the
+    request would make it slower when the account exists, and as slow as the
+    database or mail server."""
+    from src.auth import service
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/auth.db")
+    reset_engine()
+    events: list[str] = []
+    app = create_app(init_pipeline=False)
+
+    async def recording(scope, receive, send):
+        async def send_and_note(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                events.append("response")
+
+        await app(scope, receive, send_and_note if scope["type"] == "http" else send)
+
+    real_begin = service.begin_password_reset
+
+    def noted_begin(db, email):
+        events.append("lookup")
+        return real_begin(db, email)
+
+    monkeypatch.setattr(service, "begin_password_reset", noted_begin)
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", lambda email, token: events.append("mail"))
+    with TestClient(recording) as c:
+        _signup(c, email="r@example.com", password="old-password-1")
+        events.clear()
+        assert c.post("/api/v1/auth/reset/request", json={"email": "r@example.com"}).status_code == 200
+        known, events[:] = list(events), []
+        assert c.post("/api/v1/auth/reset/request", json={"email": "ghost@example.com"}).status_code == 200
+    reset_engine()
+    assert known == ["response", "lookup", "mail"]
+    assert events == ["response", "lookup"]
+
+
+def test_reset_request_looks_the_same_when_mail_fails(client, monkeypatch, caplog):
+    """Same status and body for a known address, an unknown one, and a broken
+    mail server; the failure is only in the server log, without its text."""
+
+    def broken(email, token):
+        raise OSError(f"mail server down while sending token {token}")
+
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", broken)
+    _signup(client, email="r@example.com", password="old-password-1")
+    known = client.post("/api/v1/auth/reset/request", json={"email": "r@example.com"})
+    unknown = client.post("/api/v1/auth/reset/request", json={"email": "ghost@example.com"})
+    assert known.status_code == unknown.status_code == 200
+    a, b = known.json(), unknown.json()
+    a.pop("request_id"), b.pop("request_id")
+    assert a == b
+    assert "could not be sent (OSError)" in caplog.text
+    assert "mail server down" not in caplog.text
+
+
+def test_reset_mail_goes_to_the_stored_address(client, monkeypatch):
+    """Not to whatever spelling the caller typed."""
+    sent = {}
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", lambda email, token: sent.update({email: token}))
+    _signup(client, email="r@example.com", password="old-password-1")
+    client.post("/api/v1/auth/reset/request", json={"email": " R@Example.COM "})
+    assert list(sent) == ["r@example.com"]
 
 
 def test_reset_confirm_bad_token(client):

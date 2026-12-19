@@ -203,12 +203,14 @@ class TestRecall:
     """
 
     @pytest.fixture(scope="class")
-    def corpus(self):
+    @classmethod
+    def corpus(cls):
         # 1000 vectors of dim 128 — small but enough to be meaningful for HNSW.
         return _random_corpus(1000, dim=128, seed=42)
 
     @pytest.fixture(scope="class")
-    def queries(self):
+    @classmethod
+    def queries(cls):
         # 30 hold-out random queries (not in corpus).
         return _random_corpus(30, dim=128, seed=99)
 
@@ -299,11 +301,13 @@ class TestLatencyComparison:
     """
 
     @pytest.fixture(scope="class")
-    def corpus(self):
+    @classmethod
+    def corpus(cls):
         return _random_corpus(2000, dim=128, seed=2024)
 
     @pytest.fixture(scope="class")
-    def queries(self):
+    @classmethod
+    def queries(cls):
         return _random_corpus(50, dim=128, seed=8675309)
 
     def _bench_search(self, store, queries, k=10, n_warmup=5):
@@ -367,11 +371,14 @@ class TestGetEmbeddings:
             store.create_collection(reset=True)
         elif backend == "faiss-flat":
             store = FAISSVectorStore(persist_directory=str(tmp_path / backend), index_type="flat")
+        elif backend == "faiss-ivf":
+            # Too few vectors to train IVF lists: the store holds them exactly.
+            store = FAISSVectorStore(persist_directory=str(tmp_path / backend), index_type="ivf")
         else:
             store = FAISSVectorStore(persist_directory=str(tmp_path / backend), index_type="hnsw")
         return store
 
-    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw"])
+    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw", "faiss-ivf"])
     def test_roundtrip_aligned_to_requested_order(self, tmp_path, backend):
         store = self._store(tmp_path, backend)
         corpus = _random_corpus(12, dim=64, seed=5)
@@ -388,7 +395,7 @@ class TestGetEmbeddings:
         for row, iid in zip(got, scrambled):
             assert np.allclose(row, corpus[ids.index(iid)], atol=1e-5), f"{backend} {iid}"
 
-    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw"])
+    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw", "faiss-ivf"])
     def test_missing_id_returns_none(self, tmp_path, backend):
         store = self._store(tmp_path, backend)
         corpus = _random_corpus(4, dim=64, seed=6)
@@ -398,7 +405,7 @@ class TestGetEmbeddings:
         # (the caller must recompute rather than silently build a short index).
         assert store.get_embeddings(["c0", "ghost", "c1"]) is None
 
-    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw"])
+    @pytest.mark.parametrize("backend", ["chromadb", "faiss-flat", "faiss-hnsw", "faiss-ivf"])
     def test_empty_ids_returns_none(self, tmp_path, backend):
         store = self._store(tmp_path, backend)
         assert store.get_embeddings([]) is None

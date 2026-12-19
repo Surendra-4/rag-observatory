@@ -207,6 +207,40 @@ class TestCachingExpansionPipeline:
         assert "query" in result.queries  # original always present
         assert "variant" in result.queries
 
+    def test_a_hit_reports_no_time_spent_on_the_model(self, setup):
+        _, _, wrapped = setup
+        assert wrapped.expand("query").expansion_latency_ms > 0
+        assert wrapped.expand("query").expansion_latency_ms == 0
+
+    @pytest.mark.parametrize("ttl_s, expected", [(86_400, 60), (None, 60), (5, 5)])
+    def test_a_failed_expansion_is_kept_only_briefly(self, ttl_s, expected):
+        """So rewording comes back soon after the chat model does, not a day later."""
+        kept = []
+
+        class _Recording(MemoryCache):
+            def set(self, key, value, ttl=None):
+                kept.append(ttl)
+                super().set(key, value, ttl=ttl)
+
+        class _Flaky:
+            name = "flaky"
+            down = True
+
+            def expand(self, query):
+                if self.down:
+                    return ExpansionResult(strategy=self.name, error="boom", latency_ms=0.1)
+                return ExpansionResult(strategy=self.name, queries=("variant",), latency_ms=0.1)
+
+        strat = _Flaky()
+        wrapped = CachingExpansionPipeline(
+            QueryExpansionPipeline(strategies=[strat]), SafeCache(_Recording()),
+            cache_key_model="m", cache_key_params={}, ttl_s=ttl_s,
+        )
+        wrapped.expand("while it is down")
+        strat.down = False
+        wrapped.expand("once it is back")
+        assert kept == [expected, ttl_s]
+
     def test_failed_expansion_also_cached(self):
         # A strategy that always errors out — still produces a result;
         # we cache it to avoid re-issuing the same failing LLM call.

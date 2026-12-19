@@ -11,7 +11,11 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from src.indexing.profile import IndexProfile
+from src.indexing.registry import IndexRegistryError
 from src.jobs.base import JobContext
+from src.logging_setup import get_logger
+
+logger = get_logger(__name__)
 
 
 def _corpus_embeddings(
@@ -54,16 +58,37 @@ def build_index_job(
     overwrite: bool = False,
     batch_size: int = 256,
 ) -> Dict[str, Any]:
-    """Build a named index from a corpus."""
+    """Build a named index from a corpus.
+
+    Fails, leaving nothing behind, if its documents are deleted while it builds
+    (see ``IndexManager.forget_documents``) or the index is deleted while it is
+    being measured.
+    """
     n = len(texts)
     emb = _corpus_embeddings(ctx, texts, embedder, embeddings, until_pct=60.0, batch_size=batch_size)
 
     ctx.check_cancel()
     ctx.set_progress(70.0, "Building vector index")  # IVF/PQ training happens here
     profile.vector_dimension = int(emb.shape[1])
+    ids = list(ids) if ids is not None else [f"id_{i}" for i in range(n)]
     manager.create_index(
         profile, list(texts), emb, metadatas, ids, make_active=make_active, overwrite=overwrite,
     )
+
+    ctx.set_progress(90.0, "Measuring it against an exact search")
+    try:
+        metrics = measure_index(manager.load_index(profile.name), emb, ids)
+    except Exception as exc:  # the index is built and usable; only its score is missing
+        logger.warning("Could not measure index %r: %s", profile.name, exc)
+        metrics = {}
+    try:
+        recorded = manager.registry.record_metrics(profile, metrics)
+    except Exception as exc:  # the index is saved; only its score could not be
+        logger.warning("Could not save the measurements of index %r: %s", profile.name, exc)
+        recorded = True
+    if not recorded:
+        # Someone deleted it (or its documents) meanwhile; that stands.
+        raise IndexRegistryError(f"Index {profile.name!r} was deleted while it was being measured")
     ctx.set_progress(100.0, f"Index '{profile.name}' ready ({n} chunks)")
 
     return {
@@ -73,6 +98,29 @@ def build_index_job(
         "num_vectors": n,
         "vector_dimension": profile.vector_dimension,
         "made_active": make_active,
+        "metrics": profile.metrics,
+    }
+
+
+def measure_index(store, embeddings: np.ndarray, ids: Sequence[str], *, k: int = 10, sample: int = 50) -> Dict[str, Any]:
+    """How faithfully ``store`` reproduces an exact search over the same vectors.
+
+    Up to ``sample`` of the corpus's own vectors, spread evenly, are used as
+    queries, so no labelled questions are needed: the exact top ``k`` is the
+    truth and the index is scored on finding it.
+    """
+    from src.indexing.benchmark import evaluate_store, exact_neighbors
+
+    n = len(ids)
+    k = min(k, n)
+    queries = embeddings[np.unique(np.linspace(0, n - 1, num=min(sample, n)).astype(int))]
+    truth = [[ids[j] for j in row] for row in exact_neighbors(embeddings, queries, k)]
+    # Judged by similarity, not id: copies of one passage are interchangeable.
+    scores = evaluate_store(store, queries, truth, k, corpus=embeddings, ids=ids)
+    return {
+        "k": k,
+        "queries": int(queries.shape[0]),
+        **{name: round(float(scores[name]), 4) for name in ("recall_at_k", "ndcg_at_k", "mrr", "latency_ms_p50", "latency_ms_p95")},
     }
 
 

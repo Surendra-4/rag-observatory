@@ -79,8 +79,9 @@ beforeEach(() => {
   });
   mocks.listOnlineModels.mockResolvedValue({
     provider: "openai",
-    models: [{ id: "gpt-4o-mini", kind: "chat", supports_streaming: true,
-               supports_tools: true, multilingual: true, context_window: 128000 }],
+    models: [{ id: "gpt-6.2-sol", label: "GPT-6.2 Sol", kind: "chat", supports_streaming: true,
+               supports_tools: true, multilingual: true, context_window: 1050000,
+               description: "OpenAI's go-to model for everyday work." }],
     request_id: "x",
   });
 });
@@ -114,6 +115,24 @@ describe("ModelsTab", () => {
     expect(await screen.findByLabelText("Model")).toBeInTheDocument();
     // Key not configured → password input present.
     expect(await screen.findByPlaceholderText("OpenAI API key")).toBeInTheDocument();
+    // A model cannot be chosen before its key is saved: it could not answer anything.
+    expect(await screen.findByRole("option", { name: "GPT-6.2 Sol" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this model" })).toBeDisabled();
+    expect(screen.getByText(/^Save the key first\./)).toBeInTheDocument();
+  });
+
+  it("lets a model be chosen once the key is saved, and says what it is", async () => {
+    const { providers } = await mocks.listProviders();
+    mocks.listProviders.mockResolvedValue({
+      providers: providers.map((p: { name: string }) => (p.name === "openai" ? { ...p, key_configured: true, key_hint: "****abcd" } : p)),
+      request_id: "x",
+    });
+    mocks.selectModel.mockResolvedValue({ provider: "openai", model: "gpt-6.2-sol", request_id: "x" });
+    render(<ModelsTab />);
+    fireEvent.change(await screen.findByLabelText("Provider"), { target: { value: "openai" } });
+    expect(await screen.findByText("OpenAI's go-to model for everyday work.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use this model" }));
+    await waitFor(() => expect(mocks.selectModel).toHaveBeenCalledWith({ provider: "openai", model: "gpt-6.2-sol" }));
   });
 
   it("asks for a provider when the active model can't run here", async () => {

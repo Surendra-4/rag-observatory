@@ -206,20 +206,45 @@ class TestFAISSPersistence:
         after = fs2.search(embs[5], n_results=5)["documents"]
         assert before == after
 
-    def test_corrupted_sidecar_fresh_start(self, tmp_path):
-        fs = FAISSVectorStore(persist_directory=str(tmp_path))
-        fs.add_documents(["a"], _random_embeddings(1).tolist())
-        # Truncate sidecar to corrupt it.
-        sidecar = tmp_path / f"{fs.collection_name}.json"
-        sidecar.write_text("{not json")
-        fs2 = FAISSVectorStore(persist_directory=str(tmp_path))
-        # Should fall through to fresh-start state, not crash.
-        assert len(fs2) == 0
+    def test_files_that_will_not_load_are_not_taken_for_an_empty_store(self, tmp_path):
+        embs = _random_embeddings(3)
+        first = FAISSVectorStore(persist_directory=str(tmp_path))
+        first.add_documents(["a", "b", "c"], embs)
+        sidecar = tmp_path / f"{first.collection_name}.json"
+        good = sidecar.read_bytes()
+        sidecar.write_text("{not valid json")
+        saved = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
+        store = FAISSVectorStore(persist_directory=str(tmp_path))  # it still opens
+        assert store.load_error and len(store) == 0
+        # Reading it says why rather than "nothing here", and adding is refused:
+        # it would write over files that still hold people's passages.
+        with pytest.raises(RuntimeError, match="could not be loaded"):
+            store.records()
+        with pytest.raises(RuntimeError, match="could not be loaded"):
+            store.add_documents(["d"], _random_embeddings(1, seed=1))
+        assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == saved
 
-# --------------------------------------------------------------------------- #
-# Deletion / reset
-# --------------------------------------------------------------------------- #
+        # Once the file is whole again, so is the store.
+        sidecar.write_bytes(good)
+        again = FAISSVectorStore(persist_directory=str(tmp_path))
+        assert again.load_error is None and [r["text"] for r in again.records()] == ["a", "b", "c"]
+
+    def test_replacing_or_deleting_is_the_way_out_of_files_that_will_not_load(self, tmp_path):
+        for way_out in ("replace", "delete"):
+            folder = tmp_path / way_out
+            first = FAISSVectorStore(persist_directory=str(folder))
+            first.add_documents(["a", "b"], _random_embeddings(2))
+            (folder / f"{first.collection_name}.json").write_text("{not valid json")
+            store = FAISSVectorStore(persist_directory=str(folder))
+            assert store.load_error
+            if way_out == "replace":
+                store.replace_documents(["x"], _random_embeddings(1, seed=2))
+            else:
+                store.delete_collection()
+                store.add_documents(["x"], _random_embeddings(1, seed=2))
+            assert store.load_error is None
+            assert [r["text"] for r in FAISSVectorStore(persist_directory=str(folder)).records()] == ["x"]
 
 
 class TestFAISSDeletion:
@@ -279,6 +304,31 @@ class TestIndexTypes:
         fs.add_documents([f"d{i}" for i in range(100)], embs.tolist())
         res = fs.search(embs[7], n_results=5)
         assert len(res["documents"]) > 0
+
+    def test_ivf_reads_vectors_back_after_reload(self, tmp_path):
+        # Enough vectors to train real IVF lists.
+        fs = FAISSVectorStore(persist_directory=str(tmp_path), index_type="ivf")
+        embs = _random_embeddings(700, dim=32, seed=3)
+        ids = [f"c{i}" for i in range(700)]
+        fs.add_documents([f"d{i}" for i in range(700)], embs, ids=ids)
+        assert type(fs.index).__name__ == "IndexIVFFlat"
+        # A file saved before IVF stores kept a direct map has none.
+        fs.index.make_direct_map(False)
+        fs._persist()
+
+        reloaded = FAISSVectorStore(persist_directory=str(tmp_path))
+        got = reloaded.get_embeddings(ids[::-7])
+        assert got is not None and np.array_equal(got, embs[::-7])
+
+    def test_quantising_factory_index_gives_no_vectors_back(self, tmp_path):
+        # SQ8 keeps 8-bit approximations: never hand them out as the vectors.
+        fs = FAISSVectorStore(persist_directory=str(tmp_path), factory_string="SQ8")
+        embs = _random_embeddings(50, dim=32)
+        fs.add_documents([f"d{i}" for i in range(50)], embs, ids=[f"c{i}" for i in range(50)])
+        assert fs.get_embeddings(["c0", "c1"]) is None
+        with pytest.raises(RuntimeError):
+            fs.delete(["c0"])
+        assert len(fs) == 50
 
     def test_unknown_index_type_raises(self, tmp_path):
         fs = FAISSVectorStore(persist_directory=str(tmp_path), index_type="bogus")

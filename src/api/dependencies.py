@@ -7,11 +7,11 @@ override it to inject a pre-ingested test pipeline.
 
 Concurrency model:
 
-* search/ask/status reads: lock-free (the pipeline is read-only after
-  ingestion)
+* search/ask/status reads: lock-free. Each search reads the pipeline's live
+  library once, and works out from it what its caller may read
 * ingestion writes: serialized by ``app.state.ingest_lock`` because
-  ``RAGPipeline.ingest_*`` mutates the vector store, BM25 index, and
-  corpus fingerprint
+  ``RAGPipeline.ingest_*`` writes the vector store and then replaces the live
+  library
 """
 
 from __future__ import annotations
@@ -103,23 +103,27 @@ def get_optional_user(request: Request) -> "Optional[User]":
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         return None
-    from src.auth.security import decode_token
+    from src.auth.security import read_token
 
-    payload = decode_token(header[len("Bearer "):].strip())
+    payload = read_token(header[len("Bearer "):].strip())
     if not payload:
         return None
     user_id = payload.get("sub")
     if not user_id:
         return None
     try:
+        from src.auth.service import token_matches
         from src.db.models import User
         from src.db.session import get_sessionmaker
 
         db = get_sessionmaker()()
         try:
-            return db.get(User, user_id)
+            user = db.get(User, user_id)
         finally:
             db.close()
+        # A token issued before the password changed, or before the address was
+        # taken back by its owner, no longer lets anyone in.
+        return user if user is not None and token_matches(payload, user) else None
     except Exception:  # pragma: no cover - auth lookup must never 500 a request
         return None
 
@@ -157,6 +161,18 @@ def can_administer(user: "Optional[User]") -> bool:
     if not get_settings().auth.required:
         return True
     return user is not None and is_admin(user.id)
+
+
+def viewer_id(user: "Optional[User]") -> Optional[str]:
+    """Who a search is for: the account, or ``None`` (shared documents only).
+
+    Routes pass this to ``RAGPipeline.search`` / ``ask`` as ``viewer`` and
+    never work out what it may read themselves: the search does that, from the
+    library as it is when it runs. Asking for someone else's document is not
+    an error: it just finds nothing, which says no more than an id that never
+    existed.
+    """
+    return user.id if user is not None else None
 
 
 def require_admin_if_enabled(

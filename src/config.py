@@ -216,11 +216,18 @@ class IngestionSettings(BaseModel):
     # 100 MB default — large enough for typical PDFs/XLSX, small enough
     # to fail-fast on accidental ingestion of 1 GB binaries.
     max_file_size_bytes: int = 100 * 1024 * 1024
+    # The largest file accepted through the web form. None = max_file_size_bytes.
+    # A hosted server sets it lower: a big file arrives in parts that wait in
+    # the database, and is read and embedded within one request.
+    max_upload_bytes: Optional[int] = None
     # If True, ingest_files() raises on the first failing file; if False
     # (default), it collects failures and continues with the rest.
     fail_fast: bool = False
     # Upper bound on the whole corpus. None = unlimited.
     max_chunks: Optional[int] = None
+    # Upper bound on one account's private documents, so that a single person
+    # cannot fill a small shared server. The admin is exempt. None = unlimited.
+    max_chunks_per_user: Optional[int] = None
 
     # Tesseract OCR language(s), e.g. "eng", "fra", "eng+fra". Language data
     # files (tessdata) are operator-installed; we never auto-download them.
@@ -408,3 +415,30 @@ def get_settings() -> Settings:
 def reset_settings_cache() -> None:
     """Clear the cached singleton — primarily for tests that mutate env."""
     get_settings.cache_clear()
+
+
+def data_path(relative, settings: Optional[Settings] = None) -> Path:
+    """Where a relative data path (the accounts file, the stored library) lives.
+
+    Under the project root, so it does not depend on the directory the server
+    was started in. Earlier versions did depend on it: a server that was always
+    started from somewhere else has its data there. So when nothing exists
+    under the project root yet and that old place has the data, the old place
+    is kept and a warning says so; starting empty would hide people's files
+    and let the next person to sign up become the admin. Only for the built-in
+    project root: one set on purpose is taken at its word.
+    """
+    root = Path((settings or get_settings()).app.project_root)
+    anchored = (root / _to_path(relative)).resolve()
+    if anchored.exists() or root.resolve() != PROJECT_ROOT.resolve():
+        return anchored
+    earlier = (Path.cwd() / _to_path(relative)).resolve()
+    if earlier == anchored or not earlier.exists():
+        return anchored
+    import logging
+
+    logging.getLogger(__name__).warning(
+        "Using %s, where an earlier version kept this data. New installs keep it in %s: "
+        "stop the server and move it there to make this warning go away.", earlier, anchored,
+    )
+    return earlier

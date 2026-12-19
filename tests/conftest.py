@@ -18,3 +18,28 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 @pytest.fixture
 def temp_dir(tmp_path) -> Path:
     return tmp_path
+
+
+@pytest.fixture
+def database_url(tmp_path) -> str:
+    """A fresh database for one test: a SQLite file by default.
+
+    With ``VFR_TEST_DATABASE_URL`` set to a Postgres database, that one is
+    emptied and used instead. The hosted site runs on Postgres, and some code
+    takes another path there (row locks, table locks, foreign keys), so CI
+    runs the tests that use this fixture both ways.
+    """
+    url = os.environ.get("VFR_TEST_DATABASE_URL")
+    if not url:
+        return f"sqlite:///{tmp_path}/test.db"
+    from sqlalchemy import create_engine, text
+
+    from src.db.session import reset_engine
+
+    reset_engine()  # no pooled connection may hold the tables about to go
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+    return url

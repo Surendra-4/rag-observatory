@@ -27,7 +27,7 @@ from src.query_expansion.multi_query import _parse_variants
 
 
 class _MockLLM:
-    """Mimics ``OllamaClient.generate`` with a scripted response."""
+    """Mimics a provider's ``complete`` with a scripted response."""
 
     def __init__(self, response: str = "", delay_s: float = 0.0, raise_exc: Exception = None):
         self.response = response
@@ -35,7 +35,7 @@ class _MockLLM:
         self.raise_exc = raise_exc
         self.calls: List[dict] = []
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+    def complete(self, prompt, context=None, max_tokens=512, temperature=0.7):
         self.calls.append({"prompt": prompt, "max_tokens": max_tokens, "temperature": temperature})
         if self.raise_exc:
             raise self.raise_exc
@@ -156,6 +156,14 @@ class TestMultiQueryExpander:
         assert result.error == "timeout"
         assert result.queries == ()
 
+    def test_a_slow_model_holds_up_the_search_no_longer_than_the_timeout(self):
+        mock = _MockLLM(response="late", delay_s=3.0)
+        ex = MultiQueryExpander(llm=mock, n_variants=3, timeout_s=0.2)
+        start = time.perf_counter()
+        result = ex.expand("query")
+        assert result.error == "timeout"
+        assert time.perf_counter() - start < 1.5  # not the 3 s the model takes
+
     def test_llm_raises_returns_empty_with_error(self):
         mock = _MockLLM(raise_exc=RuntimeError("LLM down"))
         ex = MultiQueryExpander(llm=mock, n_variants=3)
@@ -218,7 +226,7 @@ class TestHyDEExpander:
         class _FlakyLLM:
             def __init__(self):
                 self.calls = 0
-            def generate(self, **kwargs):
+            def complete(self, **kwargs):
                 self.calls += 1
                 if self.calls == 1:
                     return "good answer"
