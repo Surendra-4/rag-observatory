@@ -11,6 +11,9 @@ Three quirks the base needs to know about:
   from the non-streaming one — that's exactly what the ``stream`` flag on
   :meth:`_chat_url` is for.
 
+A streamed answer is complete once a chunk carries a ``finishReason``; the
+chunks before it have none.
+
 Current Gemini models think before they answer and count that against
 ``maxOutputTokens``, so a request asks for more room than the answer needs
 (a model that allows less says so, and gets what it allows). Google advises
@@ -78,7 +81,8 @@ class GeminiProvider(HTTPChatProvider):
         return f"{self.base_url}/models/{self.config.model}:generateContent"
 
     def _models_url(self) -> str:
-        return f"{self.base_url}/models"
+        # One page holds 50 models unless asked for more, and the list is longer.
+        return f"{self.base_url}/models?pageSize=1000"
 
     def _limit_slot(self, payload: Dict[str, Any]) -> Optional[Tuple[Dict[str, Any], str]]:
         config = payload.get("generationConfig")

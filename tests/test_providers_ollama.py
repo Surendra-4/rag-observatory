@@ -222,7 +222,9 @@ def test_delete_model_failure_raises(provider, fake_requests):
 
 
 def _tokens(*tokens):
-    return FakeResp(lines=[json.dumps({"response": t}).encode() for t in tokens])
+    # Ollama's last line is marked done; without it the answer was cut off.
+    lines = [json.dumps({"response": t, "done": False}).encode() for t in tokens]
+    return FakeResp(lines=lines + [b'{"response": "", "done": true, "done_reason": "stop"}'])
 
 
 def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests):
@@ -244,8 +246,8 @@ def test_prompt_without_context_is_passthrough(provider, fake_requests):
     assert fake_requests.calls[-1][2]["json"]["prompt"] == "just this"
 
 
-def test_stream_generate_yields_tokens_and_skips_bad_lines(provider, fake_requests):
-    fake_requests.post_resp = FakeResp(lines=[b'{"response": "tok1"}', b"", b"not json", b'{"response": "tok2"}'])
+def test_stream_generate_yields_tokens_and_skips_blank_lines(provider, fake_requests):
+    fake_requests.post_resp = FakeResp(lines=[b'{"response": "tok1"}', b"", b'{"response": "tok2"}', b'{"done": true}'])
     assert list(provider.stream_generate("Q")) == ["tok1", "tok2"]
 
 
@@ -276,6 +278,30 @@ def test_every_chat_failure_is_a_provider_error(provider, fake_requests):
     fake_requests.post_resp = _DropsPartway()
     with pytest.raises(ProviderUnavailableError, match="partway"):
         list(provider.stream_generate("Q"))
+
+
+def test_an_answer_is_whole_only_once_the_line_marked_done_arrives(provider, fake_requests):
+    """Ollama: a stream that ends with neither an error nor ``done: true`` is incomplete."""
+    cut = [b'{"response": "Recycling goes out", "done": false}', b'{"response": " on Thurs", "done": false}']
+    fake_requests.post_resp = FakeResp(lines=cut)
+    tokens = []
+    with pytest.raises(ProviderUnavailableError, match="^Ollama stopped sending partway through the answer.$"):
+        for token in provider.stream_generate("Q"):
+            tokens.append(token)
+    assert tokens == ["Recycling goes out", " on Thurs"]  # already shown; the caller puts the error in their place
+    fake_requests.post_resp = FakeResp(lines=cut)
+    assert provider.generate("Q") == "[Error communicating with Ollama: Ollama stopped sending partway through the answer.]"
+
+    # A line that is not JSON may have held words, so the answer is not whole either.
+    fake_requests.post_resp = FakeResp(lines=cut[:1] + [b'{"response": " on Thu', b'{"done": true}'])
+    with pytest.raises(ProviderUnavailableError, match="part of it could not be read"):
+        list(provider.stream_generate("Q"))
+
+    # Cut off before any words: as before, nothing was written.
+    fake_requests.post_resp = FakeResp(lines=[])
+    assert list(provider.stream_generate("Q")) == []
+    fake_requests.post_resp = FakeResp(lines=[])
+    assert provider.generate("Q") == "No response generated."
 
 
 def test_complete_gives_only_text_the_model_wrote(provider, fake_requests):

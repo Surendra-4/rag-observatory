@@ -13,9 +13,11 @@ out of ``max_tokens``; they also refuse a ``temperature``. So a request asks for
 plenty of room, sets no temperature, and asks for low effort, which is enough to
 answer from a handful of passages and keeps the wait short. A request a safety
 classifier declines is retried by Anthropic on the model it recommends
-(``fallbacks``), so a false alarm does not leave a question unanswered. Older
-models that refuse either setting get the request again without it, and one
-that allows less room says how much, and gets that.
+(``fallbacks``), so a false alarm does not leave a question unanswered; a model
+with no fallback (Claude Haiku 5.5, and models without the classifiers) takes
+the setting and answers alone. Older models that refuse either setting get the
+request again without it, and one that allows less room says how much, and
+gets that.
 
 Everything else (model listing, error mapping, generate parity) reuses the
 :class:`HTTPChatProvider` plumbing.
@@ -80,7 +82,9 @@ class AnthropicProvider(HTTPChatProvider):
         return f"{self.base_url}/messages"
 
     def _models_url(self) -> str:
-        return f"{self.base_url}/models"
+        # One page holds 20 models unless asked for more, newest first, so the
+        # older ones would be left off.
+        return f"{self.base_url}/models?limit=1000"
 
     def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
         # Anthropic wants system as a TOP-LEVEL field; messages contains only
@@ -115,6 +119,11 @@ class AnthropicProvider(HTTPChatProvider):
         if not isinstance(data, dict):
             return None
         return data.get("stop_reason") or (data.get("delta") or {}).get("stop_reason")
+
+    def _stream_ends(self, event: Any) -> bool:
+        # Every stream closes with this event; since API version 2023-06-01
+        # there is no [DONE] line.
+        return isinstance(event, dict) and event.get("type") == "message_stop"
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
         blocks = data.get("content", []) if isinstance(data, dict) else []

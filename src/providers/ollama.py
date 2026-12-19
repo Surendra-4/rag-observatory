@@ -133,7 +133,8 @@ class OllamaProvider(ModelProvider):
             text = "".join(self.stream_generate(prompt, context, max_tokens, temperature))
             return text.strip() or "No response generated."
         except Exception as exc:
-            logger.error("Ollama request failed: %s", exc)
+            # Not the message: Ollama's error text can repeat the prompt.
+            logger.error("Ollama request failed (%s)", type(exc).__name__)
             return f"[Error communicating with Ollama: {exc}]"
 
     def stream_generate(
@@ -144,7 +145,8 @@ class OllamaProvider(ModelProvider):
         temperature: float = 0.7,
     ) -> Iterator[str]:
         """Yield tokens as they arrive. Raises ``ProviderError`` on failure
-        (callers emit an error event)."""
+        (callers emit an error event), including a stream that stops after some
+        words without its last line, the one marked ``done``."""
         if context:
             prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
         try:
@@ -166,17 +168,23 @@ class OllamaProvider(ModelProvider):
             raise ProviderUnavailableError(
                 f"Ollama not reachable at {self.base_url}: {exc}", provider=self.name
             ) from exc
+        wrote = done = False
         try:
-            for data in self._iter_json_lines(response):
+            for data in self._iter_json_lines(response, strict=True):
                 # A failure partway through comes as one more line.
                 if data.get("error"):
                     raise ProviderError(f"Ollama: {data['error']}", provider=self.name)
                 if data.get("response"):
+                    wrote = True
                     yield data["response"]
+                done = done or data.get("done") is True
         except requests.exceptions.RequestException as exc:
             raise ProviderUnavailableError(
                 f"Ollama stopped sending partway through the answer: {exc}", provider=self.name
             ) from exc
+        # Ollama: a stream that ends with neither an error nor ``done`` is incomplete.
+        if wrote and not done:
+            raise ProviderUnavailableError("Ollama stopped sending partway through the answer.", provider=self.name)
 
     def _refused(self, response) -> ProviderError:
         """The error for a chat request Ollama refused, in its words when it gives them."""
@@ -192,15 +200,23 @@ class OllamaProvider(ModelProvider):
             return ProviderUnavailableError(message, provider=self.name)
         return ProviderError(message, provider=self.name)
 
-    @staticmethod
-    def _iter_json_lines(response) -> Iterator[Dict[str, Any]]:
+    def _iter_json_lines(self, response, *, strict: bool = False) -> Iterator[Dict[str, Any]]:
+        """Each line's JSON; Ollama documents every line as one JSON object.
+
+        A line that is not JSON is passed over, unless ``strict``: in an answer
+        it means words may be missing, so it is a ``ProviderUnavailableError``.
+        """
         for line in response.iter_lines():
             if not line:
                 continue
             try:
                 yield json.loads(line.decode("utf-8"))
-            except json.JSONDecodeError:
-                continue
+            except ValueError:  # not JSON, or not even text
+                if strict:
+                    raise ProviderUnavailableError(
+                        "Ollama stopped sending partway through the answer: part of it could not be read.",
+                        provider=self.name,
+                    ) from None
 
     # -- connection + listing ----------------------------------------------- #
 
@@ -280,7 +296,8 @@ class OllamaProvider(ModelProvider):
         try:
             resp = requests.post(
                 f"{self.base_url}/api/pull",
-                json={"name": name, "stream": True},
+                # Ollama's API names the model ``model``; ``name`` is the old spelling.
+                json={"model": name, "stream": True},
                 stream=True,
                 timeout=self.request_timeout_s,
             )
@@ -290,6 +307,7 @@ class OllamaProvider(ModelProvider):
                 f"Failed to start install for {name!r}: {exc}", provider=self.name, retriable=True
             ) from exc
 
+        # Lenient: a damaged progress line costs one step of the progress bar, not a word.
         for data in self._iter_json_lines(resp):
             if "error" in data:
                 raise ProviderError(
@@ -317,7 +335,7 @@ class OllamaProvider(ModelProvider):
         try:
             resp = requests.delete(
                 f"{self.base_url}/api/delete",
-                json={"name": name},
+                json={"model": name},
                 timeout=self.request_timeout_s,
             )
             resp.raise_for_status()
