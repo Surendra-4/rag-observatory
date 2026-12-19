@@ -19,13 +19,15 @@ localStorage.vfr_api_base_url = "https://your-backend"
 
 ```
 src/
-  app/          public home page, sign-in pages, and the app: ask, library (Files), indexes, dashboard, settings
+  app/          public home page, sign-in pages, and the app: ask, library (Files), indexes, dashboard, settings, account
   components/
   lib/
     example.ts  the examples on the home page
-    ask/        AskContext: one question, "Look in" choice and answer shared by every search bar
+    ask/        AskContext: one question, "Look in" choice and answer shared by every search bar;
+                conversations.ts keeps conversations in the browser, per account
+    uploads/    the queue that adds files in the background, shown by the dock on every signed-in page
     api/        typed client, one module per resource; types.ts mirrors the backend schemas
-    auth/       token storage and session context
+    auth/       token storage (shared between tabs) and session context
     hooks/      streaming answers, polling, job progress, theme
 ```
 
