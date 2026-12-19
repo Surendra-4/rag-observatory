@@ -1,13 +1,30 @@
 /**
  * JWT access-token storage. Persisted in localStorage so a refresh keeps the
  * session; a tiny in-memory mirror avoids a localStorage read on every request.
- * A subscriber list lets the API client clear the token on a 401.
+ * A subscriber list lets the API client clear the token on a 401, and tabs
+ * tell each other when one of them signs in or out.
  */
 
 const KEY = "vfr_access_token";
 
 let cached: string | null | undefined; // undefined = not yet read
-const listeners = new Set<(t: string | null) => void>();
+
+/** `before` is the token that was in use until this change, if any. */
+export type TokenListener = (token: string | null, fromAnotherTab: boolean, before: string | null) => void;
+const listeners = new Set<TokenListener>();
+
+// Keep tabs in step. Without this a second tab goes on sending the token it
+// read at start: after a password change in the first tab that one is refused,
+// and the refusal would delete the new token for both.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY && e.key !== null) return; // null: the whole storage was cleared
+    const before = cached === undefined ? e.oldValue ?? null : cached;
+    const token = e.key === null ? null : e.newValue;
+    cached = token;
+    if (token !== before) listeners.forEach((fn) => fn(token, true, before));
+  });
+}
 
 export function getToken(): string | null {
   if (cached !== undefined) return cached;
@@ -20,6 +37,7 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string | null): void {
+  const before = getToken();
   cached = token;
   try {
     if (token) window.localStorage.setItem(KEY, token);
@@ -27,14 +45,46 @@ export function setToken(token: string | null): void {
   } catch {
     // private mode / SSR — in-memory mirror still works for the session.
   }
-  listeners.forEach((fn) => fn(token));
+  listeners.forEach((fn) => fn(token, false, before));
 }
 
 export function clearToken(): void {
   setToken(null);
 }
 
-export function onTokenChange(fn: (t: string | null) => void): () => void {
+/**
+ * Drop the token after the server refused it, but only if it is still the one
+ * that request carried: an answer to a request sent just before a password
+ * change must not sign out the session that replaced it.
+ */
+export function dropRefusedToken(sentAuthorization: string | undefined): void {
+  if (sentAuthorization === `Bearer ${getToken()}`) clearToken();
+}
+
+export function onTokenChange(fn: TokenListener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** What a token says about itself. Not checked: only the server can check a signature. */
+function claims(token: string | null): { sub?: unknown; exp?: unknown } | null {
+  try {
+    const body = token?.split(".")[1];
+    const said = body ? JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))) : null;
+    return said && typeof said === "object" ? said : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The account a token was issued to, or null when it cannot be read. */
+export function tokenAccount(token: string | null): string | null {
+  const sub = claims(token)?.sub;
+  return typeof sub === "string" ? sub : null;
+}
+
+/** Whether a token has simply run out, as opposed to being ended on purpose. */
+export function tokenRanOut(token: string | null, now: number = Date.now()): boolean {
+  const exp = claims(token)?.exp;
+  return typeof exp === "number" && exp * 1000 <= now;
 }

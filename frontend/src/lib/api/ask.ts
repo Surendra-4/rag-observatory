@@ -1,7 +1,7 @@
 import { defaultHeaders, resolveBaseUrl } from "./client";
 import { ApiError } from "./errors";
 import { parseSseStream } from "./sse";
-import { clearToken } from "@/lib/auth/token";
+import { dropRefusedToken } from "@/lib/auth/token";
 import type { AskRequest, AskSseEvent } from "./types";
 
 /**
@@ -20,20 +20,17 @@ export async function* streamAsk(
 ): AsyncGenerator<AskSseEvent> {
   const base = resolveBaseUrl();
   const url = `${base}/api/v1/ask`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-      // Bearer token + ngrok header, same as apiFetch.
-      ...defaultHeaders(base),
-    },
-    body: JSON.stringify({ ...req, stream: true }),
-    signal,
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+    // Bearer token + ngrok header, same as apiFetch.
+    ...defaultHeaders(base),
+  };
+  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ ...req, stream: true }), signal });
 
   if (!res.ok || !res.body) {
-    if (res.status === 401 && typeof window !== "undefined") clearToken();
+    // Only the token this request carried, as in apiFetch.
+    if (res.status === 401 && typeof window !== "undefined") dropRefusedToken(headers["Authorization"]);
     const requestId = res.headers.get("X-Request-ID");
     throw new ApiError({
       status: res.status,

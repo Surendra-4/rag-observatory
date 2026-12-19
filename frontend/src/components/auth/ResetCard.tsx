@@ -30,6 +30,12 @@ function RequestReset() {
   const [email, setEmail] = React.useState("");
   const [sent, setSent] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  // Until the server says otherwise the form shows, as it does where email is set up.
+  const [possible, setPossible] = React.useState(true);
+
+  React.useEffect(() => {
+    authApi.getProviders().then((p) => setPossible(p.password_reset !== false)).catch(() => {});
+  }, []);
 
   const submit: React.FormEventHandler = async (e) => {
     e.preventDefault();
@@ -44,6 +50,10 @@ function RequestReset() {
     }
   };
 
+  if (!possible) {
+    // Saying "a link is on its way" here would be untrue: this server cannot send one.
+    return <Frame title="Reset your password" intro="This server can’t send password reset emails yet. Ask whoever runs it for help. If you are still signed in on another device, you can change your password there under Account." />;
+  }
   if (sent) {
     return <Frame title="Check your email" intro={<>If <span className="font-semibold text-fg">{email}</span> has an account, a link to set a new password is on its way.</>} />;
   }

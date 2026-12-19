@@ -5,9 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
 import { AppSearch } from "@/components/search/AppSearch";
+import { Button } from "@/components/ui/Button";
 import { ChevronIcon } from "@/components/ui/icons";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { forgetUploads, holdsWork } from "@/lib/uploads/manager";
+import { useBatches, useOptionalUploads } from "@/lib/uploads/UploadsContext";
 import { cn } from "@/lib/utils/cn";
 import { APP_HOME } from "@/lib/utils/paths";
 import { StatusBadge } from "./StatusBadge";
@@ -56,8 +59,35 @@ export function Header() {
 function AccountMenu({ items }: { items: ReadonlyArray<{ href: string; label: string }> }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = React.useState(false);
+  // Files only this tab still holds would be lost: signing out then takes a second press.
+  const holding = useBatches(useOptionalUploads()).some(holdsWork);
+  const [confirming, setConfirming] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const button = React.useRef<HTMLButtonElement>(null);
+  const signOutButton = React.useRef<HTMLButtonElement>(null);
+  const stay = React.useRef<HTMLButtonElement>(null);
+  const asked = React.useRef(false);
+
+  // Focus follows the question: to the safe answer when it appears, back to "Sign out" when it goes.
+  React.useEffect(() => {
+    if (confirming) stay.current?.focus();
+    else if (asked.current) signOutButton.current?.focus();
+    asked.current = confirming;
+  }, [confirming]);
+  React.useEffect(() => { if (!open) setConfirming(false); }, [open]);
+
+  const signOut = () => {
+    setOpen(false);
+    if (user) void forgetUploads(user.id);
+    logout();
+  };
+  // A file part-way up is cancelled first, while the session can still do it.
+  const stopAndSignOut = async () => {
+    setLeaving(true);
+    if (user) await forgetUploads(user.id);
+    signOut();
+  };
 
   React.useEffect(() => {
     if (!open) return;
@@ -96,7 +126,23 @@ function AccountMenu({ items }: { items: ReadonlyArray<{ href: string; label: st
           <div className="px-3 py-2"><ThemeToggle /></div>
           <div className="px-3 pb-2"><StatusBadge /></div>
           <div className="my-1 border-t border-border" />
-          <button type="button" onClick={() => { setOpen(false); logout(); }} className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold hover:bg-sunken">Sign out</button>
+          <MenuLink href="/account" onPick={() => setOpen(false)}>Account</MenuLink>
+          {confirming ? (
+            <div role="group" aria-labelledby="sign-out-question" className="space-y-3 px-3 py-2.5">
+              <p id="sign-out-question" className="font-bold">Files are still being added. Sign out and stop them?</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="danger" onClick={stopAndSignOut} loading={leaving}>Sign out</Button>
+                <Button ref={stay} size="sm" variant="secondary" onClick={() => setConfirming(false)} disabled={leaving}>Keep adding</Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              ref={signOutButton} type="button" onClick={() => (holding ? setConfirming(true) : signOut())}
+              className="block w-full rounded-xl px-3 py-2.5 text-left font-semibold hover:bg-sunken"
+            >
+              Sign out
+            </button>
+          )}
         </div>
       )}
     </div>

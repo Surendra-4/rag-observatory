@@ -91,39 +91,37 @@ def get_db_session():
     yield from get_db()
 
 
+def bearer_token(request: Request) -> Optional[str]:
+    """The token in ``Authorization: Bearer …``, or None."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    return header[len("Bearer "):].strip() or None
+
+
 def get_optional_user(request: Request) -> "Optional[User]":
     """Return the authenticated user from a Bearer JWT, or None.
 
     Lazy by design: the anonymous hot path (search/ask with no token) never
-    opens a DB session. When a token is present we load the user in a
-    short-lived session; ``expire_on_commit=False`` keeps scalar attributes
-    usable after it closes (the returned instance is detached — read its ``id``
-    / ``to_public()``; routes that mutate re-fetch by id). Never raises.
+    opens a DB session, and a token that is not ours never reaches the
+    database. Otherwise ``account_for_token`` decides, with one statement in a
+    short-lived session;
+    ``expire_on_commit=False`` keeps scalar attributes usable after it closes
+    (the returned instance is detached — read its ``id`` / ``to_public()``;
+    routes that mutate re-fetch by id). Never raises.
     """
-    header = request.headers.get("Authorization", "")
-    if not header.startswith("Bearer "):
-        return None
-    from src.auth.security import read_token
-
-    payload = read_token(header[len("Bearer "):].strip())
-    if not payload:
-        return None
-    user_id = payload.get("sub")
-    if not user_id:
+    token = bearer_token(request)
+    if token is None:
         return None
     try:
-        from src.auth.service import token_matches
-        from src.db.models import User
+        from src.auth.service import account_for_token
         from src.db.session import get_sessionmaker
 
         db = get_sessionmaker()()
         try:
-            user = db.get(User, user_id)
+            return account_for_token(db, token)
         finally:
             db.close()
-        # A token issued before the password changed, or before the address was
-        # taken back by its owner, no longer lets anyone in.
-        return user if user is not None and token_matches(payload, user) else None
     except Exception:  # pragma: no cover - auth lookup must never 500 a request
         return None
 
@@ -160,7 +158,7 @@ def can_administer(user: "Optional[User]") -> bool:
     """Everyone may manage an open local instance; otherwise only the admin."""
     if not get_settings().auth.required:
         return True
-    return user is not None and is_admin(user.id)
+    return user is not None and is_admin(user)
 
 
 def viewer_id(user: "Optional[User]") -> Optional[str]:

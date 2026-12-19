@@ -1,5 +1,5 @@
 import { ApiError } from "./errors";
-import { clearToken, getToken } from "@/lib/auth/token";
+import { dropRefusedToken, getToken } from "@/lib/auth/token";
 
 const DEFAULT_BASE_URL = "http://localhost:8000";
 
@@ -146,7 +146,7 @@ export async function apiFetch<T = unknown>(
 
   if (!res.ok) {
     // An expired/invalid token → drop it so the app falls back to the login gate.
-    if (res.status === 401 && typeof window !== "undefined") clearToken();
+    if (res.status === 401 && typeof window !== "undefined") dropRefusedToken(headers["Authorization"]);
     const errorBody = (parsed as Record<string, unknown> | undefined) ?? {};
     throw new ApiError({
       status: res.status,

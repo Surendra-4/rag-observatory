@@ -1,8 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { authApi, type AuthUser } from "@/lib/api";
-import { clearToken, getToken, onTokenChange, setToken } from "./token";
+import { ApiError, accountApi, authApi, type AuthUser } from "@/lib/api";
+import { forgetConversations } from "@/lib/ask/conversations";
+import { clearToken, getToken, onTokenChange, setToken, tokenAccount, tokenRanOut } from "./token";
+
+/** How long to wait before asking the server again who is signed in, when it could not be reached. */
+const RETRY_MS = 3000;
 
 type Status = "loading" | "authenticated" | "anonymous";
 
@@ -13,7 +17,12 @@ interface AuthContextValue {
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name?: string) => Promise<void>;
+  /** Ends this session on the server and forgets it here. */
   logout: () => void;
+  /** Ends every session of the account, this one included. */
+  signOutEverywhere: () => Promise<void>;
+  /** Sets a new password. This device stays signed in; every other one is signed out. */
+  changePassword: (current: string, next: string) => Promise<void>;
   /** Adopt a token obtained out-of-band (OAuth callback / password reset). */
   adoptToken: (token: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -25,33 +34,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = React.useState<Status>("loading");
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [ready, setReady] = React.useState(false);
+  const signedIn = React.useRef<AuthUser | null>(null);
+  signedIn.current = user;
+  const retry = React.useRef<number | undefined>(undefined);
 
   const loadMe = React.useCallback(async () => {
-    if (!getToken()) {
+    window.clearTimeout(retry.current);
+    const asked = getToken();
+    if (!asked) {
       setUser(null);
       setStatus("anonymous");
       return;
     }
     try {
       const res = await authApi.me();
+      if (getToken() !== asked) return; // another tab changed who is signed in meanwhile: it asks again
       setUser(res.user);
       setStatus("authenticated");
-    } catch {
-      clearToken();
-      setUser(null);
-      setStatus("anonymous");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        // The server says no to that token; the API client has dropped it, if
+        // it was still the one in use, and the listener below did the rest.
+        if (getToken() && getToken() !== asked) void loadMe();
+        return;
+      }
+      // The server could not be reached, or stumbled. That says nothing about
+      // the session: keep it, keep what is on screen, and ask again shortly.
+      setStatus((s) => (s === "authenticated" ? s : "loading"));
+      retry.current = window.setTimeout(() => void loadMe(), RETRY_MS);
     }
   }, []);
 
   React.useEffect(() => {
     void loadMe().finally(() => setReady(true));
-    // Cross-tab / programmatic token clears (e.g. a 401) flip us to anonymous.
-    return onTokenChange((t) => {
-      if (!t) {
+    const stop = onTokenChange((token, fromAnotherTab, before) => {
+      if (!token) {
+        // Signed out here or in another tab, or refused by the server. What the
+        // account kept in this browser goes with a session that was ended on
+        // purpose (sign-out, sign out everywhere, a changed password). One that
+        // merely ran out keeps it for when its owner signs in again.
+        const account = tokenAccount(before) ?? signedIn.current?.id;
+        if (account && before && !tokenRanOut(before)) forgetConversations(account);
+        window.clearTimeout(retry.current);
         setUser(null);
         setStatus("anonymous");
+        return;
       }
+      if (!fromAnotherTab) return;
+      // Another tab signed in. Unless it is plainly the same account (a changed
+      // password), take this screen down before anything on it can carry on
+      // under the new token: a file being added must not land in the other
+      // account's library.
+      const same = tokenAccount(token) !== null && tokenAccount(token) === (tokenAccount(before) ?? signedIn.current?.id);
+      if (!same) {
+        setUser(null);
+        setStatus("loading");
+      }
+      void loadMe();
     });
+    return () => {
+      stop();
+      window.clearTimeout(retry.current);
+    };
   }, [loadMe]);
 
   const login = React.useCallback(async (email: string, password: string) => {
@@ -76,15 +120,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadMe();
   }, [loadMe]);
 
-  const logout = React.useCallback(() => {
-    void authApi.logout().catch(() => {});
+  const forget = React.useCallback(() => {
     clearToken();
     setUser(null);
     setStatus("anonymous");
   }, []);
 
+  const logout = React.useCallback(() => {
+    // Sent first: the request takes the token with it before it is forgotten.
+    void authApi.logout().catch(() => {});
+    // Conversations are kept in this browser only until its owner signs out.
+    if (user) forgetConversations(user.id);
+    forget();
+  }, [forget, user]);
+
+  const signOutEverywhere = React.useCallback(async () => {
+    await accountApi.endAllSessions();
+    if (user) forgetConversations(user.id);
+    forget();
+  }, [forget, user]);
+
+  const changePassword = React.useCallback(async (current: string, next: string) => {
+    const res = await accountApi.changePassword({ current_password: current, new_password: next });
+    setToken(res.access_token);
+    setUser(res.user);
+  }, []);
+
   const value: AuthContextValue = {
-    status, user, ready, login, signup, logout, adoptToken, refresh: loadMe,
+    status, user, ready, login, signup, logout, signOutEverywhere, changePassword, adoptToken, refresh: loadMe,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
