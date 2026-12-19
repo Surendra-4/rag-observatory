@@ -1,9 +1,17 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { askApi, type AskMetrics, type AskRequest, type RetrievalResult } from "@/lib/api";
+import { ApiError, askApi, type AskMetrics, type AskRequest, type RetrievalResult } from "@/lib/api";
 
 export type StreamState = "idle" | "streaming" | "done" | "error";
+
+/** An answer as it was left: finished or stopped, or failed with `errorMessage`. */
+export interface FinishedAnswer {
+  answer: string;
+  sources: RetrievalResult[];
+  searchQuery: string | null;
+  errorMessage: string | null;
+}
 
 export interface UseStreamingAskResult {
   state: StreamState;
@@ -13,9 +21,16 @@ export interface UseStreamingAskResult {
   searchQuery: string | null;
   metrics: AskMetrics | null;
   errorMessage: string | null;
+  /**
+   * The connection broke before the answer was finished: not a Stop, and not
+   * something the server said. A page that is being left does this to it.
+   */
+  cutOff: boolean;
   start: (req: AskRequest) => Promise<void>;
   cancel: () => void;
   reset: () => void;
+  /** Show an answer kept from before, without asking anything. */
+  restore: (saved: FinishedAnswer) => void;
 }
 
 /**
@@ -32,6 +47,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<AskMetrics | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cutOff, setCutOff] = useState(false);
   const ctrlRef = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
@@ -47,8 +63,21 @@ export function useStreamingAsk(): UseStreamingAskResult {
     setSearchQuery(null);
     setMetrics(null);
     setErrorMessage(null);
+    setCutOff(false);
     setState("idle");
   }, [cancel]);
+
+  const restore = useCallback(
+    (saved: FinishedAnswer) => {
+      reset();
+      setAnswer(saved.answer);
+      setSources(saved.sources);
+      setSearchQuery(saved.searchQuery);
+      setErrorMessage(saved.errorMessage);
+      setState(saved.errorMessage === null ? "done" : "error");
+    },
+    [reset]
+  );
 
   const start = useCallback(
     async (req: AskRequest) => {
@@ -94,6 +123,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
         // If the stream ended without an explicit done/error, mark done.
         setState((s) => (s === "streaming" ? "done" : s));
       } catch (e) {
+        setCutOff(!ctrl.signal.aborted && !(e instanceof ApiError));
         if ((e as Error)?.name === "AbortError") {
           setState("done");
         } else {
@@ -114,8 +144,10 @@ export function useStreamingAsk(): UseStreamingAskResult {
     searchQuery,
     metrics,
     errorMessage,
+    cutOff,
     start,
     cancel,
     reset,
+    restore,
   };
 }

@@ -8,6 +8,9 @@ import { FileCover, fileKind, fileTitle } from "@/components/files/FileCover";
 import { IngestForm } from "@/components/ingest/IngestForm";
 import { AppSearch } from "@/components/search/AppSearch";
 import { AnswerCard } from "./AnswerCard";
+import { ConversationList } from "./ConversationList";
+import { HEADING_ID } from "./heading";
+import { InterruptedCard } from "./InterruptedCard";
 import { ChevronIcon } from "@/components/ui/icons";
 import type { ConversationTurn } from "@/lib/api";
 import { COUNTS, useAsk, type Mode } from "@/lib/ask/AskContext";
@@ -28,25 +31,21 @@ export function AskPage() {
     if (library?.length === 0) {
       return (
         <div className="mx-auto max-w-[40rem] py-16 sm:py-24">
-          <h1 className="text-[2.5rem] font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl">Add your first file.</h1>
+          <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl">Add your first file.</h1>
           <p className="mb-8 mt-3 text-xl text-fg-muted">Then ask it anything.</p>
           <IngestForm onAdded={ctx.refreshLibrary} />
+          {ctx.conversations.length > 0 && <div className="mt-16"><ConversationList /></div>}
         </div>
       );
     }
     return (
       <div className="pb-8">
         <div className="mx-auto max-w-[52rem] pb-14 pt-12 text-center sm:pt-20">
-          <h1 className="text-[2.5rem] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[3.5rem]">What would you like to know?</h1>
+          <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[3.5rem]">What would you like to know?</h1>
           <div className="mt-8 text-left"><AppSearch size="hero" autoFocus id="start-question" /></div>
           <ModeSwitch className="mt-5 justify-center" />
-          {ctx.recent.length > 0 && (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-fg-muted">Recent</span>
-              {ctx.recent.slice(0, 3).map((q) => <button key={q} type="button" className="chip max-w-[18rem]" onClick={() => ctx.ask(q)}><span className="truncate">{q}</span></button>)}
-            </div>
-          )}
         </div>
+        {ctx.conversations.length > 0 && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
         {library && <FilesRow />}
       </div>
     );
@@ -55,10 +54,12 @@ export function AskPage() {
   const passagesMode = asked.mode === "passages";
   const sources = passagesMode ? ctx.passages.results ?? [] : ctx.answer.sources;
   const busy = ctx.busy;
-  const reference = passagesMode ? asked.question : referenceFor(asked.question, withoutCitations(ctx.answer.answer), sources);
+  // An answer that failed partway is not shown, so it must not choose what gets marked either.
+  const written = ctx.answer.state === "error" ? "" : ctx.answer.answer;
+  const reference = passagesMode ? asked.question : referenceFor(asked.question, withoutCitations(written), sources);
   const used = new Set(sources.map((s) => s.doc_id));
   return (
-    <div className="grid gap-x-12 gap-y-10 pt-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-x-12 gap-y-10 pt-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-8">
         <ModeSwitch />
         {ctx.thread.length > 0 && (
@@ -66,7 +67,7 @@ export function AskPage() {
             {ctx.thread.map((turn, i) => <EarlierTurn key={i} turn={turn} />)}
           </section>
         )}
-        <AnswerCard files={used.size} onCite={(passage) => setFocus({ passage, at: Date.now() })} />
+        {ctx.unfinished ? <InterruptedCard /> : <AnswerCard files={used.size} onCite={(passage) => setFocus({ passage, at: Date.now() })} />}
         {(sources.length > 0 || busy) && (
           <section aria-labelledby="sources">
             <h2 id="sources" className="mb-4 text-xl font-extrabold tracking-[-0.01em]">{passagesMode ? "Passages" : "Where it says so"}</h2>
@@ -75,7 +76,7 @@ export function AskPage() {
             ) : (
               <SourcePanel
                 key={asked.question} sources={sources} showAll={passagesMode} reference={reference} focus={focus}
-                cited={passagesMode ? undefined : citedPassages(ctx.answer.answer, sources.length)}
+                cited={passagesMode ? undefined : citedPassages(written, sources.length)}
               />
             )}
           </section>
@@ -89,6 +90,7 @@ export function AskPage() {
               <Link href="/library" className="text-sm font-semibold text-fg-muted underline-offset-4 hover:underline">See all {library.length}</Link>
             </div>
             <ul className="space-y-1">
+              {ctx.fileGone && <GoneFile name={ctx.conversation?.lookIn?.name} />}
               {(asked.lookIn ? library.filter((d) => d.doc_id === asked.lookIn) : [...library].sort((a, b) => Number(used.has(b.doc_id)) - Number(used.has(a.doc_id))).slice(0, 6)).map((d) => (
                 <li key={d.doc_id} className={cn("flex items-center gap-3 rounded-card p-2", used.has(d.doc_id) && "bg-surface-raised")}>
                   <span className="w-14 shrink-0 overflow-hidden rounded-lg"><FileCover name={d.document_name} /></span>
@@ -102,18 +104,22 @@ export function AskPage() {
             </ul>
           </section>
         )}
-        {ctx.recent.length > 1 && (
-          <section aria-labelledby="recent">
-            <h2 id="recent" className="mb-2 text-lg font-extrabold">Your recent questions</h2>
-            <ul>
-              {ctx.recent.filter((q) => q !== asked.question).slice(0, 5).map((q) => (
-                <li key={q}><button type="button" onClick={() => ctx.ask(q)} className="w-full rounded-xl px-3 py-2.5 text-left hover:bg-sunken">{q}</button></li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ConversationList beside />
       </aside>
     </div>
+  );
+}
+
+/** The file a saved conversation looked in, after it was deleted. */
+function GoneFile({ name }: { name: string | null | undefined }) {
+  return (
+    <li className="flex items-center gap-3 rounded-card p-2">
+      <span className="w-14 shrink-0 overflow-hidden rounded-lg"><FileCover name={name} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold"><bdi dir="auto">{fileTitle(name)}</bdi></span>
+        <span className="text-sm text-fg-muted">No longer in your files</span>
+      </span>
+    </li>
   );
 }
 
