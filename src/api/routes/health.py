@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request
 
 from src.api.dependencies import get_request_id, get_started_at
 from src.api.schemas import HealthResponse
+from src.config import get_settings
 
 router = APIRouter(tags=["meta"])
 
@@ -23,4 +24,6 @@ def health(
         app_version=getattr(request.app.state, "app_version", "unknown"),
         uptime_s=time.monotonic() - started_at if started_at else 0.0,
         request_id=request_id,
+        # The page warns that live accounts do not work here.
+        preview=get_settings().database.schema_name is not None,
     )

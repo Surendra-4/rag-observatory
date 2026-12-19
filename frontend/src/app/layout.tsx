@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { PreviewNotice } from "@/components/layout/PreviewNotice";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 
 // Figtree (latin, SIL Open Font License), kept in the repo so a build never
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <AppFrame>{children}</AppFrame>
         </AuthProvider>
+        <PreviewNotice />
       </body>
     </html>
   );
