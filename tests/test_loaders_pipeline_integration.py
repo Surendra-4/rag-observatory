@@ -207,7 +207,9 @@ class TestFailureHandling:
         path = _write_text(tmp_path / "weird.zzz", "?")
         rag = RAGPipeline(index_dir=str(tmp_path / "unknown_ext"))
         report = rag.ingest_files([path])
-        assert "No loader" in report["failures"][0]["reason"]
+        reason = report["failures"][0]["reason"]
+        # Said to whoever sent it: which kinds are read, and no path of the server's.
+        assert "not supported" in reason and "PDF" in reason and str(tmp_path) not in reason
 
     def test_fail_fast_raises_on_first_error(self, tmp_path):
         bad = _write_text(tmp_path / "bad.json", "{not valid json")

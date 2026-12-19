@@ -65,7 +65,7 @@ class HyDEExpander(LLMExpander):
                 logger.warning("hyde[%d] timed out", i)
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
-                logger.warning("hyde[%d] failed: %s", i, exc)
+                logger.warning("hyde[%d] failed (%s)", i, type(exc).__name__)  # its text can quote the question
             else:
                 if doc:
                     docs.append(doc[: self.max_doc_length])

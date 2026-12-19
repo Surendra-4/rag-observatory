@@ -27,7 +27,8 @@ def make_cache(
         try:
             return SafeCache(RedisCache(url=cfg.redis_url, default_ttl_s=cfg.ttl_seconds), stats=stats)
         except Exception as exc:
+            # Neither the address nor the error text: both can hold the password.
             logger.warning(
-                "Redis cache unavailable at %s (%s); falling back to in-memory cache", cfg.redis_url, exc,
+                "Redis cache unavailable (%s); falling back to in-memory cache", type(exc).__name__,
             )
     return SafeCache(MemoryCache(default_ttl_s=cfg.ttl_seconds, max_entries=10_000), stats=stats)

@@ -15,6 +15,11 @@ from src.logging_setup import get_logger
 logger = get_logger(__name__)
 
 
+def _host(url: str) -> str:
+    """A Redis address without the user name and password it may carry."""
+    return url.split("@")[-1]
+
+
 class RedisCache:
     """Cache shared across processes, scoped to the ``vfr:`` key namespace."""
 
@@ -36,8 +41,9 @@ class RedisCache:
         try:
             self.client.ping()
         except Exception as exc:
-            raise ConnectionError(f"Could not reach Redis at {url}: {exc}") from exc
-        logger.info("RedisCache connected url=%s default_ttl=%s", url, default_ttl_s)
+            # A Redis address can hold a password, and the error can quote the address.
+            raise ConnectionError(f"Could not reach Redis at {_host(url)} ({type(exc).__name__})") from exc
+        logger.info("RedisCache connected url=%s default_ttl=%s", _host(url), default_ttl_s)
 
     def get(self, key: str) -> Optional[Any]:
         raw: Any = self.client.get(key)

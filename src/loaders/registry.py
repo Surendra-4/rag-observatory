@@ -32,7 +32,11 @@ class LoaderRegistry:
         for loader in self._loaders:
             if loader.can_load(path):
                 return loader
-        raise LoaderError(f"No loader registered for {path}")
+        # Read by whoever sent the file, next to its name.
+        raise LoaderError(
+            "This kind of file is not supported. The server reads PDF, Word (.docx), Excel (.xlsx), CSV, JSON, "
+            "SQLite, Markdown and plain text, and pictures of text where OCR is installed."
+        )
 
     def __len__(self) -> int:
         return len(self._loaders)

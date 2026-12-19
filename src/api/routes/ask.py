@@ -19,23 +19,48 @@ emits ``done``, after an ``error`` event.
 
 Who may read what is decided by the search, when it runs: a question that takes
 a while to restate must not be answered from a decision made before.
+
+The times in ``metrics`` are exact for the admin and on a server without
+sign-in. Members get them rounded up to the next 50 ms: a search takes longer
+on a larger library, so exact times would help them work out how much other
+people have stored.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import time
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled, viewer_id
+from src.api.dependencies import can_administer, get_pipeline, get_request_id, require_user_if_enabled, viewer_id
 from src.api.routes.search import _to_result
 from src.api.schemas import AskMetrics, AskRequest, AskResponse
 from src.auth import service as auth_service
 
 router = APIRouter(tags=["retrieval"])
+
+#: How finely a member is told how long their answer took.
+MEMBER_TIMING_STEP_MS = 50
+
+
+def _timings_for(metrics: Dict[str, Any], precise: bool) -> Dict[str, Any]:
+    """``metrics`` with its times rounded up to the step unless ``precise``.
+
+    Up, not to the nearest: a search that took 12 ms must not read as "<1 ms".
+    """
+    if precise:
+        return metrics
+    step = MEMBER_TIMING_STEP_MS
+    coarse = {k: math.ceil(v / step) * step if k.endswith("_ms") else v for k, v in metrics.items()}
+    # Each rounded on its own, the total could come out shorter than its parts.
+    parts = [coarse[k] for k in ("retrieval_time_ms", "generation_time_ms") if k in coarse]
+    if parts and "total_time_ms" in coarse:
+        coarse["total_time_ms"] = max(coarse["total_time_ms"], sum(parts))
+    return coarse
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -53,8 +78,9 @@ def ask(
     viewer, document_ids = viewer_id(user), req.document_ids or None
     history = [(turn.question, turn.answer) for turn in (req.history or [])]
 
+    precise = can_administer(user)
     if req.stream:
-        return _stream_ask_response(req, pipeline, request_id, viewer, document_ids, history)
+        return _stream_ask_response(req, pipeline, request_id, viewer, document_ids, history, precise)
 
     # Saying there is nothing to read needs no chat model.
     missing = _missing_chat_model(pipeline)
@@ -81,7 +107,7 @@ def ask(
         search_query=response["search_query"],
         answer=response["answer"],
         sources=sources_payload,
-        metrics=AskMetrics(**response["metrics"]),
+        metrics=AskMetrics(**_timings_for(response["metrics"], precise)),
         request_id=request_id,
     )
 
@@ -118,6 +144,7 @@ def _record_provider_chat(pipeline, status: str) -> None:
 def _stream_ask_response(
     req: AskRequest, pipeline, request_id: str,
     viewer: Optional[str], document_ids: Optional[Collection[str]], history: List[Tuple[str, str]],
+    precise: bool,
 ) -> StreamingResponse:
     # Lazy import to keep observability optional at the route level —
     # this whole route still works if the registry isn't initialized.
@@ -192,12 +219,12 @@ def _stream_ask_response(
                 {
                     "request_id": request_id,
                     "answer": full_text,
-                    "metrics": {
+                    "metrics": _timings_for({
                         "retrieval_time_ms": round(retrieval_ms, 2),
                         "generation_time_ms": round(gen_ms, 2),
                         "total_time_ms": round(total_ms, 2),
                         "num_context_docs": len(retrieval_results),
-                    },
+                    }, precise),
                 },
             )
         finally:

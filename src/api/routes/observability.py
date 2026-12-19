@@ -9,6 +9,9 @@ Every route here is admin-only: the counters add up what all accounts do,
 so a member could watch other people's activity in them. A Prometheus
 scraper on an instance with sign-in needs the admin's token.
 
+Even the admin reads only how other people's searches ran, never what they
+asked: see ``traces_recent``.
+
 Routes:
 
 * ``GET /api/v1/metrics/snapshot``    — full structured dump
@@ -19,7 +22,7 @@ Routes:
 * ``GET /api/v1/metrics/streams``     — SSE session metrics
 * ``GET /api/v1/metrics/models``      — provider + model lifecycle
 * ``GET /api/v1/metrics/indexes``     — index lifecycle + active index
-* ``GET /api/v1/traces/recent``       — recent RetrievalTrace dumps
+* ``GET /api/v1/traces/recent``       — recent searches: how they ran
 * ``GET /api/v1/metrics/prometheus``  — Prometheus exposition text
 """
 
@@ -36,6 +39,7 @@ from src.api.dependencies import (
     get_request_id,
     require_admin_if_enabled,
 )
+from src.config import get_settings
 from src.observability import get_metrics, to_prometheus_text
 
 # On the router, so a route added here later is admin-only too.
@@ -179,13 +183,24 @@ def metrics_indexes(
 @router.get("/traces/recent")
 def traces_recent(
     limit: int = Query(default=20, ge=1, le=500),
+    user=Depends(require_admin_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> Dict[str, Any]:
-    m = get_metrics()
+    """The latest searches, oldest first.
+
+    With sign-in required the admin reads their own searches in full; of
+    everyone else's only the counts and timings, marked ``someone_else``: the
+    question, its rewordings and the passages are their own business. Whose
+    search it was is never sent. On a server without sign-in everything shows.
+    """
+    open_server = not get_settings().auth.required
+    reader = user.id if user is not None else None
     return {
         "request_id": request_id,
         "limit": limit,
-        "traces": m.recent_traces.snapshot(limit=limit),
+        "traces": [
+            entry.seen_by(reader, open_server=open_server) for entry in get_metrics().recent_traces.snapshot(limit=limit)
+        ],
     }
 
 

@@ -64,7 +64,7 @@ class CachingExpansionPipeline:
 
         cached = self._cache.get(key)
         if cached is not None:
-            logger.debug("CachingExpansionPipeline: cache hit for query=%r", query)
+            logger.debug("CachingExpansionPipeline: cache hit (chars=%d)", len(query))
             # The time is this search's own: nothing was asked of the model now.
             return dataclasses.replace(cached, expansion_latency_ms=0.0)
 

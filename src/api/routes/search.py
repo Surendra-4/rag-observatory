@@ -6,7 +6,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
 
-from src.api.dependencies import get_pipeline, get_request_id, require_user_if_enabled, viewer_id
+from src.api.dependencies import can_administer, get_pipeline, get_request_id, require_user_if_enabled, viewer_id
 from src.api.schemas import RetrievalResult, SearchRequest, SearchResponse
 from src.auth import service as auth_service
 
@@ -35,7 +35,9 @@ def search(
     within = {"document_ids": req.document_ids or None, "viewer": viewer_id(user)}
     if req.return_trace:
         results, trace = pipeline.search(req.query, k=req.k, return_trace=True, **within)
-        trace_dict = trace.to_dict()
+        # The stage timings are for the admin: a member's would help them work
+        # out how much other people have stored.
+        trace_dict = trace.to_dict(timings=can_administer(user))
     else:
         results = pipeline.search(req.query, k=req.k, return_trace=False, **within)
         trace_dict = None
