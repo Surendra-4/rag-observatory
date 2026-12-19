@@ -228,18 +228,14 @@ class IndexManager:
                     metadatas=list(metadatas) if metadatas is not None else None,
                     ids=list(ids) if ids is not None else None,
                 )
-            with self._lock:
-                if self._forgotten_since(documents, profile.created_at):
-                    raise IndexRegistryError(
-                        f"Index {profile.name!r} holds documents that were deleted while it was being built"
-                    )
-                self.registry.register(profile, make_active=make_active, overwrite=overwrite)
+            self._finish_writing(
+                profile, documents, profile.created_at, "built", make_active=make_active, overwrite=overwrite
+            )
         except BaseException:
             # A failed or refused build leaves no half-written text behind.
             shutil.rmtree(target, ignore_errors=True)
-            raise
-        finally:
             self._stop_writing(profile.name)
+            raise
         logger.info(
             "Created index %r (backend=%s type=%s dim=%d n=%d)",
             profile.name, profile.backend, profile.index_type, dim, profile.num_vectors,
@@ -312,8 +308,16 @@ class IndexManager:
         make_active: bool = False,
         overwrite: bool = False,
     ) -> IndexProfile:
-        """Restore an archived index. ``name`` overrides the archived name."""
+        """Restore an archived index. ``name`` overrides the archived name.
+
+        Like a build, it is not registered if any document it holds (or the
+        whole library) was forgotten after it began, and then leaves no files.
+        """
         src = Path(src)
+        # Read under the lock, so never while a delete is at work: that delete
+        # may be removing this very archive, and must fall before or after.
+        with self._lock:
+            started = time.time()
         if not src.exists():
             raise IndexRegistryError(f"Archive not found: {src}")
 
@@ -358,9 +362,16 @@ class IndexManager:
                                 shutil.copy2(file, out)
 
                 profile.touch()
-                self.registry.register(profile, make_active=make_active, overwrite=overwrite)
-            finally:
+                # Unknown documents (None) are taken to include any deleted since.
+                self._finish_writing(
+                    profile, self._documents_held(target), started, "imported",
+                    make_active=make_active, overwrite=overwrite,
+                )
+            except BaseException:
+                # A failed or refused import leaves no half-written text behind.
+                shutil.rmtree(target, ignore_errors=True)
                 self._stop_writing(profile.name)
+                raise
         logger.info("Imported index %r from %s", profile.name, src)
         return profile
 
@@ -375,9 +386,9 @@ class IndexManager:
         each export kept under ``exports_root``, is judged by the documents it
         records; one whose record cannot be read (half-written, corrupt) is
         removed too, since it may hold the text. An index whose files are
-        already gone holds nothing and is left alone. A build still running is
-        left to finish: it refuses to register if it holds any of these
-        documents. Returns the names of the indexes removed.
+        already gone holds nothing and is left alone. A build or import still
+        running is left to finish: it refuses to register if it holds any of
+        these documents. Returns the names of the indexes removed.
         """
         # One id passed bare would otherwise be read as its characters.
         wanted = {document_ids} if isinstance(document_ids, str) else set(document_ids)
@@ -517,10 +528,13 @@ class IndexManager:
         if directory.exists():
             logger.error("Could not fully remove %s, which holds deleted text", directory)
 
-    def _forgotten_since(self, documents: Set[str], since: float) -> bool:
-        """Whether any of ``documents`` (or everything) was forgotten at or after ``since``."""
+    def _forgotten_since(self, documents: Optional[Set[str]], since: float) -> bool:
+        """Whether any of ``documents`` (or everything) was forgotten at or after
+        ``since``. ``None`` means the documents are unknown: any forgetting counts."""
         if self._forgot_all_at is not None and self._forgot_all_at >= since:
             return True
+        if documents is None:
+            return any(at >= since for at in self._forgotten.values())
         return any(self._forgotten.get(doc, -1.0) >= since for doc in documents)
 
     def _start_writing(self, name: str) -> None:
@@ -531,5 +545,32 @@ class IndexManager:
             self._building.add(name)
 
     def _stop_writing(self, name: str) -> None:
+        """Give ``name`` up after a write that failed, once its files are gone."""
         with self._lock:
             self._building.discard(name)
+
+    def _finish_writing(
+        self,
+        profile: IndexProfile,
+        documents: Optional[Set[str]],
+        since: float,
+        done: str,
+        *,
+        make_active: bool,
+        overwrite: bool,
+    ) -> None:
+        """Register a written index and give its name up, as one step.
+
+        Forgetting leaves a claimed name to its writer, which checks here. The
+        check, the registration and giving the name up share one hold of the
+        lock: given up any later, a delete landing in between would pass over
+        an index that had already checked, and the deleted text would stay.
+        Refuses if any of ``documents`` was forgotten at or after ``since``.
+        """
+        with self._lock:
+            if self._forgotten_since(documents, since):
+                raise IndexRegistryError(
+                    f"Index {profile.name!r} holds documents that were deleted while it was being {done}"
+                )
+            self.registry.register(profile, make_active=make_active, overwrite=overwrite)
+            self._building.discard(profile.name)

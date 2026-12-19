@@ -454,6 +454,186 @@ def test_concurrent_builds_and_deletes_never_keep_deleted_text(manager):
     assert sorted(p.name for p in manager.indices_root.iterdir()) == sorted(p.name for p in without_c)
 
 
+class _TellingLock:
+    """The manager's lock, able to run something the moment it is next let go:
+    the first instant at which another thread's delete could get in."""
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self.depth = 0
+        self.on_release = None
+
+    def __enter__(self):
+        self._lock.acquire()
+        self.depth += 1
+        return self
+
+    def __exit__(self, *exc):
+        self.depth -= 1
+        self._lock.release()
+        if self.depth == 0 and self.on_release is not None:
+            run, self.on_release = self.on_release, None
+            run()
+
+
+def _delete_right_after_registering(manager, monkeypatch, forget):
+    """Make ``forget(manager)`` run at the first instant another thread could run
+    it once an index is registered: at once if the lock is not held, otherwise
+    as the lock is let go. Returns the list its result is appended to."""
+    lock = _TellingLock()
+    monkeypatch.setattr(manager, "_lock", lock)
+    real_register = manager.registry.register
+    removed = []
+
+    def register(profile, **kwargs):
+        real_register(profile, **kwargs)
+        monkeypatch.setattr(manager.registry, "register", real_register)  # once
+        if lock.depth == 0:
+            removed.append(forget(manager))
+        else:
+            lock.on_release = lambda: removed.append(forget(manager))
+
+    monkeypatch.setattr(manager.registry, "register", register)
+    return removed
+
+
+def _forget_doc_c(manager):
+    return manager.forget_documents(["doc_c"])
+
+
+def test_a_delete_landing_just_after_a_build_registers_still_removes_it(manager, monkeypatch):
+    # Forgetting leaves a name alone while it is being written, trusting the
+    # writer to check itself. This writer already has: it must not still count.
+    removed = _delete_right_after_registering(manager, monkeypatch, _forget_doc_c)
+    _create(manager, "just_done", "doc_a", "doc_c")
+
+    assert removed == [["just_done"]]
+    assert manager.registry.names() == []
+    assert not manager.index_dir("just_done").exists()
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+
+
+def test_emptying_the_library_just_after_a_build_registers_removes_it_whole(manager, monkeypatch):
+    removed = _delete_right_after_registering(manager, monkeypatch, lambda m: m.forget_all())
+    _create(manager, "just_done", "doc_a")
+
+    assert removed == [["just_done"]]
+    assert manager.registry.names() == []
+    assert not manager.index_dir("just_done").exists()   # not only its entry
+
+
+def test_a_delete_landing_just_after_a_build_keeps_an_index_without_the_file(manager, monkeypatch):
+    removed = _delete_right_after_registering(manager, monkeypatch, _forget_doc_c)
+    _create(manager, "unrelated", "doc_a")
+
+    assert removed == [[]]
+    assert manager.registry.names() == ["unrelated"]
+    assert _text_found(manager.index_dir("unrelated"), "secret-doc_a-")
+
+
+def test_a_name_is_free_again_as_soon_as_its_build_registers(manager, monkeypatch):
+    # The name must not stay claimed after registering, nor be let go a second
+    # time later: that would let go of the next build of the same name.
+    seen = []
+    removed = _delete_right_after_registering(manager, monkeypatch, lambda m: seen.append(set(m._building)) or [])
+    _create(manager, "again", "doc_a")
+    assert removed == [[]] and seen == [set()]
+
+    real_build_store = manager._build_store
+    claimed = []
+
+    def build_store(profile, *, persist_directory):
+        claimed.append(set(manager._building))
+        return real_build_store(profile, persist_directory=persist_directory)
+
+    monkeypatch.setattr(manager, "_build_store", build_store)
+    texts, ids, metas = _passages("doc_b")
+    manager.create_index(_profile("again"), texts, _vectors(len(texts)), metas, ids, overwrite=True)
+    assert claimed == [{"again"}] and manager._building == set()
+
+
+def test_import_refuses_documents_deleted_while_it_ran(manager, temp_dir, monkeypatch):
+    _create(manager, "orig", "doc_a", "doc_c")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+    real_copy = shutil.copy2
+    removed = []
+
+    def copy2(src, dst, **kwargs):
+        if not removed:
+            removed.append(manager.forget_documents(["doc_c"]))  # lands while the files are copied
+        return real_copy(src, dst, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", copy2)
+    with pytest.raises(IndexRegistryError, match="deleted while it was being imported"):
+        manager.import_index(archive, name="copy")
+
+    assert removed == [["orig"]]   # the import's own files are left to the import
+    assert manager.registry.names() == []
+    assert not manager.index_dir("copy").exists()
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+
+
+def test_import_started_before_a_delete_does_not_register(manager, temp_dir, monkeypatch):
+    # The archive is opened, then the file is deleted before any of it is written.
+    _create(manager, "orig", "doc_a", "doc_c")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+    real_start = manager._start_writing
+
+    def start_writing(name):
+        manager.forget_documents(["doc_c"])
+        real_start(name)
+
+    monkeypatch.setattr(manager, "_start_writing", start_writing)
+    with pytest.raises(IndexRegistryError, match="deleted while it was being imported"):
+        manager.import_index(archive, name="copy")
+
+    assert manager.registry.names() == []
+    assert not manager.index_dir("copy").exists()
+
+
+def test_a_delete_landing_just_after_an_import_registers_still_removes_it(manager, temp_dir, monkeypatch):
+    _create(manager, "orig", "doc_a", "doc_c")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+    removed = _delete_right_after_registering(manager, monkeypatch, _forget_doc_c)
+    manager.import_index(archive, name="copy")
+
+    assert removed == [["copy", "orig"]]
+    assert manager.registry.names() == []
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+
+
+def test_import_is_unaffected_by_a_delete_of_another_file(manager, temp_dir, monkeypatch):
+    _create(manager, "orig", "doc_a")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+    real_copy = shutil.copy2
+
+    def copy2(src, dst, **kwargs):
+        manager.forget_documents(["doc_c"])
+        return real_copy(src, dst, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", copy2)
+    manager.import_index(archive, name="copy")
+
+    assert sorted(manager.registry.names()) == ["copy", "orig"]
+    assert _text_found(manager.index_dir("copy"), "secret-doc_a-")
+
+
+def test_failed_import_leaves_no_files(manager, temp_dir, monkeypatch):
+    _create(manager, "orig", "doc_a")
+    archive = manager.export_index("orig", temp_dir / "elsewhere")
+
+    def copy2(src, dst, **kwargs):
+        Path(dst).write_bytes(b"secret-doc_a-half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "copy2", copy2)
+    with pytest.raises(OSError):
+        manager.import_index(archive, name="copy")
+
+    assert not manager.index_dir("copy").exists()
+    assert manager.registry.names() == ["orig"]
+
+
 def test_export_root_defaults_to_the_servers_export_folder(monkeypatch, temp_dir):
     from src.config import get_settings
 
