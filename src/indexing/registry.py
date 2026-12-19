@@ -19,8 +19,9 @@ import json
 import os
 import re
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional
 
 from src.indexing.profile import IndexProfile
 from src.logging_setup import get_logger
@@ -33,6 +34,11 @@ _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 class IndexRegistryError(ValueError):
     """Raised for invalid names, duplicates, or missing indexes."""
+
+
+class IndexBusyError(IndexRegistryError):
+    """Raised when an index cannot be changed now because it is being built or
+    imported: trying again once that has finished may work."""
 
 
 def validate_index_name(name: str) -> str:
@@ -102,30 +108,36 @@ class IndexRegistry:
         with self._lock:
             if profile.name in self._profiles and not overwrite:
                 raise IndexRegistryError(f"Index {profile.name!r} already exists")
-            self._profiles[profile.name] = profile
-            if make_active or self._active is None:
-                self._active = profile.name
-            self._persist()
+            with self._saved():
+                self._profiles[profile.name] = profile
+                if make_active or self._active is None:
+                    self._active = profile.name
             return profile
 
     def set_active(self, name: str) -> IndexProfile:
         with self._lock:
             if name not in self._profiles:
                 raise IndexRegistryError(f"No such index: {name!r}")
-            self._active = name
-            self._profiles[name].touch()
-            self._persist()
-            return self._profiles[name]
+            profile = self._profiles[name]
+            last_used = profile.last_used
+            try:
+                with self._saved():
+                    self._active = name
+                    profile.touch()
+            except BaseException:
+                profile.last_used = last_used
+                raise
+            return profile
 
     def remove(self, name: str) -> IndexProfile:
         with self._lock:
             if name not in self._profiles:
                 raise IndexRegistryError(f"No such index: {name!r}")
-            profile = self._profiles.pop(name)
-            if self._active == name:
-                # Pick any remaining index as active, else None.
-                self._active = next(iter(self._profiles), None)
-            self._persist()
+            with self._saved():
+                profile = self._profiles.pop(name)
+                if self._active == name:
+                    # Pick any remaining index as active, else None.
+                    self._active = next(iter(self._profiles), None)
             return profile
 
     def remove_many(self, names: Iterable[str]) -> List[IndexProfile]:
@@ -135,11 +147,13 @@ class IndexRegistry:
         remaining one, else None: never to a name that is gone.
         """
         with self._lock:
-            removed = [self._profiles.pop(n) for n in dict.fromkeys(names) if n in self._profiles]
-            if removed:
+            wanted = [n for n in dict.fromkeys(names) if n in self._profiles]
+            if not wanted:
+                return []
+            with self._saved():
+                removed = [self._profiles.pop(n) for n in wanted]
                 if self._active not in self._profiles:
                     self._active = next(iter(self._profiles), None)
-                self._persist()
             return removed
 
     def record_metrics(self, profile: IndexProfile, metrics: Dict[str, Any]) -> bool:
@@ -165,6 +179,21 @@ class IndexRegistry:
     # ------------------------------------------------------------------ #
     # Persistence
     # ------------------------------------------------------------------ #
+
+    @contextmanager
+    def _saved(self) -> Iterator[None]:
+        """Save the change made in the block; if saving fails, put memory back
+        as it was (entries, their order, and the active name), so memory never
+        claims what the file does not hold. The caller holds ``self._lock``."""
+        profiles, active = dict(self._profiles), self._active
+        try:
+            yield
+            self._persist()
+        except BaseException:
+            self._profiles.clear()
+            self._profiles.update(profiles)
+            self._active = active
+            raise
 
     def _persist(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

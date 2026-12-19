@@ -64,6 +64,11 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
             from src.jobs import JobRegistry
 
             app.state.index_manager = IndexManager()
+            try:
+                # A build cut short by the last stop may hold text deleted meanwhile.
+                app.state.index_manager.remove_condemned_folders()
+            except Exception as exc:  # the server must still start
+                logger.warning("Could not clear index folders left by writes cut short: %s", exc)
             app.state.job_registry = JobRegistry()
             _wire_job_metrics(app.state.job_registry)
 

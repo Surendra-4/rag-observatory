@@ -5,6 +5,9 @@ IndexManager. Uses FAISS with synthetic embeddings — no model load, no network
 
 from __future__ import annotations
 
+import threading
+import zipfile
+
 import numpy as np
 import pytest
 
@@ -129,6 +132,34 @@ def test_registry_get_missing_raises(registry):
         registry.get("nope")
 
 
+@pytest.mark.parametrize("change", [
+    lambda r: r.register(_faiss_profile("new"), make_active=True),
+    lambda r: r.register(_faiss_profile("b"), overwrite=True),
+    lambda r: r.remove("a"),
+    lambda r: r.remove_many(["a", "b"]),
+    lambda r: r.set_active("b"),
+], ids=["register", "register-overwrite", "remove", "remove_many", "set_active"])
+def test_a_change_that_cannot_be_saved_leaves_memory_as_it_was(registry, change, monkeypatch):
+    # Memory must never claim what the file does not hold: a build whose entry
+    # could not be saved would otherwise stay listed (and active) with no files.
+    registry.register(_faiss_profile("a"))
+    registry.register(_faiss_profile("b"))
+    before = ([(n, registry.get(n), registry.get(n).last_used) for n in registry.names()], registry.active_name)
+
+    def disk_full():
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(registry, "_persist", disk_full)
+    with pytest.raises(OSError):
+        change(registry)
+
+    assert ([(n, registry.get(n), registry.get(n).last_used) for n in registry.names()],
+            registry.active_name) == before
+    monkeypatch.undo()
+    registry.register(_faiss_profile("c"))  # and saving works again from there
+    assert IndexRegistry(path=registry.path).names() == ["a", "b", "c"]
+
+
 # --------------------------------------------------------------------------- #
 # IndexManager — create / load / switch / delete
 # --------------------------------------------------------------------------- #
@@ -169,6 +200,50 @@ def test_create_duplicate_rejected(manager):
         manager.create_index(_faiss_profile("dup"), texts, v)
 
 
+def test_build_whose_entry_cannot_be_saved_is_not_registered(manager, monkeypatch):
+    def disk_full():
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(manager.registry, "_persist", disk_full)
+    with pytest.raises(OSError):
+        manager.create_index(_faiss_profile("unsaved"), [f"d{i}" for i in range(5)], _vectors(5, 8),
+                             make_active=True)
+
+    assert manager.registry.names() == [] and manager.registry.active_name is None
+    assert not manager.index_dir("unsaved").exists()
+    assert manager._building == set()
+
+
+@pytest.mark.parametrize("writer", ["create", "import"])
+def test_a_name_registered_after_the_first_check_is_not_written_over(manager, temp_dir, monkeypatch, writer):
+    # Two builds of one name, no overwrite: the second looked before the first
+    # registered. It must stop before touching the first one's files.
+    v = _vectors(5, 8)
+    texts = [f"d{i}" for i in range(5)]
+    manager.create_index(_faiss_profile("src"), ["other"] * 3, _vectors(3, 8, seed=3))
+    archive = manager.export_index("src", temp_dir / "out")
+    real_exists = manager.registry.exists
+    first = []
+
+    def exists(name):
+        answer = real_exists(name)
+        if name == "same" and not first:   # the second build's early check, then the first runs whole
+            first.append(threading.Thread(target=manager.create_index, args=(_faiss_profile("same"), texts, v)))
+            first[0].start()
+            first[0].join()
+        return answer
+
+    monkeypatch.setattr(manager.registry, "exists", exists)
+    with pytest.raises(IndexRegistryError, match="already exists"):
+        if writer == "create":
+            manager.create_index(_faiss_profile("same"), ["second"] * 3, _vectors(3, 8, seed=4))
+        else:
+            manager.import_index(archive, name="same")
+
+    assert len(manager.load_index("same").records()) == 5
+    assert manager._building == set()
+
+
 def test_delete_index_removes_dir(manager):
     v = _vectors(5, 8)
     manager.create_index(_faiss_profile("gone"), [f"d{i}" for i in range(5)], v)
@@ -202,6 +277,25 @@ def test_export_then_import_roundtrip(manager, temp_dir):
     store = manager.load_index("exp_copy")
     res = store.search(v[0], n_results=1)
     assert res["ids"][0] == "c0"
+
+
+def test_failed_export_leaves_no_partial_archive(manager, temp_dir, monkeypatch):
+    v = _vectors(8, 8, seed=2)
+    manager.create_index(_faiss_profile("exp"), [f"doc {i}" for i in range(8)], v, None, [f"c{i}" for i in range(8)])
+    good = manager.export_index("exp", temp_dir / "out")
+    members = zipfile.ZipFile(good).namelist()
+    real_write = zipfile.ZipFile.write
+
+    def write(self, *args, **kwargs):
+        real_write(self, *args, **kwargs)
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", write)
+    with pytest.raises(OSError):
+        manager.export_index("exp", temp_dir / "out")
+
+    assert sorted(p.name for p in (temp_dir / "out").iterdir()) == ["exp.zip"]
+    assert zipfile.ZipFile(good).namelist() == members   # the earlier export is untouched
 
 
 def test_import_duplicate_rejected(manager, temp_dir):

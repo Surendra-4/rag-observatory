@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
+import sys
 import threading
+import zipfile
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from src.indexing import IndexManager, IndexProfile, IndexRegistry, IndexRegistryError
+from src.indexing import IndexBusyError, IndexManager, IndexProfile, IndexRegistry, IndexRegistryError
 from src.jobs import index_jobs
 from src.jobs.base import Job, JobContext
 
@@ -51,6 +54,16 @@ def _text_found(root: Path, needle: str) -> bool:
     """Whether any file under ``root`` (recursively) contains ``needle``."""
     data = needle.encode("utf-8")
     return root.exists() and any(data in f.read_bytes() for f in root.rglob("*") if f.is_file())
+
+
+def _archived_text(root: Path, needle: str) -> bool:
+    """Whether any archive under ``root`` holds ``needle`` once unpacked (exports are compressed)."""
+    data = needle.encode("utf-8")
+    for archive in root.rglob("*.zip") if root.exists() else ():
+        with zipfile.ZipFile(archive) as zf:
+            if any(data in zf.read(member) for member in zf.namelist()):
+                return True
+    return False
 
 
 @pytest.fixture
@@ -300,6 +313,17 @@ def test_orphan_directory_holding_the_file_is_removed(manager):
     assert sorted(p.name for p in manager.indices_root.iterdir()) == ["clean", "not a name"]
 
 
+def test_a_build_over_a_folder_left_behind_starts_afresh(manager):
+    # Built on top, the old passages would stay without being named in the new
+    # manifest, so deleting their file would never remove them.
+    _create(manager, "x", "doc_a", "doc_z")
+    manager.registry.remove("x")                  # left behind, as by a stop mid-build
+    _create(manager, "x", "doc_a")
+
+    assert len(manager.load_index("x").records()) == 3
+    assert not _text_found(manager.indices_root, "secret-doc_z-")
+
+
 # --------------------------------------------------------------------------- #
 # A build still running
 # --------------------------------------------------------------------------- #
@@ -404,6 +428,331 @@ def test_a_second_build_of_the_same_name_waits_its_turn(manager, monkeypatch):
     _create(manager, "same", "doc_a")
     assert manager.registry.exists("same")
     assert _text_found(manager.index_dir("same"), "secret-doc_a-")
+
+
+def _during_rebuild(manager, monkeypatch, act):
+    """Run ``act()`` while a rebuild of 'x' has its files on disk, before it checks
+    itself and registers."""
+    real_build_store = manager._build_store
+
+    def build_store(profile, *, persist_directory):
+        store = real_build_store(profile, persist_directory=persist_directory)
+        real_add = store.add_documents
+
+        def add_documents(**kwargs):
+            real_add(**kwargs)
+            act()
+
+        store.add_documents = add_documents
+        return store
+
+    monkeypatch.setattr(manager, "_build_store", build_store)
+
+
+def _rebuild(manager, *docs, profile=None):
+    texts, ids, metas = _passages(*docs)
+    return manager.create_index(profile or _profile("x"), texts, _vectors(len(texts)), metas, ids, overwrite=True)
+
+
+def test_deleting_an_index_while_it_is_rebuilt_is_refused(manager, monkeypatch):
+    # The delete would take the rebuild's new files, and the rebuild would then
+    # register an index with nothing on disk.
+    _create(manager, "x", "doc_a")
+    refused = []
+
+    def delete():
+        with pytest.raises(IndexBusyError, match="being built right now") as exc:
+            manager.delete_index("x")
+        refused.append(str(exc.value))
+
+    _during_rebuild(manager, monkeypatch, delete)
+    _rebuild(manager, "doc_b")
+
+    assert refused == ["Index 'x' is being built right now. Try again when that has finished."]
+    assert manager.registry.names() == ["x"]
+    assert len(manager.load_index("x").records()) == 3
+    assert manager.delete_index("x").name == "x"    # once it is done, it goes
+    assert not manager.index_dir("x").exists()
+
+
+def test_what_runs_before_a_delete_runs_only_when_it_goes_ahead(manager, monkeypatch):
+    # Where the server stops serving the index: never for a delete that is refused.
+    _create(manager, "x", "doc_a")
+    seen = []
+
+    def delete():
+        with pytest.raises(IndexBusyError):
+            manager.delete_index("x", before_removing=lambda: seen.append("busy"))
+
+    _during_rebuild(manager, monkeypatch, delete)
+    _rebuild(manager, "doc_b")
+    with pytest.raises(IndexRegistryError, match="No such index"):
+        manager.delete_index("ghost", before_removing=lambda: seen.append("ghost"))
+    manager.delete_index("x", before_removing=lambda: seen.append(manager.index_dir("x").exists()))
+
+    assert seen == [True]   # once, while the files were still there
+    assert not manager.index_dir("x").exists()
+
+
+def test_no_export_of_a_rebuild_holding_a_file_deleted_meanwhile(manager, monkeypatch):
+    # The delete leaves the rebuild's files to the rebuild; an export taken
+    # after the delete looked at the exports would keep them for good.
+    _create(manager, "x", "doc_a")
+    profile = _profile("x")                       # the rebuild read doc_c before the delete
+
+    def delete_then_export():
+        manager.forget_documents(["doc_c"])
+        with pytest.raises(IndexBusyError, match="being built"):
+            manager.export_index("x", manager.exports_root)
+
+    _during_rebuild(manager, monkeypatch, delete_then_export)
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        _rebuild(manager, "doc_a", "doc_c", profile=profile)
+
+    assert not _archived_text(manager.exports_root, "secret-doc_c-")
+    assert not manager.exports_root.exists() or not any(manager.exports_root.iterdir())
+
+
+class _LockThatSaysWhenWaitedFor:
+    """The manager's lock, setting ``waited_for`` when a thread finds it taken."""
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self.waited_for = threading.Event()
+
+    def __enter__(self):
+        if not self._lock.acquire(blocking=False):
+            self.waited_for.set()
+            self._lock.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self._lock.release()
+
+
+def _start_until_done_or_waiting(lock, fn):
+    """Run ``fn`` on a thread and return it once ``fn`` has finished or waits for
+    the lock: as far as another thread could get at this instant."""
+    errors: list = []
+
+    def body():
+        try:
+            fn()
+        except BaseException as exc:  # noqa: BLE001 - reported by the test
+            errors.append(exc)
+        finally:
+            lock.waited_for.set()
+
+    lock.waited_for.clear()
+    thread = threading.Thread(target=body)
+    thread.start()
+    assert lock.waited_for.wait(timeout=10)
+    return thread, errors
+
+
+def test_a_rebuild_waits_for_an_export_so_the_archive_is_one_index(manager, monkeypatch):
+    # Otherwise the archive takes the record of one index and the passages of
+    # the other, and deleting a file it holds would not remove it.
+    lock = _LockThatSaysWhenWaitedFor()
+    monkeypatch.setattr(manager, "_lock", lock)
+    _create(manager, "x", "doc_a", "doc_c")
+    real_write = zipfile.ZipFile.write
+    started: list = []
+
+    def write(self, filename, arcname=None, *args, **kwargs):
+        out = real_write(self, filename, arcname, *args, **kwargs)
+        if not started and Path(str(arcname)).name in ("_documents.json", "index.json"):
+            started.append(_start_until_done_or_waiting(lock, lambda: _rebuild(manager, "doc_b")))
+        return out
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", write)
+    archive = manager.export_index("x", manager.exports_root)
+    monkeypatch.setattr(zipfile.ZipFile, "write", real_write)
+    thread, errors = started[0]
+    thread.join()
+
+    assert errors == []
+    assert manager._documents_in_archive(archive) == {"doc_a", "doc_c"}
+    assert not _archived_text(manager.exports_root, "secret-doc_b-")
+    assert _text_found(manager.index_dir("x"), "secret-doc_b-")   # the rebuild went ahead after
+    manager.forget_documents(["doc_c"])
+    assert not archive.exists()
+
+
+# --------------------------------------------------------------------------- #
+# A write a delete passed over, then cut short
+# --------------------------------------------------------------------------- #
+
+# Builds 'x' from doc_a + doc_c in a process of its own; once its files are on
+# disk, doc_c is deleted (passing over the claimed 'x') and the process stops
+# before the build can check itself or clean up.
+_STOPPED_MID_BUILD = r"""
+import os, sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from src.indexing import IndexManager, IndexRegistry
+from tests.test_index_forget import _passages, _profile, _vectors
+
+root = Path(sys.argv[2])
+manager = IndexManager(registry=IndexRegistry(path=root / "reg.json"),
+                       indices_root=root / "named", exports_root=root / "exports")
+real_build_store = manager._build_store
+
+def build_store(profile, *, persist_directory):
+    store = real_build_store(profile, persist_directory=persist_directory)
+    real_add = store.add_documents
+
+    def add_documents(**kwargs):
+        real_add(**kwargs)
+        manager.forget_documents(["doc_c"])
+        os._exit(0)
+
+    store.add_documents = add_documents
+    return store
+
+manager._build_store = build_store
+texts, ids, metas = _passages("doc_a", "doc_c")
+manager.create_index(_profile("x"), texts, _vectors(len(texts)), metas, ids, overwrite=sys.argv[3] == "overwrite")
+"""
+
+
+def _stop_mid_build(manager, *, overwrite=False):
+    repo = Path(__file__).resolve().parents[1]
+    root = manager.indices_root.parent
+    subprocess.run([sys.executable, "-c", _STOPPED_MID_BUILD, str(repo), str(root), "overwrite" if overwrite else ""],
+                   check=True, timeout=120)
+
+
+def _restart(manager):
+    return IndexManager(registry=IndexRegistry(path=manager.registry.path),
+                        indices_root=manager.indices_root, exports_root=manager.exports_root)
+
+
+def _marked(manager, name):
+    return (manager.indices_root / f".{name}.forgotten").is_file()
+
+
+def test_a_build_passed_over_by_a_delete_and_cut_short_is_removed_at_start(manager):
+    _create(manager, "kept", "doc_a")
+    _stop_mid_build(manager)
+    assert _marked(manager, "x") and _text_found(manager.index_dir("x"), "secret-doc_c-")
+
+    restarted = _restart(manager)
+    assert manager.index_dir("x").exists()          # making a manager removes nothing
+    assert restarted.remove_condemned_folders() == ["x"]
+
+    assert [p.name for p in manager.indices_root.iterdir()] == ["kept"]
+    assert not _text_found(manager.indices_root, "secret-doc_c-")
+    assert restarted.registry.names() == ["kept"]
+
+
+def test_a_rebuild_cut_short_after_a_delete_loses_its_folder_but_not_its_entry(manager):
+    # The old files went when the rebuild began: the folder is the unfinished rebuild.
+    _create(manager, "x", "doc_a")
+    _stop_mid_build(manager, overwrite=True)
+
+    restarted = _restart(manager)
+    assert restarted.remove_condemned_folders() == ["x"]
+
+    assert restarted.registry.names() == ["x"]
+    with pytest.raises(IndexRegistryError, match="directory missing"):
+        restarted.load_index("x")
+    assert list(manager.indices_root.iterdir()) == []
+
+
+@pytest.mark.parametrize("saved", ["{cut short", json.dumps({"version": 99, "active": None, "profiles": {}})],
+                         ids=["unreadable", "other-version"])
+def test_start_removes_nothing_unmarked_even_when_the_registry_reads_as_empty(manager, saved):
+    # The registry then starts empty: every index would look unlisted.
+    _create(manager, "a", "doc_a")
+    _create(manager, "b", "doc_b")
+    _create(manager, "unlisted", "doc_c")
+    manager.registry.remove("unlisted")
+    (manager.indices_root / ".not a name.forgotten").touch()   # not a marker of any index
+    manager.registry.path.write_text(saved)
+
+    restarted = _restart(manager)
+    assert restarted.registry.names() == []
+    assert restarted.remove_condemned_folders() == []
+    assert sorted(p.name for p in manager.indices_root.iterdir()) == [".not a name.forgotten", "a", "b", "unlisted"]
+
+
+def test_a_build_passed_over_by_a_delete_of_another_file_registers_unmarked(manager, monkeypatch):
+    seen = []
+
+    def delete():
+        manager.forget_documents(["doc_c"])
+        seen.append(_marked(manager, "x"))
+
+    _during_rebuild(manager, monkeypatch, delete)
+    _rebuild(manager, "doc_a")
+
+    assert seen == [True]
+    assert manager.registry.names() == ["x"] and not _marked(manager, "x")
+    assert manager.remove_condemned_folders() == []
+    assert len(manager.load_index("x").records()) == 3
+
+
+def test_a_delete_before_a_claimed_build_has_a_folder_still_marks_it(manager, monkeypatch):
+    real_start = manager._start_writing
+    seen = []
+
+    def start_writing(name, **kwargs):
+        real_start(name, **kwargs)
+        manager.forget_documents(["doc_c"])
+        seen.append((_marked(manager, name), manager.index_dir(name).exists()))
+
+    monkeypatch.setattr(manager, "_start_writing", start_writing)
+    with pytest.raises(IndexRegistryError, match="deleted while it was being built"):
+        _create(manager, "x", "doc_a", "doc_c")
+
+    assert seen == [(True, False)]
+    assert list(manager.indices_root.iterdir()) == []   # neither folder nor marker
+    assert manager._building == set()
+
+
+def test_a_build_whose_mark_cannot_be_removed_is_not_registered(manager, monkeypatch):
+    real_unlink = Path.unlink
+
+    def unlink(self, *args, **kwargs):
+        if self.name.endswith(".forgotten"):
+            raise PermissionError(13, "Permission denied")
+        return real_unlink(self, *args, **kwargs)
+
+    def delete_another_file():
+        manager.forget_documents(["doc_zzz"])
+        monkeypatch.setattr(Path, "unlink", unlink)
+
+    _during_rebuild(manager, monkeypatch, delete_another_file)
+    with pytest.raises(PermissionError):
+        _rebuild(manager, "doc_a")
+    monkeypatch.setattr(Path, "unlink", real_unlink)
+
+    assert manager.registry.names() == []
+    assert not manager.index_dir("x").exists()
+    assert manager._building == set()
+    assert manager.remove_condemned_folders() == []   # only the marker was left
+    assert list(manager.indices_root.iterdir()) == []
+
+
+def test_start_cleanup_leaves_a_name_being_written_alone(manager, monkeypatch):
+    seen = []
+
+    def delete_then_clean():
+        manager.forget_documents(["doc_zzz"])
+        seen.append(manager.remove_condemned_folders())
+        seen.append((_marked(manager, "x"), manager.index_dir("x").exists()))
+
+    _during_rebuild(manager, monkeypatch, delete_then_clean)
+    _rebuild(manager, "doc_a")
+
+    assert seen == [[], (True, True)]
+    assert manager.registry.names() == ["x"] and not _marked(manager, "x")
+
+
+def test_start_cleanup_copes_with_no_folder_at_all(manager):
+    shutil.rmtree(manager.indices_root)
+    assert manager.remove_condemned_folders() == []
 
 
 def test_failed_build_leaves_no_files(manager, monkeypatch):
@@ -579,9 +928,9 @@ def test_import_started_before_a_delete_does_not_register(manager, temp_dir, mon
     archive = manager.export_index("orig", temp_dir / "elsewhere")
     real_start = manager._start_writing
 
-    def start_writing(name):
+    def start_writing(name, **kwargs):
         manager.forget_documents(["doc_c"])
-        real_start(name)
+        real_start(name, **kwargs)
 
     monkeypatch.setattr(manager, "_start_writing", start_writing)
     with pytest.raises(IndexRegistryError, match="deleted while it was being imported"):
