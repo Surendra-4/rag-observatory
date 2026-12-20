@@ -12,6 +12,8 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
+import time
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
@@ -197,6 +199,73 @@ def test_only_a_vercel_preview_gets_a_schema_of_its_own(tmp_path, vercel_env, ex
 # --------------------------------------------------------------------------- #
 # The engine
 # --------------------------------------------------------------------------- #
+
+
+def _start_as_another_instance():
+    """Run start-up on a thread of its own. Returns the thread and what start-up raised, if anything."""
+    outcome: dict = {}
+
+    def start() -> None:
+        try:
+            init_db()
+        except Exception as exc:  # the test reports it
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=start, daemon=True)
+    thread.start()
+    return thread, outcome
+
+
+def _until_waiting(engine, statement: str, seconds: float = 30.0) -> None:
+    """Return once another session's ``statement`` is waiting on a lock."""
+    deadline = time.monotonic() + seconds
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as watch:
+        while time.monotonic() < deadline:
+            waiting = watch.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
+                    "AND wait_event_type = 'Lock' AND query ILIKE :statement"
+                ),
+                {"statement": f"%{statement}%"},
+            )
+            if waiting:
+                return
+            time.sleep(0.02)
+    pytest.fail(f"no session ever waited on {statement!r}")
+
+
+@needs_postgres
+@pytest.mark.parametrize("schema", [None, "preview"])
+def test_two_instances_starting_at_once_both_end_with_every_table(database_url, use, schema, caplog):
+    """The live site logged this on the deploy that added ``ended_sessions``: two
+    instances started in the same millisecond, both found the table missing, and
+    Postgres refused the second CREATE TABLE once the first was committed. The
+    first start of a preview does the same over its schema."""
+    use(database_url, schema)
+    first = create_engine(database_url)  # the instance that gets there first
+    try:
+        if not schema:
+            init_db()  # the tables of the release before: all but these three
+            with first.begin() as setup:
+                for name in ("ended_sessions", "session_cutoffs", "rate_limits"):
+                    setup.execute(text(f"DROP TABLE {name}"))
+        with first.connect() as conn:
+            if schema:
+                conn.execute(text(f"CREATE SCHEMA {schema}"))
+            else:
+                Base.metadata.tables["ended_sessions"].create(conn)
+            # Made, not yet committed: the second instance cannot see it, and makes it too.
+            with caplog.at_level("INFO"):
+                second, outcome = _start_as_another_instance()
+                _until_waiting(first, "CREATE SCHEMA" if schema else "CREATE TABLE ended_sessions")
+                conn.commit()
+                second.join(30)
+        assert not second.is_alive()
+        assert "error" not in outcome, repr(outcome.get("error"))
+        assert caplog.text.count("looking again") == 1
+        assert set(inspect(get_engine()).get_table_names(schema=schema)) == TABLES
+    finally:
+        first.dispose()
 
 
 def test_sqlite_refuses_a_schema_name(use, tmp_path):
