@@ -32,6 +32,10 @@ way the 400 asks and sent again: see ``_post_chat``.
 Error text reaches the person asking and the log, and it can hold the key
 without anyone putting it there, so every message the base builds, logs or
 returns goes through ``_scrub`` first.
+
+The person asking is rarely the account's owner. A provider's words are passed
+on without the ids of the account the key is on, and shortened where a sentence
+or a word ends: cut mid-word, "Please try again in 6s" lost the wait.
 """
 
 from __future__ import annotations
@@ -167,6 +171,43 @@ def _provider_says(body: str) -> str:
     except (ValueError, AttributeError):  # not JSON, or not an object
         return ""
 
+
+#: How much of a provider's explanation is passed on. Groq's and OpenAI's limit
+#: messages, wait and all, run to about 250 characters.
+SAID_LIMIT = 300
+
+# Whose account the key is on, as OpenAI and Groq put it in their limit
+# messages: "in organization `org_…`", "in project proj_… organization org-…".
+_ACCOUNT_PHRASE = re.compile(
+    r"\s+(?:in|for|of)\s+(?:(?:organization|project)\s+[`'\"]?(?:org|proj)[-_][A-Za-z0-9]{6,}[`'\"]?\s*)+", re.I,
+)
+# The same ids anywhere else. A digit and some length, so that no ordinary word is taken for one.
+_ACCOUNT_ID = re.compile(r"[`'\"]?(?<![\w-])(?:org|proj)[-_](?=[A-Za-z0-9]*\d)[A-Za-z0-9]{12,}\b[`'\"]?")
+
+
+def _without_account(text: str) -> str:
+    """``text`` without the ids of the account the key is on."""
+
+    def gap(match: "re.Match[str]") -> str:
+        after = text[match.end():match.end() + 1]
+        return "" if not after or after in ".,;:!?" else " "
+
+    return _ACCOUNT_ID.sub("[account]", _ACCOUNT_PHRASE.sub(gap, text))
+
+
+def _brief(text: str, limit: int = SAID_LIMIT) -> str:
+    """``text`` on one line and at most ``limit`` characters long: up to the
+    last sentence that fits, or else the last word, with a mark that there was more."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    # One character more: a sentence may end exactly at the limit.
+    ends = [found.end() for found in re.finditer(r"[.!?](?=\s)", text[: limit + 1])]
+    if ends and ends[-1] > limit // 3:  # not down to a few words when a long sentence follows
+        return text[: ends[-1]]
+    cut = text.rfind(" ", 0, limit)
+    return text[: cut if cut > 0 else limit - 1].rstrip(",;:") + "…"
+
 # Why a model stopped short of an answer, in each provider's own words.
 _DECLINED = {"refusal", "content_filter", "safety", "prohibited_content", "blocklist", "recitation", "spii"}
 _OUT_OF_ROOM = {"max_tokens", "length", "model_context_window_exceeded"}
@@ -293,7 +334,7 @@ class HTTPChatProvider(ModelProvider):
         # things: a 403 can be a region the API does not serve or a moderation
         # flag, and a 429 an account out of credit or over its spending limit,
         # which waiting does not fix. The provider's own words say which.
-        said = _provider_says(body)[:200]
+        said = _brief(_without_account(_provider_says(body)))
         refused = f"{self.capabilities.label} refused the request (HTTP {status_code}): {said}"
         error: ProviderError
         if status_code in (401, 403):
@@ -314,8 +355,10 @@ class HTTPChatProvider(ModelProvider):
                 provider=self.name,
             )
         else:
+            # The provider's words where it gives any, else the start of what it sent.
             error = ProviderError(
-                f"{self.capabilities.label} request failed (HTTP {status_code}): {body[:200]}",
+                f"{self.capabilities.label} request failed (HTTP {status_code}): "
+                f"{said or _brief(_without_account(body), 200)}",
                 provider=self.name,
             )
         error.status_code, error.body = status_code, body
@@ -631,7 +674,7 @@ class HTTPChatProvider(ModelProvider):
             # Once a stream has begun, a failure comes as an event holding an
             # error object, not as a status.
             if isinstance(event.get("error"), dict):
-                said = self._scrub(_error_message(event["error"]))[:200] or "no reason given"
+                said = _brief(_without_account(self._scrub(_error_message(event["error"])))) or "no reason given"
                 raise ProviderUnavailableError(
                     f"{self.capabilities.label} stopped partway through the answer: {said}", provider=self.name,
                 )

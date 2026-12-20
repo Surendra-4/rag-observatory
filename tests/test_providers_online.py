@@ -635,6 +635,117 @@ def test_a_403_or_429_says_what_the_provider_said(http):
     assert "sk-test" not in info.value.message and online_base.KEY_PLACEHOLDER in info.value.message
 
 
+# Groq's words for its per-minute limit, with a made-up organization id of the real shape.
+_GROQ_ACCOUNT = "org_" + "01abcdefghjkmnpqrstvwxyz12"
+_GROQ_LIMIT = (
+    f"Rate limit reached for model `openai/gpt-oss-120b` in organization `{_GROQ_ACCOUNT}` service tier `on_demand` "
+    "on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 5.12s. "
+    "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+)
+
+
+def _limit_body(message: str) -> str:
+    return json.dumps({"error": {"message": message, "type": "requests", "code": "rate_limit_exceeded"}})
+
+
+def test_a_limit_message_keeps_its_wait_and_leaves_out_the_account(http):
+    """What the person asking reads: when to try again, and not whose account the key is on.
+    Cut at 200 characters, Groq's message ended "Please try ag"."""
+    http.next_response = _refusal(_limit_body(_GROQ_LIMIT), status_code=429)
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_groq().stream_generate("Q?"))
+    assert info.value.message == (
+        "Groq refused the request (HTTP 429): Rate limit reached for model `openai/gpt-oss-120b` service tier `on_demand` "
+        "on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 5.12s. "
+        "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+    )
+    # The answer box gets the same words.
+    http.next_response = _refusal(_limit_body(_GROQ_LIMIT), status_code=429)
+    shown = _groq().generate("Q?")
+    assert "Please try again in 5.12s." in shown and _GROQ_ACCOUNT not in shown and "organization" not in shown
+
+    # OpenAI names the project and the organization.
+    http.next_response = _refusal(_limit_body(
+        "Rate limit reached for gpt-6.2-sol in project proj_Abc123Def456Ghi789Jkl012 organization org-Abc123Def456Ghi789Jkl012 "
+        "on tokens per min (TPM): Limit 30000, Used 29000, Requested 2000. Please try again in 2s. "
+        "Visit https://platform.openai.com/account/rate-limits to learn more."
+    ), status_code=429)
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_openai().stream_generate("Q?"))
+    assert info.value.message == (
+        "OpenAI refused the request (HTTP 429): Rate limit reached for gpt-6.2-sol on tokens per min (TPM): "
+        "Limit 30000, Used 29000, Requested 2000. Please try again in 2s. "
+        "Visit https://platform.openai.com/account/rate-limits to learn more."
+    )
+
+
+def test_a_request_too_large_for_the_plan_is_said_in_the_providers_words(http):
+    """Not the start of its JSON, and not the account."""
+    http.next_response = _refusal(_limit_body(
+        f"Request too large for model `openai/gpt-oss-120b` in organization `{_GROQ_ACCOUNT}` service tier `on_demand` "
+        "on tokens per minute (TPM): Limit 8000, Requested 8540, please reduce your message size and try again. "
+        "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+    ), status_code=413)
+    with pytest.raises(ProviderError) as info:
+        list(_groq().stream_generate("Q?"))
+    assert info.value.message == (
+        "Groq request failed (HTTP 413): Request too large for model `openai/gpt-oss-120b` service tier `on_demand` "
+        "on tokens per minute (TPM): Limit 8000, Requested 8540, please reduce your message size and try again. "
+        "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+    )
+    # A body with no words of its own is still quoted, shortened where a word ends.
+    http.next_response = _refusal("<html><body>" + "Payload too large. " * 30 + "</body></html>", status_code=413)
+    with pytest.raises(ProviderError) as info:
+        list(_groq().stream_generate("Q?"))
+    quoted = info.value.message.removeprefix("Groq request failed (HTTP 413): ")
+    assert quoted.startswith("<html><body>Payload too large.") and quoted.endswith("Payload too large.") and len(quoted) <= 200
+
+
+def test_a_failure_partway_through_a_stream_leaves_out_the_account_too(http):
+    http.next_response = FakeResp(lines=[
+        b'data: {"choices":[{"delta":{"content":"Half an"}}]}',
+        ("data: " + json.dumps({"error": {"message": _GROQ_LIMIT}})).encode(),
+    ])
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_groq().stream_generate("Q?"))
+    assert info.value.message.startswith("Groq stopped partway through the answer: Rate limit reached for model")
+    assert "Please try again in 5.12s." in info.value.message and _GROQ_ACCOUNT not in info.value.message
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Short and whole.", "Short and whole."),
+    ("Two  lines\nand   gaps.", "Two lines and gaps."),
+    # The last whole sentence that fits; "5.12s" is not the end of one.
+    ("Limit reached. Please try again in 5.12s. " + "More words follow here. " * 20, None),
+    # No sentence ends in reach: the last whole word, and a mark that there was more.
+    ("word " * 100, "word " * 59 + "word…"),
+    # One sentence far longer than the room, after a very short one: not cut down to the short one.
+    ("No. " + "word " * 100, "No. " + "word " * 58 + "word…"),
+])
+def test_explanations_are_shortened_where_a_sentence_or_a_word_ends(text, expected):
+    brief = online_base._brief(text, 300)
+    assert len(brief) <= 300
+    if expected is None:
+        assert brief.startswith("Limit reached. Please try again in 5.12s. More words follow here.")
+        assert brief.endswith("More words follow here.")
+    else:
+        assert brief == expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Rate limit reached in organization `org_01abcdefghjkmnpqrstvwxyz12` on RPM.", "Rate limit reached on RPM."),
+    ("Limit hit in project proj_Abc123Def456 organization org-Abc123Def456 today.", "Limit hit today."),
+    ("No access for organization org-Abc123Def456.", "No access."),
+    ("See org-Abc123Def456Ghi789 in your dashboard.", "See [account] in your dashboard."),
+    # Nothing that names an account: left as it is.
+    ("Your organization must be verified to use this model.", "Your organization must be verified to use this model."),
+    ("The project settings are at /settings/organization/general.", "The project settings are at /settings/organization/general."),
+    ("Reorganize the proj_x folder.", "Reorganize the proj_x folder."),
+])
+def test_account_ids_are_taken_out_of_what_a_provider_says(text, expected):
+    assert online_base._without_account(text) == expected
+
+
 def test_connection_refused_maps_to_unavailable(http):
     http.next_exc = _real_requests.exceptions.ConnectionError("refused")
     with pytest.raises(ProviderUnavailableError):
