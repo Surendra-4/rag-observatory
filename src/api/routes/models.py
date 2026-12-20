@@ -24,6 +24,7 @@ Security: API keys are accepted in request bodies, stored only in the backend
 from __future__ import annotations
 
 import json
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import StreamingResponse
@@ -319,6 +320,24 @@ def active_model(
     )
 
 
+def _address(req: SelectModelRequest, current: ChatModelConfig) -> Optional[str]:
+    """Where the chosen provider is reached; None is the provider's own address.
+
+    Settings sends no address. Another provider must then never inherit the
+    last one's: picking OpenAI after the local model used to send the question,
+    and the OpenAI key, to the local model's port. The local model's own
+    address is the operator's (``VFR_LLM__BASE_URL``).
+    """
+    if req.base_url is not None:
+        return req.base_url.strip() or None
+    local = get_settings().llm.base_url
+    if req.provider == "ollama":
+        return current.base_url if current.provider == "ollama" and current.base_url else local
+    if current.provider != req.provider or (current.base_url or "").rstrip("/") == local.rstrip("/"):
+        return None  # the second case: what that mistake left saved
+    return current.base_url
+
+
 @router.post("/select", response_model=ActiveModelResponse)
 def select_model(
     req: SelectModelRequest,
@@ -338,7 +357,7 @@ def select_model(
     patch = {
         "provider": req.provider,
         "model": req.model,
-        "base_url": req.base_url if req.base_url is not None else current.base_url,
+        "base_url": _address(req, current),
         "max_tokens": req.max_tokens if req.max_tokens is not None else current.max_tokens,
         "temperature": req.temperature if req.temperature is not None else current.temperature,
         "request_timeout_s": (

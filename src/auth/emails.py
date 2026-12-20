@@ -1,8 +1,11 @@
 """
 Password-reset email over stdlib ``smtplib``.
 
-Without SMTP settings the link is written to the server log, where only the
-operator can see it. It must never be returned to the caller.
+Without SMTP settings nothing can be sent. On a server without sign-in (local
+use, one trusted person) the link is written to the server log instead. Where
+people sign in it is not: a log is read more widely than the accounts are, and
+a link in it would let its reader into any account. The link is never returned
+to the caller.
 """
 
 from __future__ import annotations
@@ -20,13 +23,23 @@ def reset_link(token: str) -> str:
     return f"{base}/reset?token={token}"
 
 
+def reset_links_reach_people() -> bool:
+    """Whether asking for a reset link gets one to the person: by email, or on
+    a server without sign-in through its log. The sign-in page says so."""
+    cfg = get_settings().auth
+    return bool(cfg.smtp_host) or not cfg.required
+
+
 def send_password_reset(email: str, token: str) -> bool:
     """Send (or log) a password-reset link. Returns True if actually emailed."""
     cfg = get_settings().auth
     link = reset_link(token)
 
     if not cfg.smtp_host:
-        logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
+        if cfg.required:
+            logger.warning("SMTP is not configured, so no password-reset email was sent.")
+        else:
+            logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
         return False
 
     msg = MIMEText(

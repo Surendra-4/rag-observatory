@@ -8,6 +8,7 @@ import { fileTitle } from "@/components/files/FileCover";
 import type { RetrievalResult } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { HEADING_ID } from "./heading";
 import { splitCitations } from "@/lib/utils/citations";
 import { formatLatencyMs, plural } from "@/lib/utils/format";
 
@@ -34,11 +35,12 @@ export function CitedAnswer({ answer, sources, onCite }: { answer: string; sourc
 }
 
 export function AnswerCard({ files, onCite }: { files: number; onCite?: (passage: number) => void }) {
-  const { asked, answer, passages, library, clear } = useAsk();
+  const { asked, answer, passages, library, clear, conversation, fileGone } = useAsk();
   const [copied, setCopied] = React.useState(false);
   React.useEffect(() => setCopied(false), [asked?.question]);
   if (!asked) return null;
-  const onlyIn = asked.lookIn && library?.find((d) => d.doc_id === asked.lookIn)?.document_name;
+  // A file deleted since is still named, from what was saved with the conversation.
+  const onlyIn = asked.lookIn && (library?.find((d) => d.doc_id === asked.lookIn)?.document_name ?? conversation?.lookIn?.name);
   const tag = onlyIn ? `Looked in ${fileTitle(onlyIn)} only` : files ? `Found in ${plural(files, "file")}` : null;
   // A follow-up such as "and for pets?" is searched for in a fuller wording.
   const searchedFor = answer.searchQuery && answer.searchQuery.trim().toLowerCase() !== asked.question.trim().toLowerCase() ? answer.searchQuery : null;
@@ -61,11 +63,13 @@ export function AnswerCard({ files, onCite }: { files: number; onCite?: (passage
   const done = asked.mode === "answer" && answer.state === "done" && !!answer.answer;
   return (
     <section aria-live="polite" className="rounded-panel border border-border bg-surface p-6 shadow-card sm:p-8">
-      <h1 dir="auto" className="text-lg text-fg-muted">{asked.question}</h1>
+      <h1 id={HEADING_ID} tabIndex={-1} dir="auto" className="text-lg text-fg-muted">{asked.question}</h1>
       {searchedFor && <p dir="auto" className="mt-1 text-sm text-fg-muted">Searched for “{searchedFor}”</p>}
       {tag ? <p className="my-4 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent-text"><FileIcon />{tag}</p> : <div className="h-4" />}
       {body}
-      {done && <FollowUp />}
+      {done && (fileGone
+        ? <p className="mt-6 text-fg-muted">The file it looked in has been deleted, so it can’t be followed up.</p>
+        : <FollowUp />)}
       <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-5">
         {answer.state === "streaming" && <button type="button" className="chip" onClick={answer.cancel}>Stop</button>}
         {done && (
@@ -118,12 +122,16 @@ function Thinking({ text }: { text: string }) {
 function Problem({ message, found }: { message: string; found: number }) {
   const isAdmin = useAuth().user?.is_admin;
   const notSetUp = /no chat model is set up/i.test(message);
-  const localModelDown = /11434|ollama|connection refused|unreachable|max retries/i.test(message);
+  // Only Ollama's own "not reachable": a hosted provider that cannot be reached, or
+  // that stopped partway, says so in its own words, and those must not be hidden.
+  const localModelDown = /ollama not reachable/i.test(message);
   return (
     <div role="alert" className="space-y-2">
       <p className="text-[1.5rem] font-bold leading-tight tracking-[-0.02em]">{notSetUp ? "Written answers aren’t switched on yet." : "The answer couldn’t be written."}</p>
       {found > 0 && <p className="text-lg">The closest passage is below.</p>}
-      {localModelDown && <p>Start Ollama with <code className="font-mono">ollama serve</code>, or choose another model.</p>}
+      {localModelDown && (isAdmin
+        ? <p>Start Ollama with <code className="font-mono">ollama serve</code>, or choose another model.</p>
+        : <p className="text-fg-muted">The chat model on this server isn’t running. Whoever runs the server can start it.</p>)}
       {!notSetUp && !localModelDown && message && <p className="break-words text-fg-muted">{message}</p>}
       {isAdmin ? <Link href="/settings" className="link inline-block">Choose a chat model</Link> : notSetUp && <p className="text-fg-muted">The admin can switch them on in Settings.</p>}
     </div>

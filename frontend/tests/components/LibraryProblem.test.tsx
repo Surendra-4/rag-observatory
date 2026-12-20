@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryPage from "@/app/library/page";
 import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
-import { cacheApi, statusApi, type CacheStatsResponse, type StatusResponse } from "@/lib/api";
+import { cacheApi, ingestApi, statusApi, type CacheStatsResponse, type StatusResponse } from "@/lib/api";
+import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 
 // Kept in one place so the page sees the same values on every render.
 const ask = vi.hoisted(() => ({ library: [], lookIn: null, refreshLibrary: () => {}, setLookIn: () => {} }));
@@ -27,6 +28,7 @@ function status(library_problem: string | null): StatusResponse {
 }
 
 beforeEach(() => {
+  vi.spyOn(ingestApi, "listIngestJobs").mockResolvedValue({ jobs: [], request_id: "r" });
   vi.spyOn(cacheApi, "getCacheStats").mockResolvedValue({ backend: "null", hits: 0, misses: 0, sets: 0, deletes: 0, errors: 0, hit_ratio: 0, request_id: "r" } as CacheStatsResponse);
 });
 
@@ -39,14 +41,14 @@ it("tells a member that the files could not be opened, in the server's one sente
   who.is_admin = false;
   const sentence = "The files stored on this server could not be opened, so nothing can be searched or added until the admin fixes that.";
   vi.spyOn(statusApi, "getStatus").mockResolvedValue(status(sentence));
-  await act(async () => { render(<LibraryPage />); });
+  await act(async () => { render(<UploadsProvider account="u"><LibraryPage /></UploadsProvider>); });
   expect(screen.getByRole("alert")).toHaveTextContent(sentence);
   // No heading: it would only say the same thing twice.
   expect(screen.queryByText(HEADING)).toBeNull();
 });
 
 describe.each([
-  ["the Files page", () => <LibraryPage />],
+  ["the Files page", () => <UploadsProvider account="u"><LibraryPage /></UploadsProvider>],
   ["Settings, Server", () => <SettingsPanel />],
 ])("on %s", (_, page) => {
   it("says when the server could not open the stored files, and why", async () => {

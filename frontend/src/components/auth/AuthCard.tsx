@@ -110,6 +110,8 @@ function oauthErrorMessage(code: string): string {
       return "Sign-in expired or was tampered with. Please try again.";
     case "access_denied":
       return "Sign-in was cancelled.";
+    case "too_many_attempts":
+      return "Too many sign-in attempts. Try again in a few minutes.";
     case "provider_unavailable":
       return "That sign-in method isn't available right now.";
     default:

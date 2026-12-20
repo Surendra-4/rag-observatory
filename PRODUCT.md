@@ -10,7 +10,7 @@ web
 
 **The public** (confirmed). Strangers who open the link, decide whether to sign up, and then use it as a product with their own documents and questions. They have not read about retrieval and should not need to.
 
-**The admin** (from the code). The first account created. Chooses the chat model, adds provider keys, tunes retrieval, reads traces, and can replace or wipe the library. Technical.
+**The admin** (from the code). The accounts the operator names in `VFR_AUTH__ADMIN_EMAILS`, or else the first account created. Chooses the chat model, adds provider keys, tunes retrieval, sees how searches ran, and can replace or wipe the library. Technical.
 
 ## Product Purpose
 
@@ -25,18 +25,20 @@ Every question is searched two ways at once: by the words it uses (BM25) and by 
 - Signed-out visitors see a public home page (confirmed, new). Everything else needs an account.
 - Runs in two forms: hosted on Vercel, or in full on the owner's machine.
 - Hosted form: files up to 32 MB (sent in parts), 3,000 passages in total and 1,000 per member, no local models, no index lab, no OCR. First request after a quiet spell takes a few seconds.
-- A question can be followed up: the conversation is carried in the browser tab and sent along. Nothing is saved, so reloading starts afresh.
+- A question can be followed up. Conversations are saved in the person's own browser, for their account only, and deleted when they sign out; the server keeps no copy.
+- Files are added in the background: the form hands them over and a dock shows them being sent and read, wherever the person goes in the app.
 
 ## Capabilities and Constraints
 
 - **Files are private.** What someone adds, only they can search, list and delete. The admin can share a file with everyone, and can wipe the whole server (other people's files included) but cannot read them. Files added before this existed are shared. Say who can search a file where people upload and wherever a file is shown.
-- The admin can read the questions asked on the server (traces). Do not promise that questions are private.
+- The admin sees how other people's searches ran, never their questions. But the admin chooses the chat model that every question and its passages are sent to, and whoever runs the server can read the stored files. Do not promise more privacy than that.
+- With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited. A refusal says what to do ("Try again in 12 minutes").
 - Answers are plain text with numbered citations: "[2]" is the second passage, shown as a small numbered button that brings that passage into view. Sources arrive first, then the answer streams in.
 - Chat works only after the admin has chosen a provider. Search works without one.
 - Formats: PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text; images only where OCR is installed.
 - Providers: OpenAI, Anthropic, Google Gemini, Groq, OpenRouter; Ollama on the owner's machine.
 - Per passage, the API returns: text, document name, page, chunk number, vector rank, BM25 rank, fused score, optional rerank score.
-- Every existing feature must keep working: auth (email, Google, GitHub, reset), chat with streaming and cancel, search, upload and paste, documents and wipe, personal stats and reset, metrics, traces, models, retrieval settings, index lab, cache, status.
+- Every existing feature must keep working: auth (email, Google, GitHub, reset), the Account page (change password, sign out everywhere), chat with streaming and cancel, saved conversations, search, upload and paste, the uploads dock, documents and wipe, personal stats and reset, metrics, traces, models, retrieval settings, index lab, cache, status.
 
 ## Brand Commitments
 

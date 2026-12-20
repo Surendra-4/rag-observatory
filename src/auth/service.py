@@ -6,22 +6,27 @@ the ORM. Pure data logic; HTTP concerns live in the routes.
 from __future__ import annotations
 
 import hmac
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from pydantic.networks import validate_email
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, object_session
 
 from src.auth.security import (
     create_access_token,
     credential_stamp,
     generate_reset_token,
     hash_password,
-    reset_token_digest,
+    read_token,
+    session_digest,
+    token_digest,
     verify_password,
 )
 from src.config import get_settings
-from src.db.models import User, UserStats
+from src.db.models import EndedSession, SessionCutoff, User, UserStats
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -69,12 +74,23 @@ def get_user(db: Session, user_id: str) -> Optional[User]:
     return db.get(User, user_id)
 
 
-def is_admin(user_id: str) -> bool:
-    """The first account created on an instance administers it."""
+def admin_addresses() -> frozenset[str]:
+    """The addresses ``VFR_AUTH__ADMIN_EMAILS`` names, already normalised; empty
+    when it is not set."""
+    return frozenset(filter(None, get_settings().auth.admin_emails.split(",")))
+
+
+def is_admin(user: User) -> bool:
+    """Whether ``user`` administers this instance: the accounts the operator
+    named in ``VFR_AUTH__ADMIN_EMAILS``, else the first account created. Only
+    the second needs the database."""
+    named = admin_addresses()
+    if named:
+        return user.email in named
     from src.db.session import session_scope
 
     with session_scope() as db:
-        return db.query(User.id).order_by(User.created_at, User.id).limit(1).scalar() == user_id
+        return db.query(User.id).order_by(User.created_at, User.id).limit(1).scalar() == user.id
 
 
 def ensure_stats(db: Session, user: User) -> UserStats:
@@ -101,9 +117,24 @@ def _check_new_password(password: str) -> None:
         )
 
 
+def _cutoff(db: Session, user_id: str) -> int:
+    """The account's "sign out everywhere" mark, 0 when it has none."""
+    return db.scalar(select(SessionCutoff.not_before).where(SessionCutoff.user_id == user_id)) or 0
+
+
 def issue_token(user: User) -> str:
-    """An access token bound to the account's current credentials."""
-    return create_access_token(user.id, extra={"cred": credential_stamp(user.password_hash, user.email_verified)})
+    """An access token bound to the account's current credentials, and not
+    older than its "sign out everywhere" mark."""
+    db = object_session(user)
+    if db is None:
+        from src.db.session import session_scope
+
+        with session_scope() as own:
+            not_before = _cutoff(own, user.id)
+    else:
+        not_before = _cutoff(db, user.id)
+    stamp = credential_stamp(user.password_hash, user.email_verified)
+    return create_access_token(user.id, extra={"cred": stamp}, not_before=not_before)
 
 
 def token_matches(claims: dict, user: User) -> bool:
@@ -113,17 +144,108 @@ def token_matches(claims: dict, user: User) -> bool:
     return isinstance(stamp, str) and hmac.compare_digest(stamp, current)
 
 
-def token_is_current(claims: dict) -> bool:
-    """Whether a token's stamp still matches its account. Fails closed."""
+def account_for_token(db: Session, token: str) -> Optional[User]:
+    """The account ``token`` lets in, or None. Every way in goes through here.
+
+    A token counts when it is signed by this server and not expired, was issued
+    against the account's current credentials (a password change or reset, or
+    a takeover, ends older ones), was not signed out, and is not older than the
+    account's "sign out everywhere" mark. One statement reads all of it.
+    """
+    claims = read_token(token)
+    if claims is None:
+        return None
+    row = db.execute(
+        select(User, EndedSession.digest, SessionCutoff.not_before)
+        .outerjoin(EndedSession, and_(EndedSession.user_id == User.id, EndedSession.digest == session_digest(token)))
+        .outerjoin(SessionCutoff, SessionCutoff.user_id == User.id)
+        .where(User.id == claims["sub"])
+    ).one_or_none()
+    if row is None:
+        return None
+    user, ended, not_before = row
+    if ended is not None or claims["iat"] < (not_before or 0):
+        return None
+    return user if token_matches(claims, user) else None
+
+
+def token_is_current(token: str) -> bool:
+    """Whether ``token`` still lets anyone in, checked in a session of its own.
+    Fails closed."""
     from src.db.session import session_scope
 
     try:
         with session_scope() as db:
-            user = db.get(User, claims.get("sub"))
-            return user is not None and token_matches(claims, user)
+            return account_for_token(db, token) is not None
     except Exception as exc:  # pragma: no cover - a lookup failure must not let a token through
         logger.warning("Token check failed (%s)", type(exc).__name__)
         return False
+
+
+def end_session(db: Session, token: str) -> None:
+    """Refuse ``token`` from now on, if it lets anyone in now.
+
+    Only its digest is kept, until it would have expired anyway; entries past
+    that are swept here, so the table holds only live tokens that were signed
+    out.
+    """
+    claims, user = read_token(token), account_for_token(db, token)
+    if claims is None or user is None:
+        return
+    db.execute(delete(EndedSession).where(EndedSession.expires_at < int(time.time())))
+    db.add(EndedSession(digest=session_digest(token), user_id=user.id, expires_at=claims["exp"]))
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()  # signed out by another request at the same moment
+
+
+def end_every_session(db: Session, user_id: str) -> None:
+    """Refuse every token the account holds now, on every device.
+
+    The mark is the next second because a token's ``iat`` is whole seconds:
+    any token issued up to now has a lower one. ``issue_token`` never goes
+    below the mark, so a sign-in after this returns works even in the same
+    second, and gets the mark as its ``iat``; hence each further press moves
+    the mark on by at least a second.
+    """
+    mark = int(time.time()) + 1
+    cutoff = db.get(SessionCutoff, user_id)
+    if cutoff is None:
+        try:
+            with db.begin_nested():  # a savepoint: the caller's transaction survives a lost race
+                db.add(SessionCutoff(user_id=user_id, not_before=mark))
+            return
+        except IntegrityError:
+            # Another request set the account's first mark at the same moment.
+            cutoff = db.get(SessionCutoff, user_id)
+            if cutoff is None:
+                raise
+    # Always later than the last mark: a second press in the same second must
+    # also end the tokens issued since the first.
+    cutoff.not_before = max(cutoff.not_before + 1, mark)
+    db.flush()
+
+
+def change_password(db: Session, user: User, *, current: str, new: str) -> User:
+    """Set a new password for a signed-in account that has one.
+
+    The current one is checked with one bcrypt check, as at sign-in. The new
+    hash changes the credential stamp, so every token issued before stops
+    working; the caller issues this device a fresh one.
+    """
+    if not user.password_hash:
+        raise AuthError(
+            "This account signs in with Google or GitHub, so it has no password to change.",
+            code="no_password", status=400,
+        )
+    if not verify_password(current, user.password_hash):
+        raise AuthError("That is not your current password.", code="invalid_credentials", status=401)
+    _check_new_password(new)
+    user.password_hash = hash_password(new)
+    db.flush()
+    logger.info("Password changed for user %s", user.id)
+    return user
 
 
 def create_local_user(db: Session, *, email: str, password: str, name: Optional[str] = None) -> User:
@@ -206,7 +328,7 @@ def begin_password_reset(db: Session, email: str) -> Optional[tuple[str, str]]:
         return None
     token = generate_reset_token()
     mins = get_settings().auth.reset_token_expiry_minutes
-    user.reset_token = reset_token_digest(token)
+    user.reset_token = token_digest(token)
     user.reset_token_expires = datetime.now(timezone.utc) + timedelta(minutes=mins)
     db.flush()
     return user.email, token
@@ -215,7 +337,7 @@ def begin_password_reset(db: Session, email: str) -> Optional[tuple[str, str]]:
 def complete_password_reset(db: Session, *, token: str, new_password: str) -> User:
     """Set a new password from a reset link. The link reached the inbox, so
     the address is now proven; the new hash signs out older tokens."""
-    user = db.query(User).filter(User.reset_token == reset_token_digest(token)).one_or_none()
+    user = db.query(User).filter(User.reset_token == token_digest(token)).one_or_none()
     if user is None or user.reset_token_expires is None:
         raise AuthError("Invalid or expired reset link.", code="invalid_reset", status=400)
     expires = user.reset_token_expires

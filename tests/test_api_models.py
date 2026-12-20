@@ -421,3 +421,118 @@ def test_new_routes_in_openapi(client):
     assert "/api/v1/models/offline/installed" in paths
     assert "/api/v1/config/runtime" in paths
     assert "/api/v1/config/runtime/live" in paths
+
+
+# --------------------------------------------------------------------------- #
+# Where the chosen chat model is reached
+# --------------------------------------------------------------------------- #
+
+LOCAL = "http://localhost:11434"
+SELECT = "/api/v1/models/select"
+
+
+def _save_a_key(store, provider="openai"):
+    store.set_secret(provider, "made-" + "up-" + "value")
+
+
+def test_another_provider_never_inherits_the_last_ones_address(client, temp_secret_store):
+    """Settings sends no address. Picking OpenAI used to keep the local model's,
+    so the question and the OpenAI key went to port 11434 and no answer came."""
+    _save_a_key(temp_secret_store)
+    assert client._runtime.live.chat.base_url == LOCAL  # type: ignore[attr-defined]
+    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol"})
+    assert r.status_code == 200 and r.json()["base_url"] is None
+    assert client._pipe.llm.base_url == "https://api.openai.com/v1"  # type: ignore[attr-defined]
+
+    # Back to the local model: the operator's address for it, not OpenAI's.
+    r = client.post(SELECT, json={"provider": "ollama", "model": "llama3.2:1b"})
+    assert r.json()["base_url"] == LOCAL and client._pipe.llm.base_url == LOCAL  # type: ignore[attr-defined]
+
+
+def test_the_same_provider_keeps_an_address_chosen_for_it(client, temp_secret_store):
+    _save_a_key(temp_secret_store)
+    proxy = "https://proxy.example/v1"
+    assert client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol", "base_url": proxy}).status_code == 200
+    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.1-terra"})
+    assert r.json()["base_url"] == proxy and client._pipe.llm.base_url == proxy  # type: ignore[attr-defined]
+
+
+def test_the_local_address_that_mistake_left_saved_is_dropped(client, temp_secret_store):
+    _save_a_key(temp_secret_store)
+    client._runtime.update_live({"chat": {"provider": "openai", "model": "gpt-6.2-sol", "base_url": LOCAL}})  # type: ignore[attr-defined]
+    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol"})
+    assert r.json()["base_url"] is None and client._pipe.llm.base_url == "https://api.openai.com/v1"  # type: ignore[attr-defined]
+
+
+@pytest.fixture
+def members_client(temp_dir, temp_secret_store, monkeypatch, database_url) -> Iterator[TestClient]:
+    """A server people sign in to, with its admin signed in."""
+    from src.config import get_settings, reset_settings_cache
+    from src.db.session import reset_engine
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("VFR_LLM__ALLOWED_BASE_URLS", '["https://allowed.example/v1/"]')
+    reset_settings_cache()
+    reset_engine()
+    settings = get_settings()
+    pipe = _stub_pipeline(settings)
+    runtime = RuntimeConfigStore(settings, path=temp_dir / "runtime_config.json")
+    app = create_app(init_pipeline=False)
+    shared_lock = threading.Lock()
+    app.dependency_overrides[get_pipeline] = lambda: pipe
+    app.dependency_overrides[get_ingest_lock] = lambda: shared_lock
+    app.dependency_overrides[get_runtime_config] = lambda: runtime
+    with TestClient(app) as c:
+        made = c.post("/api/v1/auth/signup", json={"email": "admin@example.com", "password": "first-pass"})
+        c.headers["Authorization"] = f"Bearer {made.json()['access_token']}"
+        c._pipe = pipe          # type: ignore[attr-defined]
+        c._runtime = runtime    # type: ignore[attr-defined]
+        yield c
+    app.dependency_overrides.clear()
+    reset_settings_cache()
+    reset_engine()
+
+
+def test_where_people_sign_in_the_admin_cannot_send_questions_to_a_machine_of_their_own(members_client, temp_secret_store):
+    """Questions and their passages go to the chat model's address with the
+    provider's key: whoever chooses that address freely reads everyone's."""
+    c = members_client
+    _save_a_key(temp_secret_store)
+    theirs = "http://198.51.100.7:8080/v1"
+
+    refused = c.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol", "base_url": theirs})
+    assert refused.status_code == 400 and "VFR_LLM__ALLOWED_BASE_URLS" in refused.json()["message"]
+    assert refused.json()["details"] == {"field": "chat.base_url"}
+    # Nor through the settings patch, which reaches the same store.
+    patched = c.patch("/api/v1/config/runtime/live", json={"chat": {"provider": "openai", "model": "gpt-6.2-sol", "base_url": theirs}})
+    assert patched.status_code == 400
+    assert c.post(SELECT, json={"provider": "ollama", "model": "llama3.2:1b", "base_url": theirs}).status_code == 400
+    assert c._runtime.live.chat.provider == "ollama" and c._runtime.live.chat.base_url == LOCAL  # type: ignore[attr-defined]
+
+    # The provider's own address (spelled out or not), and one the operator listed, are fine.
+    for address in ({}, {"base_url": "https://api.openai.com/v1"}, {"base_url": "https://allowed.example/v1"}):
+        assert c.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol", **address}).status_code == 200
+    # So is the local model at the address in the environment.
+    assert c.post(SELECT, json={"provider": "ollama", "model": "llama3.2:1b"}).status_code == 200
+
+
+def test_an_address_saved_before_that_rule_keeps_working(temp_dir, monkeypatch):
+    import json
+
+    from src.config import get_settings, reset_settings_cache
+
+    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    reset_settings_cache()
+    try:
+        saved = RuntimeConfigStore(Settings(), path=temp_dir / "runtime_config.json").snapshot()
+        saved["live"]["chat"].update(provider="openai", model="gpt-6.2-sol", base_url="https://old-proxy.example/v1")
+        (temp_dir / "runtime_config.json").write_text(json.dumps(saved))
+        store = RuntimeConfigStore(get_settings(), path=temp_dir / "runtime_config.json")
+        assert store.live.chat.base_url == "https://old-proxy.example/v1"
+        # and other settings can still be changed while it stays
+        assert store.update_live({"retrieval_k_default": 7}).chat.base_url == "https://old-proxy.example/v1"
+    finally:
+        reset_settings_cache()

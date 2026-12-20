@@ -9,6 +9,12 @@ The engine is built lazily from the resolved database URL:
 
 SQLite gets ``check_same_thread=False`` so FastAPI's threadpool can share the
 connection. ``reset_engine()`` exists so tests can point at a temp database.
+
+With ``settings.database.schema_name`` set (Postgres only), every table lives in
+that schema instead of ``public``: a Vercel preview build shares the live site's
+database this way without seeing its data. The engine rewrites the schema of
+each statement itself, because ``SET search_path`` does not last through a
+connection pooler in transaction mode.
 """
 
 from __future__ import annotations
@@ -16,15 +22,19 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
-from typing import Iterator, Optional
+from typing import TYPE_CHECKING, Iterator, Optional, cast
 
-from sqlalchemy import create_engine
+from sqlalchemy import Table, create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateSchema
 
 from src.config import data_path, get_settings
 from src.logging_setup import get_logger
+
+if TYPE_CHECKING:
+    from src.db.models import Base
 
 logger = get_logger(__name__)
 
@@ -61,8 +71,17 @@ def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
         url = resolve_database_url()
+        schema = get_settings().database.schema_name
         kwargs: dict = {"pool_pre_ping": True, "echo": get_settings().database.echo}
+        if schema:
+            # Tables are declared without a schema (None): put each one in ours.
+            kwargs["execution_options"] = {"schema_translate_map": {None: schema}}
         if url.startswith("sqlite"):
+            if schema:
+                raise RuntimeError(
+                    "VFR_DATABASE__SCHEMA_NAME needs Postgres: SQLite has no schemas. "
+                    "Unset it, or point DATABASE_URL at Postgres."
+                )
             kwargs["connect_args"] = {"check_same_thread": False}
             # Ensure the parent dir for a file-based SQLite DB exists.
             if ":///" in url and not url.endswith(":memory:"):
@@ -71,7 +90,9 @@ def get_engine() -> Engine:
                     Path(db_path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
         _engine = create_engine(url, **kwargs)
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
-        logger.info("DB engine ready (%s)", url.split("@")[-1] if "@" in url else url)
+        logger.info(
+            "DB engine ready (%s%s)", url.split("@")[-1] if "@" in url else url, f", schema {schema}" if schema else ""
+        )
     return _engine
 
 
@@ -81,12 +102,35 @@ def get_sessionmaker() -> sessionmaker:
     return _SessionLocal
 
 
+def _schema(engine: Engine) -> Optional[str]:
+    """The schema ``engine`` puts every table in, or None for the default one."""
+    return (engine.get_execution_options().get("schema_translate_map") or {}).get(None)
+
+
 def init_db() -> None:
-    """Create tables if they don't exist. Idempotent."""
+    """Create tables (and their schema, if they have one of their own) if they don't exist. Idempotent."""
     from src.db.models import Base
 
-    Base.metadata.create_all(get_engine())
+    engine = get_engine()
+    schema = _schema(engine)
+    if schema:
+        with engine.begin() as conn:
+            conn.execute(CreateSchema(schema, if_not_exists=True))
+    Base.metadata.create_all(engine)
     logger.info("DB schema ensured")
+
+
+def qualified_name(model: type[Base]) -> str:
+    """The table of ``model`` as hand-written SQL must name it: in its schema, quoted.
+
+    The engine puts the schema into the statements SQLAlchemy builds, but it
+    cannot do so inside raw SQL text.
+    """
+    engine = get_engine()
+    table = cast(Table, model.__table__)
+    schema = table.schema or _schema(engine)
+    quote = engine.dialect.identifier_preparer
+    return f"{quote.quote_schema(schema)}.{quote.quote(table.name)}" if schema else quote.quote(table.name)
 
 
 def get_db() -> Iterator[Session]:

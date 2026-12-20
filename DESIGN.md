@@ -203,12 +203,14 @@ Figtree, self-hosted (`src/app/fonts/figtree-latin.woff2`, Latin subset, variabl
 The signed-in app uses one sticky header: logo, the search bar (question plus "Look in"), the nav (Files, Indexes, Dashboard, Settings; Indexes and Settings only for the admin) and the account menu. Content is at most 90rem wide.
 
 - **Home:** headline, the big search bar, example chips, a gallery of four example files each with a marked answer, three steps, one call to action.
-- **Ask, start:** a centred question and your files as covers.
-- **Ask, answer:** the answer card and "Where it says so" on the left; a compact list of the files it looked in, with the ones it used tagged, on the right. Earlier turns of the conversation sit above the card as quiet grey rows; the follow-up field sits inside the card, under the answer.
-- **Files:** covers in a grid, or a details table; adding files opens a side sheet, and so does pressing a file: what it is, who can search it, "Ask about this file" and delete.
+- **Ask, start:** a centred question, your conversations (kept in this browser), and your files as covers.
+- **Ask, answer:** the answer card and "Where it says so" on the left; a compact list of the files it looked in, with the ones it used tagged, on the right. Earlier turns of the conversation sit above the card as quiet grey rows; the follow-up field sits inside the card, under the answer. Below the files on the right, your other conversations.
+- **Files:** covers in a grid, or a details table; adding files opens a side sheet, and so does pressing a file: what it is, who can search it, "Ask about this file" and delete. The sheet closes as soon as the files are handed over: a dock at the foot of the page, on every signed-in page, shows them being sent and read and how it ended, with "Try again" for what a failure left out.
 - **Indexes:** the index answering questions now, then your indexes as cards, then the recipe comparison. "New index" opens a side sheet with three numbered steps: recipe, settings, cost.
 - **Dashboard:** your activity as four stats, then the server in tabs (Overview, Speed, Requests, Traces).
 - **Settings:** a side menu (Chat model, Search, Server) beside a column of panels; on phones the menu becomes a row of tabs.
+- **Account:** reached from the account menu, for everyone: your details, change password, and "Sign out everywhere" behind a confirm step.
+- **Preview builds** say so: a note under the sign-in card, a small pill in the corner everywhere else.
 
 ### What stays closed
 

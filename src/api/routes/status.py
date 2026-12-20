@@ -32,6 +32,7 @@ def status(
     what they can read: the server's would show what other accounts are doing."""
     settings = pipeline.settings
     admin = can_administer(user)
+    hosted = settings.storage == "database"
     if admin:
         documents, chunks = pipeline.document_count, len(pipeline.corpus)
     else:
@@ -55,11 +56,13 @@ def status(
         rrf_k=settings.retrieval.rrf_k,
         candidates_per_modality=settings.retrieval.candidates_per_modality,
         active_index_name=getattr(pipeline, "active_index_name", None),
-        hosted=settings.storage == "database",
+        hosted=hosted,
         max_upload_bytes=uploads.upload_limit(settings),
         upload_part_bytes=uploads.PART_BYTES,
         # The reason goes to the admin; anyone else is only told that it is so.
         library_problem=pipeline.library_problem if admin else pipeline.library_notice,
+        # Whether a copy of the database could be read on its own: the admin's concern.
+        passages_encrypted=pipeline.vector_store.encrypted if admin and hosted else None,
         uptime_s=time.monotonic() - started_at if started_at else 0.0,
         request_id=request_id,
     )

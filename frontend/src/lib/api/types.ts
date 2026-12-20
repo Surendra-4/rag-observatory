@@ -446,7 +446,9 @@ export interface AuthUser {
   avatar_url?: string | null;
   provider: string;
   email_verified: boolean;
-  /** May change settings, replace the index and see everyone's traces. */
+  /** False when the account signs in only with Google or GitHub. */
+  has_password?: boolean;
+  /** May change settings, replace the index, and see how every search ran (the words only of their own). */
   is_admin: boolean;
   created_at?: string | null;
 }
@@ -464,6 +466,8 @@ export interface AuthProvidersInfo {
   google: boolean;
   github: boolean;
   auth_required: boolean;
+  /** False where a forgotten password cannot be reset by email. */
+  password_reset?: boolean;
   request_id: string;
 }
 

@@ -30,7 +30,7 @@ from src.interfaces import RerankerProtocol, VectorStoreProtocol
 from src.logging_setup import configure_from_settings, get_logger
 from src.observability import get_metrics
 from src.providers import ChatModelConfig, make_chat_provider
-from src.retrieval_trace import RetrievalTrace, StrategyCandidates
+from src.retrieval_trace import RecordedTrace, RetrievalTrace, StrategyCandidates
 from src.rrf import rrf_with_ranks
 from src.vector_store import make_vector_store
 
@@ -234,14 +234,22 @@ class Library:
         object.__setattr__(self, "shared", frozenset(shared))
         object.__setattr__(self, "owned", {owner: frozenset(ids) for owner, ids in owned.items()})
 
-    def readable(self, viewer: Viewer, document_ids: Optional[Collection[str]] = None) -> Optional[FrozenSet[str]]:
+    def readable(
+        self, viewer: Viewer, document_ids: Optional[Collection[str]] = None, *, sign_in_required: bool = False,
+    ) -> Optional[FrozenSet[str]]:
         """The documents a search for ``viewer`` may read, within ``document_ids``
         when given: those can narrow it, never widen it. ``None`` means every
-        document, so the search needs no filter."""
+        document, so the search needs no filter.
+
+        With ``sign_in_required`` an account gets its documents even when they
+        are every one: a search without a filter takes another path, and how
+        long it took would tell a member whether anyone else has files. A server
+        without sign-in has one trusted user, and keeps the unfiltered path.
+        """
         visible: Optional[FrozenSet[str]] = None
         if viewer is not NO_FILTER:
             mine = self.shared if viewer is None else self.shared | self.owned.get(viewer, frozenset())
-            if len(mine) < len(self.documents):
+            if (sign_in_required and viewer is not None) or len(mine) < len(self.documents):
                 visible = mine
         if document_ids is None:
             return visible
@@ -473,7 +481,9 @@ class RAGPipeline:
         failures: List[Dict[str, str]] = []
         all_chunks: List[Dict[str, Any]] = []
         added_at = int(time.time())
-        for path in map(Path, paths):
+        # The log names a file by its place in the batch: an uploaded file's name
+        # is its owner's business, and the reason quotes it.
+        for number, path in enumerate(map(Path, paths), start=1):
             try:
                 resolved = path.expanduser().resolve(strict=True)
                 size = resolved.stat().st_size
@@ -482,12 +492,12 @@ class RAGPipeline:
                         f"{resolved.name} is {size} bytes; exceeds max_file_size_bytes={size_cap}"
                     )
                 loader = registry.find(resolved)
-                logger.info("Loading %s with %s", resolved.name, loader.name)
+                logger.info("Loading file %d of %d (%d bytes) with %s", number, len(paths), size, loader.name)
                 all_chunks.extend(self._chunks_from_loaded_document(loader.load(resolved), owner_id, added_at))
                 successes.append(str(resolved))
             except Exception as exc:
                 reason = f"{type(exc).__name__}: {exc}"
-                logger.error("Failed to ingest %s: %s", path, reason)
+                logger.error("Failed to ingest file %d of %d (%s)", number, len(paths), type(exc).__name__)
                 failures.append({"path": str(path), "reason": reason})
                 if fail_fast:
                     raise
@@ -637,8 +647,11 @@ class RAGPipeline:
 
     def _adopt(self, store: Any) -> None:
         """Serve whatever the database store currently holds."""
-        records = store.records()
-        problem = self._vector_problem(store, records)
+        # Rows the store could not open (encrypted with another key, say) are
+        # still there: they are why nothing is served, and nothing is read.
+        problem = getattr(store, "load_error", None)
+        records = [] if problem else store.records()
+        problem = problem or self._vector_problem(store, records)
         if problem:
             logger.error("Not serving the stored library: %s", problem)
             self._library = Library(store=store, problem=problem)
@@ -912,7 +925,7 @@ class RAGPipeline:
         t0 = time.perf_counter()
         trace = RetrievalTrace(original_query=query, sanitized_query=query)
 
-        scope = library.readable(viewer, document_ids)
+        scope = library.readable(viewer, document_ids, sign_in_required=self.settings.auth.required)
         # Whatever this search caches (its results, the question's vector, its
         # rewordings) is kept for this account alone: see ``cache_partition``.
         with cache_partition(None if viewer is NO_FILTER else viewer):
@@ -939,8 +952,8 @@ class RAGPipeline:
         if cache_key and not trace.from_cache:
             self.cache.set(cache_key, list(results), ttl=self.settings.cache.ttl_retrieval_s)
 
-        logger.debug("search query=%r k=%d returned=%d cached=%s", query, k, len(results), trace.from_cache)
-        self._record_search_metrics(trace)
+        logger.debug("search chars=%d k=%d returned=%d cached=%s", len(query), k, len(results), trace.from_cache)
+        self._record_search_metrics(trace, viewer)
         return (results, trace) if return_trace else results
 
     @staticmethod
@@ -1011,8 +1024,12 @@ class RAGPipeline:
             for e in fused
         ]
 
-    def _record_search_metrics(self, trace: RetrievalTrace) -> None:
-        """Feed metrics from a completed trace. Never breaks a response."""
+    def _record_search_metrics(self, trace: RetrievalTrace, viewer: Viewer) -> None:
+        """Feed metrics from a completed trace. Never breaks a response.
+
+        The recent traces remember whose search each was, so that only its
+        owner reads its text: see ``RecordedTrace``.
+        """
         try:
             m = get_metrics()
             m.retrievals_total.inc()
@@ -1028,7 +1045,7 @@ class RAGPipeline:
                     m.retrieval_stage_latency_ms.observe(stage, value=latency_ms)
             for strategy in trace.strategies_used:
                 m.expansion_strategy_usage_total.inc(strategy)
-            m.recent_traces.append(trace.to_dict())
+            m.recent_traces.append(RecordedTrace(owner=viewer if isinstance(viewer, str) else None, trace=trace.to_dict()))
         except Exception as exc:  # pragma: no cover
             logger.debug("metric recording suppressed an exception: %s", exc)
 
@@ -1053,7 +1070,11 @@ class RAGPipeline:
         try:
             reply = "".join(self.llm.stream_generate(prompt, None, max_tokens=120, temperature=0.0))
         except Exception as exc:
-            logger.warning("Could not rewrite a follow-up question (%s); searching with the previous one in front", exc)
+            # The class only: a provider's error text can quote the prompt, earlier answers and all.
+            logger.warning(
+                "Could not rewrite a follow-up question (%s); searching with the previous one in front",
+                type(exc).__name__,
+            )
             return fallback
         picked = _pick_question(reply, question, prompt)
         if picked is None:

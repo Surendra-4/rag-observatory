@@ -26,6 +26,8 @@ class UserPublic(BaseModel):
     avatar_url: Optional[str] = None
     provider: str
     email_verified: bool = False
+    # False for an account that signs in only with Google or GitHub.
+    has_password: bool = False
     is_admin: bool = False
     created_at: Optional[str] = None
 
@@ -52,6 +54,13 @@ class ResetConfirm(BaseModel):
     password: str = Field(..., min_length=8, max_length=200)
 
 
+class PasswordChange(BaseModel):
+    """The new password follows the sign-up rules."""
+
+    current_password: str = Field(..., min_length=1, max_length=200)
+    new_password: str = Field(..., min_length=8, max_length=200)
+
+
 class MessageResponse(BaseModel):
     message: str
     request_id: str
@@ -69,4 +78,6 @@ class ProvidersAvailable(BaseModel):
     google: bool = False
     github: bool = False
     auth_required: bool = False
+    # False where a forgotten password cannot be reset by email (no mail server set up).
+    password_reset: bool = True
     request_id: str

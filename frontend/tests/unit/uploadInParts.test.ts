@@ -52,6 +52,15 @@ describe("uploadInParts", () => {
     expect(progress).toEqual([[0, 3], [1, 3], [2, 3], [3, 3]]);
   });
 
+  it("asks the server to add the file in the background when told to, and answers with its job", async () => {
+    const started = { job: { job_id: "job_1", status: "pending", message: "", files: ["notes.txt"], result: null, error: null, created_at: 1, finished_at: null }, request_id: "r" };
+    server((url, method) => (method === "POST" && url.endsWith("/finish") ? json(202, started) : undefined));
+    expect(await uploadInParts(new File(["abcdefg"], "notes.txt"), { background: true })).toEqual(started);
+    const [, finish] = fetchMock.mock.calls[4];
+    expect(JSON.parse(finish.body)).toEqual({ reset: false, share: false, background: true });
+    expect(calls().at(-1)).toBe("POST /up1/finish"); // taken over by the server, so nothing to cancel
+  });
+
   it("cancels the upload when a part fails, and rethrows that failure", async () => {
     server((url, method) =>
       method === "PUT" && url.endsWith("/parts/1") ? json(500, { code: "internal_error", message: "The part could not be saved.", request_id: "r-bad" }) : undefined,

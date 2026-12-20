@@ -39,7 +39,12 @@ def database_url(tmp_path) -> str:
     reset_engine()  # no pooled connection may hold the tables about to go
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE"))
+        # Every schema, not only public: a preview build keeps its tables in its own.
+        quote = conn.dialect.identifier_preparer.quote
+        for name in conn.execute(text(
+            r"SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\_%' AND nspname <> 'information_schema'"
+        )).scalars().all():
+            conn.execute(text(f"DROP SCHEMA {quote(name)} CASCADE"))
         conn.execute(text("CREATE SCHEMA public"))
     engine.dispose()
     return url

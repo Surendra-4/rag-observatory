@@ -1,9 +1,9 @@
 """
 Authentication API: email/password accounts and Google/GitHub OAuth.
 
-Stateless JWT — the client stores the access token and sends it as
-``Authorization: Bearer <token>``. Logout is therefore client-side (drop the
-token); the endpoint exists for symmetry. Password reset is opaque: the request
+The client stores the access token and sends it as ``Authorization: Bearer
+<token>``. Signing out, signing out everywhere and changing the password live in
+:mod:`src.api.routes.account`. Password reset is opaque: the request
 endpoint behaves identically whether or not the email exists, and the email is
 sent after the response so it takes no longer either.
 """
@@ -16,6 +16,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from src.api import ratelimit
 from src.api.auth_schemas import (
     LoginRequest,
     MeResponse,
@@ -30,7 +31,7 @@ from src.api.auth_schemas import (
 )
 from src.api.dependencies import can_administer, get_current_user, get_db_session, get_request_id, unauthorized
 from src.auth import oauth, service
-from src.auth.emails import send_password_reset
+from src.auth.emails import reset_links_reach_people, send_password_reset
 from src.auth.security import generate_state
 from src.config import get_settings
 from src.db.models import User
@@ -61,6 +62,7 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
         google=bool(cfg.google_client_id and cfg.google_client_secret),
         github=bool(cfg.github_client_id and cfg.github_client_secret),
         auth_required=cfg.required,
+        password_reset=reset_links_reach_people(),
         request_id=request_id,
     )
 
@@ -68,9 +70,11 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
 @router.post("/signup", response_model=TokenResponse, status_code=201)
 def signup(
     req: SignupRequest,
+    request: Request,
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
+    ratelimit.enforce(request, "sign_up")
     user = service.create_local_user(db, email=req.email, password=req.password, name=req.name)
     db.commit()
     db.refresh(user)
@@ -80,9 +84,11 @@ def signup(
 @router.post("/login", response_model=TokenResponse)
 def login(
     req: LoginRequest,
+    request: Request,
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
+    ratelimit.enforce(request, "sign_in", address=req.email)  # before bcrypt: refusing must stay cheap
     user = service.authenticate(db, email=req.email, password=req.password)
     service.record_event(db, user)  # touch last_active
     db.commit()
@@ -95,12 +101,6 @@ def me(
     request_id: str = Depends(get_request_id),
 ) -> MeResponse:
     return MeResponse(user=UserPublic(**user.to_public(), is_admin=can_administer(user)), request_id=request_id)
-
-
-@router.post("/logout", response_model=MessageResponse)
-def logout(request_id: str = Depends(get_request_id)) -> MessageResponse:
-    # JWT is stateless — the client discards the token. Endpoint kept for symmetry.
-    return MessageResponse(message="Signed out.", request_id=request_id)
 
 
 def _reset_after_response(email: str) -> None:
@@ -130,9 +130,12 @@ def _reset_after_response(email: str) -> None:
 @router.post("/reset/request", response_model=MessageResponse)
 def reset_request(
     req: ResetRequest,
+    request: Request,
     background: BackgroundTasks,
     request_id: str = Depends(get_request_id),
 ) -> MessageResponse:
+    # Counted per address typed, account or not, so a refusal reveals nothing either.
+    ratelimit.enforce(request, "reset_request", address=req.email)
     background.add_task(_reset_after_response, req.email)
     # Same response either way: never reveal the link or whether the account exists.
     return MessageResponse(
@@ -144,9 +147,11 @@ def reset_request(
 @router.post("/reset/confirm", response_model=TokenResponse)
 def reset_confirm(
     req: ResetConfirm,
+    request: Request,
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
+    ratelimit.enforce(request, "reset_confirm")
     user = service.complete_password_reset(db, token=req.token, new_password=req.password)
     db.commit()
     db.refresh(user)
@@ -192,7 +197,7 @@ def reset_my_stats(
 
 
 @router.get("/{provider}")
-def oauth_start(provider: str):
+def oauth_start(provider: str, request: Request):
     """Redirect the browser to the provider's consent screen.
 
     A random ``state`` is set as a SameSite=Lax, HttpOnly cookie and echoed in
@@ -203,6 +208,12 @@ def oauth_start(provider: str):
         raise HTTPException(status_code=404, detail=f"Unknown provider: {provider}")
     if not oauth.is_configured(provider):
         raise HTTPException(status_code=503, detail=f"{provider} sign-in is not configured.")
+    try:
+        ratelimit.enforce(request, "oauth_start")
+    except ratelimit.TooManyRequests:
+        # The browser came to be sent on to the provider: send it back to the sign-in page, which says why.
+        front = get_settings().auth.frontend_url.rstrip("/")
+        return RedirectResponse(f"{front}/login?error=too_many_attempts", status_code=307)
 
     state = generate_state()
     url = oauth.authorize_url(provider, state)
@@ -253,6 +264,10 @@ def oauth_callback(
         return _fail("state_mismatch")
     if not code:
         return _fail("missing_code")
+    try:
+        ratelimit.enforce(request, "oauth_callback")  # each try past here asks the provider for a token
+    except ratelimit.TooManyRequests:
+        return _fail("too_many_attempts")
 
     try:
         token = oauth.exchange_code(provider, code)

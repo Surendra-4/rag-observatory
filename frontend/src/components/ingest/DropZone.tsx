@@ -10,13 +10,15 @@ const SUPPORTED_EXTENSIONS = [
 ];
 
 /** Click or drop. Shaped like a file card so it sits in the gallery. */
-export function DropZone({ onFiles, disabled, className, children }: { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; children?: React.ReactNode }) {
+export const DropZone = React.forwardRef<HTMLDivElement, { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; children?: React.ReactNode }>(function DropZone(
+  { onFiles, disabled, className, children }, ref,
+) {
   const [hover, setHover] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const take = (files: FileList | null) => { if (files?.length) onFiles(Array.from(files)); };
   return (
     <div
-      role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-label="Add files"
+      ref={ref} role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-label="Add files"
       onDragOver={(e) => { e.preventDefault(); if (!disabled) setHover(true); }}
       onDragLeave={() => setHover(false)}
       onDrop={(e) => { e.preventDefault(); setHover(false); if (!disabled) take(e.dataTransfer.files); }}
@@ -43,4 +45,4 @@ export function DropZone({ onFiles, disabled, className, children }: { onFiles: 
       />
     </div>
   );
-}
+});

@@ -13,10 +13,24 @@ import { cacheApi, statusApi, ApiError, type CacheStatsResponse, type StatusResp
 import { resolveBaseUrl } from "@/lib/api/client";
 import { formatNumber, formatPercent, formatUptime } from "@/lib/utils/format";
 
+/** How many of the passages a hosted server keeps in its database are encrypted. Sent to the admin only. */
+type PassageEncryption = "all" | "some" | "none";
+type ServerStatus = StatusResponse & { passages_encrypted?: PassageEncryption | null };
+
+/** The value shown, and the one sentence that says what it means. */
+const ENCRYPTION: Record<PassageEncryption, [string, string]> = {
+  all: ["All files", "A copy of the database cannot be read without this server's key (VFR_SECRET_KEY)."],
+  some: [
+    "Some files",
+    "Files added while encryption was off can be read from a copy of the database until the server restarts with VFR_DATABASE__ENCRYPT_PASSAGES on.",
+  ],
+  none: ["No files", "Anyone with a copy of the database can read the files; set VFR_DATABASE__ENCRYPT_PASSAGES to encrypt them."],
+};
+
 /** Server status, cache, and a backend address kept in this browser. */
 export function SettingsPanel() {
   const toast = useToast();
-  const [status, setStatus] = React.useState<StatusResponse | null>(null);
+  const [status, setStatus] = React.useState<ServerStatus | null>(null);
   const [cache, setCache] = React.useState<CacheStatsResponse | null>(null);
   const [error, setError] = React.useState<ApiError | Error | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -70,6 +84,7 @@ export function SettingsPanel() {
   };
 
   if (loading && !status) return <Waiting label="Loading the server status" />;
+  const encryption = status?.passages_encrypted ? ENCRYPTION[status.passages_encrypted] : undefined;
 
   return (
     <div className="space-y-6">
@@ -87,10 +102,12 @@ export function SettingsPanel() {
               ["Reads meaning with", status.embedder_model],
               ["Second reading", status.reranker_enabled ? `On, ${status.reranker_model ?? ""}` : "Off"],
               ["Other wordings", status.expansion_enabled ? "On" : "Off"],
+              ...(encryption ? [["Encrypted in the database", encryption[0]]] : []),
             ] as Array<[string, string]>).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-6 border-b border-border py-2.5"><dt className="text-fg-muted">{k}</dt><dd className="min-w-0 break-words text-right font-bold">{v}</dd></div>
             ))}
           </dl>
+          {encryption && <p className="mt-4 break-words text-sm text-fg-muted">{encryption[1]}</p>}
           <p className="mt-4 break-all text-sm text-fg-muted">Library fingerprint <span className="font-mono">{status.corpus_fingerprint ?? "—"}</span></p>
         </Panel>
       )}

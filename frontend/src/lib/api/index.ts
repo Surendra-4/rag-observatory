@@ -13,3 +13,4 @@ export * as runtimeConfigApi from "./runtimeConfig";
 export * as indexesApi from "./indexes";
 export * as jobsApi from "./jobs";
 export * as authApi from "./auth";
+export * as accountApi from "./account";

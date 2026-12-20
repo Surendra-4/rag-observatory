@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from src.logging_setup import get_logger
-from src.providers import ChatModelConfig, RerankerModelConfig, is_registered
+from src.providers import ChatModelConfig, RerankerModelConfig, get_provider_capabilities, is_registered
 from src.state import RUNTIME_CONFIG, DatabaseState, FileState, State
 
 if TYPE_CHECKING:
@@ -111,10 +111,36 @@ def _validate(live: LiveQuerySettings) -> None:
     require(live.reranker.top_n >= 1, "reranker.top_n", "reranker.top_n must be >= 1")
 
 
+def chat_address_problem(chat: ChatModelConfig, settings: "Settings") -> Optional[str]:
+    """Why the chat model may not be reached at ``chat.base_url`` here, or None.
+
+    Every question, and the passages it is answered from, is sent to that
+    address with the provider's key. On a server people sign in to, whoever
+    administers it in the app could otherwise point it at a machine of their
+    own and read what everyone asks. So only these are taken: the provider's
+    own address, the local model's address from the environment, and any the
+    operator has listed. A server without sign-in has one trusted user and
+    takes any address.
+    """
+    address = (chat.base_url or "").rstrip("/")
+    if not address or not settings.auth.required:
+        return None
+    allowed = {get_provider_capabilities(chat.provider).default_base_url, *settings.llm.allowed_base_urls}
+    if chat.provider == "ollama":
+        allowed.add(settings.llm.base_url)
+    if address in {(a or "").rstrip("/") for a in allowed}:
+        return None
+    return (
+        "This server sends questions only to addresses that whoever runs it has allowed. "
+        "They can allow this one with VFR_LLM__ALLOWED_BASE_URLS."
+    )
+
+
 class RuntimeConfigStore:
     """Thread-safe, file-backed mutable layer on top of ``Settings``."""
 
     def __init__(self, settings: "Settings", path: Optional[Path] = None):
+        self._settings = settings
         self.path = Path(path) if path else Path(settings.app.project_root) / "var" / "runtime_config.json"
         in_database = path is None and settings.storage == "database"
         self._state: State = DatabaseState(RUNTIME_CONFIG) if in_database else FileState(self.path)
@@ -137,6 +163,11 @@ class RuntimeConfigStore:
         with self._lock:
             new_live = LiveQuerySettings.from_dict(_deep_merge(self._live.to_dict(), patch))
             _validate(new_live)
+            # Only when it changes: an address saved before this rule keeps working.
+            if (new_live.chat.provider, new_live.chat.base_url) != (self._live.chat.provider, self._live.chat.base_url):
+                problem = chat_address_problem(new_live.chat, self._settings)
+                if problem:
+                    raise RuntimeConfigError(problem, field="chat.base_url")
             self._live = new_live
             self._state.write(self.snapshot())
             return self.live

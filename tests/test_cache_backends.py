@@ -390,3 +390,32 @@ class TestFactory:
                 assert c.backend_name == "redis"
                 c.set("k", "v")
                 assert c.get("k") == "v"
+
+
+class TestRedisAddressStaysOutOfTheLog:
+    """A Redis address can carry a password (redis://user:password@host)."""
+
+    def _address(self):
+        word = "hunter" + "-two-" + "ninety"  # put together here: not a real one
+        return f"redis://cache-user:{word}@127.0.0.1:1/0", word
+
+    def test_connecting_logs_the_host_only(self, caplog):
+        import fakeredis
+
+        from src.cache.redis_cache import RedisCache
+
+        url, word = self._address()
+        with patch("redis.from_url", return_value=fakeredis.FakeRedis()), caplog.at_level("INFO"):
+            RedisCache(url=url)
+        assert "127.0.0.1:1/0" in caplog.text and word not in caplog.text
+
+    def test_an_unreachable_redis_is_reported_without_its_address(self, caplog):
+        from src.cache.redis_cache import RedisCache
+
+        url, word = self._address()
+        with pytest.raises(ConnectionError) as refused:
+            RedisCache(url=url, socket_timeout_s=0.2)
+        assert word not in str(refused.value)
+        with caplog.at_level("WARNING"):
+            cache = make_cache(CacheSettings(backend="redis", redis_url=url))
+        assert cache.backend_name == "memory" and word not in caplog.text

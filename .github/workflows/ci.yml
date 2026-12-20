@@ -80,8 +80,9 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python scripts/fetch_models.py
       - run: >-
-          pytest tests/test_auth_api.py tests/test_auth_takeover.py tests/test_db.py
-          tests/test_hosted_mode.py tests/test_uploads.py
+          pytest tests/test_account.py tests/test_auth_api.py tests/test_auth_takeover.py
+          tests/test_db.py tests/test_hosted_mode.py tests/test_preview_schema.py
+          tests/test_ratelimit.py tests/test_sealed_passages.py tests/test_uploads.py
 
   frontend:
     runs-on: ubuntu-latest

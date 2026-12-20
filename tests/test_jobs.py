@@ -260,6 +260,17 @@ def test_build_index_job_uses_embedder_in_batches(registry, index_manager):
     assert job.result["vector_dimension"] == 4
 
 
+def test_build_index_job_for_a_name_being_built_says_so_plainly(registry, index_manager):
+    with index_manager._lock:
+        index_manager._building.add("busy")   # another build of it is writing
+    profile = IndexProfile(name="busy", backend="faiss", index_type="flat", embedding_model="x")
+    job = registry.submit("index_build", build_index_job, manager=index_manager, profile=profile,
+                          texts=["one", "two"], embeddings=np.eye(2, 8, dtype=np.float32))
+    assert _wait_terminal(job)
+    assert job.status == JobStatus.FAILED
+    assert job.error == "Index 'busy' is already being built. Try again when that has finished."
+
+
 def test_build_index_job_empty_corpus_fails(registry, index_manager):
     profile = IndexProfile(name="empty", backend="faiss", index_type="flat",
                            embedding_model="x")

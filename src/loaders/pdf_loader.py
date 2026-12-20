@@ -34,14 +34,15 @@ class PDFLoader(BaseLoader):
                 if info.get(key):
                     metadata[key.lstrip("/").lower()] = str(info[key])
         except Exception as exc:  # pragma: no cover - some PDFs trip metadata
-            logger.debug("Could not read PDF metadata for %s: %s", path, exc)
+            # Never the path: an uploaded file keeps its owner's name for it.
+            logger.debug("Could not read PDF metadata (%s)", type(exc).__name__)
 
         pages: List[LoadedPage] = []
         for number, page in enumerate(reader.pages, start=1):
             try:
                 text = page.extract_text() or ""
             except Exception as exc:
-                logger.warning("Failed to extract page %d of %s: %s", number, path, exc)
+                logger.warning("Failed to extract page %d of a PDF (%s)", number, type(exc).__name__)
                 text = ""
             pages.append(self._page(path, text, number))
         return self._document(path, pages, page_count=len(pages), **metadata)

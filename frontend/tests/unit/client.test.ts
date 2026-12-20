@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, resolveBaseUrl } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { getToken, setToken } from "@/lib/auth/token";
 
 describe("resolveBaseUrl", () => {
   beforeEach(() => {
@@ -51,6 +52,22 @@ describe("apiFetch", () => {
       headers: { "Content-Type": "application/json", ...(opts.headers ?? {}) },
     });
   }
+
+  it("forgets the token on a 401, but only the one the request carried", async () => {
+    const refused = () => mockResponse({ status: 401, body: { code: "unauthorized", message: "Authentication required" } });
+    setToken("old-token");
+    let answer!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve; }));
+    const sentBefore = apiFetch("/api/v1/status", { baseUrl: "http://api.test" });
+    setToken("new-token"); // the password was changed while that request was on its way
+    answer(refused());
+    await expect(sentBefore).rejects.toBeInstanceOf(ApiError);
+    expect(getToken()).toBe("new-token");
+
+    fetchMock.mockImplementation(async () => refused());
+    await expect(apiFetch("/api/v1/status", { baseUrl: "http://api.test" })).rejects.toBeInstanceOf(ApiError);
+    expect(getToken()).toBeNull();
+  });
 
   it("explains errors that come from the host, not the app", async () => {
     fetchMock.mockResolvedValue(new Response("FUNCTION_PAYLOAD_TOO_LARGE", { status: 413 }));

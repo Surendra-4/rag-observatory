@@ -53,9 +53,10 @@ class ImageOCRLoader(BaseLoader):
                 try:
                     texts.append(pytesseract.image_to_string(frame, lang=self.lang) or "")
                 except Exception as exc:
+                    # Never the path: an uploaded file keeps its owner's name for it.
                     logger.warning(
-                        "OCR failed on page %d of %s (lang=%s): %s. Is the tessdata language pack installed?",
-                        number, path, self.lang, exc,
+                        "OCR failed on page %d of an image (lang=%s, %s). Is the tessdata language pack installed?",
+                        number, self.lang, type(exc).__name__,
                     )
                     texts.append("")
 

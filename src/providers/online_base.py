@@ -13,12 +13,15 @@ This keeps the dependency surface flat and the failure modes uniform.
 Error mapping (consistent across providers):
 
 * connection refused / timeout, or
-  a stream that breaks partway       → ProviderUnavailableError (retriable)
+  a stream that breaks partway, sends
+  an error event or a damaged line,
+  or stops before the API's own end  → ProviderUnavailableError (retriable)
 * 401 / 403                          → ProviderAuthError (not retriable)
 * 404 (unknown model)               → ModelNotFoundError
 * 429 / 5xx                          → ProviderUnavailableError (retriable)
 * other 4xx, or a body not JSON      → ProviderError
-* the model wrote nothing            → NoAnswerError
+* the model wrote nothing, or a
+  safety check stopped it            → NoAnswerError
 
 Models change faster than this code. A newer one may refuse a setting an older
 one needs (a temperature, the old name of the output limit), or allow less room
@@ -149,12 +152,35 @@ def _stated_maximum(text: str) -> Optional[int]:
     found |= {int(n.replace(",", "")) - 1 for n in _STATED_BOUND.findall(text)}
     return found.pop() if len(found) == 1 else None
 
-# Why a model stopped without writing anything, in each provider's own words.
+
+def _error_message(error: Any) -> str:
+    """``error.message`` from an error object, which every one of these APIs
+    sends, in a whole response and in a stream; "" when there is none."""
+    message = error.get("message") if isinstance(error, dict) else None
+    return message.strip() if isinstance(message, str) else ""
+
+
+def _provider_says(body: str) -> str:
+    """The provider's own explanation in an error body, or "" if it gives none."""
+    try:
+        return _error_message(json.loads(body).get("error"))
+    except (ValueError, AttributeError):  # not JSON, or not an object
+        return ""
+
+# Why a model stopped short of an answer, in each provider's own words.
 _DECLINED = {"refusal", "content_filter", "safety", "prohibited_content", "blocklist", "recitation", "spii"}
-_OUT_OF_ROOM = {"max_tokens", "length"}
+_OUT_OF_ROOM = {"max_tokens", "length", "model_context_window_exceeded"}
+
+
+def _declined(reason: Optional[str]) -> bool:
+    """Whether the model stopped because a safety check turned the answer away."""
+    return (reason or "").lower() in _DECLINED
 
 #: What stands in for a provider's API key in any text that leaves it.
 KEY_PLACEHOLDER = "[key removed]"
+
+#: The line an OpenAI-style stream closes with, after its last event.
+STREAM_DONE = "[DONE]"
 
 
 def forget_what_models_need() -> None:
@@ -235,6 +261,12 @@ class HTTPChatProvider(ModelProvider):
         """Why the model stopped, read from a response or one stream event."""
         return None
 
+    def _stream_ends(self, event: Any) -> bool:
+        """Whether ``event`` is how this API marks a stream as complete: by
+        default, an event that says why the model stopped. A stream that stops
+        after some words without one was cut off."""
+        return isinstance(event, dict) and self._finish_reason(event) is not None
+
     # -- shared HTTP plumbing ------------------------------------------------ #
 
     def _scrub(self, text: str) -> str:
@@ -257,10 +289,17 @@ class HTTPChatProvider(ModelProvider):
         # Before the message quotes the start of the body: a key cut in two
         # there would no longer match.
         body = self._scrub(body)
+        # A 403 or a 429 has more than one cause, and they call for different
+        # things: a 403 can be a region the API does not serve or a moderation
+        # flag, and a 429 an account out of credit or over its spending limit,
+        # which waiting does not fix. The provider's own words say which.
+        said = _provider_says(body)[:200]
+        refused = f"{self.capabilities.label} refused the request (HTTP {status_code}): {said}"
         error: ProviderError
         if status_code in (401, 403):
             error = ProviderAuthError(
-                f"{self.capabilities.label} rejected the API key (HTTP {status_code}).",
+                refused if status_code == 403 and said
+                else f"{self.capabilities.label} rejected the API key (HTTP {status_code}).",
                 provider=self.name,
             )
         elif status_code == 404:
@@ -270,7 +309,8 @@ class HTTPChatProvider(ModelProvider):
             )
         elif status_code == 429 or status_code >= 500:
             error = ProviderUnavailableError(
-                f"{self.capabilities.label} temporarily unavailable (HTTP {status_code}).",
+                refused if status_code == 429 and said
+                else f"{self.capabilities.label} temporarily unavailable (HTTP {status_code}).",
                 provider=self.name,
             )
         else:
@@ -430,18 +470,24 @@ class HTTPChatProvider(ModelProvider):
     def _nothing_written(self, reason: Optional[str]) -> str:
         """What to tell someone when the model stopped without an answer."""
         label, why = self.capabilities.label, (reason or "").lower()
-        if why in _DECLINED:
+        if _declined(why):
             return f"{label} declined to answer this question."
         if why in _OUT_OF_ROOM:
             return f"{label} ran out of room before it wrote an answer. Try a shorter question or fewer passages."
         return f"{label} returned an empty answer."
 
-    def _iter_sse_json(self, response) -> Iterator[Dict[str, Any]]:
-        """Yield parsed JSON objects from ``data:`` SSE lines (skips [DONE]).
+    def _iter_sse_json(self, response) -> Iterator[Any]:
+        """Yield the JSON of each ``data:`` SSE line, and ``STREAM_DONE`` for
+        the ``[DONE]`` line, where the stream ends.
 
-        A connection that breaks partway is a ``ProviderUnavailableError``, so
+        Comment lines (``:``), ``event:`` names and blank lines carry no data
+        and are passed over; APIs send them to keep a slow stream open. Every
+        event these APIs document is one line of JSON, so a ``data:`` line that
+        is not means the stream was damaged and words may be missing: that, and
+        a connection that breaks partway, is a ``ProviderUnavailableError``, so
         the stream's caller gets a plain error, not whatever ``requests`` raised.
         """
+        partway = f"{self.capabilities.label} stopped sending partway through the answer"
         try:
             for raw in response.iter_lines():
                 if not raw:
@@ -450,18 +496,19 @@ class HTTPChatProvider(ModelProvider):
                 if not line.startswith("data:"):
                     continue
                 payload = line[len("data:"):].strip()
-                if payload == "[DONE]":
+                if payload == STREAM_DONE:
+                    yield STREAM_DONE
                     return
-                try:
-                    yield json.loads(payload)
-                except json.JSONDecodeError:
+                if not payload:
                     continue
+                try:
+                    event = json.loads(payload)
+                except json.JSONDecodeError:
+                    raise ProviderUnavailableError(f"{partway}: part of it could not be read.", provider=self.name) from None
+                yield event
         except requests.exceptions.RequestException as exc:
             # Not chained, as in _request: the original text may hold the key.
-            raise ProviderUnavailableError(
-                f"{self.capabilities.label} stopped sending partway through the answer: {self._scrub(str(exc))}",
-                provider=self.name,
-            ) from None
+            raise ProviderUnavailableError(f"{partway}: {self._scrub(str(exc))}", provider=self.name) from None
 
     # -- public interface ---------------------------------------------------- #
 
@@ -531,13 +578,16 @@ class HTTPChatProvider(ModelProvider):
         temperature: float = 0.7,
     ) -> str:
         """The model's answer. Raises ``ProviderError`` on any failure, and
-        ``NoAnswerError`` when the model wrote nothing."""
+        ``NoAnswerError`` when the model wrote nothing or was declined partway."""
         self._require_api_key()
         payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=False)
         data = self._json(self._post_chat(payload, stream=False, asked=max_tokens))
         text = self._extract_nonstream_text(data).strip()
-        if not text:
-            raise NoAnswerError(self._nothing_written(self._finish_reason(data)), provider=self.name)
+        reason = self._finish_reason(data)
+        # A model stopped by a safety check partway leaves a fragment, and
+        # the providers say to discard it.
+        if not text or _declined(reason):
+            raise NoAnswerError(self._nothing_written(reason), provider=self.name)
         return text
 
     def generate(
@@ -555,7 +605,8 @@ class HTTPChatProvider(ModelProvider):
             return exc.message
         except ProviderError as exc:
             message = self._scrub(exc.message)
-            logger.error("%s generate failed: %s", self.name, message)
+            # Not the message: it can quote the provider's reply, which may repeat the prompt.
+            logger.error("%s generate failed (%s, HTTP %s)", self.name, type(exc).__name__, exc.status_code)
             return f"[Error communicating with {self.capabilities.label}: {message}]"
 
     def stream_generate(
@@ -566,17 +617,37 @@ class HTTPChatProvider(ModelProvider):
         temperature: float = 0.7,
     ) -> Iterator[str]:
         """Yield tokens as they arrive. Raises ProviderError on failure (callers
-        emit an error event), and NoAnswerError when the model stops with
-        nothing written: declined, or out of room."""
+        emit an error event), including a stream that stops after some words
+        without the API's own end, and NoAnswerError when the model stops with
+        nothing written (declined, or out of room) or is declined partway."""
         self._require_api_key()
         payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=True)
         resp = self._post_chat(payload, stream=True, asked=max_tokens)
-        wrote, reason = False, None
+        wrote, finished, reason = False, False, None
         for event in self._iter_sse_json(resp):
+            finished = finished or self._stream_ends(event)
+            if not isinstance(event, dict):
+                continue
+            # Once a stream has begun, a failure comes as an event holding an
+            # error object, not as a status.
+            if isinstance(event.get("error"), dict):
+                said = self._scrub(_error_message(event["error"]))[:200] or "no reason given"
+                raise ProviderUnavailableError(
+                    f"{self.capabilities.label} stopped partway through the answer: {said}", provider=self.name,
+                )
             reason = self._finish_reason(event) or reason
             delta = self._extract_stream_delta(event)
             if delta:
                 wrote = True
                 yield delta
-        if not wrote:
+        # Stopped by a safety check after some words: the caller shows the
+        # reason in place of the fragment.
+        if not wrote or _declined(reason):
             raise NoAnswerError(self._nothing_written(reason), provider=self.name)
+        # The connection closed before the API's own end of the stream (a
+        # proxy's time limit, say, or a server restarting): the words so far
+        # are not the whole answer.
+        if not finished:
+            raise ProviderUnavailableError(
+                f"{self.capabilities.label} stopped sending partway through the answer.", provider=self.name,
+            )

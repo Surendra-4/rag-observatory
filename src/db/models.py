@@ -62,6 +62,7 @@ class User(Base):
             "avatar_url": self.avatar_url,
             "provider": self.provider,
             "email_verified": self.email_verified,
+            "has_password": bool(self.password_hash),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
@@ -104,6 +105,35 @@ class UserStats(Base):
             "last_active_at": self.last_active_at.isoformat() if self.last_active_at else None,
             "reset_at": self.reset_at.isoformat() if self.reset_at else None,
         }
+
+
+class EndedSession(Base):
+    """A token signed out before it expired; see :func:`src.auth.service.end_session`.
+
+    Kept only until the token would have expired anyway, as a SHA-256 digest:
+    a leaked row is not a working token. Times are Unix seconds, as in the token.
+    """
+
+    __tablename__ = "ended_sessions"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+
+
+class SessionCutoff(Base):
+    """The "sign out everywhere" mark: the account's tokens issued before
+    ``not_before`` (Unix seconds) are refused. One row per account that has
+    used it."""
+
+    __tablename__ = "session_cutoffs"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    not_before: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class Chunk(Base):
@@ -154,3 +184,15 @@ class AppState(Base):
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     value: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+class RateLimit(Base):
+    """How often one subject did one thing in one window; see :mod:`src.api.ratelimit`."""
+
+    __tablename__ = "rate_limits"
+
+    # Rule, window and a keyed digest of who: never an address in the clear.
+    key: Mapped[str] = mapped_column(String(96), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Unix seconds when the window ends. Indexed for the sweep.
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)

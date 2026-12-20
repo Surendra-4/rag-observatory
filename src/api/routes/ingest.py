@@ -1,14 +1,23 @@
-"""Ingestion endpoints: text bodies, server-side paths, and multipart file upload."""
+"""Ingestion endpoints: text bodies, server-side paths, and multipart file upload.
+
+A server that runs background jobs (a full local one, not the hosted site) can
+add uploaded files after it has answered: the request saves them and answers
+202 with a job, which waits its turn, adds them, and keeps the outcome for the
+person who sent them (``GET /ingest/jobs/{id}``).
+"""
 
 from __future__ import annotations
 
+import math
 import shutil
 import tempfile
 import time
+from contextlib import nullcontext
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Union
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 from src.api.dependencies import (
     can_administer,
@@ -20,6 +29,7 @@ from src.api.dependencies import (
     viewer_id,
 )
 from src.api.errors import plain_reason
+from src.api.ingest_schemas import IngestJobListResponse, IngestJobResponse, IngestJobState
 from src.api.schemas import (
     IngestionFailure,
     IngestionResponse,
@@ -28,9 +38,26 @@ from src.api.schemas import (
 )
 from src.api.upload_names import safe_filename
 from src.auth import service as auth_service
+from src.jobs import Job, JobContext, JobFailed, JobRegistry
+from src.loaders.base import LoaderError
+from src.logging_setup import get_logger
 from src.observability import get_metrics
 
+logger = get_logger(__name__)
+
 router = APIRouter(tags=["ingestion"], prefix="/ingest")
+
+# The type of a job adding someone's files, and the queue all of them share:
+# they run one at a time on a thread of their own, so one waiting for the
+# ingest lock never holds up an index build.
+INGEST_JOB = "ingest_files"
+# How long a finished job is still listed: long enough to see how it ended after a reload.
+LIST_SECONDS = 60 * 60
+# What src.api.errors answers for an error nobody planned for.
+_UNEXPECTED = "Something went wrong on the server. If it keeps happening, tell the admin and quote the reference."
+STARTED: Dict[Union[int, str], Dict[str, Any]] = {
+    202: {"model": IngestJobResponse, "description": "Saved; the job in the answer adds them."},
+}
 
 
 def _to_failures(raw) -> List[IngestionFailure]:
@@ -181,34 +208,145 @@ def ingest_saved_files(
     )
 
 
-@router.post("/files", response_model=IngestionResponse)
+def background_jobs(request: Request) -> Optional[JobRegistry]:
+    """The job registry, or None on the hosted site, which has none and so adds files in the request."""
+    return getattr(request.app.state, "job_registry", None)
+
+
+def _plain_error(exc: Exception) -> str:
+    """What a request doing the same work would have answered (see :mod:`src.api.errors`)."""
+    if isinstance(exc, (LoaderError, FileNotFoundError)) or (isinstance(exc, ValueError) and not isinstance(exc, UnicodeError)):
+        return plain_reason(str(exc))
+    return _UNEXPECTED
+
+
+def _add_in_background(
+    ctx: JobContext, *, paths: List[Path], folder: Path, reset: bool, owner_id: Optional[str],
+    pipeline, lock, user, request_id: str,
+) -> Dict[str, Any]:
+    """Add files saved for a request that has been answered already, then remove their folder."""
+    try:
+        if not lock.acquire(blocking=False):
+            ctx.set_progress(0, "Waiting to start")
+            lock.acquire()
+        try:
+            ctx.set_progress(0, f"Reading {len(paths)} file{'' if len(paths) == 1 else 's'}")
+            result = ingest_saved_files(
+                paths, reset=reset, owner=owner_id, pipeline=pipeline, lock=nullcontext(), user=user,
+                request_id=request_id,
+            )
+        finally:
+            lock.release()
+    except Exception as exc:
+        # No traceback: it would quote the folder the files were saved in, and their names.
+        logger.error("Adding files failed in job %s (%s)", ctx.job.id, type(exc).__name__)
+        raise JobFailed(_plain_error(exc)) from None
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    ctx.set_progress(100, "Done")
+    return result.model_dump()
+
+
+def start_ingest_job(
+    registry: JobRegistry, paths: List[Path], folder: Path, *, reset: bool, owner: Optional[str],
+    pipeline, lock, user, request_id: str,
+) -> JSONResponse:
+    """Hand files saved in ``folder`` to a job that adds them and then removes
+    the folder, and answer 202 with it. Only the caller may see the job's
+    files and outcome; the admin's job list shows neither."""
+    job = registry.submit(
+        INGEST_JOB, _add_in_background, label="Add files", owner=viewer_id(user),
+        private={"files": [p.name for p in paths]}, queue=INGEST_JOB,
+        paths=paths, folder=folder, reset=reset, owner_id=owner, pipeline=pipeline, lock=lock, user=user,
+        request_id=request_id,
+    )
+    started = IngestJobResponse(job=_state(job), request_id=request_id)
+    return JSONResponse(status_code=202, content=started.model_dump(mode="json"))
+
+
+def _yours(job: Job, user) -> bool:
+    return job.type == INGEST_JOB and job.is_personal and job.owner == viewer_id(user)
+
+
+def _state(job: Job) -> IngestJobState:
+    return IngestJobState(
+        job_id=job.id, status=job.status.value, message=job.message, files=(job.private or {}).get("files", []),
+        result=job.result, error=job.error,
+        # Whole seconds: how long adding took depends on how much everyone has
+        # stored, and a member is told nothing that exact about the server.
+        created_at=math.floor(job.created_at),
+        finished_at=None if job.finished_at is None else math.ceil(job.finished_at),
+    )
+
+
+@router.post("/files", response_model=IngestionResponse, responses=STARTED)
 def ingest_files(
     files: List[UploadFile] = File(..., description="Files to ingest."),
     reset: bool = Form(True),
     share: bool = Form(False),
+    background: bool = Form(False, description="Answer at once with a job that adds them, where the server runs jobs."),
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
+    registry=Depends(background_jobs),
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
-) -> IngestionResponse:
+):
     check_may_replace(reset, user)
     owner = owner_for(user, share)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
 
-    # Persist uploads to a request-scoped temp dir; the dir is cleaned up
-    # after ingestion. The loader registry expects on-disk files so it
-    # can MIME-sniff and stat them.
+    # Persist uploads to a request-scoped temp dir, removed after ingestion by
+    # this request or by the job it starts. The loader registry expects
+    # on-disk files so it can MIME-sniff and stat them.
     tmp_dir = Path(tempfile.mkdtemp(prefix="vfr_upload_"))
     paths: List[Path] = []
+    handed_over = False
     try:
         for f in files:
             target = tmp_dir / safe_filename(f.filename)
             with open(target, "wb") as out:
                 shutil.copyfileobj(f.file, out)
             paths.append(target)
+        if background and registry is not None:
+            started = start_ingest_job(
+                registry, paths, tmp_dir, reset=reset, owner=owner, pipeline=pipeline, lock=lock, user=user,
+                request_id=request_id,
+            )
+            handed_over = True
+            return started
         return ingest_saved_files(
             paths, reset=reset, owner=owner, pipeline=pipeline, lock=lock, user=user, request_id=request_id,
         )
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        if not handed_over:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+@router.get("/jobs", response_model=IngestJobListResponse)
+def list_ingest_jobs(
+    registry=Depends(background_jobs),
+    user=Depends(require_user_if_enabled),
+    request_id: str = Depends(get_request_id),
+) -> IngestJobListResponse:
+    """Your jobs adding files: those still running, and those finished in the last hour."""
+    since = time.time() - LIST_SECONDS
+    jobs = [] if registry is None else [
+        _state(job) for job in registry.list_jobs(job_type=INGEST_JOB)
+        if _yours(job, user) and (job.finished_at is None or job.finished_at >= since)
+    ]
+    return IngestJobListResponse(jobs=jobs, request_id=request_id)
+
+
+@router.get("/jobs/{job_id}", response_model=IngestJobResponse)
+def get_ingest_job(
+    job_id: str,
+    registry=Depends(background_jobs),
+    user=Depends(require_user_if_enabled),
+    request_id: str = Depends(get_request_id),
+) -> IngestJobResponse:
+    """One of your jobs adding files. Anyone else's does not exist, to you."""
+    job = registry.get(job_id) if registry is not None else None
+    if job is None or not _yours(job, user):
+        raise HTTPException(status_code=404, detail="No such job.")
+    return IngestJobResponse(job=_state(job), request_id=request_id)

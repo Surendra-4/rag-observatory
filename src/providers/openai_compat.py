@@ -28,7 +28,7 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
 )
-from src.providers.online_base import HTTPChatProvider, Refusable
+from src.providers.online_base import STREAM_DONE, HTTPChatProvider, Refusable
 from src.providers.registry import register_provider
 
 # Ids on a provider's model list that are not for chat: speech, images,
@@ -96,6 +96,12 @@ class OpenAICompatibleProvider(HTTPChatProvider):
         except (KeyError, IndexError, TypeError, AttributeError):
             return None
 
+    def _stream_ends(self, event: Any) -> bool:
+        # The last chunk says why the model stopped and the stream closes with
+        # [DONE]; a simple compatible server sends only the [DONE]. Either is
+        # an end: after the finish_reason only the usage chunk can follow.
+        return event == STREAM_DONE or super()._stream_ends(event)
+
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
         try:
             return data["choices"][0]["message"]["content"] or ""
@@ -114,6 +120,11 @@ class OpenAICompatibleProvider(HTTPChatProvider):
         for entry in items:
             mid = entry.get("id") if isinstance(entry, dict) else None
             if not mid or any(word in mid.lower() for word in _NOT_CHAT):
+                continue
+            # OpenRouter says which of its endpoints serve each model; its
+            # ":batch" models are served only through its batch API.
+            endpoints = entry.get("endpoints")
+            if isinstance(endpoints, list) and not any(str(e).endswith("/chat/completions") for e in endpoints):
                 continue
             out.append(ProviderModel(
                 id=mid, kind=ModelKind.CHAT,
@@ -181,20 +192,16 @@ GROQ_CAPABILITIES = ProviderCapabilities(
     notes="Ultra-low-latency inference for popular open-weights models.",
 )
 
-# Groq's production models, checked in December 2026.
+# Groq's production models, checked in December 2026. Its two Llama models
+# were shut down on 16 August 2026 for free and developer accounts, so they
+# are not offered; an enterprise key that still has them sees them listed live.
 _GROQ_STATIC: List[ProviderModel] = [
-    ProviderModel(id="llama-3.3-70b-versatile", label="Llama 3.3 70B (versatile)",
-                  context_window=131_072, multilingual=True,
-                  description="High-quality general model on Groq."),
     ProviderModel(id="openai/gpt-oss-120b", label="GPT-OSS 120B",
                   context_window=131_072, multilingual=True,
                   description="OpenAI's large open-weights model; reasons before answering."),
     ProviderModel(id="openai/gpt-oss-20b", label="GPT-OSS 20B",
                   context_window=131_072, multilingual=True,
                   description="Smaller, faster open-weights reasoning model."),
-    ProviderModel(id="llama-3.1-8b-instant", label="Llama 3.1 8B (instant)",
-                  context_window=131_072, multilingual=True,
-                  description="Very fast small model."),
 ]
 
 
@@ -244,6 +251,10 @@ class OpenRouterProvider(OpenAICompatibleProvider):
         headers = super()._auth_headers()
         headers["X-Title"] = "VectorFlow-RAG"
         return headers
+
+    def _models_url(self) -> str:
+        # One page holds 500 models unless asked for more, and the list is close to that.
+        return f"{self.base_url}/models?limit=1000"
 
 
 register_provider(OPENROUTER_CAPABILITIES, OpenRouterProvider)

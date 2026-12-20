@@ -82,7 +82,7 @@ def register_error_handlers(app) -> None:
         409: "conflict",
         413: "payload_too_large",
         422: "validation_error",
-        429: "too_many_requests",
+        429: "busy",
         500: "internal_error",
         503: "service_unavailable",
     }

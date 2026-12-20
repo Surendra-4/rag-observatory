@@ -13,11 +13,12 @@ from src.indexing.recipes import (
     resolve_params,
     validate_recipe,
 )
-from src.indexing.registry import IndexRegistry, IndexRegistryError, validate_index_name
+from src.indexing.registry import IndexBusyError, IndexRegistry, IndexRegistryError, validate_index_name
 
 __all__ = [
     "Action",
     "CompatibilityReport",
+    "IndexBusyError",
     "IndexManager",
     "IndexProfile",
     "IndexRegistry",

@@ -131,6 +131,20 @@ describe("what a follow-up sends of the conversation", () => {
     expect(JSON.stringify(req)).not.toMatch(/unreachable|Guests may/);
   });
 
+  it("shows a hosted provider's own words when it fails, not the hint for a local model", async () => {
+    await start("How long can guests stay?", fails("Guests may", "OpenAI unreachable: the connection timed out"));
+    expect(await screen.findByText("OpenAI unreachable: the connection timed out")).toBeInTheDocument();
+    expect(screen.queryByText(/ollama serve/)).toBeNull();
+    expect(screen.queryByText(/isn’t running/)).toBeNull();
+  });
+
+  it("tells a member that the local model is not running, without the command only its operator can run", async () => {
+    await start("How long can guests stay?", fails("", "Ollama not reachable at http://localhost:11434: connection refused"));
+    expect(await screen.findByText(/The chat model on this server isn’t running\./)).toBeInTheDocument();
+    expect(screen.queryByText(/ollama serve/)).toBeNull();
+    expect(screen.queryByText(/11434/)).toBeNull();
+  });
+
   it("sends the question of a passages-only search, which wrote no answer", async () => {
     vi.spyOn(searchApi, "searchDocuments").mockResolvedValue({ results: SOURCES, request_id: "r" });
     render(<AskProvider><Harness /></AskProvider>);

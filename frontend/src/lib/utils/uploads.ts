@@ -70,18 +70,19 @@ export function combineResults(results: IngestionResponse[]): IngestionResponse 
 }
 
 /**
- * A failed request said in plain words, about the files it carried. A dropped
- * connection becomes which file did not finish and what to do; a message from
- * the server is already plain, so it stays, with the file's name in front when
- * it was about one file. An `ApiError` stays one, so its request reference is still shown.
+ * A failed request said in plain words, about the files it carried (`names`).
+ * A dropped connection becomes which file did not finish and what to do; a
+ * message from the server is already plain, so it stays, with the file's name
+ * in front when it was about one file. An `ApiError` stays one, so its request
+ * reference is still shown.
  */
-export function explainFailure(error: unknown, files: File[], retryLabel: string): Error {
+export function explainFailure(error: unknown, names: string[]): Error {
   const e = error instanceof Error ? error : new Error(String(error));
-  const one = files.length === 1 ? files[0].name : null;
+  const one = names.length === 1 ? names[0] : null;
   let message: string;
   if (e instanceof ApiError && e.status === 0) {
-    const which = one ?? `${files[0].name} and ${plural(files.length - 1, "other file")}`;
-    message = `${which} did not finish uploading. Check your connection, then press “${retryLabel}” to try again.`;
+    const which = one ?? `${names[0]} and ${plural(names.length - 1, "other file")}`;
+    message = `${which} did not finish uploading. Check your connection, then try again.`;
   } else {
     message = one && !e.message.includes(one) ? `${one}: ${e.message}` : e.message;
   }

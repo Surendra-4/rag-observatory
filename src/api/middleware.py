@@ -15,7 +15,6 @@ from src.observability import get_metrics
 logger = get_logger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
-PROCESS_TIME_HEADER = "X-Process-Time-Ms"
 
 
 def _route_template(request: Request) -> str:
@@ -48,6 +47,9 @@ class TimingMiddleware(BaseHTTPMiddleware):
     """
     Records per-request wall-clock, emits structured logs, and feeds the
     observability registry (request counter + per-endpoint latency).
+
+    The time is not sent back: how long the server took is for the admin, as
+    a search takes longer on a larger library.
     """
 
     async def dispatch(self, request: Request, call_next):
@@ -83,7 +85,6 @@ class TimingMiddleware(BaseHTTPMiddleware):
             raise
 
         elapsed_ms = (time.perf_counter() - t0) * 1000
-        response.headers[PROCESS_TIME_HEADER] = f"{elapsed_ms:.2f}"
 
         template = _route_template(request)
         try:

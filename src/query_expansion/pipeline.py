@@ -39,7 +39,8 @@ class QueryExpansionPipeline:
             try:
                 result = strategy.expand(sanitized)
             except Exception as exc:
-                logger.exception("Expansion strategy %s raised", strategy.name)
+                # No traceback: its last line is the error's text, which can quote the question.
+                logger.error("Expansion strategy %s raised %s", strategy.name, type(exc).__name__)
                 errors.append(f"{strategy.name}: {type(exc).__name__}")
                 continue
             if result.error:

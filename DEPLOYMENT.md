@@ -5,10 +5,12 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 | | [Vercel](#vercel) | [Your own machine](#your-own-machine) |
 |---|---|---|
 | Stays up when your computer is off | yes | no |
-| Features | no index lab, Ollama, OCR or multilingual profiles | everything |
+| Features | no index lab, background jobs, Ollama, OCR or multilingual profiles | everything |
 | Documents | kept in Postgres | re-ingested after a restart |
 
-**Create your own account first, whichever you choose.** The first account becomes the admin, so sign up before you share the link. After that anyone can register as a member: they can search and ask questions, and add documents to the shared corpus, but not change or wipe anything. There is no rate limiting, so questions from members can run up the bill on a hosted chat model.
+**Create your own account first, whichever you choose.** The first account becomes the admin, so sign up before you share the link. To name the admin instead, set `VFR_AUTH__ADMIN_EMAILS` to your address (several: separated by commas), and still create that account yourself straight away: signing up does not prove an address. After that anyone can register as a member: they can search, ask questions, and add files that only they can search, but not change settings or wipe anything.
+
+**What a member can cost you.** Each account may ask 20 questions a minute and 300 a day (`VFR_LIMITS__QUESTIONS`, `VFR_LIMITS__QUESTIONS_PER_DAY`), and sign-ups are limited to 10 an hour per network, so nobody can run up an unlimited bill on a hosted chat model. [`.env.example`](.env.example) lists every limit.
 
 ## Vercel
 
@@ -27,6 +29,21 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 4. Deploy, sign up, then choose a chat provider in **Settings**.
 
 Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
+
+Optional variables:
+
+| Name | Value |
+|---|---|
+| `VFR_AUTH__ADMIN_EMAILS` | your email address; several separated by commas |
+| `VFR_AUTH__SMTP_HOST`, `…_PORT`, `…_USER`, `…_PASSWORD`, `…_FROM` | a mail server, so that forgotten passwords can be reset by email. Without one the sign-in page says that they cannot, and nothing is written to the log |
+| `VFR_DATABASE__ENCRYPT_PASSAGES` | `true` to encrypt the files people add (below) |
+| `VFR_LLM__ALLOWED_BASE_URLS` | a JSON list of other addresses the chat model may be pointed at from Settings (a proxy of yours). Without it only each provider's own address is taken |
+
+**Encrypting the files people add.** Set `VFR_DATABASE__ENCRYPT_PASSAGES=true` and redeploy. Files already stored are encrypted when the server starts, and Settings shows whether all of them are. From then on they can only be read with `VFR_SECRET_KEY`: if it changes or is lost the server starts but serves no files until the old key is back, and the only other way out is to delete all files. Back the key up with the database, and do not roll back to an older version while encrypted files are stored. This keeps a copy of the database (a backup, a leaked connection string, a database branch) from being read; it does not hide anything from you, who hold the key. Turning it off later stores new files unencrypted and still reads the encrypted ones.
+
+**Preview builds.** Vercel gives the preview deployment of every branch the live `DATABASE_URL`. The app keeps a preview's accounts and files in a separate Postgres schema, `preview` (set when `VERCEL_ENV` is `preview` or `development`; a `VFR_DATABASE__SCHEMA_NAME` variable overrides it), so a preview never reads or writes the live site's data, and says "Preview build" on screen. All previews share that one schema; to start them afresh run `DROP SCHEMA preview CASCADE;` and the next preview recreates it. The database role needs permission to create a schema, which Neon's does. A preview's `/health` shows `"preview": true`.
+
+**Limits and the caller's address.** The hosted entry point sets `VFR_API__TRUSTED_PROXIES=1`, because Vercel puts the caller's address in `X-Forwarded-For`. After the first sign-in the log says "Rate limits take the caller's address from X-Forwarded-For … looked public": if it says "private", every visitor is being counted as one.
 
 **Limits of the free plan.** A file can be up to 32 MB (`VFR_INGESTION__MAX_UPLOAD_BYTES`): Vercel refuses requests over 4.5 MB, so the web form sends a larger file in parts. The server holds 3,000 passages in all, about 1.5 million characters (`VFR_INGESTION__MAX_CHUNKS`), and 1,000 per member (`VFR_INGESTION__MAX_CHUNKS_PER_USER`). The first visit after a quiet spell takes a few seconds longer. Vercel includes 4 hours of compute a month and can pause the project if you go over.
 
@@ -47,6 +64,8 @@ cp .env.production.example .env
 ```
 
 Fill in `.env`; the comments there explain each value. The backend refuses to start until `VFR_AUTH__JWT_SECRET` is a private random value. You will have the two URLs after steps 2 and 3.
+
+Behind ngrok or cloudflared, keep `VFR_API__TRUSTED_PROXIES=1` (it is in the example file). Otherwise every visitor looks like the tunnel, and they all share one allowance of sign-ups and sign-ins. After the first sign-in the log line "Rate limits take the caller's address from …" should say X-Forwarded-For and "looked public".
 
 ### 2. Start the backend and tunnel
 
@@ -104,3 +123,8 @@ Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provid
 | The Files page says the stored files could not be opened | The admin sees the reason there. Fix it and restart, or delete all files and add them again |
 | Everyone is signed out after an update | Expected once: a session now ends when its password changes, and sessions from before that rule are not accepted. Sign in again |
 | A member sees no server figures on the dashboard | Intended: counters that add up everyone's activity are for the admin |
+| "Too many sign-in attempts" (or sign-ups, questions, files) | A limit was reached; the message says when to try again. If it happens to everyone at once behind a proxy, `VFR_API__TRUSTED_PROXIES` is wrong (see above) |
+| The sign-in page says passwords can't be reset by email | No mail server is set (`VFR_AUTH__SMTP_*`). Someone still signed in can change theirs under Account |
+| A preview build shows none of the live site's accounts or files | Intended: previews keep their own data (see "Preview builds") |
+| Settings refuses a chat model's address | Where people sign in, only each provider's own address is taken, plus those in `VFR_LLM__ALLOWED_BASE_URLS` |
+| A tool reads the `X-Process-Time-Ms` header | Responses no longer carry it. Request times are in the log (`elapsed_ms`) and at `/api/v1/metrics/prometheus` |

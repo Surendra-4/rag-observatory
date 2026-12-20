@@ -1,9 +1,11 @@
 import * as React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import LibraryPage from "@/app/library/page";
+import { UploadsDock } from "@/components/ingest/UploadsDock";
 import { ApiError, documentsApi, ingestApi, statusApi, type DocumentSummary, type IngestionResponse, type StatusResponse } from "@/lib/api";
 import { AskProvider } from "@/lib/ask/AskContext";
+import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsContext";
 
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u", email: "u@example.com", is_admin: false } }),
@@ -31,25 +33,28 @@ const keep = (files: File[]): IngestionResponse => {
   return { successes: files.map((f) => f.name), failures: [], chunks: 3 * files.length, documents_ingested: onServer.length, request_id: "r" };
 };
 
+let ingestFiles: MockInstance<typeof ingestApi.ingestFiles>;
+let uploadInParts: MockInstance<typeof ingestApi.uploadInParts>;
+
 beforeEach(() => {
   onServer = [];
   vi.spyOn(documentsApi, "listDocuments").mockImplementation(async () => ({
     documents: [...onServer], total_documents: onServer.length, total_chunks: 3 * onServer.length, request_id: "r",
   }));
   vi.spyOn(statusApi, "getStatus").mockResolvedValue({ hosted: true, max_upload_bytes: 32 * MB } as StatusResponse);
-  vi.spyOn(ingestApi, "ingestFiles").mockImplementation(async (files) => keep(files));
-  // The big file's connection drops the first time, and it goes through when tried again.
-  vi.spyOn(ingestApi, "uploadInParts")
-    .mockImplementation(async (f) => keep([f]))
-    .mockRejectedValueOnce(new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" }));
+  ingestFiles = vi.spyOn(ingestApi, "ingestFiles").mockImplementation(async (files) => keep(files));
+  uploadInParts = vi.spyOn(ingestApi, "uploadInParts").mockImplementation(async (f) => keep([f]));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
+let people = 0;
+
 async function openPage() {
-  await act(async () => { render(<AskProvider><LibraryPage /></AskProvider>); });
+  const account = `person-${++people}`; // a queue lasts as long as the tab, so each test is someone new
+  await act(async () => { render(<UploadsProvider account={account}><AskProvider><LibraryFollowsUploads /><LibraryPage /><UploadsDock /></AskProvider></UploadsProvider>); });
 }
 
 function chooseAndAdd(where: HTMLElement) {
@@ -59,36 +64,56 @@ function chooseAndAdd(where: HTMLElement) {
   fireEvent.click(within(where).getByRole("button", { name: "Add to the library" }));
 }
 
-describe("a file added before a later one fails", () => {
-  it("shows on an empty Files page at once, while the form stays with the error and the file still waiting", async () => {
-    await openPage();
-    chooseAndAdd(document.body);
+const dock = () => within(screen.getByRole("region"));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument());
-    expect(screen.getByText(/^1 file, 3 passages\./)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf did not finish uploading.");
-    expect(screen.getByRole("status")).toHaveTextContent("Added 1 file.");
-    expect(screen.getByRole("button", { name: "Remove Boiler manual.pdf" })).toBeInTheDocument();
-
-    // Once the rest is in, the page is the gallery again, with its own "Add files" button.
-    fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open Boiler manual" })).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Remove Boiler manual.pdf" })).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add files" })).not.toHaveAttribute("aria-label");
-  });
-
-  it("shows behind the sheet at once, while the sheet keeps the error and the file still waiting", async () => {
+describe("files added from the sheet", () => {
+  it("go on after it closes, and each shows in the gallery as it arrives", async () => {
     onServer.push({ doc_id: "old", document_name: "Old lease.pdf", chunk_count: 3, shared: false });
+    let finish!: () => void;
+    uploadInParts.mockImplementationOnce((f) => new Promise((resolve) => { finish = () => resolve(keep([f])); }));
     await openPage();
     fireEvent.click(screen.getByRole("button", { name: "Add files" }));
     const sheet = screen.getByRole("dialog", { name: "Add files" });
     chooseAndAdd(sheet);
+    expect(sheet).not.toBeVisible();
 
+    // The small file is in while the big one is still on its way.
     await waitFor(() => expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument());
     expect(screen.getByText(/^2 files, 6 passages\./)).toBeInTheDocument();
-    expect(within(sheet).getByRole("alert")).toHaveTextContent("Boiler manual.pdf did not finish uploading.");
-    expect(within(sheet).getByRole("status")).toHaveTextContent("Added 1 file.");
-    expect(within(sheet).getByRole("button", { name: "Remove Boiler manual.pdf" })).toBeInTheDocument();
+    expect(dock().getByRole("heading")).toHaveTextContent("Adding files");
+
+    await act(async () => finish());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open Boiler manual" })).toBeInTheDocument());
+    expect(dock().getByText("Added 2 files, 6 passages.")).toBeInTheDocument();
   });
+});
+
+describe("a file that failed", () => {
+  it("can be tried again from the dock without adding the others twice", async () => {
+    uploadInParts.mockRejectedValueOnce(new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" }));
+    await openPage();
+    chooseAndAdd(document.body);
+
+    await waitFor(() => expect(dock().getByText("Boiler manual.pdf did not finish uploading. Check your connection, then try again.")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument();
+    expect(screen.getByText(/^1 file, 3 passages\./)).toBeInTheDocument();
+
+    fireEvent.click(dock().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open Boiler manual" })).toBeInTheDocument());
+    expect(dock().getByText("Added 2 files, 6 passages.")).toBeInTheDocument();
+    expect(ingestFiles).toHaveBeenCalledTimes(1);
+    expect(uploadInParts).toHaveBeenCalledTimes(2);
+    expect(onServer.map((d) => d.document_name)).toEqual(["Gas bill.txt", "Boiler manual.pdf"]);
+  });
+});
+
+it("on an empty Files page, gives the form's place to the gallery once the first file is in", async () => {
+  uploadInParts.mockReturnValueOnce(new Promise(() => {}));
+  await openPage();
+  chooseAndAdd(document.body);
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument());
+  // The form is gone from the page and its "Add files" button is back in the header; the dock carries on.
+  expect(screen.getByRole("button", { name: "Add files" })).not.toHaveAttribute("aria-label");
+  expect(dock().getByRole("progressbar", { name: "Sending Boiler manual.pdf" })).toBeInTheDocument();
 });

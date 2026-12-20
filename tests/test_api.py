@@ -88,11 +88,10 @@ class TestHealth:
         assert r.json()["request_id"] == "my-correlation-id"
         assert r.headers["X-Request-ID"] == "my-correlation-id"
 
-    def test_process_time_header_set(self, client):
-        r = client.get("/health")
-        assert "X-Process-Time-Ms" in r.headers
-        # Header value should parse as a float.
-        float(r.headers["X-Process-Time-Ms"])
+    def test_no_server_timing_header(self, client):
+        # How long the server took is for the admin: a search takes longer on a larger library.
+        for r in (client.get("/health"), client.post("/api/v1/search", json={"query": "BM25", "k": 3})):
+            assert not [h for h in r.headers if "time" in h.lower() or "timing" in h.lower()]
 
 
 class TestStatus:

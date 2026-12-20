@@ -1,6 +1,6 @@
 """Who may call what when VFR_AUTH__REQUIRED=true.
 
-The first account created is the admin. Members can read, search, ask and add
+The first account created is the admin, unless VFR_AUTH__ADMIN_EMAILS names the admins. Members can read, search, ask and add
 documents; anything that changes the instance or exposes others' activity is
 admin-only.
 """

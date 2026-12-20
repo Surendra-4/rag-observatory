@@ -6,41 +6,22 @@ import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { CloseIcon, FileIcon, LockIcon, PeopleIcon } from "@/components/ui/icons";
 import { Field, Input, Textarea } from "@/components/ui/Input";
-import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useUploads } from "@/lib/uploads/UploadsContext";
 import { formatBytes } from "@/lib/utils/format";
-import { combineResults, explainFailure, planUpload } from "@/lib/utils/uploads";
+import { planUpload } from "@/lib/utils/uploads";
 import { DropZone } from "./DropZone";
 import { IngestSummary } from "./IngestSummary";
 
-/** A big file on its way up: parts sent so far out of how many (0 until the server says). */
-interface Sending { name: string; sent: number; total: number }
-
-/** Every part is in: the server is putting the file together and reading it, for as long as that takes. */
-const reading = ({ sent, total }: Sending) => total > 0 && sent >= total;
-const partCount = ({ sent, total }: Sending) => (total > 0 && sent < total ? `, part ${sent + 1} of ${total}` : "");
-
-/**
- * One line under the file's own row, which already shows the whole name: the
- * name shortened to fit, the part count never split.
- */
-function SendingLabel(sending: Sending) {
-  return (
-    <span className="flex">
-      <span className="shrink-0 whitespace-pre">{reading(sending) ? "Reading " : "Sending "}</span>
-      <bdi className="min-w-0 truncate">{sending.name}</bdi>
-      {partCount(sending) && <span className="shrink-0 whitespace-nowrap">{partCount(sending)}</span>}
-    </span>
-  );
-}
-
-const submitLabel = (replacing: boolean) => (replacing ? "Delete everything and add" : "Add to the library");
-
 /**
  * Add files or pasted text. They are private to whoever adds them, unless the admin shares them with everyone.
- * `onAdded`: everything chosen was added. `onPartlyAdded`: some files were added, and the rest wait here with the reason.
+ * Chosen files are handed to the app's uploads, which go on with them wherever the person goes, so the
+ * form is free again at once (`onQueued`). Pasted text is added while the form waits.
+ * `onAdded`: everything chosen was added. `onPartlyAdded`: some files were added, and the rest wait in
+ * the uploads dock with the reason.
  */
-export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; onPartlyAdded?: () => void }) {
+export function IngestForm({ onAdded, onPartlyAdded, onQueued }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void }) {
+  const uploads = useUploads();
   const isAdmin = useAuth().user?.is_admin ?? false;
   const [mode, setMode] = React.useState<"files" | "text">("files");
   const [files, setFiles] = React.useState<File[]>([]);
@@ -53,9 +34,9 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
   const [hosted, setHosted] = React.useState(true);
   const [maxUpload, setMaxUpload] = React.useState<number | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [sending, setSending] = React.useState<Sending | null>(null);
   const [result, setResult] = React.useState<IngestionResponse | null>(null);
   const [error, setError] = React.useState<Error | null>(null);
+  const dropZone = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     statusApi.getStatus().then((s) => {
@@ -67,59 +48,26 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
   const plan = planUpload(files, { hosted, maxUploadBytes: maxUpload });
   const ready = mode === "files" ? files.length > 0 && plan.tooBig.length === 0 : !!text.trim();
 
-  const sendInParts = (file: File, reset: boolean, shared: boolean) => {
-    setSending({ name: file.name, sent: 0, total: 0 });
-    return ingestApi.uploadInParts(file, { reset, share: shared, onProgress: (sent, total) => setSending({ name: file.name, sent, total }) });
+  /** The choices travel with the files; the form starts afresh for the next ones. */
+  const addFiles = (reset: boolean, shared: boolean) => {
+    uploads.add(plan.requests, { reset, share: shared, onAdded, onPartlyAdded });
+    setFiles([]);
+    setReplace(false);
+    setShare(false);
+    // The button just pressed is gone with the list; the drop zone takes the next files.
+    dropZone.current?.focus();
+    onQueued?.();
   };
 
-  /**
-   * One request at a time, in the planned order. If one fails the rest are not
-   * sent, the summary still shows what was added, and only the files not yet
-   * added stay in the list, so pressing the button again adds none twice.
-   */
-  const addFiles = async (reset: boolean, shared: boolean) => {
-    const added: IngestionResponse[] = [];
-    try {
-      for (const [i, request] of plan.requests.entries()) {
-        // Only the first request may empty the library; a later one would delete what the first just added.
-        const first = reset && i === 0;
-        const carried = request.kind === "parts" ? [request.file] : request.files;
-        try {
-          added.push(request.kind === "parts"
-            ? await sendInParts(request.file, first, shared)
-            : await ingestApi.ingestFiles(request.files, first, shared));
-        } catch (e) {
-          if (added.length) onPartlyAdded?.();
-          // The replace box is still ticked only if this was the request meant to empty the library.
-          throw explainFailure(e, carried, submitLabel(first));
-        }
-        setFiles((prev) => prev.filter((f) => !carried.includes(f)));
-        // Emptied once already: trying again after a later failure must not do it a second time.
-        if (first) setReplace(false);
-      }
-    } finally {
-      setSending(null);
-      setResult(combineResults(added));
-    }
-  };
-
-  const submit = async () => {
-    const reset = isAdmin && replace;
-    const shared = isAdmin && share;
+  const addText = async (reset: boolean, shared: boolean) => {
     setBusy(true);
-    setError(null);
-    setResult(null);
     try {
-      if (mode === "files") {
-        await addFiles(reset, shared);
-      } else {
-        const documents = (split ? text.split(/\n\s*\n/) : [text]).map((s) => s.trim()).filter(Boolean);
-        const name = title.trim() || documents[0].split("\n")[0].slice(0, 60);
-        const metadatas = documents.map((_, i) => ({ document_name: documents.length > 1 ? `${name} (${i + 1})` : name }));
-        setResult(await ingestApi.ingestText({ documents, metadatas, reset, share: shared }));
-        setText("");
-        setTitle("");
-      }
+      const documents = (split ? text.split(/\n\s*\n/) : [text]).map((s) => s.trim()).filter(Boolean);
+      const name = title.trim() || documents[0].split("\n")[0].slice(0, 60);
+      const metadatas = documents.map((_, i) => ({ document_name: documents.length > 1 ? `${name} (${i + 1})` : name }));
+      setResult(await ingestApi.ingestText({ documents, metadatas, reset, share: shared }));
+      setText("");
+      setTitle("");
       setReplace(false);
       setShare(false);
       onAdded?.();
@@ -130,19 +78,27 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
     }
   };
 
+  const submit = () => {
+    setError(null);
+    setResult(null);
+    if (mode === "files") addFiles(isAdmin && replace, isAdmin && share);
+    else void addText(isAdmin && replace, isAdmin && share);
+  };
+
   const hasSomething = mode === "files" ? files.length > 0 : !!text.trim();
   return (
     <div className="space-y-4">
       {mode === "files" ? (
         <>
           <DropZone
+            ref={dropZone}
             onFiles={(more) => {
               setFiles((prev) => [...prev, ...more]);
               // A new choice starts afresh, or the last summary would read as if it covered these files too.
               setResult(null);
               setError(null);
             }}
-            disabled={busy} className="min-h-[13rem]"
+            className="min-h-[13rem]"
           />
           {files.length > 0 && (
             <ul className="divide-y divide-border rounded-card border border-border px-4">
@@ -152,7 +108,7 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
                   <span className="min-w-0 flex-1 truncate font-semibold" title={f.name}>{f.name}</span>
                   <span className="shrink-0 text-sm text-fg-muted">{formatBytes(f.size)}</span>
                   <button
-                    type="button" disabled={busy} aria-label={`Remove ${f.name}`} onClick={() => setFiles((prev) => prev.filter((_, n) => n !== i))}
+                    type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((prev) => prev.filter((_, n) => n !== i))}
                     className="grid h-9 w-9 place-items-center rounded-full text-fg-muted hover:bg-sunken hover:text-danger"
                   >
                     <CloseIcon />
@@ -166,13 +122,6 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
               {plan.tooBig.map((f, i) => <React.Fragment key={i}><bdi>{f.name}</bdi> is {formatBytes(f.size)}. </React.Fragment>)}
               This site takes files up to {formatBytes(maxUpload)}.
             </p>
-          )}
-          {sending && (
-            <ProgressBar
-              value={sending.total && !reading(sending) ? (sending.sent / sending.total) * 100 : null}
-              label={<SendingLabel {...sending} />}
-              name={`${reading(sending) ? "Reading" : "Sending"} ${sending.name}${partCount(sending)}`}
-            />
           )}
         </>
       ) : (
@@ -194,7 +143,7 @@ export function IngestForm({ onAdded, onPartlyAdded }: { onAdded?: () => void; o
 
       {hasSomething && (
         <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className="w-full">
-          {busy ? "Adding" : submitLabel(isAdmin && replace)}
+          {busy ? "Adding" : isAdmin && replace ? "Delete everything and add" : "Add to the library"}
         </Button>
       )}
 

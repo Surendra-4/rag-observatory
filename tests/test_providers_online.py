@@ -8,9 +8,10 @@ APIs documented in each provider module.
 from __future__ import annotations
 
 import copy
+import json
 import logging
 import traceback
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlsplit
 
 import pytest
@@ -250,19 +251,44 @@ def test_the_live_list_leaves_out_what_is_not_for_chat_and_opens_on_the_known_mo
     assert (model.label, model.context_window) == ("DeepSeek: DeepSeek V4.1 Flash", 1_048_576)
 
 
+def test_each_live_list_is_read_whole(http):
+    """Anthropic's and OpenRouter's lists come a page at a time, 20 and 500 to a
+    page unless more are asked for (Gemini's, 50: see its test)."""
+    http.next_response = FakeResp(json_data={"data": [], "has_more": False})
+    _anthropic().list_models()
+    _openrouter().list_models()
+    anthropic, openrouter = (call["url"] for call in http.calls)
+    assert anthropic == "https://api.anthropic.com/v1/models?limit=1000"
+    assert openrouter == "https://openrouter.ai/api/v1/models?limit=1000"
+
+
+def test_openrouter_models_served_only_in_batches_are_left_out(http):
+    # OpenRouter's list says which endpoints serve each model.
+    http.next_response = FakeResp(json_data={"data": [
+        {"id": "openai/gpt-6.2-sol:batch", "name": "OpenAI: GPT-6.2 Sol (batch)", "endpoints": ["/api/v1/batches"]},
+        {"id": "openai/gpt-6.2-sol", "name": "OpenAI: GPT-6.2 Sol",
+         "endpoints": ["/api/v1/chat/completions", "/api/v1/completions", "/api/v1/messages", "/api/v1/responses"]},
+        {"id": "some/model-without-the-field"},
+    ]})
+    assert [m.id for m in _openrouter().list_models()] == ["openai/gpt-6.2-sol", "some/model-without-the-field"]
+
+
 def test_no_static_list_offers_a_retired_model():
     """The lists rot; this pins the ones known to be gone, so they never come back."""
     retired = {
         "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest", "claude-3-opus-latest", "claude-3-haiku-20240307",
         "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash", "gemini-2.0-flash-lite",
         "mixtral-8x7b-32768", "gemma2-9b-it", "gpt-3.5-turbo", "o3-mini",
+        # Shut down on Groq for free and developer accounts on 16 August 2026.
+        "llama-3.3-70b-versatile", "llama-3.1-8b-instant",
     }
     offered = {
         m.id for provider in (OpenAIProvider, GroqProvider, OpenRouterProvider, AnthropicProvider, GeminiProvider)
         for m in provider.STATIC_MODELS
     }
     assert not offered & retired
-    assert {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.2-sol", "gemini-4-hydrogen"} <= offered
+    assert {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.2-sol", "gemini-4-hydrogen",
+            "openai/gpt-oss-120b"} <= offered
 
 
 # --------------------------------------------------------------------------- #
@@ -569,6 +595,46 @@ def test_5xx_maps_to_unavailable_stream(http):
         list(_openai().stream_generate("Q?"))
 
 
+def test_a_403_or_429_says_what_the_provider_said(http):
+    """Both have more than one cause, and only the provider's words tell them apart."""
+    # OpenAI: out of credit is a 429, and waiting does not fix it.
+    http.next_response = _refusal(
+        '{"error":{"message":"You exceeded your current quota, please check your plan and billing details.",'
+        '"type":"insufficient_quota","param":null,"code":"insufficient_quota"}}', status_code=429)
+    with pytest.raises(ProviderUnavailableError, match=r"OpenAI refused the request \(HTTP 429\): You exceeded your current quota"):
+        list(_openai().stream_generate("Q?"))
+
+    # Anthropic: a spending cap is a 429 too.
+    http.next_response = _refusal(
+        '{"type":"error","error":{"type":"rate_limit_error","message":"You have reached your API usage limits: ...",'
+        '"details":{"error_code":"enforced_spend_limit_reached"}},"request_id":"req_018EeWyXxfu5pfWkrYcMdjWG"}',
+        status_code=429)
+    assert "You have reached your API usage limits" in _anthropic().generate("Q?")
+
+    # OpenRouter: a moderation flag is a 403, and nothing is wrong with the key.
+    http.next_response = _refusal(
+        '{"error":{"code":403,"message":"Your chosen model requires moderation and your input was flagged",'
+        '"metadata":{"reasons":["violence"],"flagged_input":"...","provider_name":"OpenAI","model_slug":"openai/gpt-6.2-sol"}}}',
+        status_code=403)
+    with pytest.raises(ProviderAuthError) as info:
+        list(_openrouter().stream_generate("Q?"))
+    assert info.value.message == (
+        "OpenRouter refused the request (HTTP 403): Your chosen model requires moderation and your input was flagged"
+    )
+
+    # Without words of its own the message is as before, and a key in the words is taken out.
+    http.next_response = _refusal("<html>Too Many Requests</html>", status_code=429)
+    with pytest.raises(ProviderUnavailableError, match=r"^OpenAI temporarily unavailable \(HTTP 429\)\.$"):
+        list(_openai().stream_generate("Q?"))
+    http.next_response = _refusal('{"error":{"message":"Incorrect API key provided: sk-test."}}', status_code=401)
+    with pytest.raises(ProviderAuthError, match=r"^OpenAI rejected the API key \(HTTP 401\)\.$"):
+        list(_openai().stream_generate("Q?"))
+    http.next_response = _refusal('{"error":{"message":"Key sk-test is over its limit."}}', status_code=429)
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_openai().stream_generate("Q?"))
+    assert "sk-test" not in info.value.message and online_base.KEY_PLACEHOLDER in info.value.message
+
+
 def test_connection_refused_maps_to_unavailable(http):
     http.next_exc = _real_requests.exceptions.ConnectionError("refused")
     with pytest.raises(ProviderUnavailableError):
@@ -624,6 +690,38 @@ def test_a_stream_that_breaks_partway_ends_in_a_provider_error(http):
     assert "sk-test" not in str(info.value)
 
 
+def test_an_error_sent_partway_through_a_stream_is_a_provider_error(http):
+    """Once a stream has begun its status is 200, so a failure comes as an event."""
+    # Anthropic sends a named ``error`` event.
+    http.next_response = FakeResp(lines=[
+        b'event: message_start', b'data: {"type":"message_start","message":{"content":[],"stop_reason":null}}',
+        b'event: content_block_delta',
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}',
+        b'event: error', b'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}',
+    ])
+    tokens: List[str] = []
+    with pytest.raises(ProviderUnavailableError, match="^Anthropic stopped partway through the answer: Overloaded$"):
+        for token in _anthropic().stream_generate("Q?"):
+            tokens.append(token)
+    assert tokens == ["Hel"]
+
+    # OpenRouter puts an error object beside the usual fields, and ends the stream.
+    http.next_response = FakeResp(lines=[
+        b'data: {"choices":[{"index":0,"delta":{"content":"Hel"}}]}',
+        b'data: {"id":"cmpl-abc123","object":"chat.completion.chunk","created":1234567890,"model":"openai/gpt-6.2-sol",'
+        b'"provider":"openai","error":{"code":"server_error","message":"Provider disconnected unexpectedly"},'
+        b'"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}',
+    ])
+    with pytest.raises(ProviderUnavailableError, match="Provider disconnected unexpectedly"):
+        list(_openrouter().stream_generate("Q?"))
+
+    # Before any words it is still that error, not "an empty answer"; and the key never shows.
+    http.next_response = FakeResp(lines=[b'data: {"error":{"message":"Bad key or-test"}}'])
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_openrouter().stream_generate("Q?"))
+    assert "or-test" not in info.value.message and online_base.KEY_PLACEHOLDER in info.value.message
+
+
 def test_a_body_that_is_not_json_is_a_provider_error(http):
     http.next_response = _NotJson()
     assert _openai().generate("Q?").startswith("[Error communicating with OpenAI: OpenAI answered with something that is not JSON")
@@ -635,6 +733,157 @@ def test_a_body_that_is_not_json_is_a_provider_error(http):
     assert status.ok is False and "not JSON" in status.message
     http.next_response = _NotJson()
     assert len(_openai().list_models()) == len(OpenAIProvider.STATIC_MODELS)
+
+
+# --------------------------------------------------------------------------- #
+# A streamed answer is whole only once the API's own end of the stream arrives
+# --------------------------------------------------------------------------- #
+
+CUT_OFF = "stopped sending partway through the answer"
+
+
+def _read(stream) -> Tuple[List[str], Optional[ProviderError]]:
+    """The tokens a stream gave, and the error it ended with, if any."""
+    tokens: List[str] = []
+    try:
+        for token in stream:
+            tokens.append(token)
+    except ProviderError as exc:
+        return tokens, exc
+    return tokens, None
+
+
+def _chunk(delta: Dict[str, Any], finish_reason: Optional[str] = None) -> bytes:
+    choice = {"index": 0, "delta": delta, "finish_reason": finish_reason}
+    event = {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "gpt-6.2-sol", "choices": [choice]}
+    return f"data: {json.dumps(event)}".encode()
+
+
+# OpenAI's documented stream: chunks, a last one with an empty delta and a
+# finish_reason, then [DONE]; events are separated by blank lines.
+OPENAI_STREAM = [
+    _chunk({"role": "assistant", "content": ""}), b"",
+    _chunk({"content": "Recycling goes out"}), b"",
+    _chunk({"content": " on Thursday night."}), b"",
+    _chunk({}, "stop"), b"",
+    b"data: [DONE]", b"",
+]
+ANSWER = ["Recycling goes out", " on Thursday night."]
+
+
+def test_an_openai_style_stream_ends_with_its_finish_reason_or_done(http):
+    http.next_response = FakeResp(lines=OPENAI_STREAM)
+    assert _read(_openai().stream_generate("Q?")) == (ANSWER, None)
+    # A simple compatible server, like this project's stand-in, sends only [DONE].
+    http.next_response = FakeResp(lines=_openai_stream_lines(ANSWER))
+    assert _read(_groq().stream_generate("Q?")) == (ANSWER, None)
+    # After the finish_reason only the usage chunk and [DONE] can follow: losing them loses no words.
+    http.next_response = FakeResp(lines=OPENAI_STREAM[:-2])
+    assert _read(_openai().stream_generate("Q?")) == (ANSWER, None)
+    # OpenRouter's comment lines keep a slow stream open, and change nothing; nor
+    # does an empty data line, which holds no words.
+    keep_open = [b": OPENROUTER PROCESSING", b"", b"data:", b""]
+    http.next_response = FakeResp(lines=keep_open + OPENAI_STREAM[:4] + keep_open + OPENAI_STREAM[4:])
+    assert _read(_openrouter().stream_generate("Q?")) == (ANSWER, None)
+
+
+@pytest.mark.parametrize("make", [_openai, _groq, _openrouter])
+def test_an_openai_style_stream_cut_off_after_some_words_is_an_error(http, make):
+    # The connection closes after some words: no finish_reason, no [DONE].
+    http.next_response = FakeResp(lines=OPENAI_STREAM[:4])
+    tokens, error = _read(make().stream_generate("Q?"))
+    assert tokens == ["Recycling goes out"]
+    assert isinstance(error, ProviderUnavailableError) and error.message == f"{make().capabilities.label} {CUT_OFF}."
+
+    # A damaged line: words may be missing, so it is never a finished answer, even if the end follows.
+    for after in ([], OPENAI_STREAM[4:]):
+        http.next_response = FakeResp(lines=OPENAI_STREAM[:4] + [b"data: {not json", b""] + after)
+        tokens, error = _read(make().stream_generate("Q?"))
+        assert tokens == ["Recycling goes out"]
+        assert isinstance(error, ProviderUnavailableError) and error.message.endswith(f"{CUT_OFF}: part of it could not be read.")
+
+
+def test_a_stream_cut_off_before_any_words_is_still_no_answer(http):
+    # As before: nothing written is the empty answer, whatever the stream's end.
+    for make, lines in [
+        (_openai, OPENAI_STREAM[:2]),
+        (_anthropic, [b'data: {"type":"message_start","message":{"content":[],"stop_reason":null}}']),
+        (_gemini, []),
+    ]:
+        http.next_response = FakeResp(lines=lines)
+        tokens, error = _read(make().stream_generate("Q?"))
+        assert tokens == [] and isinstance(error, NoAnswerError)
+        assert error.message == f"{make().capabilities.label} returned an empty answer."
+
+
+# Anthropic's documented stream: named events, a ping, and message_stop last.
+ANTHROPIC_STREAM = [
+    b"event: message_start",
+    b'data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],'
+    b'"model":"claude-sonnet-5-5","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":25,"output_tokens":1}}}',
+    b"",
+    b"event: content_block_start", b'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}', b"",
+    b"event: ping", b'data: {"type": "ping"}', b"",
+    b"event: content_block_delta",
+    b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Recycling goes out"}}', b"",
+    b"event: content_block_delta",
+    b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" on Thursday night."}}', b"",
+    b"event: content_block_stop", b'data: {"type":"content_block_stop","index":0}', b"",
+    b"event: message_delta",
+    b'data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":15}}', b"",
+    b"event: message_stop", b'data: {"type":"message_stop"}', b"",
+]
+
+
+def test_an_anthropic_stream_ends_with_message_stop(http):
+    http.next_response = FakeResp(lines=ANTHROPIC_STREAM)
+    assert _read(_anthropic().stream_generate("Q?")) == (ANSWER, None)
+
+    # Cut off after some words, and even after the stop reason: message_stop is the end.
+    for cut, written in ((13, ANSWER[:1]), (len(ANTHROPIC_STREAM) - 3, ANSWER)):
+        http.next_response = FakeResp(lines=ANTHROPIC_STREAM[:cut])
+        tokens, error = _read(_anthropic().stream_generate("Q?"))
+        assert tokens == written
+        assert isinstance(error, ProviderUnavailableError) and error.message == f"Anthropic {CUT_OFF}."
+
+
+# Gemini's documented stream: one GenerateContentResponse per event, the last with a finishReason.
+GEMINI_STREAM = [
+    b'data: {"candidates":[{"content":{"parts":[{"text":"Recycling goes out"}],"role":"model"},"index":0}]}', b"",
+    b'data: {"candidates":[{"content":{"parts":[{"text":" on Thursday night."}],"role":"model"},"index":0}]}', b"",
+    b'data: {"candidates":[{"content":{"parts":[{"text":""}],"role":"model"},"finishReason":"STOP","index":0}],'
+    b'"usageMetadata":{"promptTokenCount":9,"candidatesTokenCount":8,"totalTokenCount":17}}', b"",
+]
+
+
+def test_a_gemini_stream_ends_with_a_finish_reason(http):
+    http.next_response = FakeResp(lines=GEMINI_STREAM)
+    assert _read(_gemini().stream_generate("Q?")) == (ANSWER, None)
+    http.next_response = FakeResp(lines=GEMINI_STREAM[:4])
+    tokens, error = _read(_gemini().stream_generate("Q?"))
+    assert tokens == ANSWER
+    assert isinstance(error, ProviderUnavailableError) and error.message == f"Google Gemini {CUT_OFF}."
+
+
+class _HalfBody(FakeResp):
+    """A 200 whose body stops partway, read the way ``requests`` reads it."""
+
+    def json(self):
+        return json.loads(self.text)
+
+
+def test_a_whole_answer_cut_off_on_the_way_is_an_error_too(http):
+    """Not streamed: a body cut short is not JSON, and a connection that breaks
+    while it is read is a failure; neither is ever taken for an answer."""
+    half = '{"choices":[{"index":0,"message":{"role":"assistant","content":"Recycling goes out on Thurs'
+    http.next_response = _HalfBody(text=half)
+    assert _openai().generate("Q?").startswith("[Error communicating with OpenAI:")
+    http.next_response = _HalfBody(text=half)
+    with pytest.raises(ProviderError, match="not JSON"):
+        _anthropic().complete("Q?")
+    http.next_exc = _real_requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead(57 bytes read)")
+    with pytest.raises(ProviderUnavailableError, match="unreachable"):
+        _gemini().complete("Q?")
 
 
 def test_nonstream_generate_returns_graceful_error_on_auth(http):
@@ -695,6 +944,7 @@ def test_anthropic_reads_past_thinking_and_explains_a_refusal(http):
         b'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"abc"}}',
         b'data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Three weeks."}}',
         b'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}',
+        b'data: {"type":"message_stop"}',
     ]
     http.next_response = FakeResp(lines=lines)
     assert list(_anthropic().stream_generate("Q?")) == ["Three weeks."]
@@ -706,6 +956,56 @@ def test_anthropic_reads_past_thinking_and_explains_a_refusal(http):
         list(_anthropic().stream_generate("Q?"))
 
     http.next_response = FakeResp(json_data={"content": [{"type": "thinking", "thinking": ""}], "stop_reason": "max_tokens"})
+    assert _anthropic().generate("Q?").startswith("Anthropic ran out of room")
+
+
+def test_a_safety_stop_partway_is_no_answer(http):
+    """Anthropic: a refusal can come mid-stream, and partial output is to be discarded."""
+    http.next_response = FakeResp(lines=[
+        b'data: {"type":"message_start","message":{"content":[],"stop_reason":null}}',
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Step one is"}}',
+        b'data: {"type":"content_block_stop","index":0}',
+        b'data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null}}',
+        b'data: {"type":"message_stop"}',
+    ])
+    tokens: List[str] = []
+    with pytest.raises(NoAnswerError, match="Anthropic declined to answer this question"):
+        for token in _anthropic().stream_generate("Q?"):
+            tokens.append(token)
+    assert tokens == ["Step one is"]  # already shown; the caller puts the reason in its place
+
+    refused = {
+        "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+        "content": [{"type": "text", "text": "Step one is"}], "stop_reason": "refusal",
+        "stop_details": {"type": "refusal", "category": "cyber", "explanation": "This request was declined."},
+    }
+    http.next_response = FakeResp(json_data=refused)
+    assert _anthropic().generate("Q?") == "Anthropic declined to answer this question."
+    http.next_response = FakeResp(json_data=refused)
+    with pytest.raises(NoAnswerError):
+        _anthropic().complete("Q?")
+
+    # OpenAI's content filter leaves words out of an answer the same way.
+    http.next_response = FakeResp(json_data={"choices": [{"message": {"content": "Step one"}, "finish_reason": "content_filter"}]})
+    assert _openai().generate("Q?") == "OpenAI declined to answer this question."
+
+
+def test_anthropic_reads_an_answer_from_the_fallback_model(http):
+    # The documented response when the requested model declines and the fallback answers.
+    http.next_response = FakeResp(json_data={
+        "type": "message", "role": "assistant", "model": "claude-opus-4-8",
+        "content": [
+            {"type": "fallback", "from": {"model": "claude-sonnet-5-5"}, "to": {"model": "claude-opus-4-8"},
+             "trigger": {"type": "refusal", "category": "cyber"}},
+            {"type": "text", "text": "Hi! How can I help you today?"},
+        ],
+        "stop_reason": "end_turn", "stop_details": None,
+    })
+    assert _anthropic().generate("Q?") == "Hi! How can I help you today?"
+
+
+def test_anthropic_a_full_context_window_is_running_out_of_room(http):
+    http.next_response = FakeResp(json_data={"content": [], "stop_reason": "model_context_window_exceeded"})
     assert _anthropic().generate("Q?").startswith("Anthropic ran out of room")
 
 
@@ -749,7 +1049,7 @@ def test_gemini_sends_the_key_in_a_header_and_never_in_a_url(http):
     p = _gemini()
     http.next_response = FakeResp(json_data={"candidates": []})
     p.generate("Q?")
-    http.next_response = FakeResp(lines=[b'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}'])
+    http.next_response = FakeResp(lines=[b'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}'])
     list(p.stream_generate("Q?"))
     http.next_response = FakeResp(json_data={"models": []})
     p.list_models()
@@ -758,7 +1058,7 @@ def test_gemini_sends_the_key_in_a_header_and_never_in_a_url(http):
     assert chat["url"].endswith("/models/gemini-4-hydrogen:generateContent")
     # Streaming uses a different path, and asks for server-sent events.
     assert stream["url"].endswith("/models/gemini-4-hydrogen:streamGenerateContent?alt=sse")
-    assert models["url"].endswith("/models")
+    assert models["url"].endswith("/models?pageSize=1000")  # one page of 50 would leave models off
     # A URL ends up in error messages and logs; a header does not.
     for call in http.calls:
         assert call["headers"]["x-goog-api-key"] == "goog-test"
@@ -899,7 +1199,7 @@ def test_gemini_nonstream_extracts_concatenated_text(http):
 def test_gemini_stream_yields_part_text(http):
     http.next_response = FakeResp(lines=[
         b'data: {"candidates":[{"content":{"parts":[{"text":"Hel"}]}}]}',
-        b'data: {"candidates":[{"content":{"parts":[{"text":"lo"}]}}]}',
+        b'data: {"candidates":[{"content":{"parts":[{"text":"lo"}]},"finishReason":"STOP"}]}',
     ])
     toks = list(_gemini().stream_generate("Q?"))
     assert toks == ["Hel", "lo"]

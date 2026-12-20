@@ -95,23 +95,22 @@ describe("combineResults", () => {
 
 describe("explainFailure", () => {
   const offline = new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" });
-  const RETRY = "Add to the library";
 
   it("says which file did not finish, and what to do, when the connection drops", () => {
-    const e = explainFailure(offline, [file("Boiler manual.pdf", 20 * MB)], RETRY);
-    expect(e.message).toBe("Boiler manual.pdf did not finish uploading. Check your connection, then press “Add to the library” to try again.");
+    const e = explainFailure(offline, ["Boiler manual.pdf"]);
+    expect(e.message).toBe("Boiler manual.pdf did not finish uploading. Check your connection, then try again.");
     expect(e).toBeInstanceOf(ApiError);
     expect(e).toMatchObject({ status: 0, code: "network_error" });
   });
 
   it("names the first of several files and counts the rest", () => {
-    expect(explainFailure(offline, [file("a.txt", 1), file("b.txt", 1), file("c.txt", 1)], RETRY).message)
-      .toBe("a.txt and 2 other files did not finish uploading. Check your connection, then press “Add to the library” to try again.");
+    expect(explainFailure(offline, ["a.txt", "b.txt", "c.txt"]).message)
+      .toBe("a.txt and 2 other files did not finish uploading. Check your connection, then try again.");
   });
 
   it("keeps the server's message and its reference, with the file's name in front", () => {
     const busy = new ApiError({ status: 429, code: "too_many_requests", message: "Earlier uploads are still waiting to finish.", requestId: "req-7", details: { n: 1 } });
-    const e = explainFailure(busy, [file("Boiler manual.pdf", 20 * MB)], RETRY);
+    const e = explainFailure(busy, ["Boiler manual.pdf"]);
     expect(e).toBeInstanceOf(ApiError);
     expect(e).toMatchObject({
       message: "Boiler manual.pdf: Earlier uploads are still waiting to finish.", status: 429, code: "too_many_requests", requestId: "req-7", details: { n: 1 },
@@ -120,13 +119,13 @@ describe("explainFailure", () => {
 
   it("does not name the file twice, or name one of several", () => {
     const tooBig = new ApiError({ status: 400, code: "bad_request", message: "Boiler manual.pdf is 41 MB. This server takes files up to 32 MB." });
-    expect(explainFailure(tooBig, [file("Boiler manual.pdf", 41 * MB)], RETRY).message).toBe(tooBig.message);
+    expect(explainFailure(tooBig, ["Boiler manual.pdf"]).message).toBe(tooBig.message);
     const full = new ApiError({ status: 507, code: "insufficient_storage", message: "The library is full." });
-    expect(explainFailure(full, [file("a.txt", 1), file("b.txt", 1)], RETRY).message).toBe("The library is full.");
+    expect(explainFailure(full, ["a.txt", "b.txt"]).message).toBe("The library is full.");
   });
 
   it("handles errors that are not from the server", () => {
-    expect(explainFailure(new Error("Out of memory"), [file("a.txt", 1)], RETRY).message).toBe("a.txt: Out of memory");
-    expect(explainFailure("odd", [file("a.txt", 1)], RETRY).message).toBe("a.txt: odd");
+    expect(explainFailure(new Error("Out of memory"), ["a.txt"]).message).toBe("a.txt: Out of memory");
+    expect(explainFailure("odd", ["a.txt"]).message).toBe("a.txt: odd");
   });
 });

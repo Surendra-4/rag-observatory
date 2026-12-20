@@ -262,6 +262,51 @@ def test_deleting_or_overwriting_the_live_index(client, pipeline):
     assert pipeline.active_index_name is None
 
 
+def test_an_index_being_rebuilt_cannot_be_deleted_or_exported(client, pipeline):
+    client.post("/api/v1/indexes/activate-default")  # order-independent reset
+    body = {"name": "busy_idx", "index_type": "flat"}
+    _wait_job(client, client.post("/api/v1/indexes", json=body).json()["job_id"])
+    assert client.post("/api/v1/indexes/busy_idx/switch").status_code == 200
+    manager = client._manager  # type: ignore[attr-defined]
+    with manager._lock:
+        manager._building.add("busy_idx")  # as a rebuild does while it writes the files
+    try:
+        r = client.delete("/api/v1/indexes/busy_idx")
+        assert r.status_code == 409
+        assert r.json()["message"] == "Index 'busy_idx' is being built right now. Try again when that has finished."
+        assert pipeline.active_index_name == "busy_idx"   # a refused delete leaves it live
+        assert manager.registry.exists("busy_idx")
+
+        r = client.post("/api/v1/indexes/busy_idx/export")
+        assert r.status_code == 409
+        assert "being built right now" in r.json()["message"]
+    finally:
+        with manager._lock:
+            manager._building.discard("busy_idx")
+
+    assert client.delete("/api/v1/indexes/busy_idx").status_code == 200
+    assert pipeline.active_index_name is None
+
+
+def test_server_start_removes_only_folders_a_delete_marked(monkeypatch, tmp_path):
+    from src.config import get_settings
+
+    monkeypatch.setattr(get_settings().app, "project_root", tmp_path)
+    named = tmp_path / "indices" / "named"
+    cut_short = named / "cut_short"       # a build a delete passed over, then stopped
+    cut_short.mkdir(parents=True)
+    (cut_short / "index.json").write_text('{"documents": ["secret"]}')
+    (named / ".cut_short.forgotten").touch()
+    unlisted = named / "unlisted"         # not in the registry, but not marked
+    unlisted.mkdir()
+    (unlisted / "index.json").write_text("{}")
+
+    with TestClient(create_app(init_pipeline=False)) as c:
+        assert isinstance(c.app.state.index_manager, IndexManager)  # type: ignore[attr-defined]
+        assert not cut_short.exists() and not (named / ".cut_short.forgotten").exists()
+        assert unlisted.exists()
+
+
 # --------------------------------------------------------------------------- #
 # Jobs API
 # --------------------------------------------------------------------------- #

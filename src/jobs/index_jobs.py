@@ -11,8 +11,8 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from src.indexing.profile import IndexProfile
-from src.indexing.registry import IndexRegistryError
-from src.jobs.base import JobContext
+from src.indexing.registry import IndexBusyError, IndexRegistryError
+from src.jobs.base import JobContext, JobFailed
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -71,9 +71,12 @@ def build_index_job(
     ctx.set_progress(70.0, "Building vector index")  # IVF/PQ training happens here
     profile.vector_dimension = int(emb.shape[1])
     ids = list(ids) if ids is not None else [f"id_{i}" for i in range(n)]
-    manager.create_index(
-        profile, list(texts), emb, metadatas, ids, make_active=make_active, overwrite=overwrite,
-    )
+    try:
+        manager.create_index(
+            profile, list(texts), emb, metadatas, ids, make_active=make_active, overwrite=overwrite,
+        )
+    except IndexBusyError as exc:  # already said in plain words: no class name in front
+        raise JobFailed(str(exc)) from None
 
     ctx.set_progress(90.0, "Measuring it against an exact search")
     try:

@@ -44,6 +44,7 @@ from src.api.schemas import (
     RecipeValidateResponse,
 )
 from src.indexing import (
+    IndexBusyError,
     IndexProfile,
     IndexRegistryError,
     check_compatibility,
@@ -371,11 +372,16 @@ def delete_index(
     lock=Depends(get_ingest_lock),
     request_id: str = Depends(get_request_id),
 ) -> IndexActionResponse:
+    def stop_serving_it() -> None:
+        # Only once the delete is sure to go ahead: a refused one leaves it live.
+        if pipeline.active_index_name == name:
+            pipeline.activate_default_index()  # don't delete what's being served
+
     try:
         with lock:
-            if pipeline.active_index_name == name:
-                pipeline.activate_default_index()  # don't delete what's being served
-            manager.delete_index(name)
+            manager.delete_index(name, before_removing=stop_serving_it)
+    except IndexBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except IndexRegistryError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return IndexActionResponse(
@@ -415,6 +421,8 @@ def export_index(
     dest_dir = Path(get_settings().app.project_root) / "var" / "exports"
     try:
         archive = manager.export_index(name, dest_dir)
+    except IndexBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except IndexRegistryError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return IndexActionResponse(
