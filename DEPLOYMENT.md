@@ -35,11 +35,23 @@ Optional variables:
 | Name | Value |
 |---|---|
 | `VFR_AUTH__ADMIN_EMAILS` | your email address; several separated by commas |
-| `VFR_AUTH__SMTP_HOST`, `…_PORT`, `…_USER`, `…_PASSWORD`, `…_FROM` | a mail server, so that forgotten passwords can be reset by email. Without one the sign-in page says that they cannot, and nothing is written to the log |
+| `VFR_AUTH__SMTP_HOST`, `…_PORT`, `…_USER`, `…_PASSWORD`, `…_FROM` | a mail server, so that forgotten passwords can be reset by email (below). Without one the sign-in page says that they cannot, and nothing is written to the log |
+| `VFR_AUTH__GOOGLE_CLIENT_ID`, `…_GOOGLE_CLIENT_SECRET`, `VFR_AUTH__GITHUB_CLIENT_ID`, `…_GITHUB_CLIENT_SECRET` | an OAuth app from that provider (below). Its button appears on the sign-in page once both of its values are set |
 | `VFR_DATABASE__ENCRYPT_PASSAGES` | `true` to encrypt the files people add (below) |
 | `VFR_LLM__ALLOWED_BASE_URLS` | a JSON list of other addresses the chat model may be pointed at from Settings (a proxy of yours). Without it only each provider's own address is taken |
 
 **Encrypting the files people add.** Set `VFR_DATABASE__ENCRYPT_PASSAGES=true` and redeploy. Files already stored are encrypted when the server starts, and Settings shows whether all of them are. From then on they can only be read with `VFR_SECRET_KEY`: if it changes or is lost the server starts but serves no files until the old key is back, and the only other way out is to delete all files. Back the key up with the database, and do not roll back to an older version while encrypted files are stored. This keeps a copy of the database (a backup, a leaked connection string, a database branch) from being read; it does not hide anything from you, who hold the key. Turning it off later stores new files unencrypted and still reads the encrypted ones.
+
+**Reset emails.** Any mail server that takes a login works: set its host, port 587 or 465, the login, and the address the mail should come from. The connection is always encrypted and the server's certificate is checked; a server that offers no encryption is sent nothing. With Gmail that is `smtp.gmail.com`, `587`, the Gmail address, and an [app password](https://myaccount.google.com/apppasswords) (not the account's own password; the account needs 2-Step Verification), and the mail comes from that address. Redeploy after adding the variables. Here the mail is sent before the request is answered, because work still going when a response has gone may be paused and never finish. So that this does not show whether an address has an account, every reset request that is not refused is answered after the same 5 seconds (`VFR_AUTH__RESET_FLOOR_SECONDS`), whether or not there was a mail to send and however the mail server behaved. The mail server has that long to take the mail: one that has not by then is given up on, and the log says so.
+
+**Google and GitHub sign-in.** Create an OAuth app with the provider and give it these callback addresses, then add its client ID and secret as the variables above and redeploy:
+
+```
+https://your-site.vercel.app/api/v1/auth/google/callback
+https://your-site.vercel.app/api/v1/auth/github/callback
+```
+
+Google: in the Cloud console, an OAuth client of type "Web application" with that callback as an authorised redirect URI; it asks only for the address and name (`openid email profile`). GitHub: under Settings ▸ Developer settings ▸ OAuth Apps, with your site's address as the homepage; it reads the account's verified addresses (`read:user user:email`). Only an address the provider has verified is accepted.
 
 **Preview builds.** Vercel gives the preview deployment of every branch the live `DATABASE_URL`. The app keeps a preview's accounts and files in a separate Postgres schema, `preview` (set when `VERCEL_ENV` is `preview` or `development`; a `VFR_DATABASE__SCHEMA_NAME` variable overrides it), so a preview never reads or writes the live site's data, and says "Preview build" on screen. All previews share that one schema; to start them afresh run `DROP SCHEMA preview CASCADE;` and the next preview recreates it. The database role needs permission to create a schema, which Neon's does. A preview's `/health` shows `"preview": true`.
 
@@ -125,6 +137,7 @@ Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provid
 | A member sees no server figures on the dashboard | Intended: counters that add up everyone's activity are for the admin |
 | "Too many sign-in attempts" (or sign-ups, questions, files) | A limit was reached; the message says when to try again. If it happens to everyone at once behind a proxy, `VFR_API__TRUSTED_PROXIES` is wrong (see above) |
 | The sign-in page says passwords can't be reset by email | No mail server is set (`VFR_AUTH__SMTP_*`). Someone still signed in can change theirs under Account |
+| A mail server is set but no reset email arrives | The log line "Password-reset email could not be sent (…)" names why. `SMTPAuthenticationError`: a wrong login (Gmail wants an app password). `SSLCertVerificationError`: a certificate that is not trusted, or is for another name. `SMTPNotSupportedError`: the server offers no encryption on that port, or takes no login there. `SSLError`: port 465 is set but the server does not speak TLS on it (try 587). `SMTPServerDisconnected` or `TimeoutError`: a wrong host or port (a port that expects TLS from the first byte has to be 465), or a server too slow for the 5 seconds. Also look in the spam folder |
 | A preview build shows none of the live site's accounts or files | Intended: previews keep their own data (see "Preview builds") |
 | Settings refuses a chat model's address | Where people sign in, only each provider's own address is taken, plus those in `VFR_LLM__ALLOWED_BASE_URLS` |
 | A tool reads the `X-Process-Time-Ms` header | Responses no longer carry it. Request times are in the log (`elapsed_ms`) and at `/api/v1/metrics/prometheus` |

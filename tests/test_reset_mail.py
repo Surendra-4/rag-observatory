@@ -1,0 +1,559 @@
+"""Password-reset mail, sent to a real (local) mail server.
+
+The server here speaks just enough SMTP for one message and notes what it was
+told before and after the connection was encrypted. No outside network.
+"""
+
+from __future__ import annotations
+
+import base64
+import logging
+import re
+import socket
+import ssl
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from email import message_from_string
+from typing import Optional
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.api.app import create_app
+from src.auth import emails
+from src.config import reset_settings_cache
+from src.db.session import reset_engine
+
+MAIL_USER = "site@example.com"
+# As long as a real one, so the link is as long as a real link.
+TOKEN = "t0ken" + "x" * 38
+# Made-up words, put together here so no scanner takes one for a real secret.
+MAIL_WORD = "-".join(["made", "up", "mail", "word"])
+WRONG_WORD = "-".join(["not", "the", "mail", "word"])
+OLD_WORD = "-".join(["old", "word", "1"])
+NEW_WORD = "-".join(["new", "word", "2"])
+SITE = "https://reading-room.example.org"
+
+
+# --------------------------------------------------------------------------- #
+# A certificate authority and a mail server, for one test
+# --------------------------------------------------------------------------- #
+
+
+def _authority(tmp_path, label: str, names: tuple[str, ...] = ("localhost",)) -> dict[str, str]:
+    """An authority and a certificate it signed for ``names``, as PEM files."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    def name(common: str) -> x509.Name:
+        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common)])
+
+    now = datetime.now(timezone.utc)
+    start, end = now - timedelta(minutes=5), now + timedelta(days=1)
+    ca_key = ec.generate_private_key(ec.SECP256R1())
+    ca = (
+        x509.CertificateBuilder()
+        .subject_name(name(f"{label} authority"))
+        .issuer_name(name(f"{label} authority"))
+        .public_key(ca_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(start)
+        .not_valid_after(end)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True, key_cert_sign=True, crl_sign=True, content_commitment=False,
+                key_encipherment=False, data_encipherment=False, key_agreement=False,
+                encipher_only=False, decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
+        .sign(ca_key, hashes.SHA256())
+    )
+    key = ec.generate_private_key(ec.SECP256R1())
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name(names[0]))
+        .issuer_name(ca.subject)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(start)
+        .not_valid_after(end)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=False)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+        .sign(ca_key, hashes.SHA256())
+    )
+    paths = {k: str(tmp_path / f"{label}-{k}.pem") for k in ("ca", "cert", "key")}
+    pem = serialization.Encoding.PEM
+    with open(paths["ca"], "wb") as f:
+        f.write(ca.public_bytes(pem))
+    with open(paths["cert"], "wb") as f:
+        f.write(cert.public_bytes(pem))
+    with open(paths["key"], "wb") as f:
+        f.write(key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return paths
+
+
+class MailServer:
+    """Enough SMTP for one message, noting what arrived encrypted and what did not."""
+
+    def __init__(
+        self,
+        files: Optional[dict[str, str]],
+        *,
+        starttls: bool = True,
+        from_first_byte: bool = False,
+        greeting_after: float = 0.0,
+    ):
+        self.starttls = starttls and files is not None
+        self.from_first_byte = from_first_byte
+        self.greeting_after = greeting_after
+        self.messages: list[dict] = []
+        self.logins: list[tuple[str, str, bool]] = []  # (user, word, encrypted)
+        self.said_in_clear: list[str] = []
+        self._tls: Optional[ssl.SSLContext] = None
+        if files is not None:
+            self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self._tls.load_cert_chain(files["cert"], files["key"])
+        self._listener = socket.create_server(("127.0.0.1", 0))
+        # Closing a socket does not wake a thread waiting in accept() on every
+        # system, so the wait is short and a flag ends it.
+        self._listener.settimeout(0.05)
+        self._closing = threading.Event()
+        self.port = self._listener.getsockname()[1]
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    def close(self) -> None:
+        self._closing.set()
+        self._thread.join(timeout=5)
+        self._listener.close()
+
+    def _serve(self) -> None:
+        while not self._closing.is_set():
+            try:
+                conn, _ = self._listener.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            conn.settimeout(5)
+            try:
+                self._talk(conn)
+            except (OSError, ssl.SSLError):
+                pass  # a caller that walked away, as one refusing the certificate does
+            finally:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+
+    def _talk(self, conn) -> None:
+        encrypted = False
+        if self.from_first_byte:
+            conn = self._tls.wrap_socket(conn, server_side=True)
+            encrypted = True
+        lines = conn.makefile("rb", buffering=0)
+
+        def say(text: str) -> None:
+            conn.sendall(text.encode() + b"\r\n")
+
+        time.sleep(self.greeting_after)
+        say("220 mail.test ESMTP")
+        sender, to = None, []
+        while True:
+            raw = lines.readline()
+            if not raw:
+                return
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            verb = line.split(" ", 1)[0].upper()
+            if not encrypted:
+                self.said_in_clear.append(verb)
+            if verb in ("EHLO", "HELO"):
+                offers = ["mail.test"]
+                if self.starttls and not encrypted:
+                    offers.append("STARTTLS")
+                if encrypted or not self.starttls:
+                    offers.append("AUTH PLAIN")  # a server without encryption still asks for the login
+                for n, offer in enumerate(offers):
+                    say(("250 " if n == len(offers) - 1 else "250-") + offer)
+            elif verb == "STARTTLS" and self.starttls and not encrypted:
+                say("220 go ahead")
+                conn = self._tls.wrap_socket(conn, server_side=True)
+                lines = conn.makefile("rb", buffering=0)
+                encrypted = True
+            elif verb == "AUTH":
+                _, user, word = base64.b64decode(line.split(" ")[2]).split(b"\0")
+                self.logins.append((user.decode(), word.decode(), encrypted))
+                say("235 ok" if word.decode() == MAIL_WORD else "535 5.7.8 Username and Password not accepted")
+            elif verb == "MAIL":
+                sender = line
+                say("250 ok")
+            elif verb == "RCPT":
+                to.append(line)
+                say("250 ok")
+            elif verb == "DATA":
+                say("354 go on")
+                body = b""
+                while not body.endswith(b"\r\n.\r\n"):
+                    more = lines.readline()
+                    if not more:
+                        return
+                    body += more
+                self.messages.append(
+                    {"from": sender, "to": to, "text": body[:-5].decode(), "encrypted": encrypted}
+                )
+                say("250 queued")
+            elif verb in ("RSET", "NOOP"):
+                say("250 ok")
+            elif verb == "QUIT":
+                say("221 bye")
+                return
+            else:
+                say("502 not here")
+
+
+@pytest.fixture
+def mail(monkeypatch, tmp_path):
+    """Start a mail server and point the settings at it. ``mail(trusted=False)``
+    leaves its authority out of what the sender trusts.
+
+    The sender's own context does the checking in every test: the authority is
+    named the way an operator names a private one, with ``SSL_CERT_FILE``.
+    """
+    servers: list[MailServer] = []
+
+    def start(
+        *, trusted: bool = True, host: str = "localhost", encrypted: bool = True, login: bool = True, **how
+    ) -> MailServer:
+        files = _authority(tmp_path, f"a{len(servers)}") if encrypted else None
+        server = MailServer(files, **how)
+        servers.append(server)
+        if trusted and files is not None:
+            monkeypatch.setenv("SSL_CERT_FILE", files["ca"])
+        else:
+            monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+        monkeypatch.setenv("VFR_AUTH__SMTP_HOST", host)
+        monkeypatch.setenv("VFR_AUTH__SMTP_PORT", str(server.port))
+        if login:
+            monkeypatch.setenv("VFR_AUTH__SMTP_USER", MAIL_USER)
+            monkeypatch.setenv("VFR_AUTH__SMTP_PASSWORD", MAIL_WORD)
+        else:
+            monkeypatch.setenv("VFR_AUTH__SMTP_FROM", MAIL_USER)
+        monkeypatch.setenv("VFR_AUTH__FRONTEND_URL", SITE)
+        reset_settings_cache()
+        return server
+
+    yield start
+    for server in servers:
+        server.close()
+    reset_settings_cache()
+
+
+# --------------------------------------------------------------------------- #
+# The conversation with the mail server
+# --------------------------------------------------------------------------- #
+
+
+def test_the_link_arrives_encrypted_at_a_server_that_proved_who_it_is(mail):
+    server = mail()
+    assert emails.send_password_reset("r@example.com", TOKEN) is True
+
+    assert set(server.said_in_clear) <= {"EHLO", "STARTTLS"}  # nothing else before encryption
+    assert server.logins == [(MAIL_USER, MAIL_WORD, True)]
+    (message,) = server.messages
+    assert message["encrypted"] is True
+    assert MAIL_USER in message["from"] and "r@example.com" in message["to"][0]
+    parsed = message_from_string(message["text"])
+    assert parsed["From"] == MAIL_USER and parsed["To"] == "r@example.com"
+    assert parsed["Subject"] == "Reset your VectorFlow password"
+    assert parsed["Date"] and parsed["Message-ID"].endswith("@example.com>")
+    body = parsed.get_payload(decode=True).decode()
+    assert "works once, for 60 minutes" in body
+    assert f"{SITE}/reset?token={TOKEN}" in body
+
+
+def test_the_link_is_one_unbroken_line_in_the_mail_as_sent(mail):
+    """Longer than the 78 characters mail libraries like to wrap at."""
+    server = mail()
+    link = f"{SITE}/reset?token={TOKEN}"
+    assert len(link) > 78
+    assert emails.send_password_reset("r@example.com", TOKEN) is True
+    assert link in server.messages[0]["text"].splitlines()
+
+
+def test_a_server_that_cannot_prove_who_it_is_is_told_nothing(mail, caplog):
+    """Its certificate comes from an authority nobody here trusts: someone
+    sitting between the site and its mail server looks exactly like this."""
+    server = mail(trusted=False)
+    with caplog.at_level(logging.INFO):
+        assert emails.send_password_reset("r@example.com", "tok-123") is False
+    assert server.logins == [] and server.messages == []
+    assert "could not be sent (SSLCertVerificationError)" in caplog.text
+    assert "tok-123" not in caplog.text
+
+
+def test_a_certificate_for_another_name_is_refused(mail, caplog):
+    server = mail(host="127.0.0.1")  # trusted authority, but the certificate says "localhost"
+    assert emails.send_password_reset("r@example.com", "tok-123") is False
+    assert server.logins == [] and server.messages == []
+    assert "could not be sent (SSLCertVerificationError)" in caplog.text
+
+
+def test_without_a_login_the_mail_still_goes_encrypted_or_not_at_all(mail):
+    """A relay that takes mail without a login is owed the same care."""
+    server = mail(login=False)
+    assert emails.send_password_reset("r@example.com", TOKEN) is True
+    assert set(server.said_in_clear) <= {"EHLO", "STARTTLS"}
+    assert server.logins == [] and server.messages[0]["encrypted"] is True
+
+    plain = mail(login=False, encrypted=False)
+    assert emails.send_password_reset("r@example.com", TOKEN) is False
+    assert plain.messages == []
+
+
+def test_nothing_is_said_in_the_clear_to_a_server_without_encryption(mail, caplog):
+    server = mail(encrypted=False)
+    assert emails.send_password_reset("r@example.com", "tok-123") is False
+    assert server.logins == [] and server.messages == []
+    assert "could not be sent (SMTPNotSupportedError)" in caplog.text
+
+
+def test_port_465_is_encrypted_from_the_first_byte(mail, monkeypatch):
+    server = mail(from_first_byte=True)
+    monkeypatch.setattr(emails, "IMPLICIT_TLS_PORT", server.port)
+    assert emails.send_password_reset("r@example.com", "tok-123") is True
+    assert server.said_in_clear == []
+    assert server.logins == [(MAIL_USER, MAIL_WORD, True)]
+    assert server.messages[0]["encrypted"] is True
+
+
+def test_port_465_checks_the_server_too(mail, monkeypatch, caplog):
+    server = mail(from_first_byte=True, trusted=False)
+    monkeypatch.setattr(emails, "IMPLICIT_TLS_PORT", server.port)
+    assert emails.send_password_reset("r@example.com", "tok-123") is False
+    assert server.logins == [] and server.messages == []
+    assert "could not be sent (SSLCertVerificationError)" in caplog.text
+
+
+def test_the_mail_goes_to_the_stored_address_however_it_is_spelt(mail):
+    """Read back from the To header, this one becomes an address at another
+    domain's name inside quotes. The envelope names the stored address."""
+    odd = "=?utf-8?q?victim=40target.example?=@attacker.example"
+    server = mail()
+    assert emails.send_password_reset(odd, TOKEN) is True
+    (to,) = server.messages[0]["to"]
+    assert to.partition(":")[2] == f"<{odd}>"
+    assert server.messages[0]["from"].partition(":")[2].startswith(f"<{MAIL_USER}>")
+
+
+def test_a_mail_server_that_takes_too_long_is_given_up_on(mail, caplog):
+    server = mail(greeting_after=0.6)
+    started = time.monotonic()
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=started + 0.2) is False
+    assert time.monotonic() - started < 0.5
+    assert server.messages == []
+    assert "could not be sent (SMTPServerDisconnected)" in caplog.text
+
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=time.monotonic() - 1) is False
+    assert "could not be sent (TimeoutError)" in caplog.text
+
+
+def test_a_refused_login_is_logged_by_kind_and_code_only(mail, monkeypatch, caplog):
+    server = mail()
+    monkeypatch.setenv("VFR_AUTH__SMTP_PASSWORD", WRONG_WORD)
+    reset_settings_cache()
+    with caplog.at_level(logging.INFO):
+        assert emails.send_password_reset("r@example.com", "tok-123") is False
+    assert server.messages == []
+    assert "could not be sent (SMTPAuthenticationError 535)" in caplog.text
+    for private in ("tok-123", "not accepted", MAIL_WORD, "r@example.com"):
+        assert private not in caplog.text
+
+
+def test_a_mail_server_that_is_not_there_is_logged_not_raised(monkeypatch, caplog):
+    with socket.create_server(("127.0.0.1", 0)) as unused:
+        port = unused.getsockname()[1]
+    monkeypatch.setenv("VFR_AUTH__SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("VFR_AUTH__SMTP_PORT", str(port))
+    reset_settings_cache()
+    try:
+        assert emails.send_password_reset("r@example.com", "tok-123") is False
+    finally:
+        reset_settings_cache()
+    assert "could not be sent (ConnectionRefusedError)" in caplog.text
+
+
+# --------------------------------------------------------------------------- #
+# The reset route, where work stops once the response has gone
+# --------------------------------------------------------------------------- #
+
+API = "/api/v1/auth"
+FLOOR = 0.7
+
+
+@pytest.fixture
+def site(temp_dir, monkeypatch, database_url):
+    """Build the app as a serverless host runs it: the mail before the response."""
+
+    def build(*, floor: float = FLOOR) -> TestClient:
+        monkeypatch.setenv("DATABASE_URL", database_url)
+        monkeypatch.setenv("VFR_AUTH__RESET_MAIL_BEFORE_RESPONSE", "true")
+        monkeypatch.setenv("VFR_AUTH__RESET_FLOOR_SECONDS", str(floor))
+        reset_settings_cache()
+        reset_engine()
+        return TestClient(create_app(init_pipeline=False))
+
+    yield build
+    reset_engine()
+    reset_settings_cache()
+
+
+def _signup(client, email="r@example.com"):
+    assert client.post(f"{API}/signup", json={"email": email, "password": OLD_WORD, "name": "R"}).status_code == 201
+
+
+def _timed_reset(client, email: str) -> float:
+    started = time.monotonic()
+    assert client.post(f"{API}/reset/request", json={"email": email}).status_code == 200
+    return time.monotonic() - started
+
+
+def test_where_work_stops_with_the_response_the_mail_goes_first(site, monkeypatch):
+    from src.auth import service
+
+    events: list[str] = []
+    real_begin = service.begin_password_reset
+
+    def noted_begin(db, email):
+        events.append("lookup")
+        return real_begin(db, email)
+
+    def slow_mail(email, token, deadline=None):
+        time.sleep(0.2)
+        events.append("mail")
+
+    monkeypatch.setattr(service, "begin_password_reset", noted_begin)
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", slow_mail)
+    app = site().app
+
+    async def recording(scope, receive, send):
+        async def send_and_note(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                events.append("response")
+
+        await app(scope, receive, send_and_note if scope["type"] == "http" else send)
+
+    with TestClient(recording) as c:
+        _signup(c)
+        events.clear()
+        assert c.post(f"{API}/reset/request", json={"email": "r@example.com"}).status_code == 200
+        known, events[:] = list(events), []
+        assert c.post(f"{API}/reset/request", json={"email": "ghost@example.com"}).status_code == 200
+    assert known == ["lookup", "mail", "response"]
+    assert events == ["lookup", "response"]
+
+
+def test_a_reset_request_takes_as_long_with_or_without_an_account(site, monkeypatch):
+    """The mail server's time is inside the wait, so it does not show."""
+    monkeypatch.setattr(
+        "src.api.routes.auth.send_password_reset", lambda email, token, deadline=None: time.sleep(0.3)
+    )
+    with site() as client:
+        _signup(client)
+        _timed_reset(client, "warm-up@example.com")
+        known = _timed_reset(client, "r@example.com")
+        unknown = _timed_reset(client, "ghost@example.com")
+    assert known >= FLOOR and unknown >= FLOOR
+    assert abs(known - unknown) < 0.2, (known, unknown)
+
+
+def test_a_mail_server_that_never_answers_does_not_show_either(site, mail, caplog):
+    """Down, overloaded or on the wrong port: the mail is given up on in time,
+    and an address with an account is answered when one without is."""
+    mail(greeting_after=FLOOR + 0.5)
+    with site() as client:
+        _signup(client)
+        _timed_reset(client, "warm-up@example.com")
+        known = _timed_reset(client, "r@example.com")
+        unknown = _timed_reset(client, "ghost@example.com")
+    assert abs(known - unknown) < 0.2, (known, unknown)
+    assert known < FLOOR + 0.4
+    assert "could not be sent (SMTPServerDisconnected)" in caplog.text
+    assert "still going" not in caplog.text
+
+
+def test_the_answer_never_waits_for_work_that_overruns(site, monkeypatch, caplog):
+    """Whatever keeps the work past its time, the caller cannot tell: the
+    request is answered on the floor and the overrun is logged."""
+    done = threading.Event()
+
+    def overrunning(email, token, deadline=None):
+        time.sleep(FLOOR + 0.5)
+        done.set()
+
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", overrunning)
+    with site() as client:
+        _signup(client)
+        known = _timed_reset(client, "r@example.com")
+        unknown = _timed_reset(client, "ghost@example.com")
+        assert done.wait(timeout=5)
+    assert abs(known - unknown) < 0.2, (known, unknown)
+    assert "A password reset was still going when its request was answered" in caplog.text
+
+
+def test_the_answer_is_the_same_when_the_mail_fails(site, monkeypatch, caplog):
+    def broken(email, token, deadline=None):
+        raise OSError(f"mail server down while sending token {token}")
+
+    monkeypatch.setattr("src.api.routes.auth.send_password_reset", broken)
+    with site() as client:
+        _signup(client)
+        known = client.post(f"{API}/reset/request", json={"email": "r@example.com"})
+        unknown = client.post(f"{API}/reset/request", json={"email": "ghost@example.com"})
+    assert known.status_code == unknown.status_code == 200
+    a, b = known.json(), unknown.json()
+    a.pop("request_id"), b.pop("request_id")
+    assert a == b
+    assert "could not be sent (OSError)" in caplog.text
+    assert "mail server down" not in caplog.text
+
+
+def test_a_forgotten_password_is_reset_through_the_mail(site, mail):
+    """The whole way: ask, read the mail the server received, follow its link."""
+    server = mail()
+    with site() as client:
+        _signup(client)
+        assert client.post(f"{API}/reset/request", json={"email": "r@example.com"}).status_code == 200
+        (message,) = server.messages
+        body = message_from_string(message["text"]).get_payload(decode=True).decode()
+        token = re.search(re.escape(SITE) + r"/reset\?token=(\S+)", body).group(1)
+        changed = client.post(f"{API}/reset/confirm", json={"token": token, "password": NEW_WORD})
+        assert changed.status_code == 200
+        old = client.post(f"{API}/login", json={"email": "r@example.com", "password": OLD_WORD})
+        new = client.post(f"{API}/login", json={"email": "r@example.com", "password": NEW_WORD})
+        assert (old.status_code, new.status_code) == (401, 200)
+
+
+def test_mail_goes_before_the_response_only_where_it_is_asked_for():
+    """A long-lived server keeps mailing after the response: see
+    ``test_reset_work_happens_after_the_response`` in ``test_auth_api.py``."""
+    from src.config import AuthSettings
+
+    assert AuthSettings().reset_mail_before_response is False
+
+
+def test_a_floor_too_short_to_send_mail_in_is_refused():
+    from pydantic import ValidationError
+
+    from src.config import AuthSettings
+
+    with pytest.raises(ValidationError):
+        AuthSettings(reset_floor_seconds=0)

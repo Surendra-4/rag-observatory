@@ -6,16 +6,34 @@ use, one trusted person) the link is written to the server log instead. Where
 people sign in it is not: a log is read more widely than the accounts are, and
 a link in it would let its reader into any account. The link is never returned
 to the caller.
+
+The connection to the mail server is always encrypted, and the server has to
+prove it is the one named: the message carries a link that signs its reader in,
+and the login carries the mail account's password. ``smtplib`` checks neither
+the certificate nor the name unless it is handed a context that does. Port 465
+speaks TLS from the first byte; any other port starts in the clear and must
+upgrade (STARTTLS) before anything else is said, or nothing is sent.
 """
 
 from __future__ import annotations
 
-from email.mime.text import MIMEText
+import smtplib
+import ssl
+import time
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
+from typing import Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
+
+# The port on which mail servers expect TLS before the first SMTP line.
+IMPLICIT_TLS_PORT = 465
+# For each step of the conversation, not for the whole of it. A caller that
+# cannot wait that long gives a deadline (see :func:`send_password_reset`).
+TIMEOUT_SECONDS = 15
 
 
 def reset_link(token: str) -> str:
@@ -30,8 +48,70 @@ def reset_links_reach_people() -> bool:
     return bool(cfg.smtp_host) or not cfg.required
 
 
-def send_password_reset(email: str, token: str) -> bool:
-    """Send (or log) a password-reset link. Returns True if actually emailed."""
+def _tls_context() -> ssl.SSLContext:
+    """A context that checks the mail server's certificate and its name.
+
+    The system's certificate authorities (``SSL_CERT_FILE`` names a private one),
+    and certifi's as well where it is installed, for images that ship none.
+    """
+    context = ssl.create_default_context()
+    try:
+        import certifi
+
+        context.load_verify_locations(cafile=certifi.where())
+    except (ImportError, OSError, ssl.SSLError):
+        pass
+    return context
+
+
+def _why(exc: Exception) -> str:
+    """The kind of failure, with the mail server's status code when it gave one.
+    Never its text, which can quote the address or the message."""
+    code = getattr(exc, "smtp_code", None)
+    return f"{type(exc).__name__} {code}" if isinstance(code, int) else type(exc).__name__
+
+
+def _time_left(deadline: Optional[float]) -> float:
+    """How long the next step of the conversation may take."""
+    if deadline is None:
+        return TIMEOUT_SECONDS
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("the mail server took too long")
+    return min(TIMEOUT_SECONDS, left)
+
+
+def _hurry(server: smtplib.SMTP, deadline: Optional[float]) -> None:
+    """Give the next step what is left of the time, not a fresh allowance."""
+    if deadline is not None and server.sock is not None:
+        server.sock.settimeout(_time_left(deadline))
+
+
+def _message(sender: str, to: str, link: str, minutes: int) -> EmailMessage:
+    msg = EmailMessage()
+    msg["Subject"] = "Reset your VectorFlow password"
+    msg["From"] = sender
+    msg["To"] = to
+    # Mail without these two is more often taken for spam.
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rpartition("@")[2] or None)
+    text = (
+        f"Reset your VectorFlow password using the link below.\n\n{link}\n\n"
+        f"The link works once, for {minutes} minutes. "
+        "If you didn't request this, you can ignore this email.\n"
+    )
+    # Sent as it is written. Left to choose, the library wraps a line as long as
+    # the link (quoted-printable), which breaks it for anything reading the source.
+    msg.set_content(text, cte="7bit" if text.isascii() else None)
+    return msg
+
+
+def send_password_reset(email: str, token: str, *, deadline: Optional[float] = None) -> bool:
+    """Send (or log) a password-reset link. Returns True if actually emailed.
+
+    ``deadline`` is a ``time.monotonic()`` reading: a mail server that has not
+    taken the mail by then is given up on, and the log says so.
+    """
     cfg = get_settings().auth
     link = reset_link(token)
 
@@ -42,24 +122,30 @@ def send_password_reset(email: str, token: str) -> bool:
             logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
         return False
 
-    msg = MIMEText(
-        f"Reset your VectorFlow password using the link below.\n\n{link}\n\n"
-        "If you didn't request this, you can ignore this email."
-    )
-    msg["Subject"] = "Reset your VectorFlow password"
-    msg["From"] = cfg.smtp_from or cfg.smtp_user or "no-reply@vectorflow.local"
-    msg["To"] = email
-
-    import smtplib
-
+    sender = cfg.smtp_from or cfg.smtp_user or "no-reply@vectorflow.local"
     try:
-        with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=15) as server:
-            server.starttls()
+        msg = _message(sender, email, link, cfg.reset_token_expiry_minutes)
+        context = _tls_context()
+        if cfg.smtp_port == IMPLICIT_TLS_PORT:
+            server: smtplib.SMTP = smtplib.SMTP_SSL(
+                cfg.smtp_host, cfg.smtp_port, timeout=_time_left(deadline), context=context
+            )
+        else:
+            server = smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=_time_left(deadline))
+        with server:
+            if cfg.smtp_port != IMPLICIT_TLS_PORT:
+                _hurry(server, deadline)
+                # Raises where the server offers no STARTTLS: never in the clear.
+                server.starttls(context=context)
             if cfg.smtp_user and cfg.smtp_password:
+                _hurry(server, deadline)
                 server.login(cfg.smtp_user, cfg.smtp_password)
-            server.sendmail(msg["From"], [email], msg.as_string())
-        logger.info("Sent password-reset email to %s", email)
-        return True
-    except Exception as exc:  # pragma: no cover - network dependent
-        logger.error("Failed to send reset email to %s: %s", email, exc)
+            _hurry(server, deadline)
+            # The envelope is given, not read back from the headers: parsing a
+            # header can turn an oddly spelt address into another one.
+            server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[email])
+    except Exception as exc:
+        logger.error("Password-reset email could not be sent (%s)", _why(exc))
         return False
+    logger.info("Sent password-reset email to %s", email)
+    return True
