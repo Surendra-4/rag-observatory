@@ -147,6 +147,21 @@ def test_hosted_entry_point_never_imports_the_heavy_stack(hosted_env):
     subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env)
 
 
+def test_hosted_entry_point_mails_a_reset_link_before_it_answers():
+    """A serverless instance may be paused once its response has gone; mail
+    left for afterwards would then never be sent."""
+    code = (
+        "import src.api.app as real\n"
+        "real.create_app = lambda: None  # the settings are what is checked here\n"
+        "import src.api.hosted\n"
+        "from src.config import get_settings, reset_settings_cache\n"
+        "reset_settings_cache()\n"
+        "assert get_settings().auth.reset_mail_before_response is True\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "VFR_AUTH__RESET_MAIL_BEFORE_RESPONSE"}
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env)
+
+
 def test_database_keys_need_an_explicit_encryption_key(hosted_env, monkeypatch):
     from src.providers import SecretStore
 

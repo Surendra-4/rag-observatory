@@ -321,6 +321,13 @@ class AuthSettings(BaseModel):
     smtp_password: Optional[str] = None
     smtp_from: Optional[str] = None
     reset_token_expiry_minutes: int = 60
+    # Where a host stops a server's work once its response has gone (serverless),
+    # the reset mail has to be sent before answering. Every reset request then
+    # takes exactly the floor, known address or not, so how long it took does
+    # not say whether there was a mail to send. The mail server has that long,
+    # less a margin, to take the mail; one slower than that is given up on.
+    reset_mail_before_response: bool = False
+    reset_floor_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 
     # Who administers the instance: comma-separated addresses, e.g.
     # "a@example.com,b@example.com". Empty: the first account created does.

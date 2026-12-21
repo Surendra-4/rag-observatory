@@ -4,15 +4,21 @@ Authentication API: email/password accounts and Google/GitHub OAuth.
 The client stores the access token and sends it as ``Authorization: Bearer
 <token>``. Signing out, signing out everywhere and changing the password live in
 :mod:`src.api.routes.account`. Password reset is opaque: the request
-endpoint behaves identically whether or not the email exists, and the email is
-sent after the response so it takes no longer either.
+endpoint behaves identically whether or not the email exists, and takes as long
+either way. The email is sent after the response; where the host would stop
+that work (``reset_mail_before_response``) it is sent first, and every request
+is answered after the same fixed time.
 """
 
 from __future__ import annotations
 
+import asyncio
 import secrets
+import time
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
@@ -42,6 +48,12 @@ logger = get_logger(__name__)
 router = APIRouter(tags=["auth"], prefix="/auth")
 
 _OAUTH_STATE_COOKIE = "vfr_oauth_state"
+
+# Reset work that is sent before the response (see :func:`reset_request`). The
+# loop keeps only a weak reference to a task, so these are held until done.
+_resets: set[asyncio.Task] = set()
+# The mail has to be with the mail server this long before the response goes.
+_MAIL_MARGIN_SECONDS = 0.2
 
 
 def _token_response(user, request_id: str) -> TokenResponse:
@@ -103,12 +115,14 @@ def me(
     return MeResponse(user=UserPublic(**user.to_public(), is_admin=can_administer(user)), request_id=request_id)
 
 
-def _reset_after_response(email: str) -> None:
-    """Look the account up, set a token and mail it, once the response has gone.
+def _start_reset(email: str, deadline: Optional[float] = None) -> None:
+    """Look the account up, set a token and mail it.
 
-    Runs for every request, so neither the lookup and write nor the mail server
-    shows in how long the request took. Failures are logged by type only (their
-    text could quote the message) and never reach the caller.
+    Runs for every request. Neither the lookup and write nor the mail server
+    shows in how long the request took: this is done after the response, or
+    alongside a wait of fixed length that ``deadline`` ends before (see
+    :func:`reset_request`). Failures are logged by type only (their text could
+    quote the message) and never reach the caller.
     """
     from src.db.session import session_scope
 
@@ -122,21 +136,41 @@ def _reset_after_response(email: str) -> None:
         return
     try:
         # To the stored address, not the caller's spelling of it.
-        send_password_reset(*pending)
+        if deadline is None:
+            send_password_reset(*pending)
+        else:
+            send_password_reset(*pending, deadline=deadline)
     except Exception as exc:
         logger.error("Password-reset email could not be sent (%s)", type(exc).__name__)
 
 
 @router.post("/reset/request", response_model=MessageResponse)
-def reset_request(
+async def reset_request(
     req: ResetRequest,
     request: Request,
     background: BackgroundTasks,
     request_id: str = Depends(get_request_id),
 ) -> MessageResponse:
     # Counted per address typed, account or not, so a refusal reveals nothing either.
-    ratelimit.enforce(request, "reset_request", address=req.email)
-    background.add_task(_reset_after_response, req.email)
+    await run_in_threadpool(ratelimit.enforce, request, "reset_request", address=req.email)
+    cfg = get_settings().auth
+    if cfg.reset_mail_before_response:
+        # A host that stops work once the response has gone would never send the
+        # mail, so it is sent while the request waits. The wait is the same
+        # length whatever happens: an unknown address, a quick mail server and
+        # one that never answers all take the floor. The mail has until just
+        # before then; a server slower than that is given up on, and logged.
+        floor = cfg.reset_floor_seconds
+        work = asyncio.create_task(
+            run_in_threadpool(_start_reset, req.email, time.monotonic() + floor - _MAIL_MARGIN_SECONDS)
+        )
+        _resets.add(work)
+        work.add_done_callback(_resets.discard)
+        await asyncio.sleep(floor)
+        if not work.done():
+            logger.error("A password reset was still going when its request was answered")
+    else:
+        background.add_task(_start_reset, req.email)
     # Same response either way: never reveal the link or whether the account exists.
     return MessageResponse(
         message="If an account exists for that email, a reset link has been sent.",

@@ -18,6 +18,9 @@ for _name, _value in {
     "VFR_LOGGING__FORMAT": "json",
     # Vercel puts the caller's address in X-Forwarded-For, overwriting what was sent.
     "VFR_API__TRUSTED_PROXIES": "1",
+    # Work still going when a response has gone may be paused and never finish,
+    # so the password-reset mail is sent first.
+    "VFR_AUTH__RESET_MAIL_BEFORE_RESPONSE": "true",
 }.items():
     os.environ.setdefault(_name, _value)
 
