@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { HomeSearch } from "@/components/home/HomeSearch";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { REPO, SiteFooter } from "@/components/layout/SiteFooter";
 import { buttonClass } from "@/components/ui/Button";
 import { ArrowUpIcon, LockIcon, SearchIcon } from "@/components/ui/icons";
-
-const REPO = "https://github.com/Surendra-4/vectorflow-rag";
 
 const STEPS = [
   { Icon: ArrowUpIcon, title: "Add your files", text: "Drop in PDFs, Word documents, spreadsheets or plain text." },
@@ -53,13 +51,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 py-8 text-fg-muted sm:px-8">
-          <Logo className="text-fg" />
-          <a href={REPO} className="rounded hover:text-fg hover:underline">Run it on your own computer</a>
-          <ThemeToggle />
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

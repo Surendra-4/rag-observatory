@@ -11,7 +11,7 @@ npm test
 npm run build        # OUTPUT=export npm run build for a static export
 ```
 
-The backend URL comes from `NEXT_PUBLIC_API_BASE_URL`. To point a deployed build at another backend without rebuilding, use **Settings → Server**, or run this in the browser console:
+The backend URL comes from `NEXT_PUBLIC_API_BASE_URL`. The Privacy page shows `NEXT_PUBLIC_CONTACT_EMAIL` as the contact if it is set when the site is built, and otherwise says to ask whoever runs the site. To point a deployed build at another backend without rebuilding, use **Settings → Server**, or run this in the browser console:
 
 ```js
 localStorage.vfr_api_base_url = "https://your-backend"
@@ -19,7 +19,7 @@ localStorage.vfr_api_base_url = "https://your-backend"
 
 ```
 src/
-  app/          public home page, sign-in pages, and the app: ask, library (Files), indexes, dashboard, settings, account
+  app/          public home page, sign-in pages and privacy page, and the app: ask, library (Files), indexes, dashboard, settings, account
   components/
   lib/
     example.ts  the examples on the home page
@@ -31,7 +31,7 @@ src/
     hooks/      streaming answers, polling, job progress, theme
 ```
 
-`AppFrame` sends signed-out visitors to `/login` from every page except the home page. Addresses from before the redesign (`/search`, `/ingest`, `/documents`, `/activity`, `/traces`) redirect to the new ones. `/indexes` and `/settings` are for the admin; on the hosted server the index lab explains that it needs the full version. User content is rendered with `dir="auto"`, so right-to-left text displays correctly.
+`AppFrame` sends signed-out visitors to `/login` from every page except the home page, the sign-in pages and `/privacy`. Addresses from before the redesign (`/search`, `/ingest`, `/documents`, `/activity`, `/traces`) redirect to the new ones. `/indexes` and `/settings` are for the admin; on the hosted server the index lab explains that it needs the full version. User content is rendered with `dir="auto"`, so right-to-left text displays correctly.
 
 ## Design
 

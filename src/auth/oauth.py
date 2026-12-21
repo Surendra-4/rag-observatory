@@ -106,7 +106,8 @@ def authorize_url(provider: str, state: str) -> str:
         "response_type": "code",
     }
     if provider == "google":
-        params["access_type"] = "offline"
+        # No offline access: the token is used once, to read who signed in, and
+        # dropped. Asking for it would hand over a lasting one nobody uses.
         params["prompt"] = "select_account"
     return f"{p['authorize']}?{urlencode(params)}"
 
