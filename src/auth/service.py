@@ -14,6 +14,7 @@ from pydantic.networks import validate_email
 from sqlalchemy import and_, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm.exc import StaleDataError
 
 from src.auth.security import (
     create_access_token,
@@ -26,7 +27,7 @@ from src.auth.security import (
     verify_password,
 )
 from src.config import get_settings
-from src.db.models import EndedSession, SessionCutoff, User, UserStats
+from src.db.models import EndedSession, SessionCutoff, Upload, UploadPart, User, UserStats
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -91,6 +92,40 @@ def is_admin(user: User) -> bool:
 
     with session_scope() as db:
         return db.query(User.id).order_by(User.created_at, User.id).limit(1).scalar() == user.id
+
+
+def account_exists(user_id: str) -> bool:
+    """Whether the account is there now, looked up in a session of its own."""
+    from src.db.session import session_scope
+
+    with session_scope() as db:
+        return db.scalar(select(User.id).where(User.id == user_id)) is not None
+
+
+def hold_account(db: Session, user_id: str) -> None:
+    """Keep the account from being deleted until this transaction ends, or raise
+    if it is gone. For a request that writes something down for it.
+
+    Postgres locks the row. SQLite has no row locks but lets one transaction
+    write at a time, so there this has to come after a write.
+    """
+    if db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True)) is None:
+        raise _signed_out()
+
+
+def _signed_out() -> AuthError:
+    """The account was deleted while this request was under way: the same answer
+    as to one that comes after."""
+    return AuthError("Authentication required", code="unauthorized", status=401)
+
+
+def _flush_for(db: Session) -> None:
+    """Write changes to rows of the account that asked, or say that it is gone."""
+    try:
+        db.flush()
+    except StaleDataError:  # no row left to change
+        db.rollback()
+        raise _signed_out() from None
 
 
 def ensure_stats(db: Session, user: User) -> UserStats:
@@ -215,16 +250,18 @@ def end_every_session(db: Session, user_id: str) -> None:
         try:
             with db.begin_nested():  # a savepoint: the caller's transaction survives a lost race
                 db.add(SessionCutoff(user_id=user_id, not_before=mark))
+                db.flush()
+                hold_account(db, user_id)  # in the savepoint, which SQLite commits as it ends
             return
         except IntegrityError:
-            # Another request set the account's first mark at the same moment.
+            # Another request set the account's first mark at the same moment, or deleted the account.
             cutoff = db.get(SessionCutoff, user_id)
             if cutoff is None:
-                raise
+                raise _signed_out() from None
     # Always later than the last mark: a second press in the same second must
     # also end the tokens issued since the first.
     cutoff.not_before = max(cutoff.not_before + 1, mark)
-    db.flush()
+    _flush_for(db)
 
 
 def change_password(db: Session, user: User, *, current: str, new: str) -> User:
@@ -239,13 +276,52 @@ def change_password(db: Session, user: User, *, current: str, new: str) -> User:
             "This account signs in with Google or GitHub, so it has no password to change.",
             code="no_password", status=400,
         )
-    if not verify_password(current, user.password_hash):
-        raise AuthError("That is not your current password.", code="invalid_credentials", status=401)
+    _check_current_password(user, current)
     _check_new_password(new)
     user.password_hash = hash_password(new)
-    db.flush()
+    _flush_for(db)
     logger.info("Password changed for user %s", user.id)
     return user
+
+
+def _check_current_password(user: User, password: str) -> None:
+    if not user.password_hash or not verify_password(password, user.password_hash):
+        raise AuthError("That is not your current password.", code="invalid_credentials", status=401)
+
+
+def check_deletion(user: User, *, password: Optional[str], email: Optional[str]) -> None:
+    """Raise unless whoever asks to delete ``user`` has shown that they mean it:
+    with the account's password or, for one that signs in only with Google or
+    GitHub, by typing its email address."""
+    if user.password_hash:
+        if not password:
+            raise AuthError("Enter your password to delete your account.", code="password_needed", status=422)
+        _check_current_password(user, password)
+        return
+    try:
+        typed = normalize_email(email or "")
+    except ValueError:
+        typed = None
+    if typed != user.email:
+        raise AuthError("That is not your account's email address.", code="wrong_email", status=422)
+
+
+def delete_account(db: Session, user_id: str) -> None:
+    """Delete the account and every row kept for it, files waiting in parts included.
+
+    Its passages are not here: see ``RAGPipeline.delete_documents_of``. Each
+    table is named because SQLite does not enforce the foreign keys that would
+    take the rows along. Uploads go before their parts, the order every request
+    locks them in, and before the account, the order ``create_upload`` locks
+    those in. Rate-limit counts are left to end with their windows: they are
+    kept under a keyed digest and name nobody.
+    """
+    db.execute(delete(Upload).where(Upload.user_id == user_id))
+    db.execute(delete(UploadPart).where(UploadPart.upload_id.not_in(select(Upload.id))))
+    db.execute(delete(UserStats).where(UserStats.user_id == user_id))
+    db.execute(delete(EndedSession).where(EndedSession.user_id == user_id))
+    db.execute(delete(SessionCutoff).where(SessionCutoff.user_id == user_id))
+    db.execute(delete(User).where(User.id == user_id))
 
 
 def create_local_user(db: Session, *, email: str, password: str, name: Optional[str] = None) -> User:

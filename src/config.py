@@ -410,6 +410,7 @@ class LimitsSettings(BaseModel):
     adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload
     upload_parts: Limit = Limit(400, 10 * 60)
     # Per account, the admin included: each try is a guess at the current password.
+    # Trying to delete the account counts here too.
     password_change: Limit = Limit(10, 15 * 60)
 
     @model_validator(mode="after")

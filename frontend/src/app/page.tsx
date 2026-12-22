@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { AccountDeletedNotice } from "@/components/home/AccountDeletedNotice";
 import { HomeSearch } from "@/components/home/HomeSearch";
 import { REPO, SiteFooter } from "@/components/layout/SiteFooter";
 import { buttonClass } from "@/components/ui/Button";
@@ -29,6 +30,7 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-[90rem] px-4 pb-20 text-center sm:px-8">
+        <AccountDeletedNotice />
         <h1 className="mt-12 text-[2.75rem] font-extrabold leading-[1.02] tracking-[-0.04em] sm:mt-20 sm:text-[4.25rem]">Ask your files anything.</h1>
         <p className="mx-auto mt-4 max-w-[46rem] text-xl text-fg-muted">Drop in PDFs, Word docs and spreadsheets. Get answers that point to the exact line.</p>
         <HomeSearch />

@@ -19,6 +19,9 @@ class NullCache:
     def delete(self, key: str) -> None:
         return None
 
+    def delete_prefix(self, prefix: str) -> None:
+        return None
+
     def clear(self) -> None:
         return None
 

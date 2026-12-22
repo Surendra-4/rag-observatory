@@ -101,6 +101,8 @@ _ACTIONS: Dict[str, _Action] = {
     "adding": _Action("Too many files added.", (("adding", ("account",)),)),
     "upload_parts": _Action("Too many uploads.", (("upload_parts", ("account",)),)),
     "password_change": _Action("Too many password change attempts.", (("password_change", ("account",)),)),
+    # The same count: both are guesses at the account's current password.
+    "account_deletion": _Action("Too many attempts to delete this account.", (("password_change", ("account",)),)),
 }
 
 # The stage each subject is counted in (see the module's docstring). A rule's

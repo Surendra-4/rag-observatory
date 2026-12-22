@@ -21,13 +21,15 @@ const PUBLIC_PATHS = ["/", "/login", "/signup", "/reset", "/privacy"];
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { status, ready, user } = useAuth();
+  const { status, ready, user, accountDeleted } = useAuth();
   const isPublic = PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/auth/");
   useTheme(); // keeps every page in step with the device when set to "system"
 
   React.useEffect(() => {
-    if (ready && status === "anonymous" && !isPublic) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [ready, status, isPublic, pathname, router]);
+    if (!ready || status !== "anonymous" || isPublic) return;
+    // The home page says that the account is gone; a sign-in form would be no use to someone without one.
+    router.replace(accountDeleted ? "/" : `/login?next=${encodeURIComponent(pathname)}`);
+  }, [ready, status, isPublic, pathname, router, accountDeleted]);
 
   const account = ready && status === "authenticated" && user ? user.id : null;
   return <UploadsProvider account={account}>{isPublic ? children : account ? <SignedIn>{children}</SignedIn> : <Opening />}</UploadsProvider>;

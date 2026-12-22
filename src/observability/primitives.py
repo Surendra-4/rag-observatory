@@ -20,7 +20,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 
 def _now() -> float:
@@ -267,6 +267,13 @@ class RingBuffer:
     def append(self, item: Any) -> None:
         with self._lock:
             self._items.append(item)
+
+    def discard(self, unwanted: Callable[[Any], bool]) -> None:
+        """Drop the items ``unwanted`` says yes to; the rest keep their order."""
+        with self._lock:
+            kept = [item for item in self._items if not unwanted(item)]
+            self._items.clear()
+            self._items.extend(kept)
 
     def snapshot(self, limit: Optional[int] = None) -> List[Any]:
         with self._lock:

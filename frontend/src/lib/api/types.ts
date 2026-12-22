@@ -450,6 +450,8 @@ export interface AuthUser {
   has_password?: boolean;
   /** May change settings, replace the index, and see how every search ran (the words only of their own). */
   is_admin: boolean;
+  /** False for the admin of a server people sign in to: someone else would become the admin. */
+  can_delete?: boolean;
   created_at?: string | null;
 }
 

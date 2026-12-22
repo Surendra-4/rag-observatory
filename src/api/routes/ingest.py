@@ -12,9 +12,9 @@ import math
 import shutil
 import tempfile
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterator, List, Optional, Union
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
@@ -26,6 +26,7 @@ from src.api.dependencies import (
     get_request_id,
     require_admin_if_enabled,
     require_user_if_enabled,
+    unauthorized,
     viewer_id,
 )
 from src.api.errors import plain_reason
@@ -97,6 +98,29 @@ def owner_for(user, share: bool) -> Optional[str]:
     return None if share else viewer_id(user)
 
 
+@contextmanager
+def adding_for(owner: Optional[str], pipeline) -> Iterator[None]:
+    """Store files for ``owner`` only while their account exists. Used under the ingest lock.
+
+    Someone may delete their account while a file of theirs waits its turn or is
+    being read. Stored after that, it would belong to nobody: no one could see
+    it, or delete it. So the account is looked up before, and again once the
+    file is stored, or storing it failed: some of it may be there all the same.
+    Deleting an account removes its files, then the account, then looks for
+    files once more (:func:`src.api.routes.account.delete_account`). Whichever
+    of the two comes last sees what the other did and removes the file, also
+    when they run on different instances.
+    """
+    if owner is not None and not auth_service.account_exists(owner):
+        raise unauthorized()
+    try:
+        yield
+    finally:
+        if owner is not None and not auth_service.account_exists(owner):
+            pipeline.forget_account(owner)
+            raise unauthorized()
+
+
 def allowance_for(pipeline, user) -> Optional[int]:
     return None if can_administer(user) else pipeline.settings.ingestion.max_chunks_per_user
 
@@ -123,7 +147,7 @@ def ingest_text(
             detail=f"metadatas length ({len(body.metadatas)}) must equal documents length ({len(body.documents)})",
         )
     t0 = time.perf_counter()
-    with lock:
+    with lock, adding_for(owner, pipeline):
         chunks = pipeline.ingest_documents(
             body.documents, metadatas=body.metadatas, reset=body.reset,
             owner_id=owner, owner_cap=allowance_for(pipeline, user),
@@ -152,11 +176,12 @@ def ingest_paths(
     user=Depends(require_user_if_enabled),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
-    kwargs = {"reset": body.reset, "owner_id": owner_for(user, body.share)}
+    owner = owner_for(user, body.share)
+    kwargs = {"reset": body.reset, "owner_id": owner}
     if body.fail_fast is not None:
         kwargs["fail_fast"] = body.fail_fast
     t0 = time.perf_counter()
-    with lock:
+    with lock, adding_for(owner, pipeline):
         result = pipeline.ingest_files(body.paths, **kwargs)
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("paths", elapsed_ms, result["chunks"], len(result["failures"]))
@@ -183,7 +208,7 @@ def ingest_saved_files(
     (:mod:`src.api.routes.uploads`), so both count and answer the same way.
     """
     t0 = time.perf_counter()
-    with lock:
+    with lock, adding_for(owner, pipeline):
         result = pipeline.ingest_files(
             paths, reset=reset, owner_id=owner, owner_cap=allowance_for(pipeline, user),
         )
@@ -254,14 +279,27 @@ def start_ingest_job(
     """Hand files saved in ``folder`` to a job that adds them and then removes
     the folder, and answer 202 with it. Only the caller may see the job's
     files and outcome; the admin's job list shows neither."""
+    account = viewer_id(user)
     job = registry.submit(
-        INGEST_JOB, _add_in_background, label="Add files", owner=viewer_id(user),
-        private={"files": [p.name for p in paths]}, queue=INGEST_JOB,
+        INGEST_JOB, _add_in_background, label="Add files", owner=account,
+        private={"files": [p.name for p in paths], "folder": folder}, queue=INGEST_JOB,
         paths=paths, folder=folder, reset=reset, owner_id=owner, pipeline=pipeline, lock=lock, user=user,
         request_id=request_id,
     )
+    if account is not None and not auth_service.account_exists(account):
+        forget_jobs(registry, account)  # deleted since this request began, so nobody else will
+        raise unauthorized()
     started = IngestJobResponse(job=_state(job), request_id=request_id)
     return JSONResponse(status_code=202, content=started.model_dump(mode="json"))
+
+
+def forget_jobs(registry: JobRegistry, account: str) -> None:
+    """Forget the jobs a deleted account started, and remove the files still
+    waiting in them. None is being read: that takes the account (``adding_for``)."""
+    for job in registry.forget_account(account):
+        folder = (job.private or {}).get("folder")
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def _yours(job: Job, user) -> bool:

@@ -29,6 +29,8 @@ class UserPublic(BaseModel):
     # False for an account that signs in only with Google or GitHub.
     has_password: bool = False
     is_admin: bool = False
+    # False for the admin of a server people sign in to: see ``may_be_deleted``.
+    can_delete: bool = True
     created_at: Optional[str] = None
 
 
@@ -59,6 +61,14 @@ class PasswordChange(BaseModel):
 
     current_password: str = Field(..., min_length=1, max_length=200)
     new_password: str = Field(..., min_length=8, max_length=200)
+
+
+class AccountDeletion(BaseModel):
+    """What shows that the person means it: the account's password or, for one
+    that has none, its email address."""
+
+    password: Optional[str] = Field(default=None, max_length=200)
+    email: Optional[str] = Field(default=None, max_length=320)
 
 
 class MessageResponse(BaseModel):

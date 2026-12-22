@@ -27,4 +27,9 @@ export class ApiError extends Error {
     this.requestId = args.requestId ?? null;
     this.details = args.details ?? null;
   }
+
+  /** The app gave no answer: the network failed, or its host answered instead (a time-out, say). What was asked for may have been done. */
+  get unanswered(): boolean {
+    return this.status === 0 || this.code.startsWith("http_");
+  }
 }

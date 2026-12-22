@@ -284,7 +284,8 @@ CASES = {
 
 
 def test_every_rule_has_a_case_here():
-    assert set(CASES) == set(RULES) - {"password_change"}  # no route of its own yet: see the burst test
+    # Counted by changing the password and by deleting the account: see below, and tests/test_delete_account.py.
+    assert set(CASES) == set(RULES) - {"password_change"}
 
 
 @pytest.mark.parametrize("rule", sorted(CASES))

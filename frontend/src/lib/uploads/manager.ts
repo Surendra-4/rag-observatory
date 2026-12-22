@@ -450,6 +450,16 @@ export async function forgetUploads(account: string) {
   if (manager) await Promise.race([manager.stop(), new Promise((resolve) => window.setTimeout(resolve, FORGET_WAIT_MS))]);
 }
 
+/** Forget everything kept here of an account that no longer exists: its queue, and which outcomes it was shown. */
+export function forgetAccount(account: string) {
+  void forgetUploads(account);
+  try {
+    window.localStorage.removeItem(seenKey(account));
+  } catch {
+    // Private browsing can refuse storage; then there was nothing kept.
+  }
+}
+
 // ---- What this browser has shown --------------------------------------- //
 
 function readSeen(account: string): string[] {

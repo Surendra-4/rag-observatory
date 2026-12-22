@@ -17,7 +17,7 @@ import contextvars
 import hashlib
 import json
 from contextlib import contextmanager
-from typing import Iterable, Iterator, Optional
+from typing import Iterable, Iterator, Optional, Tuple
 
 # 2: keys carry the account. Entries written before that were shared between
 # accounts and must not be read again.
@@ -38,7 +38,7 @@ def cache_partition(account: Optional[str]) -> Iterator[None]:
     nothing cached for one account is ever read for another. ``None`` is work
     done for no account: a server without sign-in, or code using the library.
     """
-    token = _partition.set(_sha(account, 16) if account else _NO_ACCOUNT)
+    token = _partition.set(_partition_of(account) if account else _NO_ACCOUNT)
     try:
         yield
     finally:
@@ -55,6 +55,14 @@ def _sha(data: str, length: int) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()[:length]
 
 
+def _partition_of(account: str) -> str:
+    return _sha(account, 16)
+
+
+def _start(kind: str, partition: str) -> str:
+    return f"vfr:{kind}:v{SCHEMA_VERSION}:{partition}:"
+
+
 def _hash_obj(obj: object, length: int) -> str:
     """Hash a JSON-serializable object stably (sorted keys)."""
     serialized = json.dumps(obj, sort_keys=True, ensure_ascii=False, default=str)
@@ -65,13 +73,18 @@ class CacheKeys:
     """Static builders for every cache namespace in the system."""
 
     @staticmethod
+    def of_account(account: str) -> Tuple[str, ...]:
+        """What the keys kept for ``account`` start with, one per namespace."""
+        return tuple(_start(kind, _partition_of(account)) for kind in ("emb", "exp", "ret"))
+
+    @staticmethod
     def embedding(model_name: str, text: str, input_type: str = "") -> str:
         # input_type distinguishes asymmetric-model embeddings (E5 query vs
         # passage produce different vectors for the same text). Empty for
         # symmetric models — keeps keys stable across the English path.
         it = input_type or ""
         return (
-            f"vfr:emb:v{SCHEMA_VERSION}:{_partition.get()}:{_sha(model_name, _SHORT)}:"
+            f"{_start('emb', _partition.get())}{_sha(model_name, _SHORT)}:"
             f"{_sha(it, _SHORT)}:{_sha(text, _LONG)}"
         )
 
@@ -85,7 +98,7 @@ class CacheKeys:
         strat_part = _hash_obj(sorted(strategies), _SHORT)
         params_part = _hash_obj(params, _SHORT)
         return (
-            f"vfr:exp:v{SCHEMA_VERSION}:{_partition.get()}:"
+            f"{_start('exp', _partition.get())}"
             f"{_sha(expansion_model, _SHORT)}:{strat_part}:{params_part}:"
             f"{_sha(query, _LONG)}"
         )
@@ -99,7 +112,7 @@ class CacheKeys:
     ) -> str:
         config_part = _hash_obj(rag_config, _SHORT)
         return (
-            f"vfr:ret:v{SCHEMA_VERSION}:{_partition.get()}:"
+            f"{_start('ret', _partition.get())}"
             f"{corpus_fingerprint}:{config_part}:{_sha(query, _LONG)}:k{k}"
         )
 

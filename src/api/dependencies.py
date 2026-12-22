@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Optional
 
 from fastapi import Depends, HTTPException, Request, status
 
+from src.api.auth_schemas import UserPublic
 from src.auth.service import is_admin
 from src.config import get_settings
 
@@ -159,6 +160,23 @@ def can_administer(user: "Optional[User]") -> bool:
     if not get_settings().auth.required:
         return True
     return user is not None and is_admin(user)
+
+
+def may_be_deleted(administers: bool) -> bool:
+    """Whether an account may be deleted in the app, given ``can_administer`` of it.
+
+    Not the admin's, where people sign in: the role would pass to whoever has
+    the next oldest account or, where ``VFR_AUTH__ADMIN_EMAILS`` names the
+    address, to whoever signs up with it next (sign-up does not prove an
+    address). An open server has no such role to pass on.
+    """
+    return not (administers and get_settings().auth.required)
+
+
+def public_account(user: "User") -> UserPublic:
+    """The account as its owner sees it."""
+    administers = can_administer(user)
+    return UserPublic(**user.to_public(), is_admin=administers, can_delete=may_be_deleted(administers))
 
 
 def viewer_id(user: "Optional[User]") -> Optional[str]:

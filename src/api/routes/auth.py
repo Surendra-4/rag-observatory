@@ -2,8 +2,8 @@
 Authentication API: email/password accounts and Google/GitHub OAuth.
 
 The client stores the access token and sends it as ``Authorization: Bearer
-<token>``. Signing out, signing out everywhere and changing the password live in
-:mod:`src.api.routes.account`. Password reset is opaque: the request
+<token>``. Signing out, signing out everywhere, changing the password and
+deleting the account live in :mod:`src.api.routes.account`. Password reset is opaque: the request
 endpoint behaves identically whether or not the email exists, and takes as long
 either way. The email is sent after the response; where the host would stop
 that work (``reset_mail_before_response``) it is sent first, and every request
@@ -32,10 +32,9 @@ from src.api.auth_schemas import (
     ResetRequest,
     SignupRequest,
     TokenResponse,
-    UserPublic,
     UserStatsResponse,
 )
-from src.api.dependencies import can_administer, get_current_user, get_db_session, get_request_id, unauthorized
+from src.api.dependencies import get_current_user, get_db_session, get_request_id, public_account, unauthorized
 from src.auth import oauth, service
 from src.auth.emails import reset_links_reach_people, send_password_reset
 from src.auth.security import generate_state
@@ -61,7 +60,7 @@ def _token_response(user, request_id: str) -> TokenResponse:
     return TokenResponse(
         access_token=service.issue_token(user),
         expires_in=cfg.jwt_expiry_minutes * 60,
-        user=UserPublic(**user.to_public(), is_admin=can_administer(user)),
+        user=public_account(user),
         request_id=request_id,
     )
 
@@ -112,7 +111,7 @@ def me(
     user=Depends(get_current_user),
     request_id: str = Depends(get_request_id),
 ) -> MeResponse:
-    return MeResponse(user=UserPublic(**user.to_public(), is_admin=can_administer(user)), request_id=request_id)
+    return MeResponse(user=public_account(user), request_id=request_id)
 
 
 def _start_reset(email: str, deadline: Optional[float] = None) -> None:

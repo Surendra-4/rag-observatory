@@ -69,6 +69,7 @@ from src.api.schemas import (
     UploadPartResponse,
 )
 from src.api.upload_names import safe_filename
+from src.auth import service as auth_service
 from src.config import Settings, get_settings
 from src.db.models import Upload, UploadPart
 from src.db.session import qualified_name, session_scope
@@ -169,9 +170,8 @@ def _take(db: Session, upload_id: str, user) -> bool:
 def _sweep(db: Session) -> None:
     """Forget uploads nobody finished in time, and parts whose upload is gone.
 
-    A part can outlive its upload when it is stored just as the upload is
-    cancelled or finished. Postgres prevents that with the foreign key; SQLite
-    does not enforce one, so such parts are swept here.
+    Postgres does not let a part outlive its upload (the foreign key). SQLite
+    does not enforce one, so any such part is swept here.
     """
     db.execute(delete(Upload).where(Upload.created_at < int(time.time()) - KEEP_SECONDS))
     db.execute(delete(UploadPart).where(UploadPart.upload_id.not_in(select(Upload.id))))
@@ -226,6 +226,8 @@ def create_upload(
     with session_scope() as db:
         _one_at_a_time(db)
         _sweep(db)
+        if user is not None:
+            auth_service.hold_account(db, user.id)
         full = _no_room(db, user, body.size)
         if full is None:
             upload = Upload(user_id=viewer_id(user), filename=name, size=body.size, created_at=int(time.time()))
@@ -279,6 +281,10 @@ def put_part(
         # Sending a part again replaces it, so a retry after a dropped connection is safe.
         db.execute(delete(UploadPart).where(UploadPart.upload_id == upload_id, UploadPart.n == n))
         db.add(UploadPart(upload_id=upload_id, n=n, data=data))
+        db.flush()
+        # SQLite has no row locks, so there the upload may have gone after all.
+        # Having written, this transaction now keeps every other from writing.
+        _mine(db, upload_id, user)
     return UploadPartResponse(received=len(data), request_id=request_id)
 
 
