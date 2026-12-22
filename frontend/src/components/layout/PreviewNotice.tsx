@@ -52,12 +52,13 @@ export function PreviewNotice() {
  *
  * Sticking to the bottom from the very end of the page keeps room of its own
  * there, so it never covers the last thing on the page: the end of a sign-in
- * form on a phone (wider screens have room under the card), or the home page's
- * footer. Pages in the app keep room at their end already, so there it floats.
+ * form on a phone (wider screens have room under the card), or the footer of
+ * the home and privacy pages. Pages in the app keep room at their end already,
+ * so there it floats.
  */
 function placement(pathname: string): string {
   if (CARD_PATHS.includes(pathname)) return "sticky bottom-0 sm:fixed sm:inset-x-0 sm:p-5";
-  if (pathname === "/") return "sticky bottom-0 p-3 sm:p-5";
+  if (pathname === "/" || pathname === "/privacy") return "sticky bottom-0 p-3 sm:p-5";
   // Above the uploads dock while that shows (it sets --uploads-dock to its height), not under it.
   return "fixed bottom-[var(--uploads-dock,0px)] left-0 p-3 sm:p-5";
 }

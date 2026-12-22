@@ -39,6 +39,7 @@ Optional variables:
 | `VFR_AUTH__GOOGLE_CLIENT_ID`, `…_GOOGLE_CLIENT_SECRET`, `VFR_AUTH__GITHUB_CLIENT_ID`, `…_GITHUB_CLIENT_SECRET` | an OAuth app from that provider (below). Its button appears on the sign-in page once both of its values are set |
 | `VFR_DATABASE__ENCRYPT_PASSAGES` | `true` to encrypt the files people add (below) |
 | `VFR_LLM__ALLOWED_BASE_URLS` | a JSON list of other addresses the chat model may be pointed at from Settings (a proxy of yours). Without it only each provider's own address is taken |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | the address the Privacy page (`/privacy`) gives for questions and for deleting an account. Without it the page tells people to ask whoever runs the site. It is read when the site is built, so redeploy after changing it |
 
 **Encrypting the files people add.** Set `VFR_DATABASE__ENCRYPT_PASSAGES=true` and redeploy. Files already stored are encrypted when the server starts, and Settings shows whether all of them are. From then on they can only be read with `VFR_SECRET_KEY`: if it changes or is lost the server starts but serves no files until the old key is back, and the only other way out is to delete all files. Back the key up with the database, and do not roll back to an older version while encrypted files are stored. This keeps a copy of the database (a backup, a leaked connection string, a database branch) from being read; it does not hide anything from you, who hold the key. Turning it off later stores new files unencrypted and still reads the encrypted ones.
 
@@ -51,7 +52,7 @@ https://your-site.vercel.app/api/v1/auth/google/callback
 https://your-site.vercel.app/api/v1/auth/github/callback
 ```
 
-Google: in the Cloud console, an OAuth client of type "Web application" with that callback as an authorised redirect URI; it asks only for the address and name (`openid email profile`). GitHub: under Settings ▸ Developer settings ▸ OAuth Apps, with your site's address as the homepage; it reads the account's verified addresses (`read:user user:email`). Only an address the provider has verified is accepted.
+Google: in the Cloud console, an OAuth client of type "Web application" with that callback as an authorised redirect URI; it asks only for the address and name (`openid email profile`). Google's sign-in screen wants a privacy policy on your own site: give it `https://your-site.vercel.app/privacy`. GitHub: under Settings ▸ Developer settings ▸ OAuth Apps, with your site's address as the homepage; it reads the account's verified addresses (`read:user user:email`). Only an address the provider has verified is accepted.
 
 **Preview builds.** Vercel gives the preview deployment of every branch the live `DATABASE_URL`. The app keeps a preview's accounts and files in a separate Postgres schema, `preview` (set when `VERCEL_ENV` is `preview` or `development`; a `VFR_DATABASE__SCHEMA_NAME` variable overrides it), so a preview never reads or writes the live site's data, and says "Preview build" on screen. All previews share that one schema; to start them afresh run `DROP SCHEMA preview CASCADE;` and the next preview recreates it. The database role needs permission to create a schema, which Neon's does. A preview's `/health` shows `"preview": true`.
 
@@ -103,7 +104,7 @@ On macOS, `caffeinate -s python -m src.api` stops the machine sleeping.
 ### 3. Deploy the frontend
 
 1. In Vercel, import the repo and set **Root Directory** to `frontend`.
-2. Add `NEXT_PUBLIC_API_BASE_URL` with your tunnel URL, then deploy.
+2. Add `NEXT_PUBLIC_API_BASE_URL` with your tunnel URL, and `NEXT_PUBLIC_CONTACT_EMAIL` if the Privacy page should give an address (see the Vercel section), then deploy.
 3. Put the resulting Vercel URL in `VFR_AUTH__FRONTEND_URL` and `VFR_API__CORS_ORIGINS`, and restart the backend.
 
 `NEXT_PUBLIC_*` values are baked in at build time, so changing one needs a redeploy.

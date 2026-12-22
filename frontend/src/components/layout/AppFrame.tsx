@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { useTheme } from "@/lib/hooks/useTheme";
 import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsContext";
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/reset"];
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/reset", "/privacy"];
 
 /**
  * Public pages render as they are. The rest need an account. Every page, public

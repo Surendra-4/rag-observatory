@@ -49,6 +49,20 @@ def test_authorize_url_contains_required_params(client):
     assert "redirect_uri=https%3A%2F%2Fapi.example.com%2Fapi%2Fv1%2Fauth%2Fgoogle%2Fcallback" in url
 
 
+def test_each_provider_is_asked_only_for_who_is_signing_in(client):
+    """The address and name, read once: no access that outlasts the sign-in."""
+    from urllib.parse import parse_qs, urlsplit
+
+    google = parse_qs(urlsplit(oauth_mod.authorize_url("google", "s")).query)
+    assert google["scope"] == ["openid email profile"]
+    assert "access_type" not in google
+    assert google["prompt"] == ["select_account"]
+
+    github = parse_qs(urlsplit(oauth_mod.authorize_url("github", "s")).query)
+    assert github["scope"] == ["read:user user:email"]
+    assert set(github) == {"client_id", "redirect_uri", "scope", "state", "response_type"}
+
+
 def test_redirect_uri(client):
     assert oauth_mod.redirect_uri_for("github") == "https://api.example.com/api/v1/auth/github/callback"
 
