@@ -1,8 +1,16 @@
 /**
  * An answer cites its passages by number: "[1]" is the first passage the server
  * returned, "[2][3]" or "[2, 3]" the second and third.
+ *
+ * Models are asked for square brackets, and some write their own kind anyway:
+ * "【1】", sometimes with where in the passage ("【1†L3-L5】"), or full-width
+ * "［1］". Those are the same mark.
  */
-const MARKS = /(?:\s*\[\d{1,3}(?:\s*,\s*\d{1,3})*\])+/g;
+const NUMBERS = String.raw`\d{1,3}(?:\s*,\s*\d{1,3})*`;
+const MARK = String.raw`(?:\[${NUMBERS}\]|【\s*${NUMBERS}\s*(?:†[^】]*)?】|［\s*${NUMBERS}\s*］)`;
+const MARKS = new RegExp(String.raw`(?:\s*${MARK})+`, "g");
+/** Where in the passage, which is not a passage number. */
+const WHERE = /†[^】]*/g;
 const STOP = /^[.,;:!?…]+/;
 
 /** A stretch of the answer, or the number of a passage it cites. */
@@ -17,7 +25,7 @@ export function splitCitations(answer: string, passages: number): AnswerPart[] {
   const parts: AnswerPart[] = [];
   let last = 0;
   for (const match of answer.matchAll(MARKS)) {
-    const numbers = (match[0].match(/\d+/g) ?? []).map(Number);
+    const numbers = (match[0].replace(WHERE, "").match(/\d+/g) ?? []).map(Number);
     if (!numbers.every((n) => n >= 1 && n <= passages)) continue;
     const end = match.index + match[0].length;
     const stop = STOP.exec(answer.slice(end))?.[0] ?? "";
