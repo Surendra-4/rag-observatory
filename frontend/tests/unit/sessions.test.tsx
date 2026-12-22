@@ -188,6 +188,123 @@ describe("signing out", () => {
   });
 });
 
+describe("deleting the account", () => {
+  const DELETE = "/api/v1/auth/delete";
+  const typed = ["made", "up", "word"].join("-");
+  const deleted = () => reply(200, { message: "Your account was deleted.", request_id: "r" });
+
+  it("asks the server, then forgets the session and what this browser kept of the account", async () => {
+    routes[DELETE] = deleted;
+    keep("u");
+    keep("a-housemate");
+    await signedIn();
+    expect(auth.accountDeleted).toBe(false);
+    await act(() => auth.deleteAccount({ password: typed }));
+    expect(calls.at(-1)).toMatchObject({ path: DELETE, method: "POST", auth: "Bearer old-token", body: { password: typed } });
+    expect(getToken()).toBeNull();
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(auth.accountDeleted).toBe(true);
+    expect(readConversations("u")).toEqual([]);
+    expect(readConversations("a-housemate")).toHaveLength(1);
+  });
+
+  it("keeps everything when the password is wrong", async () => {
+    routes[DELETE] = () => reply(401, { code: "invalid_credentials", message: "That is not your current password." });
+    keep("u");
+    await signedIn();
+    await act(() => expect(auth.deleteAccount({ password: typed })).rejects.toThrow("That is not your current password."));
+    expect(getToken()).toBe("old-token");
+    expect(screen.getByText("authenticated")).toBeInTheDocument();
+    expect(auth.accountDeleted).toBe(false);
+    expect(readConversations("u")).toHaveLength(1);
+  });
+
+  it("does not take another request's refusal for a sign-out while the answer is on its way", async () => {
+    let answer!: (r: Response) => void;
+    routes[DELETE] = () => new Promise<Response>((resolve) => { answer = resolve; }) as unknown as Response;
+    await signedIn();
+    let done!: Promise<void>;
+    act(() => { done = auth.deleteAccount({ password: typed }); });
+    // The account is gone on the server, which now refuses everything else this page asks.
+    routes["/api/v1/auth/me"] = () => reply(401, { code: "unauthorized", message: "Authentication required" });
+    await act(() => auth.refresh());
+    expect(screen.getByText("authenticated")).toBeInTheDocument(); // or the page would be off to the sign-in form
+    await act(async () => { answer(deleted()); await done; });
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(auth.accountDeleted).toBe(true);
+  });
+
+  it("goes back to sign in when the session itself is over, as it does for any other request", async () => {
+    setToken(tokenFor("u"));
+    keep("u");
+    routes[DELETE] = () => reply(401, { code: "unauthorized", message: "Authentication required" });
+    await signedIn();
+    await act(() => expect(auth.deleteAccount({ password: typed })).rejects.toThrow());
+    expect(getToken()).toBeNull();
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(auth.accountDeleted).toBe(false);
+    expect(readConversations("u")).toEqual([]); // ended on purpose from elsewhere
+  });
+
+  it("leaves someone signed in who signed in from another tab meanwhile", async () => {
+    let answer!: (r: Response) => void;
+    routes[DELETE] = () => new Promise<Response>((resolve) => { answer = resolve; }) as unknown as Response;
+    setToken(tokenFor("u"));
+    await signedIn();
+    let done!: Promise<void>;
+    act(() => { done = auth.deleteAccount({ password: typed }); });
+    const theirs = tokenFor("v");
+    routes["/api/v1/auth/me"] = () => reply(200, { user: { ...USER, id: "v", name: "Robin" }, request_id: "r" });
+    await act(async () => anotherTab(theirs));
+    await act(async () => { answer(deleted()); await done; });
+    expect(getToken()).toBe(theirs);
+    await vi.waitFor(() => expect(auth.user?.name).toBe("Robin"));
+    expect(auth.status).toBe("authenticated");
+    expect(auth.accountDeleted).toBe(false); // it was not theirs
+  });
+
+  const lost = { "the connection dropped": () => { throw new TypeError("Failed to fetch"); }, "the host gave up waiting": () => new Response("", { status: 504 }) };
+
+  it.each(Object.entries(lost))("finds out for itself that the account is gone when %s", async (_, answer) => {
+    routes[DELETE] = answer as () => Response;
+    keep("u");
+    await signedIn();
+    routes["/api/v1/auth/me"] = () => reply(401, { code: "unauthorized", message: "Authentication required" });
+    await act(() => auth.deleteAccount({ password: typed }));
+    expect(auth.accountDeleted).toBe(true);
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(readConversations("u")).toEqual([]);
+  });
+
+  it.each(Object.entries(lost))("does not claim it when the account is still there after %s", async (_, answer) => {
+    routes[DELETE] = answer as () => Response;
+    keep("u");
+    await signedIn();
+    await act(() => expect(auth.deleteAccount({ password: typed })).rejects.toMatchObject({ unanswered: true }));
+    expect(auth.accountDeleted).toBe(false);
+    expect(auth.status).toBe("authenticated");
+    expect(readConversations("u")).toHaveLength(1);
+  });
+
+  it("takes the app at its word when it says no, without asking again", async () => {
+    routes[DELETE] = () => reply(503, { code: "service_unavailable", message: "Try again in a few minutes." });
+    await signedIn();
+    calls = [];
+    await act(() => expect(auth.deleteAccount({ password: typed })).rejects.toMatchObject({ unanswered: false }));
+    expect(calls.map((c) => c.path)).toEqual([DELETE]);
+  });
+
+  it("stops saying so once someone signs in", async () => {
+    routes[DELETE] = deleted;
+    routes["/api/v1/auth/login"] = () => reply(200, { access_token: "new-token", token_type: "bearer", expires_in: 60, user: { ...USER, id: "v" }, request_id: "r" });
+    await signedIn();
+    await act(() => auth.deleteAccount({ email: "u@example.com" }));
+    expect(auth.accountDeleted).toBe(true);
+    await act(() => auth.login("v@example.com", "some-pass-1"));
+    expect(auth.accountDeleted).toBe(false);
+  });
+});
+
 describe("changing the password", () => {
   it("keeps this device signed in with the new token", async () => {
     routes["/api/v1/auth/password"] = () => reply(200, { access_token: "new-token", token_type: "bearer", expires_in: 60, user: { ...USER, name: "Sam R" }, request_id: "r" });

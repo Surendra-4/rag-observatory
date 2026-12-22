@@ -92,6 +92,9 @@ class TestCacheKeys:
             assert not set(mine) & set(theirs)
         # The account itself is not readable from a key.
         assert not any("ann" in key or "bob" in key for key in ann + bob)
+        # Every key of an account, and only those, can be found again to be deleted.
+        assert all(key.startswith(CacheKeys.of_account("ann")) for key in ann)
+        assert not any(key.startswith(CacheKeys.of_account("ann")) for key in bob + nobody)
 
     def test_the_account_is_per_thread_of_work(self):
         seen = {}
@@ -189,6 +192,14 @@ class TestMemoryCache:
         c.clear()
         assert len(c) == 0
 
+    def test_delete_prefix(self):
+        c = MemoryCache()
+        for key in ("vfr:emb:v2:ann:1", "vfr:emb:v2:ann:2", "vfr:emb:v2:bob:1", "vfr:ret:v2:ann:1"):
+            c.set(key, 1)
+        c.delete_prefix("vfr:emb:v2:ann:")
+        assert (c.get("vfr:emb:v2:ann:1"), c.get("vfr:emb:v2:ann:2")) == (None, None)
+        assert (c.get("vfr:emb:v2:bob:1"), c.get("vfr:ret:v2:ann:1")) == (1, 1)
+
     def test_max_entries_must_be_positive(self):
         with pytest.raises(ValueError):
             MemoryCache(max_entries=0)
@@ -241,6 +252,9 @@ class _ExplodingBackend:
     def delete(self, key):
         raise RuntimeError("backend down")
 
+    def delete_prefix(self, prefix):
+        raise RuntimeError("backend down")
+
     def clear(self):
         raise RuntimeError("backend down")
 
@@ -282,7 +296,8 @@ class TestSafeCache:
     def test_delete_error_counted_and_swallowed(self):
         c = SafeCache(_ExplodingBackend())
         c.delete("k")
-        assert c.stats.errors == 1
+        c.delete_prefix("vfr:")
+        assert c.stats.errors == 2
 
     def test_backend_name_reflects_wrapped(self):
         assert SafeCache(NullCache()).backend_name == "null"
@@ -333,6 +348,12 @@ class TestRedisCacheWithFakeRedis:
         redis_cache.set("k", "v")
         redis_cache.delete("k")
         assert redis_cache.get("k") is None
+
+    def test_delete_prefix(self, redis_cache):
+        for key in ("vfr:emb:v2:ann:1", "vfr:emb:v2:ann:2", "vfr:emb:v2:bob:1", "vfr:ret:v2:ann:1"):
+            redis_cache.set(key, 1)
+        redis_cache.delete_prefix("vfr:emb:v2:ann:")
+        assert sorted(redis_cache.client.keys()) == [b"vfr:emb:v2:bob:1", b"vfr:ret:v2:ann:1"]
 
     def test_clear_only_wipes_vfr_namespace(self, redis_cache):
         # Pretend some non-vfr key exists; clear should not touch it.

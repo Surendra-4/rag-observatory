@@ -11,9 +11,10 @@ from __future__ import annotations
 import enum
 import re
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Collection, Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Collection, Dict, FrozenSet, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
 from src.bm25_retriever import BM25Retriever
 from src.cache.caching_embedder import CachingEmbedder
@@ -296,6 +297,8 @@ class RAGPipeline:
         # Named indexes are snapshots of the library, so they must forget what
         # the library forgets. Set by the app where named indexes exist.
         self.index_manager: Optional[Any] = None
+        # Accounts deleted while this process ran: see ``forget_account``.
+        self._gone: Set[str] = set()
 
         self.enable_cache = self.settings.cache.backend != "none" if enable_cache is None else bool(enable_cache)
         if cache is not None:
@@ -695,15 +698,82 @@ class RAGPipeline:
         The default store answers afterwards, as after an ingest: a named index
         built before no longer matches the corpus until it is rebuilt.
         """
-        wanted = set(document_ids)
-        records = self._library.records
+        return self._remove(set(document_ids), self._library.records)
+
+    def delete_documents_of(self, account: str) -> int:
+        """Remove the private documents of ``account``. Returns the chunks
+        removed; shared documents stay.
+
+        Goes by what is stored now, not by what this process last read: another
+        instance may have added a file since (database storage), and a library
+        that is not being served still holds its passages. Raises when the store
+        cannot say what it holds, so that nobody is told their files are gone
+        when they are not.
+        """
+        if self._changed_elsewhere():
+            self.reload_corpus()
+        library = self._library
+        if library.problem is None:
+            records, documents = library.records, library.documents
+        else:
+            records = library.store.records()
+            documents = _summarize(records)
+        return self._remove({d["doc_id"] for d in documents.values() if d["owner_id"] == account}, records)
+
+    def forget_account(self, account: str) -> int:
+        """Drop what is kept for an account that no longer exists: documents
+        stored while it was being deleted, its cache entries and its recent
+        searches. Returns the chunks removed.
+
+        The account is remembered as gone, so that a search still under way for
+        it drops what it keeps as well (see ``_working_for``).
+        """
+        self._gone.add(account)
+        self._forget_work(account)
+        return self.delete_documents_of(account)
+
+    def _forget_work(self, account: str) -> None:
+        for prefix in CacheKeys.of_account(account):
+            self.cache.delete_prefix(prefix)
+        get_metrics().recent_traces.discard(lambda search: getattr(search, "owner", None) == account)
+
+    @contextmanager
+    def _working_for(self, account: Optional[str]) -> Iterator[None]:
+        """What this block caches is for ``account`` alone (see
+        ``cache_partition``), and goes again if the account was deleted meanwhile."""
+        try:
+            with cache_partition(account):
+                yield
+        finally:
+            if account is not None and account in self._gone:
+                self._forget_work(account)
+
+    def _changed_elsewhere(self) -> bool:
+        """Whether another instance changed the stored library since this one read it."""
+        if self.corpus_version is None:
+            return False
+        from src.state import CORPUS, versions
+
+        return versions().get(CORPUS, 0) != self.corpus_version
+
+    def _remove(self, wanted: Set[str], records: List[Dict[str, Any]]) -> int:
+        """Remove the documents ``wanted`` from the store, which holds ``records``,
+        and serve what is left. Returns the chunks removed."""
         gone = [r["chunk_id"] for r in records if (r["metadata"] or {}).get("document_id") in wanted]
         if not gone:
             return 0
         store = self._open_default_store()
+        # Named indexes hold the text too. They go first, because once the
+        # passages are gone nothing says whose text an index holds, and again at
+        # the end, because one may have been built from the passages meanwhile.
+        if self.index_manager is not None:
+            self.index_manager.forget_documents(wanted)
         store.delete(gone)
         if self.corpus_version is not None:
             self._adopt(store)
+        elif self._library.problem:
+            self._library = Library(store=store)
+            self._restore()  # what was wrong may still be, or may have gone with them
         else:
             kept = [r for r in records if (r["metadata"] or {}).get("document_id") not in wanted]
             if kept:
@@ -711,7 +781,7 @@ class RAGPipeline:
             else:
                 self._library = Library(store=store)
         if self.index_manager is not None:
-            self.index_manager.forget_documents(wanted)  # a named index built earlier still holds their text
+            self.index_manager.forget_documents(wanted)
         logger.info("Deleted %d documents (%d chunks); %d chunks remain", len(wanted), len(gone), len(self.corpus))
         return len(gone)
 
@@ -926,9 +996,7 @@ class RAGPipeline:
         trace = RetrievalTrace(original_query=query, sanitized_query=query)
 
         scope = library.readable(viewer, document_ids, sign_in_required=self.settings.auth.required)
-        # Whatever this search caches (its results, the question's vector, its
-        # rewordings) is kept for this account alone: see ``cache_partition``.
-        with cache_partition(None if viewer is NO_FILTER else viewer):
+        with self._working_for(None if viewer is NO_FILTER else viewer):
             cache_key = self._retrieval_cache_key(query, k, scope, library)
             cached = self.cache.get(cache_key) if cache_key else None
             if cached is not None:
@@ -946,14 +1014,14 @@ class RAGPipeline:
                 trace.fused_pool = list(pool)
                 results = self._rerank(reranker, query, pool, k, trace) if reranker else pool[:k]
 
-        trace.final_results = list(results)
-        trace.total_latency_ms = (time.perf_counter() - t0) * 1000
-        trace.cache_stats = self.cache.stats.snapshot()
-        if cache_key and not trace.from_cache:
-            self.cache.set(cache_key, list(results), ttl=self.settings.cache.ttl_retrieval_s)
+            trace.final_results = list(results)
+            trace.total_latency_ms = (time.perf_counter() - t0) * 1000
+            trace.cache_stats = self.cache.stats.snapshot()
+            if cache_key and not trace.from_cache:
+                self.cache.set(cache_key, list(results), ttl=self.settings.cache.ttl_retrieval_s)
 
-        logger.debug("search chars=%d k=%d returned=%d cached=%s", len(query), k, len(results), trace.from_cache)
-        self._record_search_metrics(trace, viewer)
+            logger.debug("search chars=%d k=%d returned=%d cached=%s", len(query), k, len(results), trace.from_cache)
+            self._record_search_metrics(trace, viewer)
         return (results, trace) if return_trace else results
 
     @staticmethod

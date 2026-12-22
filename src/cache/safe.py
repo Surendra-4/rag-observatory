@@ -100,6 +100,15 @@ class SafeCache:
                 self.stats.errors += 1
             logger.warning("SafeCache.delete error key=%s: %s", key, exc)
 
+    def delete_prefix(self, prefix: str) -> None:
+        """Delete every entry whose key starts with ``prefix``."""
+        try:
+            self._backend.delete_prefix(prefix)
+        except Exception as exc:
+            with self._lock:
+                self.stats.errors += 1
+            logger.warning("SafeCache.delete_prefix error prefix=%s: %s", prefix, exc)
+
     def clear(self) -> None:
         try:
             self._backend.clear()

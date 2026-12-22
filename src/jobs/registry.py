@@ -132,6 +132,15 @@ class JobRegistry:
         job.request_cancel()
         return True
 
+    def forget_account(self, account: str) -> List[Job]:
+        """Stop listing the personal jobs ``account`` started, and return them.
+        One not finished yet still runs, unlisted."""
+        with self._lock:
+            theirs = [j for j in self._jobs.values() if j.is_personal and j.owner == account]
+            for job in theirs:
+                del self._jobs[job.id]
+        return theirs
+
     # ------------------------------------------------------------------ #
     # Retention
     # ------------------------------------------------------------------ #

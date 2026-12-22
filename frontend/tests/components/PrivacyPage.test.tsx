@@ -34,7 +34,7 @@ import { AppFrame } from "@/components/layout/AppFrame";
 
 const PARTS = [
   "Your account", "Your files", "Your questions", "The server’s log", "Limits", "In your browser",
-  "Other services", "What you can do yourself", "Servers without sign-in", "Contact",
+  "Other services", "What you can do yourself", "If you delete your account", "Servers without sign-in", "Contact",
 ];
 const ADDRESS = "privacy@example.org";
 
@@ -55,7 +55,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 22 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 23 December 2026.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -77,16 +77,20 @@ describe("the privacy page", () => {
   it("gives no contact address unless one was set when the site was built", () => {
     render(<Privacy />);
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
-    expect(screen.getByText(/request to delete your account: ask whoever runs this site\./)).toBeInTheDocument();
-    expect(screen.getByText(/the app has no way to do this\. Ask whoever runs this site\./)).toBeInTheDocument();
+    expect(screen.getByText("Questions about this page: ask whoever runs this site.")).toBeInTheDocument();
+  });
+
+  it("says that people can delete their own account, and what that does not reach", () => {
+    render(<Privacy />);
+    expect(screen.getByText("Delete your account: “Delete my account” on the Account page.")).toBeInTheDocument();
+    expect(screen.getByText(/It does not reach the server’s log, or backups/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/no way to do this/);
   });
 
   it("shows the address set in NEXT_PUBLIC_CONTACT_EMAIL", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", ADDRESS);
     render(<Privacy />);
-    const links = screen.getAllByRole("link", { name: ADDRESS });
-    expect(links).toHaveLength(2); // deleting an account, and the contact line
-    links.forEach((link) => expect(link).toHaveAttribute("href", `mailto:${ADDRESS}`));
+    expect(screen.getByRole("link", { name: ADDRESS })).toHaveAttribute("href", `mailto:${ADDRESS}`);
     expect(screen.queryByText(/ask whoever runs this site/)).toBeNull();
   });
 
@@ -94,7 +98,7 @@ describe("the privacy page", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "  ");
     render(<Privacy />);
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
-    expect(screen.getByText(/request to delete your account: ask whoever runs this site\./)).toBeInTheDocument();
+    expect(screen.getByText("Questions about this page: ask whoever runs this site.")).toBeInTheDocument();
   });
 
   it.each([

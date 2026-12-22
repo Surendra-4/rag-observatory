@@ -61,9 +61,9 @@ class Job:
         self.type = job_type
         self.label = label or job_type
         # A job someone started for themselves, such as adding their files, has
-        # ``private`` set: what only they may see besides its result and error.
+        # ``private`` set: what the shared job views leave out, besides its
+        # result and error.
         # ``owner`` is their account, or None on a server without sign-in.
-        # Nothing of the three goes into what the shared job views show.
         self.owner = owner
         self.private = private
         self.status = JobStatus.PENDING

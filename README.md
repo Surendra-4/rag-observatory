@@ -17,7 +17,7 @@ FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online 
 - **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
 - **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
 - **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
-- **Accounts.** Email/password and Google/GitHub sign-in, admin and member roles, an Account page to change your password and sign out on every device, and per-user usage stats.
+- **Accounts.** Email/password and Google/GitHub sign-in, admin and member roles, an Account page to change your password, sign out on every device or delete your account with everything in it, and per-user usage stats.
 - **Limits.** With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited per account or per network.
 - **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint, for the admin.
 - **Multilingual.** An opt-in profile swaps in multilingual models and leaves the English defaults alone.

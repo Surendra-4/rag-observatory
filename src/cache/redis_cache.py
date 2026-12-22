@@ -58,6 +58,11 @@ class RedisCache:
     def delete(self, key: str) -> None:
         self.client.delete(key)
 
+    def delete_prefix(self, prefix: str) -> None:
+        # Prefixes come from ``CacheKeys``: no character of theirs is a wildcard.
+        for key in self.client.scan_iter(match=f"{prefix}*"):
+            self.client.delete(key)
+
     def clear(self) -> None:
         # Pattern-scoped wipe — only our namespace, never the whole DB.
         for key in self.client.scan_iter(match="vfr:*"):

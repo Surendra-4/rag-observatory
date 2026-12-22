@@ -1,6 +1,6 @@
 """
-Your own sessions and password: sign out of this device or of every device,
-and change the password while signed in.
+Your own sessions, password and account: sign out of this device or of every
+device, change the password while signed in, and delete the account.
 
 Mounted before :mod:`src.api.routes.auth`, so ``POST /auth/logout`` here is the
 one that answers, and no path here is taken for a provider by its catch-all
@@ -9,23 +9,39 @@ one that answers, and no path here is taken for a provider by its catch-all
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from src.api import ratelimit
-from src.api.auth_schemas import MessageResponse, PasswordChange, TokenResponse, UserPublic
+from src.api.auth_schemas import AccountDeletion, MessageResponse, PasswordChange, TokenResponse
 from src.api.dependencies import (
     bearer_token,
     can_administer,
     get_current_user,
     get_db_session,
+    get_ingest_lock,
+    get_pipeline,
     get_request_id,
+    may_be_deleted,
+    public_account,
     unauthorized,
 )
+from src.api.routes.ingest import background_jobs, forget_jobs
+from src.api.routes.uploads import BUSY_WAIT_SECONDS
 from src.auth import service
 from src.config import get_settings
+from src.db.session import session_scope
+from src.logging_setup import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(tags=["auth"], prefix="/auth")
+
+# How long to wait before each look for files once an account is gone. Nobody
+# can ask for that again, so a database that is away for a moment is waited for.
+LAST_LOOKS_SECONDS = (0, 0.5, 2)
 
 
 @router.post("/logout", response_model=MessageResponse)
@@ -74,6 +90,75 @@ def change_password(
     return TokenResponse(
         access_token=service.issue_token(account),
         expires_in=get_settings().auth.jwt_expiry_minutes * 60,
-        user=UserPublic(**account.to_public(), is_admin=can_administer(account)),
+        user=public_account(account),
         request_id=request_id,
     )
+
+
+@router.post("/delete", response_model=MessageResponse)
+def delete_account(
+    req: AccountDeletion,
+    request: Request,
+    user=Depends(get_current_user),
+    pipeline=Depends(get_pipeline),
+    lock=Depends(get_ingest_lock),
+    registry=Depends(background_jobs),
+    request_id: str = Depends(get_request_id),
+) -> MessageResponse:
+    """Delete the caller's account, their private files and everything else kept
+    for them. Files shared with everyone stay.
+
+    The files go first, so that a failure leaves an account to try again with,
+    not files that belong to nobody. They are looked for again once the account
+    is gone: see :func:`src.api.routes.ingest.adding_for`.
+    """
+    if not may_be_deleted(can_administer(user)):
+        raise HTTPException(
+            status_code=403,
+            detail="The admin account can't be deleted here, because someone else would become the admin.",
+        )
+    # Each try is a guess at the password, so they are counted, before any check.
+    ratelimit.enforce(request, "account_deletion", account=user.id)
+    service.check_deletion(user, password=req.password, email=req.email)
+    if not lock.acquire(timeout=BUSY_WAIT_SECONDS):
+        raise HTTPException(
+            status_code=503,
+            detail="The server is busy adding files, so your account was not deleted. Try again in a few minutes.",
+        )
+    try:
+        # That wait can be long enough for the session to have been ended from
+        # elsewhere, or the password changed. (If the account is gone, someone
+        # asked twice: both are told that it is.)
+        if not service.token_is_current(bearer_token(request) or "") and service.account_exists(user.id):
+            raise unauthorized()
+        try:
+            removed = pipeline.delete_documents_of(user.id)
+            with session_scope() as db:
+                service.delete_account(db, user.id)
+        except Exception as exc:
+            logger.error("Account %s could not be deleted (%s)", user.id, type(exc).__name__)
+            raise HTTPException(
+                status_code=503,
+                detail="Your account could not be deleted just now, though some of its files may be gone. "
+                       "Try again in a few minutes. If it keeps happening, tell the admin.",
+            ) from None
+        removed += _look_once_more(pipeline, user.id)
+    finally:
+        lock.release()
+    if registry is not None:
+        forget_jobs(registry, user.id)
+    logger.info("Deleted account %s and its %d passages", user.id, removed)
+    return MessageResponse(message="Your account was deleted.", request_id=request_id)
+
+
+def _look_once_more(pipeline, account: str) -> int:
+    """Remove what was stored for ``account`` while it was being deleted, and
+    what this process remembers of it. Another instance forgets its part when it stops."""
+    for wait in LAST_LOOKS_SECONDS:
+        time.sleep(wait)
+        try:
+            return pipeline.forget_account(account)
+        except Exception as exc:
+            failure = type(exc).__name__
+    logger.error("Files stored for account %s while it was being deleted may be left (%s)", account, failure)
+    return 0

@@ -6,6 +6,7 @@ import { Facts } from "@/components/ui/Section";
 import type { AuthUser } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { ChangePassword } from "./ChangePassword";
+import { DeleteAccount } from "./DeleteAccount";
 import { SignOutEverywhere } from "./SignOutEverywhere";
 
 const PROVIDERS: Record<string, string> = { google: "Google", github: "GitHub" };
@@ -33,6 +34,7 @@ export function AccountPage() {
         </Panel>
         {user.has_password && <ChangePassword />}
         <SignOutEverywhere />
+        <DeleteAccount />
       </div>
     </>
   );

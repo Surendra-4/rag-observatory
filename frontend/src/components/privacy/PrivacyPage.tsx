@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/Page";
 import { SignInStatus } from "./SignInStatus";
 
 /** Change it whenever what the page says changes. */
-export const LAST_UPDATED = "22 December 2026";
+export const LAST_UPDATED = "23 December 2026";
 
 /**
  * What the app keeps about people, where, and who can see it. Every sentence
@@ -76,12 +76,13 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
         <Part id="log" title="The server’s log">
           <li>The server logs each request: what it was for (such as /api/v1/ask), the result, how long it took and a reference number, but not what it carried.</li>
           <li>It also logs your email address when an account is made, when a password-reset email is sent, when a reset is completed, and when you clear your activity counts.</li>
+          <li>When an account is deleted, it logs the account’s reference number and how many passages went with it, not whose account it was.</li>
           <li>It is written not to log questions, answers, passages or file names. The exception is an unexpected error: that is logged in full, and can quote what the request carried.</li>
           <li>The software that serves the site, and the company that hosts it, can keep logs of their own, with your network address. How long logs are kept is up to whoever runs the site and its host.</li>
         </Part>
 
         <Part id="limits" title="Limits">
-          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, ask questions, search and add files. It counts per network address, per email address typed, or per account.</li>
+          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search and add files. It counts per network address, per email address typed, or per account.</li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends.</li>
         </Part>
 
@@ -90,13 +91,13 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
             <Kept what="Your sign-in token" name="vfr_access_token">So that you stay signed in. Removed when you sign out, or when the server stops accepting it.</Kept>
             <Kept what="Your conversations" name="vf_conversations_…">
               Your questions, the answers and the passages shown, for your account only: the 30 most recent conversations, and which ones you deleted, so that another tab does not bring them back.
-              Removed when you sign out, or when your sign-in is ended on purpose from elsewhere (“Sign out everywhere”, a changed password). A sign-in that simply runs out leaves them for next time.
+              Removed when you sign out or delete your account, or when your sign-in is ended on purpose from elsewhere (“Sign out everywhere”, a changed password). A sign-in that simply runs out leaves them for next time.
             </Kept>
             <Kept what="Answers being written" name="vf_writing_…">Which answers a tab is still writing, so that other tabs wait for them. Removed with your conversations.</Kept>
             <Kept what="The open conversation" name="vf_open_conversation_…">Which conversation this tab has open, so that a reload brings it back. Kept for this tab only, and gone when you close it.</Kept>
             <Kept what="A question from the home page" name="vf_pending_question">A question you typed before you had an account, kept for this tab only until you are signed in.</Kept>
             <Kept what="Your theme" name="vfr_theme">Light, dark, or match your device.</Kept>
-            <Kept what="Uploads already shown" name="vfr_uploads_seen:…">Which uploads that finished in the background you have already been told about, so that they are not shown twice. It holds only reference numbers (none on a server that adds files while you wait), and stays after you sign out.</Kept>
+            <Kept what="Uploads already shown" name="vfr_uploads_seen:…">Which uploads that finished in the background you have already been told about, so that they are not shown twice. It holds only reference numbers (none on a server that adds files while you wait), and stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="Another server’s address" name="vfr_api_base_url">Only if the admin points this browser at a different server, under Settings.</Kept>
             <Kept what="One cookie" name="vfr_oauth_state">Only while you sign in with Google or GitHub: a random value that checks the sign-in came back to the browser that started it. It lasts 10 minutes at most, and is deleted when you come back.</Kept>
           </dl>
@@ -118,7 +119,17 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
           <li>Clear your activity counts: “Clear my activity” on the Dashboard.</li>
           <li>Change your password, if your account has one: on the Account page. Every other device is signed out.</li>
           <li>Sign out on every device: “Sign out everywhere” on the Account page.</li>
-          <li>Delete your account: the app has no way to do this. {mail ? <>Write to {mail}.</> : "Ask whoever runs this site."}</li>
+          <li>Delete your account: “Delete my account” on the Account page.</li>
+        </Part>
+
+        <Part id="deleting" title="If you delete your account">
+          <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
+          <li>The server deletes your account, your private files, any file still on its way in, your activity counts and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
+          <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
+          <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
+          <li>This browser forgets your conversations at once. Another browser where you are still signed in forgets them the next time you open the site in it. One where your sign-in has run out keeps them until you clear this site’s data there.</li>
+          <li>Google or GitHub goes on listing this site among the apps you have approved, until you remove it there.</li>
+          <li>Where people sign in, the admin’s account can’t be deleted in the app, because someone else would become the admin.</li>
         </Part>
 
         <Part id="open-servers" title="Servers without sign-in" list={false}>
@@ -131,7 +142,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
         </Part>
 
         <Part id="contact" title="Contact" list={false}>
-          <p className="mt-3">Questions about this page, or a request to delete your account: {mail ? <>write to {mail}.</> : "ask whoever runs this site."}</p>
+          <p className="mt-3">Questions about this page: {mail ? <>write to {mail}.</> : "ask whoever runs this site."}</p>
         </Part>
       </main>
 

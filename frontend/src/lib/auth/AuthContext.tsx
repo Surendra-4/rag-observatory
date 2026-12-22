@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ApiError, accountApi, authApi, type AuthUser } from "@/lib/api";
+import type { DeletionProof } from "@/lib/api/account";
 import { forgetConversations } from "@/lib/ask/conversations";
 import { clearToken, getToken, onTokenChange, setToken, tokenAccount, tokenRanOut } from "./token";
 
@@ -9,6 +10,21 @@ import { clearToken, getToken, onTokenChange, setToken, tokenAccount, tokenRanOu
 const RETRY_MS = 3000;
 
 type Status = "loading" | "authenticated" | "anonymous";
+
+/**
+ * Whether the account went although no answer to the request came through. The
+ * session that asked was good a moment ago; once the account is gone the
+ * server no longer knows it.
+ */
+async function goneAnyway(e: unknown): Promise<boolean> {
+  if (!(e instanceof ApiError) || !e.unanswered) return false;
+  try {
+    await authApi.me();
+    return false;
+  } catch (asked) {
+    return asked instanceof ApiError && asked.status === 401;
+  }
+}
 
 interface AuthContextValue {
   status: Status;
@@ -23,6 +39,10 @@ interface AuthContextValue {
   signOutEverywhere: () => Promise<void>;
   /** Sets a new password. This device stays signed in; every other one is signed out. */
   changePassword: (current: string, next: string) => Promise<void>;
+  /** Deletes the account for good, then forgets it here. */
+  deleteAccount: (proof: DeletionProof) => Promise<void>;
+  /** True from the moment this page deleted its account until someone signs in or the page is reloaded. */
+  accountDeleted: boolean;
   /** Adopt a token obtained out-of-band (OAuth callback / password reset). */
   adoptToken: (token: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -34,9 +54,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = React.useState<Status>("loading");
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [ready, setReady] = React.useState(false);
+  const [accountDeleted, setAccountDeleted] = React.useState(false);
   const signedIn = React.useRef<AuthUser | null>(null);
   signedIn.current = user;
   const retry = React.useRef<number | undefined>(undefined);
+  const deleting = React.useRef(false);
 
   const loadMe = React.useCallback(async () => {
     window.clearTimeout(retry.current);
@@ -76,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const account = tokenAccount(before) ?? signedIn.current?.id;
         if (account && before && !tokenRanOut(before)) forgetConversations(account);
         window.clearTimeout(retry.current);
+        if (deleting.current) return; // deleteAccount shows what became of it, once it knows
         setUser(null);
         setStatus("anonymous");
         return;
@@ -146,8 +169,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   }, []);
 
+  const deleteAccount = React.useCallback(async (proof: DeletionProof) => {
+    // Once the account is gone the server refuses this page's other requests,
+    // maybe before its answer to this one is in. That must not pass for a sign-out.
+    const sent = getToken();
+    deleting.current = true;
+    try {
+      await accountApi.deleteAccount(proof).catch(async (e: unknown) => {
+        if (!(await goneAnyway(e))) throw e;
+      });
+      if (user) forgetConversations(user.id);
+      // Another tab may have signed someone else in meanwhile. Their session
+      // stays, and it is not their account that was deleted.
+      const now = getToken();
+      if (!now || tokenAccount(now) === tokenAccount(sent)) {
+        setAccountDeleted(true);
+        clearToken();
+      }
+    } finally {
+      deleting.current = false;
+      if (!getToken()) forget();
+    }
+  }, [forget, user]);
+
+  React.useEffect(() => { if (user) setAccountDeleted(false); }, [user]);
+
   const value: AuthContextValue = {
-    status, user, ready, login, signup, logout, signOutEverywhere, changePassword, adoptToken, refresh: loadMe,
+    status, user, ready, login, signup, logout, signOutEverywhere, changePassword, deleteAccount, accountDeleted, adoptToken,
+    refresh: loadMe,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
