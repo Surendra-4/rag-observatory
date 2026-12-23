@@ -18,7 +18,8 @@ from src.api.app import create_app
 from src.config import PROJECT_ROOT, Settings, reset_settings_cache
 from src.db.session import init_db, reset_engine, resolve_database_url
 from src.identity import compute_doc_id
-from src.providers import reset_secret_store
+from src.providers import CutShort, reset_secret_store
+from src.providers.base import join_answer
 from src.rag_pipeline import RAGPipeline
 
 API = "/api/v1"
@@ -578,9 +579,11 @@ class _Scripted:
         if isinstance(reply, Exception):
             raise reply
         yield from re.findall(r"\S+\s*", reply)  # word by word, spaces kept
+        if isinstance(reply, CutShort):
+            yield CutShort()
 
     def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        return "".join(self.stream_generate(prompt, context, max_tokens, temperature))
+        return join_answer(self.stream_generate(prompt, context, max_tokens, temperature))
 
 
 HISTORY = [("Where do penguins live?", "In Antarctica [1].")]
@@ -633,6 +636,17 @@ def test_the_api_takes_the_conversation_and_reports_what_it_searched_for(tmp_pat
             assert [name for name, _ in events] == ["sources", "token", "token", "done"]
             assert events[0][1]["search_query"] == "What do penguins eat?" and _names(events[0][1]["sources"]) == ["Penguins"]
             assert events[-1][1]["answer"] == "Fish [1]."
+            assert plain["cut_short"] is events[-1][1]["cut_short"] is False
+
+            # An answer that ran out of room reads like a whole one, so both ways of asking say so.
+            rag.llm = _Scripted(CutShort("Fish, krill and"), CutShort("Fish, krill and"))
+            first = {"query": "What do penguins eat?", "k_docs": 1}
+            plain = c.post(f"{API}/ask", json=first).json()
+            assert (plain["answer"], plain["cut_short"]) == ("Fish, krill and", True)
+            streamed = c.post(f"{API}/ask", json={**first, "stream": True}).text
+            assert streamed.count("event: token") == 3  # the mark itself is not sent as a word
+            done = json.loads(streamed.split("event: done\ndata: ")[1])
+            assert (done["answer"], done["cut_short"]) == ("Fish, krill and", True)
 
             # A first question is searched for as it is, with no extra model call.
             rag.llm = _Scripted("Fish [1].")

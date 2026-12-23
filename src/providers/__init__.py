@@ -8,6 +8,7 @@ resolve any of them by name.
 from src.providers.base import (
     ChatModelConfig,
     ConnectionStatus,
+    CutShort,
     ModelKind,
     ModelNotFoundError,
     ModelProvider,
@@ -35,6 +36,7 @@ from src.providers import anthropic, gemini, ollama, openai_compat  # noqa: E402
 __all__ = [
     "ChatModelConfig",
     "ConnectionStatus",
+    "CutShort",
     "ModelKind",
     "ModelNotFoundError",
     "ModelProvider",

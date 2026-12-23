@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, documentsApi, searchApi, type ConversationTurn, type DocumentSummary, type RetrievalResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { useStreamingAsk } from "@/lib/hooks/useStreamingAsk";
+import { useStreamingAsk, type CutShort } from "@/lib/hooks/useStreamingAsk";
 import {
   BEAT_MS, FORGOTTEN_EVENT, answered, beingWritten, deleteAllConversations as deleteAllSaved, deleteConversation as deleteSaved, doneWriting,
   forgetConversations, isDeleted, keepOpenHere, markWriting, newId, newTurn, openHere, readConversations, saveTurn, wasForgotten,
@@ -38,6 +38,9 @@ function historyToSend(thread: ConversationTurn[]): ConversationTurn[] {
   }));
 }
 
+/** A question already answered in this conversation. */
+export type EarlierTurn = ConversationTurn & { cutShort?: CutShort };
+
 interface Asked {
   question: string;
   mode: Mode;
@@ -69,7 +72,7 @@ interface AskContextValue {
   /** Start over with a new question. */
   ask: (question?: string) => void;
   /** The questions already answered in this conversation, oldest first. */
-  thread: ConversationTurn[];
+  thread: EarlierTurn[];
   /** Ask something that builds on the answers so far. */
   followUp: (question: string) => void;
   clear: () => void;
@@ -132,8 +135,8 @@ function AskState({ userId, children }: { userId: string | null; children: React
     const last = conversation?.turns.at(-1);
     return conversation && last ? { question: last.question, mode: last.mode, lookIn: conversation.lookIn?.id ?? null } : null;
   }, [conversation]);
-  const thread = React.useMemo<ConversationTurn[]>(
-    () => conversation?.turns.slice(0, -1).map(({ question, answer: shown }) => ({ question, answer: shown })) ?? [],
+  const thread = React.useMemo<EarlierTurn[]>(
+    () => conversation?.turns.slice(0, -1).map(({ question, answer: shown, cutShort }) => ({ question, answer: shown, cutShort })) ?? [],
     [conversation],
   );
   const fileGone = !!conversation?.lookIn && !!library && !library.some((d) => d.doc_id === conversation.lookIn?.id);
@@ -161,7 +164,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     setConversation(c);
     setUnfinished(left);
     if (last.mode === "answer" && !left) {
-      restoreAnswer({ answer: last.answer, sources: last.sources, searchQuery: last.searchQuery, errorMessage: failed });
+      restoreAnswer({ answer: last.answer, sources: last.sources, searchQuery: last.searchQuery, errorMessage: failed, cutShort: last.cutShort ?? null });
     } else {
       resetAnswer();
     }
@@ -263,6 +266,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
       result = {
         answer: answer.answer, sources: answer.sources, searchQuery: answer.searchQuery,
         error: answer.state === "error" ? answer.errorMessage ?? "" : undefined,
+        cutShort: answer.state === "done" && answer.answer ? answer.cutShort ?? undefined : undefined,
       };
       broke = answer.cutOff;
     } else {
@@ -279,7 +283,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     }
     const now = save(w.base, turn);
     if (now) showSaved(now, turn);
-  }, [passages, answer.state, answer.answer, answer.sources, answer.searchQuery, answer.errorMessage, answer.cutOff, save, showSaved]);
+  }, [passages, answer.state, answer.answer, answer.sources, answer.searchQuery, answer.errorMessage, answer.cutShort, answer.cutOff, save, showSaved]);
 
   // Other pages see that this one is still writing (see beingWritten).
   React.useEffect(() => {

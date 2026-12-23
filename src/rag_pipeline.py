@@ -30,7 +30,7 @@ from src.identity import compute_doc_id
 from src.interfaces import RerankerProtocol, VectorStoreProtocol
 from src.logging_setup import configure_from_settings, get_logger
 from src.observability import get_metrics
-from src.providers import ChatModelConfig, make_chat_provider
+from src.providers import ChatModelConfig, CutShort, make_chat_provider
 from src.retrieval_trace import RecordedTrace, RetrievalTrace, StrategyCandidates
 from src.rrf import rrf_with_ranks
 from src.vector_store import make_vector_store
@@ -1186,6 +1186,7 @@ class RAGPipeline:
             "question": question,
             "search_query": search_query,
             "answer": answer,
+            "cut_short": isinstance(answer, CutShort),
             "metrics": {
                 "retrieval_time_ms": round((t1 - t0) * 1000, 2),
                 "generation_time_ms": round((t2 - t1) * 1000, 2),

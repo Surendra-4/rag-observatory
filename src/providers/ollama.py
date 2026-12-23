@@ -20,14 +20,17 @@ from src.logging_setup import get_logger
 from src.providers.base import (
     ChatModelConfig,
     ConnectionStatus,
+    CutShort,
     ModelKind,
     ModelNotFoundError,
     ModelProvider,
+    NoAnswerError,
     ProviderCapabilities,
     ProviderError,
     ProviderLocation,
     ProviderModel,
     ProviderUnavailableError,
+    join_answer,
 )
 from src.providers.registry import register_provider
 
@@ -130,8 +133,9 @@ class OllamaProvider(ModelProvider):
     ) -> str:
         """Complete answer. Degrades to an error string so /ask never 500s."""
         try:
-            text = "".join(self.stream_generate(prompt, context, max_tokens, temperature))
-            return text.strip() or "No response generated."
+            return join_answer(self.stream_generate(prompt, context, max_tokens, temperature)) or "No response generated."
+        except NoAnswerError as exc:
+            return exc.message
         except Exception as exc:
             # Not the message: Ollama's error text can repeat the prompt.
             logger.error("Ollama request failed (%s)", type(exc).__name__)
@@ -144,9 +148,10 @@ class OllamaProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield tokens as they arrive. Raises ``ProviderError`` on failure
-        (callers emit an error event), including a stream that stops after some
-        words without its last line, the one marked ``done``."""
+        """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
+        the model ran out of room. Raises ``ProviderError`` on failure (callers
+        emit an error event), including a stream that stops after some words
+        without its last line, the one marked ``done``."""
         if context:
             prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
         try:
@@ -168,7 +173,7 @@ class OllamaProvider(ModelProvider):
             raise ProviderUnavailableError(
                 f"Ollama not reachable at {self.base_url}: {exc}", provider=self.name
             ) from exc
-        wrote = done = False
+        wrote = done = cut_short = False
         try:
             for data in self._iter_json_lines(response, strict=True):
                 # A failure partway through comes as one more line.
@@ -178,6 +183,7 @@ class OllamaProvider(ModelProvider):
                     wrote = True
                     yield data["response"]
                 done = done or data.get("done") is True
+                cut_short = cut_short or data.get("done_reason") == "length"
         except requests.exceptions.RequestException as exc:
             raise ProviderUnavailableError(
                 f"Ollama stopped sending partway through the answer: {exc}", provider=self.name
@@ -185,6 +191,13 @@ class OllamaProvider(ModelProvider):
         # Ollama: a stream that ends with neither an error nor ``done`` is incomplete.
         if wrote and not done:
             raise ProviderUnavailableError("Ollama stopped sending partway through the answer.", provider=self.name)
+        if cut_short:
+            if not wrote:  # a model that thinks first can use up all its room on that
+                raise NoAnswerError(
+                    "Ollama ran out of room before it wrote an answer. Try a shorter question or fewer passages.",
+                    provider=self.name,
+                )
+            yield CutShort()
 
     def _refused(self, response) -> ProviderError:
         """The error for a chat request Ollama refused, in its words when it gives them."""

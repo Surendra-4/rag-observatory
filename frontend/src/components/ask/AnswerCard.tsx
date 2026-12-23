@@ -8,9 +8,16 @@ import { fileTitle } from "@/components/files/FileCover";
 import type { RetrievalResult } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import { HEADING_ID } from "./heading";
 import { splitCitations } from "@/lib/utils/citations";
 import { formatLatencyMs, plural } from "@/lib/utils/format";
+
+/** Said under an answer that stops early: its words alone read as if they were all of it. */
+export const STOPS_EARLY: Record<CutShort, string> = {
+  room: "The model ran out of room, so this answer stops early.",
+  stopped: "This answer was stopped before it was finished.",
+};
 
 /** dir="auto" lets Arabic and Hebrew read the right way round. */
 export function AnswerText({ children, long }: { children: React.ReactNode; long?: boolean }) {
@@ -67,6 +74,9 @@ export function AnswerCard({ files, onCite }: { files: number; onCite?: (passage
       {searchedFor && <p dir="auto" className="mt-1 text-sm text-fg-muted">Searched for “{searchedFor}”</p>}
       {tag ? <p className="my-4 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent-text"><FileIcon />{tag}</p> : <div className="h-4" />}
       {body}
+      {done && answer.cutShort && (
+        <p className="mt-4 text-fg-muted">{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>
+      )}
       {done && (fileGone
         ? <p className="mt-6 text-fg-muted">The file it looked in has been deleted, so it can’t be followed up.</p>
         : <FollowUp />)}

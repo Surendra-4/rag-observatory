@@ -267,6 +267,8 @@ class AskResponse(BaseModel):
     search_query: Optional[str] = None
     # Cites its sources by position: "[1]" is the first entry of ``sources``.
     answer: str
+    # The model ran out of room, so the answer stops early.
+    cut_short: bool = False
     sources: Optional[List[RetrievalResult]] = None
     metrics: AskMetrics
     request_id: str

@@ -12,7 +12,7 @@ from __future__ import annotations
 import abc
 from dataclasses import asdict, dataclass
 from enum import Enum
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional
 
 # --------------------------------------------------------------------------- #
 # Errors
@@ -69,6 +69,26 @@ class UnknownProviderError(ProviderError):
 
     def __init__(self, message: str, *, provider: Optional[str] = None):
         super().__init__(message, provider=provider, retriable=False)
+
+
+# --------------------------------------------------------------------------- #
+# Answers
+# --------------------------------------------------------------------------- #
+
+
+class CutShort(str):
+    """Words of an answer that stops early because the model ran out of room.
+
+    A whole answer is one itself. A stream ends with an empty one, so joining
+    its pieces gives the words as ever.
+    """
+
+
+def join_answer(pieces: Iterable[str]) -> str:
+    """The words of a streamed answer, still marked when it was cut short."""
+    kept = list(pieces)
+    text = "".join(kept).strip()
+    return CutShort(text) if kept and isinstance(kept[-1], CutShort) else text
 
 
 # --------------------------------------------------------------------------- #
@@ -266,7 +286,7 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> str:
-        """Generate a complete answer string."""
+        """Generate a complete answer string, a ``CutShort`` one if it stops early."""
 
     @abc.abstractmethod
     def stream_generate(
@@ -276,7 +296,8 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield answer tokens as they arrive. Raises ``ProviderError`` on failure."""
+        """Yield answer tokens as they arrive, and an empty ``CutShort`` at the
+        end if the model ran out of room. Raises ``ProviderError`` on failure."""
 
     def complete(
         self,
@@ -292,7 +313,7 @@ class ModelProvider(abc.ABC):
         ``ProviderError`` on any failure instead, and ``NoAnswerError`` when the
         model wrote nothing.
         """
-        text = "".join(self.stream_generate(prompt, context, max_tokens, temperature)).strip()
+        text = join_answer(self.stream_generate(prompt, context, max_tokens, temperature))
         if not text:
             raise NoAnswerError(f"{self.capabilities.label} returned an empty answer.", provider=self.name)
         return text

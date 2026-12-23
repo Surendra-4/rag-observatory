@@ -129,6 +129,82 @@ describe("useStreamingAsk", () => {
     expect(result.current.sources).toHaveLength(1);
   });
 
+  describe("an answer that stops early", () => {
+    const METRICS = { retrieval_time_ms: 1, generation_time_ms: 1, total_time_ms: 2, num_context_docs: 1 };
+    const done = (answer: string, more = {}) => ({ type: "done", request_id: "x", answer, metrics: METRICS, ...more });
+    const token = (text: string) => ({ type: "token", token: text });
+
+    /** Writes `text`, then waits for `finish()`. */
+    function gated(text: string, ...after: unknown[]) {
+      let finish: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { finish = resolve; });
+      mocks.streamAsk.mockImplementationOnce(async function* () {
+        yield token(text);
+        await gate;
+        yield* after;
+      });
+      return () => act(async () => { finish(); });
+    }
+
+    async function run(...events: unknown[]) {
+      mocks.streamAsk.mockReturnValueOnce(scriptedEvents(events));
+      const { result } = renderHook(() => useStreamingAsk());
+      await act(async () => { await result.current.start({ query: "q" }); });
+      return result.current;
+    }
+
+    it("says so when the model ran out of room, and not when the answer is whole", async () => {
+      expect(await run(token("Three"), done("Three", { cut_short: true }))).toMatchObject({ state: "done", answer: "Three", cutShort: "room", cutOff: false });
+      expect(await run(token("Three"), done("Three", { cut_short: false }))).toMatchObject({ state: "done", cutShort: null });
+      expect(await run(token("Three"), done("Three"))).toMatchObject({ state: "done", cutShort: null });
+    });
+
+    it("says so when the connection closed before the server's own end", async () => {
+      expect(await run(token("Three"))).toMatchObject({ state: "done", answer: "Three", cutShort: "stopped", cutOff: true });
+      // What the server said went wrong is not a broken connection.
+      expect(await run(token("Three"), { type: "error", message: "boom" })).toMatchObject({ state: "error", cutShort: null, cutOff: false });
+    });
+
+    it("says so when the person pressed Stop, at once and for good", async () => {
+      const finish = gated("Three", done("Three weeks."));
+      const { result } = renderHook(() => useStreamingAsk());
+      await act(async () => { void result.current.start({ query: "q" }); });
+      act(() => result.current.cancel());
+      expect(result.current).toMatchObject({ state: "done", answer: "Three", cutShort: "stopped", cutOff: false });
+      await finish();
+      expect(result.current).toMatchObject({ state: "done", answer: "Three", cutShort: "stopped", cutOff: false });
+    });
+
+    it("does not call a finished answer stopped, whatever is pressed after its end", async () => {
+      const { result } = renderHook(() => useStreamingAsk());
+      let close: () => void = () => {};
+      mocks.streamAsk.mockImplementationOnce(async function* () {
+        yield done("Three weeks.");
+        await new Promise<void>((resolve) => { close = resolve; }); // the connection is still open
+      });
+      await act(async () => { void result.current.start({ query: "q" }); });
+      act(() => result.current.cancel());
+      expect(result.current).toMatchObject({ state: "done", cutShort: null });
+      await act(async () => { close(); });
+    });
+
+    it("keeps the end of a stopped answer away from the next one", async () => {
+      const first = gated("One", done("One."));
+      const second = gated("Two", done("Two."));
+      const { result } = renderHook(() => useStreamingAsk());
+      await act(async () => { void result.current.start({ query: "one" }); });
+      await act(async () => { void result.current.start({ query: "two" }); });
+      await first();
+      expect(result.current).toMatchObject({ state: "streaming", answer: "Two", cutShort: null });
+      act(() => result.current.cancel()); // Stop still reaches the one on screen
+      expect(result.current).toMatchObject({ state: "done", answer: "Two", cutShort: "stopped" });
+      await second();
+      expect(result.current.answer).toBe("Two");
+      act(() => result.current.reset());
+      expect(result.current.cutShort).toBeNull();
+    });
+  });
+
   it("reset clears all state back to idle defaults", async () => {
     mocks.streamAsk.mockReturnValue(
       scriptedEvents([

@@ -160,6 +160,8 @@ export interface DoneSseEvent {
   type: "done";
   request_id: string;
   answer: string;
+  /** The model ran out of room, so the answer stops early. */
+  cut_short?: boolean;
   metrics: AskMetrics;
 }
 export interface ErrorSseEvent {

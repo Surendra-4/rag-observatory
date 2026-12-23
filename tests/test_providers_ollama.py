@@ -19,7 +19,7 @@ from src.providers import (
     list_provider_capabilities,
     make_chat_provider,
 )
-from src.providers.base import ModelKind, NoAnswerError
+from src.providers.base import CutShort, ModelKind, NoAnswerError
 from src.providers.ollama import OllamaProvider
 from src.providers.registry import get_provider_capabilities
 
@@ -221,10 +221,10 @@ def test_delete_model_failure_raises(provider, fake_requests):
 # --------------------------------------------------------------------------- #
 
 
-def _tokens(*tokens):
+def _tokens(*tokens, why="stop"):
     # Ollama's last line is marked done; without it the answer was cut off.
     lines = [json.dumps({"response": t, "done": False}).encode() for t in tokens]
-    return FakeResp(lines=lines + [b'{"response": "", "done": true, "done_reason": "stop"}'])
+    return FakeResp(lines=lines + [json.dumps({"response": "", "done": True, "done_reason": why}).encode()])
 
 
 def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests):
@@ -318,6 +318,25 @@ def test_complete_gives_only_text_the_model_wrote(provider, fake_requests):
 def test_empty_answer(provider, fake_requests):
     fake_requests.post_resp = _tokens()
     assert provider.generate("Q") == "No response generated."
+
+
+def test_an_answer_that_ran_out_of_room_is_marked(provider, fake_requests):
+    for why, cut_short in (("stop", False), ("length", True)):
+        fake_requests.post_resp = _tokens(" Three", " weeks ", why=why)
+        answer = provider.generate("Q")
+        assert answer == "Three weeks" and isinstance(answer, CutShort) is cut_short
+        fake_requests.post_resp = _tokens("Three", " weeks", why=why)
+        assert isinstance(provider.complete("Q"), CutShort) is cut_short
+        fake_requests.post_resp = _tokens("Three", " weeks", why=why)
+        pieces = list(provider.stream_generate("Q"))
+        assert "".join(pieces) == "Three weeks" and isinstance(pieces[-1], CutShort) is cut_short
+
+    # A model that thinks first can use up its room before it writes a word.
+    fake_requests.post_resp = _tokens("", why="length")
+    with pytest.raises(NoAnswerError, match="^Ollama ran out of room before it wrote an answer"):
+        list(provider.stream_generate("Q"))
+    fake_requests.post_resp = _tokens("", why="length")
+    assert provider.generate("Q").startswith("Ollama ran out of room before it wrote an answer")
 
 
 # --------------------------------------------------------------------------- #

@@ -52,6 +52,7 @@ from src.logging_setup import get_logger
 from src.providers.base import (
     ChatModelConfig,
     ConnectionStatus,
+    CutShort,
     ModelNotFoundError,
     ModelProvider,
     NoAnswerError,
@@ -216,6 +217,11 @@ _OUT_OF_ROOM = {"max_tokens", "length", "model_context_window_exceeded"}
 def _declined(reason: Optional[str]) -> bool:
     """Whether the model stopped because a safety check turned the answer away."""
     return (reason or "").lower() in _DECLINED
+
+
+def _ran_out(reason: Optional[str]) -> bool:
+    """Whether the model stopped because it had no room left to write in."""
+    return (reason or "").lower() in _OUT_OF_ROOM
 
 #: What stands in for a provider's API key in any text that leaves it.
 KEY_PLACEHOLDER = "[key removed]"
@@ -512,10 +518,10 @@ class HTTPChatProvider(ModelProvider):
 
     def _nothing_written(self, reason: Optional[str]) -> str:
         """What to tell someone when the model stopped without an answer."""
-        label, why = self.capabilities.label, (reason or "").lower()
-        if _declined(why):
+        label = self.capabilities.label
+        if _declined(reason):
             return f"{label} declined to answer this question."
-        if why in _OUT_OF_ROOM:
+        if _ran_out(reason):
             return f"{label} ran out of room before it wrote an answer. Try a shorter question or fewer passages."
         return f"{label} returned an empty answer."
 
@@ -631,7 +637,7 @@ class HTTPChatProvider(ModelProvider):
         # the providers say to discard it.
         if not text or _declined(reason):
             raise NoAnswerError(self._nothing_written(reason), provider=self.name)
-        return text
+        return CutShort(text) if _ran_out(reason) else text
 
     def generate(
         self,
@@ -659,7 +665,8 @@ class HTTPChatProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
     ) -> Iterator[str]:
-        """Yield tokens as they arrive. Raises ProviderError on failure (callers
+        """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
+        the model ran out of room. Raises ProviderError on failure (callers
         emit an error event), including a stream that stops after some words
         without the API's own end, and NoAnswerError when the model stops with
         nothing written (declined, or out of room) or is declined partway."""
@@ -694,3 +701,5 @@ class HTTPChatProvider(ModelProvider):
             raise ProviderUnavailableError(
                 f"{self.capabilities.label} stopped sending partway through the answer.", provider=self.name,
             )
+        if _ran_out(reason):
+            yield CutShort()

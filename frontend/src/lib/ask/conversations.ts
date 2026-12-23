@@ -1,4 +1,5 @@
 import type { RetrievalResult } from "@/lib/api";
+import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import type { Mode } from "./AskContext";
 
 /*
@@ -32,6 +33,8 @@ export interface SavedTurn {
   state: "asking" | "done" | "failed";
   /** What went wrong, for a failed turn. */
   error?: string;
+  /** Why the answer is not whole, when it stops early. */
+  cutShort?: CutShort;
 }
 
 export interface Conversation {
@@ -73,7 +76,7 @@ export function newTurn(question: string, mode: Mode): SavedTurn {
 }
 
 /** `turn` answered as it was shown; an error is not an answer. */
-export function answered(turn: SavedTurn, result: Pick<SavedTurn, "answer" | "sources" | "searchQuery" | "error">): SavedTurn {
+export function answered(turn: SavedTurn, result: Pick<SavedTurn, "answer" | "sources" | "searchQuery" | "error" | "cutShort">): SavedTurn {
   const failed = result.error !== undefined;
   return { ...turn, ...result, answer: failed ? "" : result.answer, state: failed ? "failed" : "done" };
 }
@@ -268,7 +271,7 @@ function turn(x: unknown): SavedTurn | null {
   if (sources.includes(null)) return null;
   return {
     id: x.id, question: x.question, mode: x.mode, answer: x.answer, sources: sources as RetrievalResult[], searchQuery: x.searchQuery ?? null, state: x.state,
-    ...(isText(x.error) && { error: x.error }),
+    ...(isText(x.error) && { error: x.error }), ...((x.cutShort === "room" || x.cutShort === "stopped") && { cutShort: x.cutShort }),
   };
 }
 

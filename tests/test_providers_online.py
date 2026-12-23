@@ -28,7 +28,7 @@ from src.providers import (
     make_chat_provider,
 )
 from src.providers.anthropic import AnthropicProvider
-from src.providers.base import NoAnswerError, ProviderError
+from src.providers.base import CutShort, NoAnswerError, ProviderError
 from src.providers.gemini import GeminiProvider
 from src.providers.openai_compat import (
     GroqProvider,
@@ -772,6 +772,49 @@ def test_complete_gives_only_text_the_model_wrote(http):
     http.next_exc = _fails_like_requests
     with pytest.raises(ProviderUnavailableError):
         _openai().complete("Q?")
+
+
+def _openai_chunks(why):
+    return [
+        b'data: {"choices":[{"delta":{"content":"Three "},"finish_reason":null}]}',
+        b'data: {"choices":[{"delta":{"content":"weeks"},"finish_reason":null}]}',
+        b'data: {"choices":[{"delta":{},"finish_reason":"%s"}]}' % why.encode(), b"data: [DONE]",
+    ]
+
+
+def _anthropic_events(why):
+    return [
+        b'data: {"type":"message_start","message":{"content":[],"stop_reason":null}}',
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Three "}}',
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"weeks"}}',
+        b'data: {"type":"message_delta","delta":{"stop_reason":"%s","stop_sequence":null}}' % why.encode(),
+        b'data: {"type":"message_stop"}',
+    ]
+
+
+def _gemini_chunks(why):
+    return [
+        b'data: {"candidates":[{"content":{"parts":[{"text":"Three "}]}}]}',
+        b'data: {"candidates":[{"content":{"parts":[{"text":"weeks"}]},"finishReason":"%s"}]}' % why.encode(),
+    ]
+
+
+@pytest.mark.parametrize("make, finished, ran_out, whole, streamed", [
+    (_openai, "stop", "length", lambda why: {"choices": [{"message": {"content": "Three weeks"}, "finish_reason": why}]}, _openai_chunks),
+    (_anthropic, "end_turn", "max_tokens", lambda why: {"content": [{"type": "text", "text": "Three weeks"}], "stop_reason": why}, _anthropic_events),
+    (_gemini, "STOP", "MAX_TOKENS", lambda why: {"candidates": [{"content": {"parts": [{"text": "Three weeks"}]}, "finishReason": why}]}, _gemini_chunks),
+], ids=["openai", "anthropic", "gemini"])
+def test_an_answer_that_ran_out_of_room_is_marked(http, make, finished, ran_out, whole, streamed):
+    """It reads like a whole one, so the mark is all that tells them apart."""
+    for why, cut_short in ((finished, False), (ran_out, True)):
+        http.next_response = FakeResp(json_data=whole(why))
+        answer = make().generate("Q?")
+        assert answer == "Three weeks" and isinstance(answer, CutShort) is cut_short
+
+        http.next_response = FakeResp(lines=streamed(why))
+        pieces = list(make().stream_generate("Q?"))
+        assert "".join(pieces) == "Three weeks"
+        assert [isinstance(piece, CutShort) for piece in pieces] == [False, False] + [True] * cut_short
 
 
 class _DropsPartway(FakeResp):

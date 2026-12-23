@@ -24,10 +24,10 @@ const METRICS = { retrieval_time_ms: 1, generation_time_ms: 1, total_time_ms: 2,
 
 type Script = (signal?: AbortSignal) => AsyncGenerator<AskSseEvent>;
 
-const answers = (text: string, searchQuery = "q"): Script => async function* () {
+const answers = (text: string, searchQuery = "q", cutShort = false): Script => async function* () {
   yield { type: "sources", request_id: "r", search_query: searchQuery, sources: SOURCES };
   yield { type: "token", token: text };
-  yield { type: "done", request_id: "r", answer: text, metrics: METRICS };
+  yield { type: "done", request_id: "r", answer: text, cut_short: cutShort, metrics: METRICS };
 };
 
 /** Writes `text`, then waits until the person presses Stop. */
@@ -239,6 +239,53 @@ describe("saved conversations", () => {
       await open();
       expect(screen.getByRole("heading", { name: "What would you like to know?" })).toBeInTheDocument();
       expect(ctx.asked).toBeNull();
+    });
+  });
+
+  describe("an answer that stops early", () => {
+    const ROOM = "The model ran out of room, so this answer stops early.";
+    const HINT = " Ask about the part you still need.";
+    const STOPPED = "This answer was stopped before it was finished.";
+    const earlier = () => screen.getByRole("region", { name: "Earlier in this conversation" });
+
+    it("says so when the model ran out of room, after a reload and further up the conversation too", async () => {
+      const first = render(<AskProvider><Harness /></AskProvider>);
+      await ask("How long can guests stay?", answers("Three weeks, and after that", "q", true));
+      expect(screen.getByText(ROOM + HINT)).toBeInTheDocument();
+      expect(saved()[0].turns[0]).toMatchObject({ state: "done", cutShort: "room" });
+
+      first.unmount();
+      await open();
+      expect(screen.getByText(ROOM + HINT)).toBeInTheDocument();
+
+      scripts.push(answers("They need to ask."));
+      await act(async () => { ctx.followUp("And after that?"); });
+      expect(earlier()).toHaveTextContent(ROOM);
+      expect(sent[1].history).toEqual([{ question: "How long can guests stay?", answer: "Three weeks, and after that" }]);
+      expect(screen.queryByText(ROOM + HINT)).toBeNull(); // the answer on screen is whole
+    });
+
+    it("says so for one the person stopped, but not when nothing had been written", async () => {
+      await open();
+      await ask("How long can guests stay?", stopsAfter("Three weeks"));
+      expect(screen.queryByText(STOPPED)).toBeNull(); // still being written
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+      expect(screen.getByText(STOPPED)).toBeInTheDocument();
+      expect(saved()[0].turns[0]).toMatchObject({ answer: "Three weeks", cutShort: "stopped" });
+
+      await ask("Which night are the bins?", stopsAfter(""));
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+      expect(screen.getByText("Stopped.")).toBeInTheDocument();
+      expect(screen.queryByText(STOPPED)).toBeNull();
+      expect(saved()[0].turns[0].cutShort).toBeUndefined();
+    });
+
+    it("does not suggest asking on when the file is gone", async () => {
+      const [c] = seed("alice", { lookIn: { id: "doc_9", name: "Old lease.pdf" }, turns: [turn("When is rent due?", "On the first, unless", { cutShort: "room" })] });
+      keepOpenHere("alice", c.id);
+      await open();
+      expect(screen.getByText(ROOM)).toBeInTheDocument();
+      expect(screen.queryByText(ROOM + HINT)).toBeNull();
     });
   });
 
