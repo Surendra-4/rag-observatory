@@ -5,12 +5,16 @@ import { ApiError, askApi, type AskMetrics, type AskRequest, type RetrievalResul
 
 export type StreamState = "idle" | "streaming" | "done" | "error";
 
+/** Why an answer is not whole: the model ran out of room, or it was stopped before its end. */
+export type CutShort = "room" | "stopped";
+
 /** An answer as it was left: finished or stopped, or failed with `errorMessage`. */
 export interface FinishedAnswer {
   answer: string;
   sources: RetrievalResult[];
   searchQuery: string | null;
   errorMessage: string | null;
+  cutShort: CutShort | null;
 }
 
 export interface UseStreamingAskResult {
@@ -21,6 +25,8 @@ export interface UseStreamingAskResult {
   searchQuery: string | null;
   metrics: AskMetrics | null;
   errorMessage: string | null;
+  /** The answer stops early, which its words alone do not show. */
+  cutShort: CutShort | null;
   /**
    * The connection broke before the answer was finished: not a Stop, and not
    * something the server said. A page that is being left does this to it.
@@ -47,12 +53,15 @@ export function useStreamingAsk(): UseStreamingAskResult {
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<AskMetrics | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cutShort, setCutShort] = useState<CutShort | null>(null);
   const [cutOff, setCutOff] = useState(false);
   const ctrlRef = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
-    ctrlRef.current?.abort();
+    if (!ctrlRef.current) return;
+    ctrlRef.current.abort();
     ctrlRef.current = null;
+    setCutShort("stopped");
     setState((s) => (s === "streaming" ? "done" : s));
   }, []);
 
@@ -63,6 +72,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     setSearchQuery(null);
     setMetrics(null);
     setErrorMessage(null);
+    setCutShort(null);
     setCutOff(false);
     setState("idle");
   }, [cancel]);
@@ -74,6 +84,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
       setSources(saved.sources);
       setSearchQuery(saved.searchQuery);
       setErrorMessage(saved.errorMessage);
+      setCutShort(saved.cutShort);
       setState(saved.errorMessage === null ? "done" : "error");
     },
     [reset]
@@ -88,6 +99,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
 
       try {
         let accumulated = "";
+        let ended = false; // the server finished the answer, or said what went wrong
         for await (const evt of askApi.streamAsk({ ...req, stream: true }, ctrl.signal)) {
           if (ctrl.signal.aborted) break;
           switch (evt.type) {
@@ -101,7 +113,10 @@ export function useStreamingAsk(): UseStreamingAskResult {
               setAnswer((prev) => prev + evt.token);
               break;
             case "done":
+              ended = true;
+              ctrlRef.current = null; // nothing is left to stop
               setMetrics(evt.metrics);
+              setCutShort(evt.cut_short ? "room" : null);
               // The final answer in `done` is authoritative — but only
               // update if it materially differs (it always should match
               // accumulated tokens; this is a safety net).
@@ -115,23 +130,30 @@ export function useStreamingAsk(): UseStreamingAskResult {
               setState((s) => (s === "error" ? "error" : "done"));
               break;
             case "error":
+              ended = true;
               setErrorMessage(evt.message);
               setState("error");
               break;
           }
         }
-        // If the stream ended without an explicit done/error, mark done.
-        setState((s) => (s === "streaming" ? "done" : s));
+        // The stream closed without the server's own end: these words are not all of it.
+        if (!ended && !ctrl.signal.aborted) {
+          setCutShort("stopped");
+          setCutOff(true);
+          setState("done");
+        }
       } catch (e) {
-        setCutOff(!ctrl.signal.aborted && !(e instanceof ApiError));
+        if (ctrl.signal.aborted) return; // cancel() has said so already
+        setCutOff(!(e instanceof ApiError));
         if ((e as Error)?.name === "AbortError") {
+          setCutShort("stopped");
           setState("done");
         } else {
           setErrorMessage((e as Error)?.message ?? String(e));
           setState("error");
         }
       } finally {
-        ctrlRef.current = null;
+        if (ctrlRef.current === ctrl) ctrlRef.current = null;
       }
     },
     [reset]
@@ -144,6 +166,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     searchQuery,
     metrics,
     errorMessage,
+    cutShort,
     cutOff,
     start,
     cancel,

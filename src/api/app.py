@@ -33,7 +33,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api import ratelimit
-from src.api.dependencies import require_admin_if_enabled, require_user_if_enabled
+from src.api.dependencies import get_current_user, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
 from src.config import Settings, get_settings
@@ -75,11 +75,14 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         # A database setting that cannot work stops the start (building the
         # engine does not connect). Creating the tables is best-effort: a DB
         # outage must not block the rest of the service from starting.
-        from src.db.session import get_engine, init_db
+        from src.auth.signups import forget_ended
+        from src.db.session import get_engine, init_db, session_scope
 
         get_engine()
         try:
             init_db()
+            with session_scope() as db:
+                forget_ended(db)  # nobody may sign up again for a long time
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("DB init skipped/failed: %s", exc)
 
@@ -183,6 +186,7 @@ def create_app(
         ask,
         auth,
         cache,
+        conversations,
         documents,
         health,
         indexes,
@@ -209,6 +213,7 @@ def create_app(
         (uploads.router, require_user_if_enabled, ratelimit.adding),
         (search.router, require_user_if_enabled, ratelimit.searches),
         (ask.router, require_user_if_enabled, ratelimit.questions),
+        (conversations.router, get_current_user, ratelimit.conversations),
         (cache.router, require_user_if_enabled),
         (documents.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),

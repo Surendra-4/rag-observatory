@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { FormError } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
@@ -72,11 +72,11 @@ export function DeleteAccount() {
   return (
     <Panel
       id="delete-account" title="Delete your account"
-      description="Deletes your account and the files only you can search. This can’t be undone."
+      description="Deletes your account, your conversations and the files only you can search. This can’t be undone."
     >
       {asking ? (
         <form onSubmit={submit} aria-labelledby="delete-account-question" className="space-y-5">
-          <p id="delete-account-question" className="font-bold">Delete your account and your files now?</p>
+          <p id="delete-account-question" className="font-bold">Delete your account, your conversations and your files now?</p>
           {user.has_password ? (
             <Field label="Your password" htmlFor="delete-account-proof">
               <Input ref={field} id="delete-account-proof" type="password" required value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="current-password" />

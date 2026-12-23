@@ -14,7 +14,7 @@ export function AccountDeletedNotice() {
       ref={notice} role="status" tabIndex={-1}
       className="mx-auto mt-8 w-fit rounded-card border border-border bg-surface-raised px-5 py-3 font-semibold focus:outline-none"
     >
-      Your account and your files were deleted.
+      Your account, your conversations and your files were deleted.
     </p>
   );
 }

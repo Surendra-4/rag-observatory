@@ -19,8 +19,14 @@ change most:
 1. the caller's network address (an IPv4 address or IPv6 /64), or the account
    (its id) for questions, searches and adding files; the admin's requests are
    counted too but never refused;
-2. the address typed in a sign-in or reset request, whether or not it has an
-   account, so that a refusal says nothing about that.
+2. the caller together with the address it typed: what one caller may try with
+   one address (sign-in, sign-up codes). A caller refused here adds nothing to
+   that address's own count, so it cannot alone keep the owner out;
+3. the address typed in a sign-in or reset request, whether or not it has an
+   account, so that a refusal says nothing about that, or the one a sign-up code
+   would go to;
+4. the server as a whole, for the sign-up codes it sends in a day: its mail
+   account has a limit of its own, and reset links go through it too.
 
 All the rules of one request are counted in one transaction, a stage at a time.
 A stage that refuses ends the counting, so whatever a refused caller sends next,
@@ -79,6 +85,19 @@ _ACTIONS: Dict[str, _Action] = {
         ("sign_up_per_block", ("block",)),
         ("sign_up_per_caller", ("caller",)),
     )),
+    "sign_up_code": _Action("Too many sign-up codes were asked for.", (
+        ("sign_up_codes_per_block_per_day", ("block",)),
+        ("sign_up_codes_per_caller_per_day", ("caller",)),
+        ("sign_up_code_per_address_and_caller", ("address", "caller")),
+        ("sign_up_code_per_address", ("address",)),
+    )),
+    "sign_up_codes_today": _Action("This site has sent all the sign-up codes it can for today.", (
+        ("sign_up_codes_per_day", ("server",)),
+    )),
+    "sign_up_confirm": _Action("Too many tries at a sign-up code.", (
+        ("sign_up_confirm_per_block", ("block",)),
+        ("sign_up_confirm_per_caller", ("caller",)),
+    )),
     "reset_request": _Action("Too many password reset requests.", (
         ("reset_request_per_block", ("block",)),
         ("reset_request_per_caller", ("caller",)),
@@ -100,14 +119,20 @@ _ACTIONS: Dict[str, _Action] = {
     "searches": _Action("Too many searches.", (("searches", ("account",)), ("searches_per_day", ("account",)))),
     "adding": _Action("Too many files added.", (("adding", ("account",)),)),
     "upload_parts": _Action("Too many uploads.", (("upload_parts", ("account",)),)),
+    "conversations": _Action("Too many changes to your conversations.", (("conversations", ("account",)),)),
     "password_change": _Action("Too many password change attempts.", (("password_change", ("account",)),)),
     # The same count: both are guesses at the account's current password.
     "account_deletion": _Action("Too many attempts to delete this account.", (("password_change", ("account",)),)),
 }
 
 # The stage each subject is counted in (see the module's docstring). A rule's
-# stage is that of the subject in it a caller can change most freely.
-_STAGE = {"block": 0, "caller": 1, "account": 1, "address": 2}
+# stage is that of the subject in it a caller can change most freely; a rule for
+# two together (an address and its caller) comes one stage before that.
+_STAGE = {"block": 0, "caller": 1, "account": 1, "address": 3, "server": 4}
+
+
+def _stage(who: Tuple[str, ...]) -> int:
+    return max(_STAGE[kind] for kind in who) - (len(who) > 1)
 
 # Windows that have ended are deleted this often, by whichever request comes
 # along in each process: never on every request, and the table stays small.
@@ -241,24 +266,28 @@ class _Window(NamedTuple):
     times: int
 
 
-def enforce(request: Request, action: str, *, account: Optional[str] = None, address: Optional[str] = None) -> None:
+def enforce(
+    request: Request, action: str, *, account: Optional[str] = None, address: Optional[str] = None
+) -> List[_Window]:
     """Count one ``action``; raise :class:`TooManyRequests` if that is too many.
 
     ``account`` is the signed-in user's id and ``address`` the email address
     typed; the caller's network address is read from ``request``. A rule whose
     subject is not given is not counted, and nothing is when limits are off.
     Talks to the database: call it from a sync route or through a threadpool.
+    Returns what was counted, for :func:`give_back`.
     """
     settings = get_settings()
     if not _enabled(settings):
-        return
+        return []
     spec = _ACTIONS[action]
     caller = caller_address(request) if any({"caller", "block"} & set(who) for _, who in spec.rules) else None
-    subjects = {
+    subjects: Dict[str, Optional[str]] = {
         "account": account,
         "address": normalize_email(address) if address is not None else None,
         "caller": caller,
         "block": _block(caller) if caller is not None else None,
+        "server": "server",
     }
     now = _now()
     windows: List[_Window] = []
@@ -269,21 +298,38 @@ def enforce(request: Request, action: str, *, account: Optional[str] = None, add
             continue
         start = now - now % rule.seconds
         key = f"{name}:{rule.seconds}:{start}:{_digest(*cast(List[str], values))}"
-        windows.append(_Window(max(_STAGE[kind] for kind in who), key, start + rule.seconds, name, rule.times))
+        windows.append(_Window(_stage(who), key, start + rule.seconds, name, rule.times))
     if not windows:
-        return
+        return []
     try:
         refusing = _count(windows)
     except SQLAlchemyError as exc:
         # Let the request through. Without the database it will usually fail on
         # its own anyway, and refusing everything would add nothing.
         logger.error("Rate limits could not be counted (%s); the request was let through.", type(exc).__name__)
-        return
+        return []
     _sweep_if_due(now)
     if refusing:
         wait = max(window.ends for window in refusing) - now  # until every rule that refuses allows it again
         logger.info("Refused %s: %s", action, ", ".join(window.rule for window in refusing))
         raise TooManyRequests(f"{spec.refused} Try again in {_in_words(wait)}.", wait)
+    return windows
+
+
+def give_back(counted: Sequence[_Window]) -> None:
+    """Take one off again in each window :func:`enforce` counted, for a request
+    that then came to nothing through no doing of its caller: a code that could
+    not be mailed uses up nobody's codes. Rows are taken in the order counting
+    takes them. A window that has ended meanwhile has no row, or one nobody reads."""
+    if not counted:
+        return
+    try:
+        with session_scope() as db:
+            for window in sorted(counted):
+                less = update(RateLimit).where(RateLimit.key == window.key, RateLimit.count > 0)
+                db.execute(less.values(count=RateLimit.count - 1), execution_options={"synchronize_session": False})
+    except SQLAlchemyError as exc:
+        logger.warning("A rate-limit count could not be given back (%s).", type(exc).__name__)
 
 
 def _count(windows: Sequence[_Window]) -> List[_Window]:
@@ -376,6 +422,10 @@ async def questions(request: Request, user: "Optional[User]" = Depends(require_u
 
 async def searches(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
     await _for_account(request, "searches", user)
+
+
+async def conversations(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
+    await _for_account(request, "conversations", user)
 
 
 async def adding(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:

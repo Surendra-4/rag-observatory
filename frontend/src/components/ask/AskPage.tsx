@@ -7,13 +7,12 @@ import { FileCard } from "@/components/files/FileCard";
 import { FileCover, fileKind, fileTitle } from "@/components/files/FileCover";
 import { IngestForm } from "@/components/ingest/IngestForm";
 import { AppSearch } from "@/components/search/AppSearch";
-import { AnswerCard } from "./AnswerCard";
+import { AnswerCard, STOPS_EARLY } from "./AnswerCard";
 import { ConversationList } from "./ConversationList";
 import { HEADING_ID } from "./heading";
 import { InterruptedCard } from "./InterruptedCard";
 import { ChevronIcon } from "@/components/ui/icons";
-import type { ConversationTurn } from "@/lib/api";
-import { COUNTS, useAsk, type Mode } from "@/lib/ask/AskContext";
+import { COUNTS, useAsk, type EarlierTurn, type Mode } from "@/lib/ask/AskContext";
 import { citedPassages, withoutCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
 import { referenceFor } from "@/lib/utils/evidence";
@@ -28,13 +27,14 @@ export function AskPage() {
   React.useEffect(() => setFocus(null), [asked?.question]);
 
   if (!asked) {
+    const listed = ctx.conversations.length > 0 || ctx.syncProblem;
     if (library?.length === 0) {
       return (
         <div className="mx-auto max-w-[40rem] py-16 sm:py-24">
           <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl">Add your first file.</h1>
           <p className="mb-8 mt-3 text-xl text-fg-muted">Then ask it anything.</p>
           <IngestForm onAdded={ctx.refreshLibrary} />
-          {ctx.conversations.length > 0 && <div className="mt-16"><ConversationList /></div>}
+          {listed && <div className="mt-16"><ConversationList /></div>}
         </div>
       );
     }
@@ -45,7 +45,7 @@ export function AskPage() {
           <div className="mt-8 text-left"><AppSearch size="hero" autoFocus id="start-question" /></div>
           <ModeSwitch className="mt-5 justify-center" />
         </div>
-        {ctx.conversations.length > 0 && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
+        {listed && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
         {library && <FilesRow />}
       </div>
     );
@@ -64,7 +64,7 @@ export function AskPage() {
         <ModeSwitch />
         {ctx.thread.length > 0 && (
           <section aria-label="Earlier in this conversation" className="space-y-2">
-            {ctx.thread.map((turn, i) => <EarlierTurn key={i} turn={turn} />)}
+            {ctx.thread.map((turn, i) => <Earlier key={i} turn={turn} />)}
           </section>
         )}
         {ctx.unfinished ? <InterruptedCard /> : <AnswerCard files={used.size} onCite={(passage) => setFocus({ passage, at: Date.now() })} />}
@@ -124,7 +124,7 @@ function GoneFile({ name }: { name: string | null | undefined }) {
 }
 
 /** A question already answered in this conversation: there to glance back at, out of the way otherwise. */
-function EarlierTurn({ turn }: { turn: ConversationTurn }) {
+function Earlier({ turn }: { turn: EarlierTurn }) {
   const [open, setOpen] = React.useState(false);
   return (
     <div className="rounded-card bg-surface-raised px-5 py-4">
@@ -133,6 +133,7 @@ function EarlierTurn({ turn }: { turn: ConversationTurn }) {
         <ChevronIcon className={cn("mt-1 text-fg-muted transition-transform", open && "rotate-180")} />
       </button>
       <p dir="auto" className={cn("mt-1 whitespace-pre-wrap break-words text-fg-muted", !open && "line-clamp-2")}>{withoutCitations(turn.answer)}</p>
+      {turn.cutShort && <p className="mt-1 text-sm text-fg-muted">{STOPS_EARLY[turn.cutShort]}</p>}
     </div>
   );
 }

@@ -27,7 +27,16 @@ from src.auth.security import (
     verify_password,
 )
 from src.config import get_settings
-from src.db.models import EndedSession, SessionCutoff, Upload, UploadPart, User, UserStats
+from src.db.models import (
+    EndedSession,
+    PendingSignup,
+    SavedConversation,
+    SessionCutoff,
+    Upload,
+    UploadPart,
+    User,
+    UserStats,
+)
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -102,14 +111,16 @@ def account_exists(user_id: str) -> bool:
         return db.scalar(select(User.id).where(User.id == user_id)) is not None
 
 
-def hold_account(db: Session, user_id: str) -> None:
+def hold_account(db: Session, user_id: str, *, alone: bool = False) -> None:
     """Keep the account from being deleted until this transaction ends, or raise
-    if it is gone. For a request that writes something down for it.
+    if it is gone. For a request that writes something down for it. With
+    ``alone``, whoever else holds it goes first, and later ones wait.
 
     Postgres locks the row. SQLite has no row locks but lets one transaction
     write at a time, so there this has to come after a write.
     """
-    if db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True)) is None:
+    held = select(User.id).where(User.id == user_id).with_for_update(read=not alone, key_share=alone)
+    if db.scalar(held) is None:
         raise _signed_out()
 
 
@@ -313,44 +324,95 @@ def delete_account(db: Session, user_id: str) -> None:
     table is named because SQLite does not enforce the foreign keys that would
     take the rows along. Uploads go before their parts, the order every request
     locks them in, and before the account, the order ``create_upload`` locks
-    those in. Rate-limit counts are left to end with their windows: they are
-    kept under a keyed digest and name nobody.
+    those in. Conversations go after it, the order saving one locks them in.
+    Rate-limit counts are left to end with their windows: they are kept under a
+    keyed digest and name nobody.
     """
+    db.execute(delete(PendingSignup).where(PendingSignup.email.in_(select(User.email).where(User.id == user_id))))
     db.execute(delete(Upload).where(Upload.user_id == user_id))
     db.execute(delete(UploadPart).where(UploadPart.upload_id.not_in(select(Upload.id))))
     db.execute(delete(UserStats).where(UserStats.user_id == user_id))
     db.execute(delete(EndedSession).where(EndedSession.user_id == user_id))
     db.execute(delete(SessionCutoff).where(SessionCutoff.user_id == user_id))
     db.execute(delete(User).where(User.id == user_id))
+    db.execute(delete(SavedConversation).where(SavedConversation.user_id == user_id))
 
 
-def create_local_user(db: Session, *, email: str, password: str, name: Optional[str] = None) -> User:
+def _email_taken() -> AuthError:
+    return AuthError("An account with this email already exists.", code="email_taken", status=409)
+
+
+def check_new_account(db: Session, *, email: str, password: str) -> str:
+    """The address as it will be stored, or why no account can be made with these."""
     email = _valid_email(email)
     _check_new_password(password)
     if get_user_by_email(db, email):
-        raise AuthError("An account with this email already exists.", code="email_taken", status=409)
+        raise _email_taken()
+    return email
+
+
+def create_local_user(db: Session, *, email: str, password: str, name: Optional[str] = None) -> User:
+    email = check_new_account(db, email=email, password=password)
+    return add_local_user(db, email=email, name=name, password_hash=hash_password(password), email_verified=False)
+
+
+def add_local_user(
+    db: Session, *, email: str, name: Optional[str], password_hash: str, email_verified: bool
+) -> User:
+    """Make the account. ``email`` is in its stored form."""
     user = User(
         email=email,
         name=name or email.split("@")[0],
-        password_hash=hash_password(password),
+        password_hash=password_hash,
         provider="local",
+        email_verified=email_verified,
     )
     user.stats = UserStats()
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # made by another request since anyone looked
+        db.rollback()
+        raise _email_taken() from None
+    _forget_waiting(db, email)
     logger.info("Created local user %s", email)
     return user
 
 
+def _forget_waiting(db: Session, email: str) -> None:
+    """The address has its account now: no sign-up still waiting for it can become one."""
+    db.execute(delete(PendingSignup).where(PendingSignup.email == email))
+
+
 def authenticate(db: Session, *, email: str, password: str) -> User:
     """Exactly one bcrypt check whether the account is missing, has no
-    password, or has a different one, so timing does not tell them apart."""
+    password, or has a different one, so timing does not tell them apart.
+
+    Someone who signed up and never typed the code has no account, but the right
+    password: they are told what is missing, not that it is wrong.
+    """
     user = get_user_by_email(db, email)
-    stored = user.password_hash if user is not None else None
+    waiting = _waiting_hash(db, email)  # looked up either way, for the same reason
+    stored = user.password_hash if user is not None else waiting
     matches = verify_password(password, stored or _DUMMY_HASH)
+    if user is None and stored and matches:
+        raise AuthError(
+            "You haven't confirmed your email address yet. Sign up again to get a new code.",
+            code="unconfirmed", status=403,
+        )
     if user is None or not stored or not matches:
         raise AuthError("Invalid email or password.", code="invalid_credentials", status=401)
     return user
+
+
+def _waiting_hash(db: Session, email: str) -> Optional[str]:
+    """The password hash of the newest sign-up waiting for ``email`` to be confirmed."""
+    try:
+        key = normalize_email(email)
+    except ValueError:
+        return None
+    newest = select(PendingSignup.password_hash).where(PendingSignup.email == key)
+    return db.scalar(newest.order_by(PendingSignup.expires_at.desc()).limit(1))
 
 
 def upsert_oauth_user(
@@ -376,6 +438,7 @@ def upsert_oauth_user(
         )
         user.stats = UserStats()
         db.add(user)
+        _forget_waiting(db, email)
         logger.info("Created %s OAuth user %s", provider, email)
     else:
         if not user.email_verified:

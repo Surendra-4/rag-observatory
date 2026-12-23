@@ -1,4 +1,4 @@
-"""Password-reset mail, sent to a real (local) mail server.
+"""Password-reset links and sign-up codes, sent to a real (local) mail server.
 
 The server here speaks just enough SMTP for one message and notes what it was
 told before and after the connection was encrypted. No outside network.
@@ -557,3 +557,77 @@ def test_a_floor_too_short_to_send_mail_in_is_refused():
 
     with pytest.raises(ValidationError):
         AuthSettings(reset_floor_seconds=0)
+
+
+# --------------------------------------------------------------------------- #
+# The code that confirms an address
+# --------------------------------------------------------------------------- #
+
+
+def test_the_code_arrives_with_nothing_the_other_person_typed(mail, caplog):
+    server = mail()
+    with caplog.at_level(logging.DEBUG):
+        assert emails.send_signup_code("r@example.com", "04821773", minutes=60) is True
+    assert set(server.said_in_clear) <= {"EHLO", "STARTTLS"}
+    (message,) = server.messages
+    assert message["encrypted"] is True and message["to"][0].partition(":")[2] == "<r@example.com>"
+    parsed = message_from_string(message["text"])
+    assert (parsed["Subject"], parsed["To"]) == ("Your VectorFlow code", "r@example.com")
+    body = parsed.get_payload(decode=True).decode()
+    assert "04821773" in body.splitlines()  # on a line of its own
+    assert "It works for 60 minutes." in body
+    assert "If you didn't sign up, ignore this email: without the code, no account is made." in body
+    assert "Don't give the code to anyone." in body
+    assert "http" not in body  # nothing to press
+    assert "Sent a sign-up code" in caplog.text
+    assert "r@example.com" not in caplog.text and "04821773" not in caplog.text
+
+
+def test_a_code_that_cannot_be_sent_is_logged_by_kind_only(mail, caplog):
+    server = mail(trusted=False)
+    assert emails.send_signup_code("r@example.com", "04821773", minutes=60) is False
+    assert server.messages == []
+    assert "Sign-up code could not be sent (SSLCertVerificationError)" in caplog.text
+    assert "r@example.com" not in caplog.text and "04821773" not in caplog.text
+
+
+def test_without_a_mail_server_no_code_is_sent_or_logged(caplog):
+    reset_settings_cache()
+    assert emails.send_signup_code("r@example.com", "04821773", minutes=60) is False
+    assert "Sign-up code could not be sent (no mail server is set up)" in caplog.text
+    assert "04821773" not in caplog.text
+
+
+@pytest.fixture
+def closed_site(site, monkeypatch):
+    """The app where people have to sign in."""
+    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    return site
+
+
+def test_signing_up_takes_the_code_from_the_mail(closed_site, mail):
+    """The whole way: sign up, read the mail the server received, type its code."""
+    server = mail()
+    with closed_site() as client:
+        asked = client.post(f"{API}/signup", json={"email": "R@Example.com", "password": OLD_WORD, "name": "Eve Stranger"})
+        assert asked.status_code == 202, asked.text
+        (message,) = server.messages  # there before the answer was
+        assert message["to"][0].partition(":")[2] == "<r@example.com>"
+        body = message_from_string(message["text"]).get_payload(decode=True).decode()
+        assert "Eve" not in body
+        [code] = [line for line in body.splitlines() if line.isdigit()]
+        done = client.post(f"{API}/signup/confirm", json={"signup_id": asked.json()["signup_id"], "code": code})
+        assert done.status_code == 201, done.text
+        assert done.json()["user"]["email_verified"] is True
+        assert client.post(f"{API}/login", json={"email": "r@example.com", "password": OLD_WORD}).status_code == 200
+
+
+def test_a_mail_server_that_never_answers_ends_the_sign_up_in_time(closed_site, mail, monkeypatch):
+    mail(greeting_after=1.5)
+    monkeypatch.setattr("src.api.routes.auth.SIGN_UP_MAIL_SECONDS", 0.3)
+    with closed_site() as client:
+        started = time.monotonic()
+        asked = client.post(f"{API}/signup", json={"email": "r@example.com", "password": OLD_WORD})
+        assert (asked.status_code, asked.json()["code"]) == (503, "service_unavailable")
+        assert time.monotonic() - started < 1.4

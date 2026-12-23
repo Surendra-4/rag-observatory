@@ -9,15 +9,15 @@ describe("useStreamingAsk restore", () => {
   it("shows a saved answer as finished, without a request", () => {
     const stream = vi.spyOn(askApi, "streamAsk");
     const { result } = renderHook(() => useStreamingAsk());
-    act(() => result.current.restore({ answer: "Three weeks [1].", sources: SOURCES, searchQuery: "guest stay", errorMessage: null }));
+    act(() => result.current.restore({ answer: "Three weeks [1].", sources: SOURCES, searchQuery: "guest stay", errorMessage: null, cutShort: "room" }));
 
-    expect(result.current).toMatchObject({ state: "done", answer: "Three weeks [1].", sources: SOURCES, searchQuery: "guest stay", errorMessage: null, metrics: null });
+    expect(result.current).toMatchObject({ state: "done", answer: "Three weeks [1].", sources: SOURCES, searchQuery: "guest stay", errorMessage: null, cutShort: "room", metrics: null });
     expect(stream).not.toHaveBeenCalled();
   });
 
   it("shows a saved failure as failed, with its passages", () => {
     const { result } = renderHook(() => useStreamingAsk());
-    act(() => result.current.restore({ answer: "", sources: SOURCES, searchQuery: null, errorMessage: "The model took too long." }));
+    act(() => result.current.restore({ answer: "", sources: SOURCES, searchQuery: null, errorMessage: "The model took too long.", cutShort: null }));
     expect(result.current).toMatchObject({ state: "error", errorMessage: "The model took too long.", sources: SOURCES });
 
     act(() => result.current.reset());

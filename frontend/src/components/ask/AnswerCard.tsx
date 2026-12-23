@@ -8,9 +8,17 @@ import { fileTitle } from "@/components/files/FileCover";
 import type { RetrievalResult } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import { HEADING_ID } from "./heading";
 import { splitCitations } from "@/lib/utils/citations";
+import { isGone } from "@/lib/utils/evidence";
 import { formatLatencyMs, plural } from "@/lib/utils/format";
+
+/** Said under an answer that stops early: its words alone read as if they were all of it. */
+export const STOPS_EARLY: Record<CutShort, string> = {
+  room: "The model ran out of room, so this answer stops early.",
+  stopped: "This answer was stopped before it was finished.",
+};
 
 /** dir="auto" lets Arabic and Hebrew read the right way round. */
 export function AnswerText({ children, long }: { children: React.ReactNode; long?: boolean }) {
@@ -19,12 +27,13 @@ export function AnswerText({ children, long }: { children: React.ReactNode; long
 
 /** The answer with each "[1]" turned into a button that shows passage 1. */
 export function CitedAnswer({ answer, sources, onCite }: { answer: string; sources: RetrievalResult[]; onCite?: (passage: number) => void }) {
+  const from = (passage: RetrievalResult) => (isGone(passage) ? "no longer in your files" : `from ${fileTitle(passage.document_name)}`);
   return (
     <AnswerText long={answer.length > 140}>
       {splitCitations(answer, sources.length).map((part, i) => typeof part === "string" ? part : (
         <button
           key={i} type="button" onClick={() => onCite?.(part)}
-          aria-label={`Passage ${part}, from ${fileTitle(sources[part - 1].document_name)}`} title={fileTitle(sources[part - 1].document_name)}
+          aria-label={`Passage ${part}, ${from(sources[part - 1])}`} title={isGone(sources[part - 1]) ? undefined : fileTitle(sources[part - 1].document_name)}
           className="ml-1 inline-flex h-6 min-w-6 -translate-y-[0.12em] items-center justify-center rounded-full bg-accent-soft px-1.5 align-middle text-[0.8125rem] font-bold leading-none tracking-normal text-accent-text transition-colors hover:bg-accent-text hover:text-accent-soft"
         >
           {part}
@@ -67,6 +76,9 @@ export function AnswerCard({ files, onCite }: { files: number; onCite?: (passage
       {searchedFor && <p dir="auto" className="mt-1 text-sm text-fg-muted">Searched for “{searchedFor}”</p>}
       {tag ? <p className="my-4 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent-text"><FileIcon />{tag}</p> : <div className="h-4" />}
       {body}
+      {done && answer.cutShort && (
+        <p className="mt-4 text-fg-muted">{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>
+      )}
       {done && (fileGone
         ? <p className="mt-6 text-fg-muted">The file it looked in has been deleted, so it can’t be followed up.</p>
         : <FollowUp />)}

@@ -58,6 +58,62 @@ export interface RetrievalResult {
   metadata: Record<string, unknown>;
 }
 
+/** A turn of a conversation as the server keeps it. Only the last one of a conversation has its passages. */
+export interface KeptTurn {
+  id: string;
+  question: string;
+  mode: "answer" | "passages";
+  answer: string;
+  state: "done" | "failed";
+  error?: string | null;
+  cut_short?: "room" | "stopped" | null;
+  search_query?: string | null;
+  /** A passage whose file is gone keeps its place, with an empty `text`. */
+  sources: RetrievalResult[];
+}
+
+export interface KeptConversation {
+  id: string;
+  /** Goes up with every change. */
+  rev: number;
+  /** When it was last asked in, in milliseconds. */
+  at: number;
+  look_in: { id: string; name: string | null } | null;
+  turns: KeptTurn[];
+}
+
+/** A turn on its way to the server, which looks the words of its passages up itself. */
+export interface SentTurn extends Omit<KeptTurn, "sources"> {
+  sources: Array<Pick<RetrievalResult, "chunk_id" | "doc_id" | "hybrid_score" | "rrf_score" | "vector_rank" | "bm25_rank" | "rerank_score">>;
+  /** The next turn here that the server has already. */
+  before: string | null;
+}
+
+export type SentConversation = Omit<KeptConversation, "rev" | "turns"> & { turns: SentTurn[] };
+
+export interface ConversationSyncRequest {
+  /** The version of each conversation this browser has from the server. */
+  have: Record<string, number>;
+  /** What the server does not have yet. */
+  changed: SentConversation[];
+}
+
+export interface ConversationSyncResponse {
+  /** New to this browser, or changed since the version it has. */
+  conversations: KeptConversation[];
+  /** Handed in, and with that this browser has all of it: its version now. */
+  saved: Record<string, number>;
+  /** Deleted, on whichever device. */
+  deleted: string[];
+  /** No longer kept, to make room for more recent ones. */
+  dropped: string[];
+  /** Some could not be opened on the server, so they are missing here. */
+  unreadable: boolean;
+  /** There is more than fits in one answer: ask again. */
+  more: boolean;
+  request_id: string;
+}
+
 export interface SearchRequest {
   query: string;
   k?: number;
@@ -160,6 +216,8 @@ export interface DoneSseEvent {
   type: "done";
   request_id: string;
   answer: string;
+  /** The model ran out of room, so the answer stops early. */
+  cut_short?: boolean;
   metrics: AskMetrics;
 }
 export interface ErrorSseEvent {
@@ -463,6 +521,15 @@ export interface TokenResponse {
   request_id: string;
 }
 
+/** Signing up where addresses are confirmed: a code is on its way, and there is no account until it is typed. */
+export interface CodeSent {
+  signup_id: string;
+  email: string;
+  /** Seconds the code works for. */
+  expires_in: number;
+  request_id: string;
+}
+
 export interface AuthProvidersInfo {
   password: boolean;
   google: boolean;
@@ -470,6 +537,8 @@ export interface AuthProvidersInfo {
   auth_required: boolean;
   /** False where a forgotten password cannot be reset by email. */
   password_reset?: boolean;
+  /** True where signing up with an address takes a code sent to it. */
+  confirm_email?: boolean;
   request_id: string;
 }
 

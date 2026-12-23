@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
 import HomePage from "@/app/page";
 import { AppFrame } from "@/components/layout/AppFrame";
 
-const SAID = "Your account and your files were deleted.";
+const SAID = "Your account, your conversations and your files were deleted.";
 
 beforeEach(() => {
   mocks.path = "/account";

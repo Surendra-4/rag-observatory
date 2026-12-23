@@ -8,7 +8,8 @@ Two response modes:
    - ``sources`` — JSON-encoded retrieval results (sent once at start), with
      the ``search_query`` they were found with
    - ``token``   — one event per LLM token
-   - ``done``    — final event with answer + metrics
+   - ``done``    — final event with answer + metrics; ``cut_short`` says the
+     model ran out of room, so the answer stops early
 
 The answer cites its sources by position: ``[1]`` is the first source. A
 follow-up question sends the earlier turns as ``history``; it is restated on its
@@ -40,6 +41,7 @@ from src.api.dependencies import can_administer, get_pipeline, get_request_id, r
 from src.api.routes.search import _to_result
 from src.api.schemas import AskMetrics, AskRequest, AskResponse
 from src.auth import service as auth_service
+from src.providers import CutShort
 
 router = APIRouter(tags=["retrieval"])
 
@@ -106,6 +108,7 @@ def ask(
         question=response["question"],
         search_query=response["search_query"],
         answer=response["answer"],
+        cut_short=response["cut_short"],
         sources=sources_payload,
         metrics=AskMetrics(**_timings_for(response["metrics"], precise)),
         request_id=request_id,
@@ -197,7 +200,7 @@ def _stream_ask_response(
 
             # Generation phase — stream tokens via the LLM client.
             context_texts = [r["text"] for r in retrieval_results]
-            full_text = ""
+            full_text, cut_short = "", False
             t_gen = time.perf_counter()
             try:
                 if missing:
@@ -206,6 +209,7 @@ def _stream_ask_response(
                     prompt=pipeline.with_history(req.query, history),
                     context=context_texts,
                 ):
+                    cut_short = cut_short or isinstance(token, CutShort)
                     if token:
                         full_text += token
                         yield _sse_event("token", {"token": token})
@@ -219,6 +223,7 @@ def _stream_ask_response(
                 {
                     "request_id": request_id,
                     "answer": full_text,
+                    "cut_short": cut_short,
                     "metrics": _timings_for({
                         "retrieval_time_ms": round(retrieval_ms, 2),
                         "generation_time_ms": round(gen_ms, 2),

@@ -7,6 +7,7 @@ import { AskProvider, useAsk } from "@/lib/ask/AskContext";
 import {
   forgetConversations, keepOpenHere, markWriting, openHere, readConversations, saveTurn, type Conversation, type SavedTurn,
 } from "@/lib/ask/conversations";
+import { AccountServer, signInAs } from "../setup/accountServer";
 
 const auth = vi.hoisted(() => ({ user: { id: "alice", is_admin: false } }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -24,10 +25,10 @@ const METRICS = { retrieval_time_ms: 1, generation_time_ms: 1, total_time_ms: 2,
 
 type Script = (signal?: AbortSignal) => AsyncGenerator<AskSseEvent>;
 
-const answers = (text: string, searchQuery = "q"): Script => async function* () {
+const answers = (text: string, searchQuery = "q", cutShort = false): Script => async function* () {
   yield { type: "sources", request_id: "r", search_query: searchQuery, sources: SOURCES };
   yield { type: "token", token: text };
-  yield { type: "done", request_id: "r", answer: text, metrics: METRICS };
+  yield { type: "done", request_id: "r", answer: text, cut_short: cutShort, metrics: METRICS };
 };
 
 /** Writes `text`, then waits until the person presses Stop. */
@@ -95,6 +96,8 @@ describe("saved conversations", () => {
     window.sessionStorage.clear();
     vi.useFakeTimers({ toFake: ["Date"] });
     auth.user = { id: "alice", is_admin: false };
+    signInAs("alice");
+    new AccountServer(SOURCES);
     sent.length = 0;
     scripts = [];
     fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network in tests"));
@@ -242,6 +245,53 @@ describe("saved conversations", () => {
     });
   });
 
+  describe("an answer that stops early", () => {
+    const ROOM = "The model ran out of room, so this answer stops early.";
+    const HINT = " Ask about the part you still need.";
+    const STOPPED = "This answer was stopped before it was finished.";
+    const earlier = () => screen.getByRole("region", { name: "Earlier in this conversation" });
+
+    it("says so when the model ran out of room, after a reload and further up the conversation too", async () => {
+      const first = render(<AskProvider><Harness /></AskProvider>);
+      await ask("How long can guests stay?", answers("Three weeks, and after that", "q", true));
+      expect(screen.getByText(ROOM + HINT)).toBeInTheDocument();
+      expect(saved()[0].turns[0]).toMatchObject({ state: "done", cutShort: "room" });
+
+      first.unmount();
+      await open();
+      expect(screen.getByText(ROOM + HINT)).toBeInTheDocument();
+
+      scripts.push(answers("They need to ask."));
+      await act(async () => { ctx.followUp("And after that?"); });
+      expect(earlier()).toHaveTextContent(ROOM);
+      expect(sent[1].history).toEqual([{ question: "How long can guests stay?", answer: "Three weeks, and after that" }]);
+      expect(screen.queryByText(ROOM + HINT)).toBeNull(); // the answer on screen is whole
+    });
+
+    it("says so for one the person stopped, but not when nothing had been written", async () => {
+      await open();
+      await ask("How long can guests stay?", stopsAfter("Three weeks"));
+      expect(screen.queryByText(STOPPED)).toBeNull(); // still being written
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+      expect(screen.getByText(STOPPED)).toBeInTheDocument();
+      expect(saved()[0].turns[0]).toMatchObject({ answer: "Three weeks", cutShort: "stopped" });
+
+      await ask("Which night are the bins?", stopsAfter(""));
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+      expect(screen.getByText("Stopped.")).toBeInTheDocument();
+      expect(screen.queryByText(STOPPED)).toBeNull();
+      expect(saved()[0].turns[0].cutShort).toBeUndefined();
+    });
+
+    it("does not suggest asking on when the file is gone", async () => {
+      const [c] = seed("alice", { lookIn: { id: "doc_9", name: "Old lease.pdf" }, turns: [turn("When is rent due?", "On the first, unless", { cutShort: "room" })] });
+      keepOpenHere("alice", c.id);
+      await open();
+      expect(screen.getByText(ROOM)).toBeInTheDocument();
+      expect(screen.queryByText(ROOM + HINT)).toBeNull();
+    });
+  });
+
   describe("coming back", () => {
     it("lists conversations with their first question, how many questions, when, and the file", async () => {
       seed("alice",
@@ -255,7 +305,7 @@ describe("saved conversations", () => {
         expect.stringMatching(/^How long can guests stay\?1 question · today, /),
         expect.stringMatching(/^Can I paint the walls\?2 questions · today, .* · in Old lease$/),
       ]);
-      expect(list.getByText("Kept in this browser only, and deleted when you sign out.")).toBeInTheDocument();
+      expect(list.getByText("Kept with your account, so they’re on every device you sign in to.")).toBeInTheDocument();
       expect(screen.queryByText("Recent")).toBeNull();
     });
 
@@ -313,7 +363,7 @@ describe("saved conversations", () => {
       await open();
       fireEvent.click(screen.getByRole("button", { name: "Delete “Can I paint the walls?”" }));
       expect(saved()).toHaveLength(2);
-      fireEvent.click(screen.getByRole("button", { name: "Really delete “Can I paint the walls?”" }));
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Really delete “Can I paint the walls?”" })); });
 
       expect(saved().map((c) => c.turns[0].question)).toEqual(["How long can guests stay?"]);
       expect(screen.queryByRole("button", { name: /^Can I paint the walls\?/ })).toBeNull();
@@ -327,8 +377,8 @@ describe("saved conversations", () => {
       expect(saved()).toHaveLength(2);
 
       fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
-      expect(screen.getByText("Delete all 2 conversations? They can’t be brought back.")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
+      expect(screen.getByText("Delete all your conversations, on every device? They can’t be brought back.")).toBeInTheDocument();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete all" })); });
       expect(saved()).toEqual([]);
       expect(screen.queryByRole("region", { name: "Your conversations" })).toBeNull();
     });
@@ -513,7 +563,7 @@ describe("saved conversations", () => {
       await act(async () => { tabs.two.followUp("And shelves?"); });
 
       fireEvent.click(within(one.container).getByRole("button", { name: "Delete “Can I paint the walls?”" }));
-      fireEvent.click(within(one.container).getByRole("button", { name: "Really delete “Can I paint the walls?”" }));
+      await act(async () => { fireEvent.click(within(one.container).getByRole("button", { name: "Really delete “Can I paint the walls?”" })); });
       await heard();
       await slow.release();
       await waitFor(() => expect(tabs.two.asked).toBeNull());
@@ -596,13 +646,13 @@ describe("saved conversations", () => {
         { turns: [turn("Can I paint the walls?", "Ask first.")] }, { turns: [turn("Where is the fuse box?", "In the hall.")] }, { turns: [turn("How long can guests stay?", "Three weeks.")] });
       keepOpenHere("alice", newest.id);
       await open(); // the newest is open; the other two are listed beside it
-      const remove = (q: string) => {
+      const remove = async (q: string) => {
         fireEvent.click(screen.getByRole("button", { name: `Delete “${q}”` }));
-        fireEvent.click(screen.getByRole("button", { name: `Really delete “${q}”` }));
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Really delete “${q}”` })); });
       };
-      remove("Can I paint the walls?");
+      await remove("Can I paint the walls?");
       expect(focused()).toBe(screen.getByRole("heading", { name: "Your conversations" }));
-      remove("Where is the fuse box?");
+      await remove("Where is the fuse box?");
       expect(screen.queryByRole("heading", { name: "Your conversations" })).toBeNull();
       expect(focused()).toBe(screen.getByRole("heading", { level: 1 }));
       expect(focused()).toHaveTextContent("How long can guests stay?");

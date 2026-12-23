@@ -6,6 +6,7 @@ export * as searchApi from "./search";
 export * as ingestApi from "./ingest";
 export * as askApi from "./ask";
 export * as cacheApi from "./cache";
+export * as conversationsApi from "./conversations";
 export * as documentsApi from "./documents";
 export * as metricsApi from "./metrics";
 export * as modelsApi from "./models";

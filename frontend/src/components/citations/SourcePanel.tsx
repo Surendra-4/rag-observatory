@@ -4,7 +4,7 @@ import * as React from "react";
 import type { RetrievalResult } from "@/lib/api";
 import { FileCover, fileKind, fileTitle } from "@/components/files/FileCover";
 import { cn } from "@/lib/utils/cn";
-import { closestSentence, excerpt, foundBy, readable } from "@/lib/utils/evidence";
+import { closestSentence, excerpt, foundBy, isGone, readable } from "@/lib/utils/evidence";
 
 /** Which passage to bring into view. `at` changes on every press, so the same one can be shown twice. */
 export interface PassageFocus {
@@ -53,13 +53,34 @@ export function SourcePanel({ sources, reference, cited, showAll, note, focus }:
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        {[...first, ...(more ? rest : [])].map(({ source, n }) => <Source key={source.chunk_id ?? n} source={source} n={n} reference={reference} lit={lit === n} />)}
+        {[...first, ...(more ? rest : [])].map(({ source, n }) => isGone(source)
+          ? <Gone key={source.chunk_id ?? n} n={n} lit={lit === n} />
+          : <Source key={source.chunk_id ?? n} source={source} n={n} reference={reference} lit={lit === n} />)}
       </div>
       {rest.length > 0 && !more && (
         <button type="button" onClick={() => setMore(true)} className="chip">Show {rest.length} other {rest.length === 1 ? "passage" : "passages"}</button>
       )}
       {more && note && <p className="text-sm text-fg-muted">{note}</p>}
     </div>
+  );
+}
+
+const card = (lit?: boolean) => cn("rise overflow-hidden rounded-card border border-border bg-surface transition-shadow duration-300", lit && "ring-2 ring-accent ring-offset-2 ring-offset-bg");
+
+function PassageNumber({ n }: { n: number }) {
+  return (
+    <span title={`Passage ${n}`} className="mt-px grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-accent-soft px-1.5 text-[0.8125rem] font-bold leading-none text-accent-text">
+      <span className="sr-only">Passage </span>{n}
+    </span>
+  );
+}
+
+function Gone({ n, lit }: { n: number; lit?: boolean }) {
+  return (
+    <article id={`passage-${n}`} className={cn(card(lit), "flex items-start gap-2.5 self-start p-5")}>
+      <PassageNumber n={n} />
+      <p className="text-fg-muted">This passage is no longer in your files.</p>
+    </article>
   );
 }
 
@@ -70,16 +91,11 @@ function Source({ source, n, reference, lit }: { source: RetrievalResult; n: num
   const short = excerpt(text, found);
   const view = whole ? { before: found?.before ?? text, after: found?.after ?? "", cutBefore: before, cutAfter: after } : short;
   return (
-    <article
-      id={`passage-${n}`}
-      className={cn("rise overflow-hidden rounded-card border border-border bg-surface transition-shadow duration-300", lit && "ring-2 ring-accent ring-offset-2 ring-offset-bg")}
-    >
+    <article id={`passage-${n}`} className={card(lit)}>
       <FileCover name={source.document_name} wide marked={!!found} />
       <div className="p-5">
         <div className="flex items-start gap-2.5">
-          <span title={`Passage ${n}`} className="mt-px grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-accent-soft px-1.5 text-[0.8125rem] font-bold leading-none text-accent-text">
-            <span className="sr-only">Passage </span>{n}
-          </span>
+          <PassageNumber n={n} />
           <div className="min-w-0">
             <h3 className="font-bold"><bdi dir="auto" className="break-words">{fileTitle(source.document_name)}</bdi></h3>
             <p className="text-sm text-fg-muted">

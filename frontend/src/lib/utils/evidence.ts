@@ -61,6 +61,9 @@ export function readable({ text, chunk_index }: Pick<RetrievalResult, "text" | "
   return { text: shown, before, after };
 }
 
+/** A passage of a saved answer whose file has been deleted since. It keeps its place, because the answer cites it by number. */
+export const isGone = ({ text }: Pick<RetrievalResult, "text">): boolean => !text;
+
 /** Why a passage was picked, in words instead of scores. */
 export function foundBy(source: Pick<RetrievalResult, "bm25_rank" | "vector_rank">): string {
   const { bm25_rank: words, vector_rank: meaning } = source;

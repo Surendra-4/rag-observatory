@@ -24,10 +24,13 @@ from fastapi import Depends, HTTPException, Request, status
 from src.api.auth_schemas import UserPublic
 from src.auth.service import is_admin
 from src.config import get_settings
+from src.logging_setup import get_logger
 
 if TYPE_CHECKING:
     from src.db.models import User
     from src.rag_pipeline import RAGPipeline
+
+logger = get_logger(__name__)
 
 
 def _state_or_503(request: Request, attr: str, label: str):
@@ -110,6 +113,10 @@ def get_optional_user(request: Request) -> "Optional[User]":
     ``expire_on_commit=False`` keeps scalar attributes usable after it closes
     (the returned instance is detached — read its ``id`` / ``to_public()``;
     routes that mutate re-fetch by id). Never raises.
+
+    When the lookup itself fails (the database is away), the answer is None as
+    well, but the request is marked: :func:`not_let_in` then says "try again"
+    and not "sign in", which a browser would take for the end of the session.
     """
     token = bearer_token(request)
     if token is None:
@@ -123,7 +130,9 @@ def get_optional_user(request: Request) -> "Optional[User]":
             return account_for_token(db, token)
         finally:
             db.close()
-    except Exception:  # pragma: no cover - auth lookup must never 500 a request
+    except Exception as exc:
+        logger.error("Who a request is from could not be looked up (%s)", type(exc).__name__)
+        request.state.sign_in_unknown = True
         return None
 
 
@@ -135,23 +144,45 @@ def unauthorized() -> HTTPException:
     )
 
 
-def get_current_user(user: "Optional[User]" = Depends(get_optional_user)) -> "User":
+def _sign_in_unknown(request: Request) -> bool:
+    """A token came with the request, and the database could not be asked about it."""
+    return getattr(request.state, "sign_in_unknown", False)
+
+
+def not_let_in(request: Request) -> HTTPException:
+    """Why a request that needs a user and has none is turned away: nobody is
+    signed in (401), or this server could not find out who is (503).
+
+    The difference matters to a browser. After a 401 it signs the person out
+    and drops what it kept for the account; after a 503 it tries again.
+    """
+    if _sign_in_unknown(request):
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The server could not check your sign-in just now. Try again in a moment.",
+        )
+    return unauthorized()
+
+
+def get_current_user(request: Request, user: "Optional[User]" = Depends(get_optional_user)) -> "User":
     """Require a valid authenticated user (401 otherwise)."""
     if user is None:
-        raise unauthorized()
+        raise not_let_in(request)
     return user
 
 
 def require_user_if_enabled(
+    request: Request,
     user: "Optional[User]" = Depends(get_optional_user),
 ) -> "Optional[User]":
     """Require a login when ``settings.auth.required`` is True.
 
     When it is False (local use) the API stays open, and a token only serves to
-    attribute usage stats.
+    attribute usage stats. A token that could not be checked is turned away
+    there too: its request is not to go ahead as if it were nobody's.
     """
-    if get_settings().auth.required and user is None:
-        raise unauthorized()
+    if user is None and (get_settings().auth.required or _sign_in_unknown(request)):
+        raise not_let_in(request)
     return user
 
 
@@ -167,8 +198,8 @@ def may_be_deleted(administers: bool) -> bool:
 
     Not the admin's, where people sign in: the role would pass to whoever has
     the next oldest account or, where ``VFR_AUTH__ADMIN_EMAILS`` names the
-    address, to whoever signs up with it next (sign-up does not prove an
-    address). An open server has no such role to pass on.
+    address, to whoever signs up with it next (without a mail server, sign-up
+    does not prove an address). An open server has no such role to pass on.
     """
     return not (administers and get_settings().auth.required)
 
