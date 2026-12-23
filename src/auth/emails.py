@@ -1,15 +1,15 @@
 """
-Password-reset email over stdlib ``smtplib``.
+Email over stdlib ``smtplib``: password-reset links and sign-up codes.
 
 Without SMTP settings nothing can be sent. On a server without sign-in (local
-use, one trusted person) the link is written to the server log instead. Where
-people sign in it is not: a log is read more widely than the accounts are, and
-a link in it would let its reader into any account. The link is never returned
-to the caller.
+use, one trusted person) a reset link is written to the server log instead.
+Where people sign in it is not: a log is read more widely than the accounts
+are, and a link in it would let its reader into any account. Neither a link nor
+a code is ever returned to the caller or, where people sign in, logged.
 
 The connection to the mail server is always encrypted, and the server has to
-prove it is the one named: the message carries a link that signs its reader in,
-and the login carries the mail account's password. ``smtplib`` checks neither
+prove it is the one named: the message carries what lets its reader in, and
+the login carries the mail account's password. ``smtplib`` checks neither
 the certificate nor the name unless it is handed a context that does. Port 465
 speaks TLS from the first byte; any other port starts in the clear and must
 upgrade (STARTTLS) before anything else is said, or nothing is sent.
@@ -32,7 +32,7 @@ logger = get_logger(__name__)
 # The port on which mail servers expect TLS before the first SMTP line.
 IMPLICIT_TLS_PORT = 465
 # For each step of the conversation, not for the whole of it. A caller that
-# cannot wait that long gives a deadline (see :func:`send_password_reset`).
+# cannot wait that long gives a deadline (see :func:`_send`).
 TIMEOUT_SECONDS = 15
 
 
@@ -87,19 +87,14 @@ def _hurry(server: smtplib.SMTP, deadline: Optional[float]) -> None:
         server.sock.settimeout(_time_left(deadline))
 
 
-def _message(sender: str, to: str, link: str, minutes: int) -> EmailMessage:
+def _message(sender: str, to: str, subject: str, text: str) -> EmailMessage:
     msg = EmailMessage()
-    msg["Subject"] = "Reset your VectorFlow password"
+    msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = to
     # Mail without these two is more often taken for spam.
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rpartition("@")[2] or None)
-    text = (
-        f"Reset your VectorFlow password using the link below.\n\n{link}\n\n"
-        f"The link works once, for {minutes} minutes. "
-        "If you didn't request this, you can ignore this email.\n"
-    )
     # Sent as it is written. Left to choose, the library wraps a line as long as
     # the link (quoted-printable), which breaks it for anything reading the source.
     msg.set_content(text, cte="7bit" if text.isascii() else None)
@@ -108,10 +103,7 @@ def _message(sender: str, to: str, link: str, minutes: int) -> EmailMessage:
 
 def send_password_reset(email: str, token: str, *, deadline: Optional[float] = None) -> bool:
     """Send (or log) a password-reset link. Returns True if actually emailed.
-
-    ``deadline`` is a ``time.monotonic()`` reading: a mail server that has not
-    taken the mail by then is given up on, and the log says so.
-    """
+    For ``deadline`` see :func:`_send`."""
     cfg = get_settings().auth
     link = reset_link(token)
 
@@ -122,9 +114,49 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
             logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
         return False
 
+    text = (
+        f"Reset your VectorFlow password using the link below.\n\n{link}\n\n"
+        f"The link works once, for {cfg.reset_token_expiry_minutes} minutes. "
+        "If you didn't request this, you can ignore this email.\n"
+    )
+    if not _send(email, "Reset your VectorFlow password", text, what="Password-reset email", deadline=deadline):
+        return False
+    logger.info("Sent password-reset email to %s", email)
+    return True
+
+
+def send_signup_code(email: str, code: str, *, minutes: int, deadline: Optional[float] = None) -> bool:
+    """Send the code that finishes a sign-up. Returns whether the mail server took it.
+
+    Whoever signed up may not be the person who reads this, so nothing they
+    typed (their name) is in it, and it says not to pass the code on.
+    """
+    text = (
+        f"Your code to finish signing up for VectorFlow:\n\n{code}\n\n"
+        f"Type it on the page where you signed up. It works for {minutes} minutes.\n\n"
+        "If you didn't sign up, ignore this email: without the code, no account is made. "
+        "Don't give the code to anyone.\n"
+    )
+    # Not logged with the address: it may be that of someone who never came here.
+    if not _send(email, "Your VectorFlow code", text, what="Sign-up code", deadline=deadline):
+        return False
+    logger.info("Sent a sign-up code")
+    return True
+
+
+def _send(to: str, subject: str, text: str, *, what: str, deadline: Optional[float]) -> bool:
+    """Hand one mail to the mail server. False, and a line in the log, if it did not take it.
+
+    ``deadline`` is a ``time.monotonic()`` reading: a mail server that has not
+    taken the mail by then is given up on.
+    """
+    cfg = get_settings().auth
+    if not cfg.smtp_host:
+        logger.error("%s could not be sent (no mail server is set up)", what)
+        return False
     sender = cfg.smtp_from or cfg.smtp_user or "no-reply@vectorflow.local"
     try:
-        msg = _message(sender, email, link, cfg.reset_token_expiry_minutes)
+        msg = _message(sender, to, subject, text)
         context = _tls_context()
         if cfg.smtp_port == IMPLICIT_TLS_PORT:
             server: smtplib.SMTP = smtplib.SMTP_SSL(
@@ -143,9 +175,8 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
             _hurry(server, deadline)
             # The envelope is given, not read back from the headers: parsing a
             # header can turn an oddly spelt address into another one.
-            server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[email])
+            server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[to])
     except Exception as exc:
-        logger.error("Password-reset email could not be sent (%s)", _why(exc))
+        logger.error("%s could not be sent (%s)", what, _why(exc))
         return False
-    logger.info("Sent password-reset email to %s", email)
     return True

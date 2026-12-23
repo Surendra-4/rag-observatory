@@ -20,7 +20,10 @@ change most:
    (its id) for questions, searches and adding files; the admin's requests are
    counted too but never refused;
 2. the address typed in a sign-in or reset request, whether or not it has an
-   account, so that a refusal says nothing about that.
+   account, so that a refusal says nothing about that, or the one a sign-up code
+   would go to;
+3. the server as a whole, for the sign-up codes it sends in a day: its mail
+   account has a limit of its own, and reset links go through it too.
 
 All the rules of one request are counted in one transaction, a stage at a time.
 A stage that refuses ends the counting, so whatever a refused caller sends next,
@@ -79,6 +82,14 @@ _ACTIONS: Dict[str, _Action] = {
         ("sign_up_per_block", ("block",)),
         ("sign_up_per_caller", ("caller",)),
     )),
+    "sign_up_code": _Action("Too many codes were sent to this address.", (("sign_up_code_per_address", ("address",)),)),
+    "sign_up_codes_today": _Action("This site has sent all the sign-up codes it can for today.", (
+        ("sign_up_codes_per_day", ("server",)),
+    )),
+    "sign_up_confirm": _Action("Too many tries at a sign-up code.", (
+        ("sign_up_confirm_per_block", ("block",)),
+        ("sign_up_confirm_per_caller", ("caller",)),
+    )),
     "reset_request": _Action("Too many password reset requests.", (
         ("reset_request_per_block", ("block",)),
         ("reset_request_per_caller", ("caller",)),
@@ -107,7 +118,7 @@ _ACTIONS: Dict[str, _Action] = {
 
 # The stage each subject is counted in (see the module's docstring). A rule's
 # stage is that of the subject in it a caller can change most freely.
-_STAGE = {"block": 0, "caller": 1, "account": 1, "address": 2}
+_STAGE = {"block": 0, "caller": 1, "account": 1, "address": 2, "server": 3}
 
 # Windows that have ended are deleted this often, by whichever request comes
 # along in each process: never on every request, and the table stays small.
@@ -254,11 +265,12 @@ def enforce(request: Request, action: str, *, account: Optional[str] = None, add
         return
     spec = _ACTIONS[action]
     caller = caller_address(request) if any({"caller", "block"} & set(who) for _, who in spec.rules) else None
-    subjects = {
+    subjects: Dict[str, Optional[str]] = {
         "account": account,
         "address": normalize_email(address) if address is not None else None,
         "caller": caller,
         "block": _block(caller) if caller is not None else None,
+        "server": "server",
     }
     now = _now()
     windows: List[_Window] = []

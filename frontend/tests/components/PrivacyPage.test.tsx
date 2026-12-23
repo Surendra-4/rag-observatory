@@ -62,7 +62,7 @@ describe("the privacy page", () => {
   it("lists the cookie and everything kept in the browser", () => {
     render(<Privacy />);
     for (const name of [
-      "vfr_access_token", "vf_conversations_…", "vf_writing_…", "vf_open_conversation_…", "vf_pending_question",
+      "vfr_access_token", "vf_conversations_…", "vf_writing_…", "vf_open_conversation_…", "vf_pending_question", "vf_waiting_signup",
       "vfr_theme", "vfr_uploads_seen:…", "vfr_api_base_url", "vfr_oauth_state",
     ]) {
       expect(screen.getByText(name)).toBeInTheDocument();
@@ -78,6 +78,12 @@ describe("the privacy page", () => {
     render(<Privacy />);
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
     expect(screen.getByText("Questions about this page: ask whoever runs this site.")).toBeInTheDocument();
+  });
+
+  it("says what is kept of a sign-up that waits for its code", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/it first emails a code to that address, and makes the account when you type the code/)).toBeInTheDocument();
+    expect(screen.getByText(/A sign-up that is never finished is deleted once it is an hour old/)).toBeInTheDocument();
   });
 
   it("says that people can delete their own account, and what that does not reach", () => {

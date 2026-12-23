@@ -331,3 +331,42 @@ describe("changing the password", () => {
     expect(screen.getByText("anonymous")).toBeInTheDocument();
   });
 });
+
+describe("signing up", () => {
+  const session = { access_token: "new-token", token_type: "bearer", expires_in: 60, user: { ...USER, name: "Ann" }, request_id: "r" };
+
+  beforeEach(() => setToken(null));
+
+  async function signedOut() {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText("anonymous");
+  }
+
+  it("signs in at once where the server asks for no code", async () => {
+    routes["/api/v1/auth/signup"] = () => reply(201, session);
+    await signedOut();
+    let answer: unknown;
+    await act(async () => { answer = await auth.signup("u@example.com", "w", "Ann"); });
+    expect(answer).toBeNull();
+    expect(screen.getByText("authenticated")).toBeInTheDocument();
+    expect(getToken()).toBe("new-token");
+  });
+
+  it("stays signed out until the code is confirmed", async () => {
+    const sent = { signup_id: "s1", email: "u@example.com", expires_in: 3600, request_id: "r" };
+    routes["/api/v1/auth/signup"] = () => reply(202, sent);
+    routes["/api/v1/auth/signup/confirm"] = () => reply(201, session);
+    await signedOut();
+    let answer: unknown;
+    await act(async () => { answer = await auth.signup("u@example.com", "w"); });
+    expect(answer).toEqual(sent);
+    expect(getToken()).toBeNull();
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+
+    await act(() => auth.confirmSignup("s1", "12345678"));
+    expect(calls.at(-1)).toMatchObject({ path: "/api/v1/auth/signup/confirm", method: "POST", body: { signup_id: "s1", code: "12345678" } });
+    expect(getToken()).toBe("new-token");
+    expect(auth.user?.name).toBe("Ann");
+    expect(screen.getByText("authenticated")).toBeInTheDocument();
+  });
+});

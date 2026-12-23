@@ -313,8 +313,9 @@ class AuthSettings(BaseModel):
     github_client_id: Optional[str] = None
     github_client_secret: Optional[str] = None
 
-    # Password-reset email delivery (optional). Without SMTP configured, the
-    # reset link is logged for local/dev use instead of emailed.
+    # Email (optional): password-reset links and, where sign-in is required, the
+    # code that confirms the address someone signs up with. Without a mail server
+    # sign-up asks for no code, and the reset link is logged for local use.
     smtp_host: Optional[str] = None
     smtp_port: int = 587
     smtp_user: Optional[str] = None
@@ -390,6 +391,12 @@ class LimitsSettings(BaseModel):
     sign_in_per_address: Limit = Limit(100, 60 * 60)
     sign_up_per_caller: Limit = Limit(10, 60 * 60)
     sign_up_per_block: Limit = Limit(30, 60 * 60)
+    # Codes that confirm an address (with a mail server): how many are sent to one
+    # address, and by the whole server in a day, and how many tries a caller has.
+    sign_up_code_per_address: Limit = Limit(5, 60 * 60)
+    sign_up_codes_per_day: Limit = Limit(200, 24 * 60 * 60)
+    sign_up_confirm_per_caller: Limit = Limit(30, 60 * 60)
+    sign_up_confirm_per_block: Limit = Limit(90, 60 * 60)
     reset_request_per_address: Limit = Limit(3, 60 * 60)
     reset_request_per_caller: Limit = Limit(10, 60 * 60)
     reset_request_per_block: Limit = Limit(30, 60 * 60)

@@ -75,11 +75,14 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
         # A database setting that cannot work stops the start (building the
         # engine does not connect). Creating the tables is best-effort: a DB
         # outage must not block the rest of the service from starting.
-        from src.db.session import get_engine, init_db
+        from src.auth.signups import forget_ended
+        from src.db.session import get_engine, init_db, session_scope
 
         get_engine()
         try:
             init_db()
+            with session_scope() as db:
+                forget_ended(db)  # nobody may sign up again for a long time
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("DB init skipped/failed: %s", exc)
 

@@ -465,6 +465,15 @@ export interface TokenResponse {
   request_id: string;
 }
 
+/** Signing up where addresses are confirmed: a code is on its way, and there is no account until it is typed. */
+export interface CodeSent {
+  signup_id: string;
+  email: string;
+  /** Seconds the code works for. */
+  expires_in: number;
+  request_id: string;
+}
+
 export interface AuthProvidersInfo {
   password: boolean;
   google: boolean;
@@ -472,6 +481,8 @@ export interface AuthProvidersInfo {
   auth_required: boolean;
   /** False where a forgotten password cannot be reset by email. */
   password_reset?: boolean;
+  /** True where signing up with an address takes a code sent to it. */
+  confirm_email?: boolean;
   request_id: string;
 }
 

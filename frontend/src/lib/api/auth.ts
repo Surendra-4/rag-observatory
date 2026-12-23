@@ -1,5 +1,5 @@
 import { apiFetch, resolveBaseUrl } from "./client";
-import type { AuthProvidersInfo, AuthUser, TokenResponse, UserStats } from "./types";
+import type { AuthProvidersInfo, AuthUser, CodeSent, TokenResponse, UserStats } from "./types";
 
 interface MeResponseShape {
   user: AuthUser;
@@ -10,11 +10,19 @@ export function getProviders(signal?: AbortSignal): Promise<AuthProvidersInfo> {
   return apiFetch("/api/v1/auth/providers", { signal });
 }
 
+/** A new account's session or, where addresses are confirmed, what the code sent to this one is for. */
 export function signup(
   body: { email: string; password: string; name?: string },
   signal?: AbortSignal
-): Promise<TokenResponse> {
+): Promise<TokenResponse | CodeSent> {
   return apiFetch("/api/v1/auth/signup", { method: "POST", body, signal });
+}
+
+export function confirmSignup(
+  body: { signup_id: string; code: string },
+  signal?: AbortSignal
+): Promise<TokenResponse> {
+  return apiFetch("/api/v1/auth/signup/confirm", { method: "POST", body, signal });
 }
 
 export function login(

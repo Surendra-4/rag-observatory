@@ -14,6 +14,11 @@ class SignupRequest(BaseModel):
     name: Optional[str] = Field(default=None, max_length=200)
 
 
+class SignupConfirm(BaseModel):
+    signup_id: str = Field(..., min_length=8, max_length=200)
+    code: str = Field(..., min_length=1, max_length=100)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=200)
@@ -39,6 +44,15 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int  # seconds
     user: UserPublic
+    request_id: str
+
+
+class CodeSent(BaseModel):
+    """A sign-up that waits for the code sent to its address. There is no account yet."""
+
+    signup_id: str
+    email: str
+    expires_in: int  # seconds
     request_id: str
 
 
@@ -90,4 +104,6 @@ class ProvidersAvailable(BaseModel):
     auth_required: bool = False
     # False where a forgotten password cannot be reset by email (no mail server set up).
     password_reset: bool = True
+    # True where signing up with an address takes a code sent to it.
+    confirm_email: bool = False
     request_id: str

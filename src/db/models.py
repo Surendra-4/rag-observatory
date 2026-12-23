@@ -136,6 +136,23 @@ class SessionCutoff(Base):
     not_before: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
+class PendingSignup(Base):
+    """Someone who signed up and has yet to type the code sent to their address;
+    see :mod:`src.auth.signups`. Not an account: nobody can sign in with it."""
+
+    __tablename__ = "pending_signups"
+
+    # Digests: a leaked row is no way to finish the sign-up.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    tries: Mapped[int] = mapped_column(Integer, nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Unix seconds. Indexed for the sweep.
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+
+
 class Chunk(Base):
     """One searchable piece of a document with its embedding (float32 bytes)."""
 

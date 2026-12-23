@@ -4,10 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
 import { safeNext } from "@/lib/utils/paths";
+import { ConfirmEmail } from "./ConfirmEmail";
 import { SocialButtons } from "./SocialButtons";
 
 type Mode = "login" | "signup";
@@ -15,24 +18,29 @@ type Mode = "login" | "signup";
 export function AuthCard({ mode }: { mode: Mode }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { login, signup } = useAuth();
+  const { login, signup, confirmSignup } = useAuth();
+  const isSignup = mode === "signup";
 
-  const [providers, setProviders] = React.useState<{ google: boolean; github: boolean }>({
-    google: false,
-    github: false,
-  });
+  const [providers, setProviders] = React.useState({ google: false, github: false, confirms: false });
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Signing up, the code still to be typed. `sentAgain` once there has been more than one.
+  const [waiting, setWaiting] = React.useState<WaitingSignup | null>(null);
+  const [sentAgain, setSentAgain] = React.useState(false);
+  const [note, setNote] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     authApi
       .getProviders()
-      .then((p) => setProviders({ google: p.google, github: p.github }))
+      .then((p) => setProviders({ google: p.google, github: p.github, confirms: p.confirm_email === true }))
       .catch(() => {});
   }, []);
+
+  // A reload while the code was being looked up in the mail.
+  React.useEffect(() => { if (isSignup) setWaiting(readWaitingSignup()); }, [isSignup]);
 
   // Surface OAuth errors bounced back as ?error=...
   React.useEffect(() => {
@@ -40,14 +48,13 @@ export function AuthCard({ mode }: { mode: Mode }) {
     if (e) setError(oauthErrorMessage(e));
   }, [params]);
 
-  const submit: React.FormEventHandler = async (ev) => {
-    ev.preventDefault();
+  /** Runs one step, and goes on to the app once it has signed the person in (`true`). */
+  const attempt = async (step: () => Promise<boolean>) => {
     setBusy(true);
     setError(null);
+    setNote(null);
     try {
-      if (mode === "signup") await signup(email, password, name || undefined);
-      else await login(email, password);
-      router.replace(safeNext(params.get("next")));
+      if (await step()) router.replace(safeNext(params.get("next")));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
     } finally {
@@ -55,7 +62,43 @@ export function AuthCard({ mode }: { mode: Mode }) {
     }
   };
 
-  const isSignup = mode === "signup";
+  const waitFor = (next: WaitingSignup | null) => { keepWaitingSignup(next); setWaiting(next); };
+
+  const create = () => attempt(async () => {
+    const sent = await signup(email, password, name || undefined);
+    if (!sent) {
+      keepWaitingSignup(null);
+      return true;
+    }
+    setSentAgain(waiting !== null);
+    waitFor({ id: sent.signup_id, email: sent.email, until: Date.now() + sent.expires_in * 1000 });
+    return false;
+  });
+
+  const submit: React.FormEventHandler = (ev) => {
+    ev.preventDefault();
+    if (isSignup) void create();
+    else void attempt(async () => { await login(email, password); return true; });
+  };
+
+  if (isSignup && waiting) {
+    const back = (why: string | null) => {
+      if (!email) setEmail(waiting.email);
+      waitFor(null);
+      setSentAgain(false);
+      setError(null);
+      setNote(why);
+    };
+    return (
+      <ConfirmEmail
+        waiting={waiting} error={error} busy={busy} sentAgain={sentAgain}
+        onConfirm={(code) => void attempt(async () => { await confirmSignup(waiting.id, code); keepWaitingSignup(null); return true; })}
+        // After a reload the password is gone from here, and it was never kept anywhere else.
+        onSendAgain={() => (password ? void create() : back("Type your password again, and we’ll send you a new code."))}
+        onChangeAddress={() => back(null)}
+      />
+    );
+  }
 
   return (
     <div>
@@ -75,7 +118,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
           )}
-          <Field label="Email" htmlFor="email">
+          <Field label="Email" htmlFor="email" hint={isSignup && providers.confirms ? "We’ll send a code there to confirm it’s yours." : undefined}>
             <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </Field>
           <Field
@@ -87,6 +130,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
               autoComplete={isSignup ? "new-password" : "current-password"}
             />
           </Field>
+          {note && <p role="status" className="font-medium">{note}</p>}
           {error && <FormError>{error}</FormError>}
           <Button type="submit" loading={busy} className="w-full">{isSignup ? "Create account" : "Sign in"}</Button>
         </form>
@@ -98,10 +142,6 @@ export function AuthCard({ mode }: { mode: Mode }) {
       </p>
     </div>
   );
-}
-
-export function FormError({ children }: { children: React.ReactNode }) {
-  return <p role="alert" className="rounded border border-danger/50 bg-danger/10 px-4 py-3 font-medium">{children}</p>;
 }
 
 function oauthErrorMessage(code: string): string {

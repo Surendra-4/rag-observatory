@@ -84,8 +84,12 @@ def start(temp_dir, monkeypatch, database_url):
 
 
 @pytest.fixture(autouse=True)
-def no_mail(monkeypatch):
+def codes(monkeypatch) -> List[str]:
+    """No mail is sent; the addresses a sign-up code would have gone to are noted."""
+    asked: List[str] = []
     monkeypatch.setattr("src.api.routes.auth.send_password_reset", lambda email, token: None)
+    monkeypatch.setattr("src.api.routes.auth.send_signup_code", lambda email, code, **how: asked.append(email) or True)
+    return asked
 
 
 @pytest.fixture(autouse=True)
@@ -119,6 +123,16 @@ def _from(caller: str) -> Dict[str, str]:
 
 def _sign_up(c, email, caller=CALLER):
     return c.post(f"{API}/auth/signup", json={"email": email, "password": "password1"}, headers=_from(caller))
+
+
+def _get_code(c, email, caller=CALLER):
+    """Sign up where a mail server is set up. Only from here on: the people signed up before needed no code."""
+    get_settings().auth.smtp_host = "mail.example.com"
+    return _sign_up(c, email, caller)
+
+
+def _try_code(c, caller=CALLER):
+    return c.post(f"{API}/auth/signup/confirm", json={"signup_id": "no-such-id", "code": "12345678"}, headers=_from(caller))
 
 
 def _sign_in(c, address="ann@example.com", caller=CALLER, password="a-wrong-guess"):
@@ -248,6 +262,13 @@ CASES = {
     "sign_up_per_caller": (
         lambda c, p, i: _sign_up(c, f"new{i}@example.com"), lambda c, p: _sign_up(c, "other@example.com", OTHER_CALLER),
     ),
+    "sign_up_code_per_address": (
+        lambda c, p, i: _get_code(c, "new@example.com", f"198.51.100.{20 + i}"), lambda c, p: _get_code(c, "other@example.com"),
+    ),
+    # The one rule for everyone together: someone else is refused too (see the test after this one).
+    "sign_up_codes_per_day": (lambda c, p, i: _get_code(c, f"new{i}@example.com", f"198.51.100.{20 + i}"), None),
+    "sign_up_confirm_per_caller": (lambda c, p, i: _try_code(c), lambda c, p: _try_code(c, OTHER_CALLER)),
+    "sign_up_confirm_per_block": (lambda c, p, i: _try_code(c, _in_block(1, i)), lambda c, p: _try_code(c, _in_block(2, 0))),
     "reset_request_per_address": (
         lambda c, p, i: _reset(c, caller=f"198.51.100.{20 + i}"), lambda c, p: _reset(c, "bob@example.com"),
     ),
@@ -295,13 +316,37 @@ def test_each_rule_refuses_at_its_limit_and_lets_through_after_its_window(start,
     again, other = CASES[rule]
 
     assert [_refused(again(c, people, i)) for i in range(4)] == [False, False, False, True]
-    assert not _refused(other(c, people))  # someone else's count is their own
+    assert _refused(_get_code(c, "other@example.com")) if other is None else not _refused(other(c, people))  # their own count
 
     seconds = _usual(rule).seconds
     clock.now = NOW - NOW % seconds + seconds - 1  # the last second of the window
     assert _refused(again(c, people, 4))
     clock.now += 1
     assert not _refused(again(c, people, 5))
+
+
+def test_a_refused_sign_up_sends_no_code_and_says_why(start, codes):
+    c = start(**{**_only("sign_up_code_per_address", times=1), "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[2, 86400]"})
+    assert _get_code(c, "ann@example.com").status_code == 202
+    again = _get_code(c, " ANN@example.com ")
+    assert (again.status_code, again.json()["message"]) == (
+        429, "Too many codes were sent to this address. Try again in 1 hour.",
+    )
+    assert _get_code(c, "bob@example.com").status_code == 202  # the refused one took none of the day's
+    late = _get_code(c, "cat@example.com")
+    assert late.status_code == 429
+    assert late.json()["message"].startswith("This site has sent all the sign-up codes it can for today. Try again in ")
+    assert codes == ["ann@example.com", "bob@example.com"]
+
+
+def test_a_sign_up_refused_for_what_was_typed_uses_up_no_code(start, codes):
+    c = start(**{**_only("sign_up_code_per_address", times=1), "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]"})
+    _people(c)
+    assert _get_code(c, "ann@example.com").status_code == 409
+    blank = c.post(f"{API}/auth/signup", json={"email": "new@example.com", "password": " " * 9}, headers=_from(CALLER))
+    assert blank.status_code == 422
+    assert _get_code(c, "new@example.com").status_code == 202
+    assert codes == ["new@example.com"]
 
 
 def test_password_change_is_limited_per_account_for_everyone(start, clock):
@@ -570,13 +615,14 @@ def test_a_refused_caller_adds_no_rows_whatever_it_types(start):
 @pytest.mark.parametrize("v6, most", [
     # One IPv4 address. Each quarter hour: its sign-in row, and two rows for each
     # of the 50 sign-ins let through (101, so 404 an hour); 4 + 4 for Google and
-    # GitHub sign-in; 1 for sign-ups; 1 + 10 for reset requests; 1 for reset links.
-    (False, 404 + 8 + 1 + 11 + 1),
+    # GitHub sign-in; 1 for sign-ups, 10 for the addresses their codes went to, 1 for
+    # the day's codes and 1 for trying them; 1 + 10 for reset requests; 1 for reset links.
+    (False, 404 + 8 + 13 + 11 + 1),
     # One IPv6 /48, a new /64 each time. Each quarter hour: the /48's sign-in row
     # and three for each of the 150 let through (451, so 1804 an hour); 4 x (1 + 90)
-    # twice for Google and GitHub; 1 + 30 sign-ups; 1 + 30 x 2 reset requests;
-    # 1 + 60 reset links.
-    (True, 1804 + 2 * 364 + 31 + 61 + 61),
+    # twice for Google and GitHub; 1 + 30 sign-ups, 30 addresses, 1 for the day and
+    # 1 + 90 for trying codes; 1 + 30 x 2 reset requests; 1 + 60 reset links.
+    (True, 1804 + 2 * 364 + 31 + 30 + 1 + 91 + 61 + 61),
 ])
 def test_the_most_rows_one_caller_can_add_in_an_hour(start, clock, monkeypatch, v6, most):
     """Everything a caller can do without an account, far past every limit, with
@@ -596,7 +642,10 @@ def test_the_most_rows_one_caller_can_add_in_an_hour(start, clock, monkeypatch, 
             _allowed("oauth_start", caller())
             _allowed("oauth_callback", caller())
         for _ in range(100 if quarter == 0 else 5):
-            _allowed("sign_up", caller())
+            if _allowed("sign_up", caller()):  # as the sign-up does: in turn, each only if the last let it through
+                _allowed("sign_up_code", caller(), address=f"a{next(n)}@example.com")
+                _allowed("sign_up_codes_today", caller())
+            _allowed("sign_up_confirm", caller())
             _allowed("reset_request", caller(), address=f"a{next(n)}@example.com")
             _allowed("reset_confirm", caller())
     assert len(_rows()) == most

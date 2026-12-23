@@ -4,11 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { APP_HOME } from "@/lib/utils/paths";
-import { FormError } from "./AuthCard";
 
 export function ResetCard() {
   const token = useSearchParams().get("token");

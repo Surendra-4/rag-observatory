@@ -17,7 +17,7 @@ FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online 
 - **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
 - **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
 - **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
-- **Accounts.** Email/password and Google/GitHub sign-in, admin and member roles, an Account page to change your password, sign out on every device or delete your account with everything in it, and per-user usage stats.
+- **Accounts.** Email/password sign-in (with a mail server, the address is confirmed by a code) and Google/GitHub sign-in, admin and member roles, an Account page to change your password, sign out on every device or delete your account with everything in it, and per-user usage stats.
 - **Limits.** With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited per account or per network.
 - **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint, for the admin.
 - **Multilingual.** An opt-in profile swaps in multilingual models and leaves the English defaults alone.
@@ -138,7 +138,7 @@ experiments/        benchmark script and results
 - Members are sent no exact server timings, and a member's search takes the same time however much other people have stored (under 0.1 ms between none and 20,000 other passages, on every store). Two things still show through to someone timing their own requests: the first search after the library changes is quicker for a member who can read every file, and adding a file takes longer on a fuller server.
 - Without sign-in required (`VFR_AUTH__REQUIRED=false`, the default for a local install) everyone who can reach the server may administer it, including replacing or emptying the library, and reading how every search ran. Turn sign-in on before sharing a server with people you would not hand that to.
 - With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited per account or per network (`VFR_LIMITS__*` in [`.env.example`](.env.example)). Behind a proxy or tunnel, set `VFR_API__TRUSTED_PROXIES`, or everyone counts as one network. Someone who knows an email address can, from enough networks, use up its sign-in attempts for an hour. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
-- Password-reset emails need a mail server (`VFR_AUTH__SMTP_*`). Without one, a server that requires sign-in cannot reset a forgotten password and says so; someone still signed in can change theirs on the Account page.
+- Confirming the address someone signs up with, and resetting a forgotten password, need a mail server (`VFR_AUTH__SMTP_*`). Without one, anyone can sign up with an address that is not theirs, and a server that requires sign-in cannot reset a password and says so; someone still signed in can change theirs on the Account page.
 - The online chat providers were checked against each provider's documentation in December 2026 but have not been run against the live services. The first question asked with a real key is the real test.
 
 ## License

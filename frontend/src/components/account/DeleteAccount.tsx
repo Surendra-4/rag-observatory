@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { FormError } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";

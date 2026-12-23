@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ApiError, accountApi, authApi, type AuthUser } from "@/lib/api";
+import { ApiError, accountApi, authApi, type AuthUser, type CodeSent, type TokenResponse } from "@/lib/api";
 import type { DeletionProof } from "@/lib/api/account";
 import { forgetConversations } from "@/lib/ask/conversations";
 import { clearToken, getToken, onTokenChange, setToken, tokenAccount, tokenRanOut } from "./token";
@@ -32,7 +32,10 @@ interface AuthContextValue {
   /** True once the deployment's provider config is known. */
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, name?: string) => Promise<void>;
+  /** Makes an account and signs in: null. Where addresses are confirmed there is no account yet, and this says what the code is for. */
+  signup: (email: string, password: string, name?: string) => Promise<CodeSent | null>;
+  /** Makes the account of a sign-up with the code sent to its address, and signs in. */
+  confirmSignup: (signupId: string, code: string) => Promise<void>;
   /** Ends this session on the server and forgets it here. */
   logout: () => void;
   /** Ends every session of the account, this one included. */
@@ -121,22 +124,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadMe]);
 
-  const login = React.useCallback(async (email: string, password: string) => {
-    const res = await authApi.login({ email, password });
+  const enter = React.useCallback((res: TokenResponse) => {
     setToken(res.access_token);
     setUser(res.user);
     setStatus("authenticated");
   }, []);
 
-  const signup = React.useCallback(
-    async (email: string, password: string, name?: string) => {
-      const res = await authApi.signup({ email, password, name });
-      setToken(res.access_token);
-      setUser(res.user);
-      setStatus("authenticated");
-    },
-    []
-  );
+  const login = React.useCallback(async (email: string, password: string) => {
+    enter(await authApi.login({ email, password }));
+  }, [enter]);
+
+  const signup = React.useCallback(async (email: string, password: string, name?: string) => {
+    const res = await authApi.signup({ email, password, name });
+    if ("signup_id" in res) return res;
+    enter(res);
+    return null;
+  }, [enter]);
+
+  const confirmSignup = React.useCallback(async (signupId: string, code: string) => {
+    enter(await authApi.confirmSignup({ signup_id: signupId, code }));
+  }, [enter]);
 
   const adoptToken = React.useCallback(async (token: string) => {
     setToken(token);
@@ -195,8 +202,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => { if (user) setAccountDeleted(false); }, [user]);
 
   const value: AuthContextValue = {
-    status, user, ready, login, signup, logout, signOutEverywhere, changePassword, deleteAccount, accountDeleted, adoptToken,
-    refresh: loadMe,
+    status, user, ready, login, signup, confirmSignup, logout, signOutEverywhere, changePassword, deleteAccount, accountDeleted,
+    adoptToken, refresh: loadMe,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -167,8 +167,8 @@ def may_be_deleted(administers: bool) -> bool:
 
     Not the admin's, where people sign in: the role would pass to whoever has
     the next oldest account or, where ``VFR_AUTH__ADMIN_EMAILS`` names the
-    address, to whoever signs up with it next (sign-up does not prove an
-    address). An open server has no such role to pass on.
+    address, to whoever signs up with it next (without a mail server, sign-up
+    does not prove an address). An open server has no such role to pass on.
     """
     return not (administers and get_settings().auth.required)
 

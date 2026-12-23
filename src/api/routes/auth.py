@@ -8,6 +8,10 @@ endpoint behaves identically whether or not the email exists, and takes as long
 either way. The email is sent after the response; where the host would stop
 that work (``reset_mail_before_response``) it is sent first, and every request
 is answered after the same fixed time.
+
+Where a mail server is set up, signing up takes two steps: ``POST /signup``
+sends a code to the address and ``POST /signup/confirm`` makes the account
+(see :mod:`src.auth.signups`).
 """
 
 from __future__ import annotations
@@ -15,28 +19,30 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
-from typing import Optional
+from typing import Optional, Union
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from src.api import ratelimit
 from src.api.auth_schemas import (
+    CodeSent,
     LoginRequest,
     MeResponse,
     MessageResponse,
     ProvidersAvailable,
     ResetConfirm,
     ResetRequest,
+    SignupConfirm,
     SignupRequest,
     TokenResponse,
     UserStatsResponse,
 )
 from src.api.dependencies import get_current_user, get_db_session, get_request_id, public_account, unauthorized
-from src.auth import oauth, service
-from src.auth.emails import reset_links_reach_people, send_password_reset
+from src.auth import oauth, service, signups
+from src.auth.emails import reset_links_reach_people, send_password_reset, send_signup_code
 from src.auth.security import generate_state
 from src.config import get_settings
 from src.db.models import User
@@ -53,6 +59,8 @@ _OAUTH_STATE_COOKIE = "vfr_oauth_state"
 _resets: set[asyncio.Task] = set()
 # The mail has to be with the mail server this long before the response goes.
 _MAIL_MARGIN_SECONDS = 0.2
+# How long someone signing up waits for the mail server to take their code.
+SIGN_UP_MAIL_SECONDS = 20
 
 
 def _token_response(user, request_id: str) -> TokenResponse:
@@ -74,19 +82,65 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
         github=bool(cfg.github_client_id and cfg.github_client_secret),
         auth_required=cfg.required,
         password_reset=reset_links_reach_people(),
+        confirm_email=signups.code_needed(),
         request_id=request_id,
     )
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=201)
+@router.post(
+    "/signup", response_model=Union[TokenResponse, CodeSent], status_code=201,
+    responses={202: {"model": CodeSent, "description": "A code was sent to the address: see /auth/signup/confirm"}},
+)
 def signup(
     req: SignupRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db_session),
+    request_id: str = Depends(get_request_id),
+) -> Union[TokenResponse, CodeSent]:
+    """Make an account or, where addresses are confirmed, send the code that will."""
+    ratelimit.enforce(request, "sign_up")
+    if signups.code_needed():
+        response.status_code = 202
+        return _send_code(req, request, db, request_id)
+    user = service.create_local_user(db, email=req.email, password=req.password, name=req.name)
+    db.commit()
+    db.refresh(user)
+    return _token_response(user, request_id)
+
+
+def _send_code(req: SignupRequest, request: Request, db: Session, request_id: str) -> CodeSent:
+    email = service.check_new_account(db, email=req.email, password=req.password)
+    # Only now, so that a sign-up refused for what was typed uses up no code.
+    ratelimit.enforce(request, "sign_up_code", address=email)
+    ratelimit.enforce(request, "sign_up_codes_today")
+    waiting = signups.begin(db, email=email, password=req.password, name=req.name)
+    db.commit()
+    # Before answering: some hosts stop a server's work once its response has gone,
+    # and the person has to know if no code is coming.
+    deadline = time.monotonic() + SIGN_UP_MAIL_SECONDS
+    if not send_signup_code(waiting.email, waiting.code, minutes=signups.CODE_MINUTES, deadline=deadline):
+        signups.drop(db, waiting.id)
+        db.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="The email with your code could not be sent. Check the address, or try again in a few minutes.",
+        )
+    return CodeSent(
+        signup_id=waiting.id, email=waiting.email, expires_in=signups.CODE_MINUTES * 60, request_id=request_id,
+    )
+
+
+@router.post("/signup/confirm", response_model=TokenResponse, status_code=201)
+def confirm_signup(
+    req: SignupConfirm,
     request: Request,
     db: Session = Depends(get_db_session),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
-    ratelimit.enforce(request, "sign_up")
-    user = service.create_local_user(db, email=req.email, password=req.password, name=req.name)
+    """Make the account of a sign-up, given the code sent to its address."""
+    ratelimit.enforce(request, "sign_up_confirm")
+    user = signups.confirm(db, signup_id=req.signup_id, code=req.code)
     db.commit()
     db.refresh(user)
     return _token_response(user, request_id)

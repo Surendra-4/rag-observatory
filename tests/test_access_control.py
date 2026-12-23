@@ -21,7 +21,7 @@ from src.rag_pipeline import RAGPipeline
 
 API = "/api/v1"
 PUBLIC = {
-    "/auth/providers", "/auth/signup", "/auth/login", "/auth/logout",
+    "/auth/providers", "/auth/signup", "/auth/signup/confirm", "/auth/login", "/auth/logout",
     "/auth/reset/request", "/auth/reset/confirm", "/auth/{provider}", "/auth/{provider}/callback",
 }
 ADMIN_ONLY = [

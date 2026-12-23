@@ -43,6 +43,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
 
         <Part id="account" title="Your account">
           <li>When you sign up with an email address, the server stores the address, your name and a bcrypt hash of your password. It never stores the password itself. If you leave the name empty, the part of your address before the @ is used.</li>
+          <li>If the site has a mail server, it first emails a code to that address, and makes the account when you type the code. Until then the server keeps what you typed, with your password and the code only as hashes. A sign-up that is never finished is deleted once it is an hour old, the next time anyone signs up or the server starts.</li>
           <li>It also stores when the account was made and last changed, the last of Google or GitHub you signed in with (if any), and whether your address has been confirmed.</li>
           <li>When you sign in with Google, the site asks Google for your email address and basic profile (name and picture). With GitHub, it asks to read your profile and your email addresses. Either way it keeps one verified email address, your name (on GitHub, your username if you have not given a name) and the web address of your picture. It uses the access Google or GitHub gives it once, to read these, and does not keep it.</li>
           <li>For your Dashboard, the server counts your searches, your questions and the files and passages you add, and notes when you were last active.</li>
@@ -75,14 +76,14 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
 
         <Part id="log" title="The server’s log">
           <li>The server logs each request: what it was for (such as /api/v1/ask), the result, how long it took and a reference number, but not what it carried.</li>
-          <li>It also logs your email address when an account is made, when a password-reset email is sent, when a reset is completed, and when you clear your activity counts.</li>
+          <li>It also logs your email address when an account is made, when a password-reset email is sent, when a reset is completed, and when you clear your activity counts. When it emails a sign-up code, it logs that without the address.</li>
           <li>When an account is deleted, it logs the account’s reference number and how many passages went with it, not whose account it was.</li>
           <li>It is written not to log questions, answers, passages or file names. The exception is an unexpected error: that is logged in full, and can quote what the request carried.</li>
           <li>The software that serves the site, and the company that hosts it, can keep logs of their own, with your network address. How long logs are kept is up to whoever runs the site and its host.</li>
         </Part>
 
         <Part id="limits" title="Limits">
-          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search and add files. It counts per network address, per email address typed, or per account.</li>
+          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search and add files. It counts per network address, per email address typed, or per account. It also counts the sign-up codes the whole site sends in a day.</li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends.</li>
         </Part>
 
@@ -96,6 +97,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
             <Kept what="Answers being written" name="vf_writing_…">Which answers a tab is still writing, so that other tabs wait for them. Removed with your conversations.</Kept>
             <Kept what="The open conversation" name="vf_open_conversation_…">Which conversation this tab has open, so that a reload brings it back. Kept for this tab only, and gone when you close it.</Kept>
             <Kept what="A question from the home page" name="vf_pending_question">A question you typed before you had an account, kept for this tab only until you are signed in.</Kept>
+            <Kept what="A sign-up waiting for its code" name="vf_waiting_signup">The email address you signed up with and a random reference, so that a reload does not lose your place. Kept for this tab only, until you type the code, go back, or an hour has passed. Never your password.</Kept>
             <Kept what="Your theme" name="vfr_theme">Light, dark, or match your device.</Kept>
             <Kept what="Uploads already shown" name="vfr_uploads_seen:…">Which uploads that finished in the background you have already been told about, so that they are not shown twice. It holds only reference numbers (none on a server that adds files while you wait), and stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="Another server’s address" name="vfr_api_base_url">Only if the admin points this browser at a different server, under Settings.</Kept>
@@ -109,7 +111,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
           <li>The database holds the accounts and, on some setups, the passages of your files.</li>
           <li>The chat model receives your questions and the passages they are answered from, as above.</li>
           <li>A cache server, if one is set up, holds recent search results and reworded searches.</li>
-          <li>A mail server, if one is set up, receives your email address and the link when you ask for a new password.</li>
+          <li>A mail server, if one is set up, receives your email address, with the code when you sign up and with the link when you ask for a new password.</li>
           <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site.</li>
         </Part>
 
