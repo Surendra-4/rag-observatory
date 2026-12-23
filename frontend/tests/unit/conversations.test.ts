@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RetrievalResult } from "@/lib/api";
+import type { ConversationSyncResponse, KeptConversation, KeptTurn, RetrievalResult } from "@/lib/api";
 import {
   FORGOTTEN_EVENT, KEEP, answered, beingWritten, deleteAllConversations, deleteConversation, doneWriting, forgetConversations, isDeleted, keepOpenHere,
-  markWriting, newTurn, openHere, readConversations, saveTurn, wasForgotten,
+  markWriting, newTurn, openHere, readConversations, saveTurn, takeIn, toSend, wasForgotten,
   type Conversation, type SavedTurn,
 } from "@/lib/ask/conversations";
 
@@ -186,6 +186,222 @@ describe("limits", () => {
     } finally {
       Object.defineProperty(window, "localStorage", local);
     }
+  });
+});
+
+describe("handing in what the server does not have", () => {
+  it("sends answered turns once, with their passages by id only, and keeps an unanswered question here", () => {
+    const c = conversation([done("First?"), newTurn("Second?", "answer")]);
+    save("u1", c);
+    const request = toSend("u1");
+    expect(request.have).toEqual({});
+    expect(request.changed).toEqual([{
+      id: c.id, at: expect.any(Number), look_in: null, turns: [{
+        id: c.turns[0].id, question: "First?", mode: "answer", answer: "Three weeks [1].", state: "done", error: null, cut_short: null, search_query: "First?",
+        sources: [{ chunk_id: "doc_1:0:aaaa0001", doc_id: "doc_1", hybrid_score: 0.03, rrf_score: 0.03, vector_rank: 1, bm25_rank: 2, rerank_score: null }], before: null,
+      }],
+    }]);
+
+    takeIn("u1", request, got({ saved: { [c.id]: 7 } }));
+    expect(toSend("u1")).toEqual({ have: { [c.id]: 7 }, changed: [] });
+    saveTurn("u1", c, answered(c.turns[1], { answer: "", sources: [], searchQuery: null, error: "Too slow." }));
+    expect(toSend("u1")).toMatchObject({ have: { [c.id]: 7 }, changed: [{ id: c.id, turns: [{ question: "Second?", state: "failed", error: "Too slow." }] }] });
+  });
+
+  it("names the turn a late answer was asked before", () => {
+    const [slow, quick] = [newTurn("Asked first?", "answer"), done("Asked second?")];
+    const c = conversation([done("Start?"), slow, quick]);
+    save("u1", c);
+    takeIn("u1", toSend("u1"), got({ saved: { [c.id]: 7 } }));
+    saveTurn("u1", c, answered(slow, { answer: "At last.", sources: [], searchQuery: null }));
+    expect(toSend("u1").changed[0].turns).toMatchObject([{ id: slow.id, before: quick.id }]);
+  });
+
+  it("leaves some of a lot for the next request, but always sends something", () => {
+    const long = Array.from({ length: 8 }, (_, i) => conversation([done(`Long ${i}?`, "a".repeat(KEEP.chars * 0.9))]));
+    saveAll("u1", long);
+    const first = toSend("u1").changed;
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.length).toBeLessThan(8);
+    expect(JSON.stringify(first).length).toBeLessThan(500_000);
+  });
+
+  it("sends nothing the server could not read: half an emoji would hold up everything else", () => {
+    const half = "\ud83c";
+    save("u1", { ...conversation([{ ...done(`Party ${half}?`, `Yes ${half}`), error: half, searchQuery: half }]), lookIn: { id: "doc_1", name: `Plan ${half}.pdf` } });
+    const request = JSON.stringify(toSend("u1").changed);
+    expect(request).not.toMatch(/\\ud83c/i);
+    expect(request).toContain("Party \ufffd?");
+  });
+});
+
+/** What the server answers, apart from `parts`: nothing to report. */
+function got(parts: Partial<ConversationSyncResponse>): ConversationSyncResponse {
+  return { conversations: [], saved: {}, deleted: [], dropped: [], unreadable: false, more: false, request_id: "r", ...parts };
+}
+const keptTurn = (t: SavedTurn, extra: Partial<KeptTurn> = {}): KeptTurn => ({
+  id: t.id, question: t.question, mode: t.mode, answer: t.answer, state: "done", error: null, cut_short: null, search_query: t.searchQuery, sources: [], ...extra,
+});
+const kept = (id: string, rev: number, turns: KeptTurn[], extra: Partial<KeptConversation> = {}): KeptConversation => ({ id, rev, at: 1_000, look_in: null, turns, ...extra });
+
+describe("taking in what the server has", () => {
+  const questions = (n = 0) => readConversations("u1")[n]?.turns.map((t) => t.question);
+  /** Saved here and handed in, at version 5. */
+  function handedIn(...turns: SavedTurn[]): Conversation {
+    const c = conversation(turns);
+    save("u1", c);
+    takeIn("u1", toSend("u1"), got({ saved: { [c.id]: 5 } }));
+    return c;
+  }
+
+  it("adds a conversation from another device as it was shown there", () => {
+    const t = done("And pets?", "With consent, unless");
+    const changed = takeIn("u1", { have: {}, changed: [] }, got({
+      conversations: [kept("c-phone", 5, [keptTurn(t, { cut_short: "room", sources: [source("Pets need consent.")] })], { look_in: { id: "doc_1", name: "Lease.pdf" } })],
+    }));
+    expect(changed).toBe(true);
+    expect(readConversations("u1")).toEqual([{
+      id: "c-phone", at: 1_000, rev: 5, lookIn: { id: "doc_1", name: "Lease.pdf" },
+      turns: [{ ...t, cutShort: "room", kept: true, sources: [expect.objectContaining({ text: "Pets need consent.", document_name: "Lease.pdf" })] }],
+    }]);
+    expect(toSend("u1")).toEqual({ have: { "c-phone": 5 }, changed: [] });
+  });
+
+  it("puts turns from both together in the server's order, and an unsent one where it was asked", () => {
+    const [a, b] = [done("A?"), done("B?")];
+    const c = handedIn(a, b);
+    const [late, phone] = [done("Asked here, before B?"), done("Asked on the phone?")];
+    window.localStorage.setItem("vf_conversations_u1", JSON.stringify({ version: 1, deleted: [], conversations: [{ ...readConversations("u1")[0], turns: [a, late, b].map((t) => (t === late ? t : { ...t, kept: true })) }] }));
+    const end = done("Asked here, last?");
+    saveTurn("u1", c, end);
+
+    takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [kept(c.id, 6, [keptTurn(a), keptTurn(b), keptTurn(phone)])] }));
+    expect(questions()).toEqual(["A?", "Asked here, before B?", "B?", "Asked on the phone?", "Asked here, last?"]);
+    expect(toSend("u1")).toMatchObject({ have: { [c.id]: 6 }, changed: [{ turns: [{ id: late.id, before: b.id }, { id: end.id, before: null }] }] });
+  });
+
+  it("keeps the passages of its own answers, which the server may not have any more", () => {
+    const t = done("A?");
+    const c = handedIn(t);
+    takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [kept(c.id, 6, [keptTurn(t), keptTurn(done("B?"))])] }));
+    expect(readConversations("u1")[0].turns[0].sources[0].text).toBe("Guests may stay three weeks.");
+  });
+
+  it("does not take a question that is still waiting for an answer, here or elsewhere", () => {
+    const c = handedIn(done("A?"));
+    const waiting = newTurn("Being answered?", "answer");
+    saveTurn("u1", c, waiting);
+    takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [kept(c.id, 6, [keptTurn(c.turns[0]), keptTurn(done("B?"))])] }));
+    expect(readConversations("u1")[0].turns.map((t) => [t.question, t.state])).toEqual([["A?", "done"], ["B?", "done"], ["Being answered?", "asking"]]);
+  });
+
+  it("drops turns the server has let go of, handed in just now or before", () => {
+    const [old, mid] = [done("Old?"), done("Mid?")];
+    const c = handedIn(old);
+    saveTurn("u1", c, mid);
+    const sent = toSend("u1");
+    takeIn("u1", sent, got({ conversations: [kept(c.id, 9, [keptTurn(done("New?"))])] }));
+    expect(questions()).toEqual(["New?"]);
+    expect(toSend("u1").changed).toEqual([]);
+  });
+
+  it("does not go back to an older version when two tabs asked at the same time", () => {
+    const c = handedIn(done("A?"));
+    const early = kept(c.id, 6, [keptTurn(c.turns[0]), keptTurn(done("B?"))]);
+    const later = kept(c.id, 7, [...early.turns, keptTurn(done("C?"))]);
+    takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [later] }));
+    expect(takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [early] }))).toBe(false);
+    expect(questions()).toEqual(["A?", "B?", "C?"]);
+    takeIn("u1", { have: {}, changed: [] }, got({ saved: { [c.id]: 6 } }));
+    expect(toSend("u1").have).toEqual({ [c.id]: 7 });
+  });
+
+  it("removes what was deleted elsewhere, for good, and does not take back what was deleted here", () => {
+    const [a, b] = [handedIn(done("A?")), handedIn(done("B?"))];
+    takeIn("u1", toSend("u1"), got({ deleted: [a.id] }));
+    expect(readConversations("u1").map((c) => c.id)).toEqual([b.id]);
+    expect(saveTurn("u1", a, done("Still here?")).deleted).toBe(true);
+
+    deleteConversation("u1", b.id);
+    takeIn("u1", { have: {}, changed: [] }, got({ conversations: [kept(b.id, 6, [keptTurn(b.turns[0])])], saved: { [b.id]: 6 } }));
+    expect(readConversations("u1")).toEqual([]);
+  });
+
+  describe("when the server let a conversation go to make room", () => {
+    it("lets it go too, if nothing was asked in it since", () => {
+      const c = handedIn(done("A?"));
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] }));
+      expect(readConversations("u1")).toEqual([]);
+      expect(isDeleted("u1", c.id)).toBe(false);
+    });
+
+    it("hands in all of it again, if something was", () => {
+      const c = handedIn(done("A?"));
+      saveTurn("u1", c, done("B?"));
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] })); // told so instead of taking "B?" alone
+      expect(toSend("u1")).toMatchObject({ have: {}, changed: [{ id: c.id, turns: [{ question: "A?" }, { question: "B?" }] }] });
+    });
+
+    it("keeps one whose answer is being written this moment, and hands all of it in again", () => {
+      const c = handedIn(done("A?"));
+      const asking = newTurn("Being answered now?", "answer");
+      saveTurn("u1", c, asking);
+      markWriting("u1", asking.id);
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] }));
+      expect(questions()).toEqual(["A?", "Being answered now?"]); // a reload still finds the question and what came before
+      expect(toSend("u1")).toMatchObject({ have: {}, changed: [{ id: c.id, turns: [{ question: "A?" }] }] });
+    });
+
+    it("lets go of one whose last question was left without an answer long ago", () => {
+      const c = handedIn(done("A?"));
+      saveTurn("u1", c, newTurn("Asked on a page that was closed?", "answer"));
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] }));
+      expect(readConversations("u1")).toEqual([]);
+    });
+
+    it("takes no notice when that is said of an older version than another tab has handed in since", () => {
+      const c = handedIn(done("A?"));
+      const other = toSend("u1"); // another tab asks, naming version 5
+      saveTurn("u1", c, done("B?"));
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] })); // this tab is told first, hands all of it in again
+      takeIn("u1", toSend("u1"), got({ saved: { [c.id]: 9 } }));
+      expect(takeIn("u1", other, got({ dropped: [c.id] }))).toBe(false); // the other tab's answer comes last
+      expect(questions()).toEqual(["A?", "B?"]);
+      expect(toSend("u1")).toEqual({ have: { [c.id]: 9 }, changed: [] });
+    });
+
+    it("lets go of one that was read and had no room, but not of a turn asked meanwhile", () => {
+      const c = conversation([done("A?")]);
+      save("u1", c);
+      const sent = toSend("u1");
+      saveTurn("u1", c, done("Asked while that was under way?"));
+      takeIn("u1", sent, got({ dropped: [c.id] }));
+      expect(questions()).toEqual(["A?", "Asked while that was under way?"]);
+      takeIn("u1", toSend("u1"), got({ dropped: [c.id] }));
+      expect(readConversations("u1")).toEqual([]);
+    });
+  });
+
+  it("marks as handed in only what was, not what was asked meanwhile", () => {
+    const c = conversation([done("A?")]);
+    save("u1", c);
+    const sent = toSend("u1");
+    saveTurn("u1", c, done("B?"));
+    takeIn("u1", sent, got({ saved: { [c.id]: 5 } }));
+    expect(toSend("u1")).toMatchObject({ have: { [c.id]: 5 }, changed: [{ turns: [{ question: "B?" }] }] });
+  });
+
+  it("writes nothing when there is nothing new, so other tabs are not woken", () => {
+    handedIn(done("A?"));
+    const write = vi.spyOn(window.localStorage, "setItem");
+    expect(takeIn("u1", toSend("u1"), got({}))).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("leaves out what does not look like a conversation", () => {
+    const odd = kept("odd", 5, [{ ...keptTurn(done("A?")), mode: "chat" as KeptTurn["mode"] }]);
+    takeIn("u1", { have: {}, changed: [] }, got({ conversations: [odd, kept("fine", 5, [keptTurn(done("B?"))])] }));
+    expect(readConversations("u1").map((c) => c.id)).toEqual(["fine"]);
   });
 });
 

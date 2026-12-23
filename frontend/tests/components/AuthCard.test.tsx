@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   getProviders: vi.fn(),
@@ -182,6 +182,26 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Code", "87654321");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-2", "87654321"));
+  });
+
+  it("says that a further code is going out, and then that it went", async () => {
+    await toTheCode();
+    mocks.signup.mockResolvedValue(sent(2));
+    press("send a new code");
+    expect(await screen.findByText("We sent a new code. Use the one in the newest email.")).toBeInTheDocument();
+
+    // A third. The words change while it goes out, or nobody would see or hear that anything happened.
+    let arrive = (_: unknown) => {};
+    mocks.signup.mockReturnValue(new Promise((resolve) => { arrive = resolve; }));
+    press("send a new code");
+    expect(await screen.findByText("Sending a new code…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Confirm" })).not.toHaveAttribute("aria-busy"); // nothing is being confirmed
+    await act(async () => { arrive(sent(3)); });
+    expect(screen.getByRole("status")).toHaveTextContent("We sent a new code. Use the one in the newest email.");
+    typeIn("Code", "87654321");
+    press("Confirm");
+    await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-3", "87654321"));
   });
 
   it("leaves the first code working when no second one could be sent", async () => {

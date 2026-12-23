@@ -33,7 +33,7 @@ import SignupPage from "@/app/signup/page";
 import { AppFrame } from "@/components/layout/AppFrame";
 
 const PARTS = [
-  "Your account", "Your files", "Your questions", "The server’s log", "Limits", "In your browser",
+  "Your account", "Your files", "Your questions", "Your conversations", "The server’s log", "Limits", "In your browser",
   "Other services", "What you can do yourself", "If you delete your account", "Servers without sign-in", "Contact",
 ];
 const ADDRESS = "privacy@example.org";
@@ -84,6 +84,15 @@ describe("the privacy page", () => {
     render(<Privacy />);
     expect(screen.getByText(/it first emails a code to that address, and makes the account when you type the code/)).toBeInTheDocument();
     expect(screen.getByText(/A sign-up that is never finished is deleted once it is an hour old/)).toBeInTheDocument();
+  });
+
+  it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The server saves your conversations with your account/)).toBeInTheDocument();
+    expect(screen.getByText(/^Whoever runs the server can read them in its database/)).toBeInTheDocument();
+    expect(screen.getByText(/It keeps only its reference number and when you deleted it/)).toBeInTheDocument();
+    expect(screen.getByText(/^The server deletes your account, your conversations, your private files/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/does not save your questions/);
   });
 
   it("says that people can delete their own account, and what that does not reach", () => {

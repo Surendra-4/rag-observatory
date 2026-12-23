@@ -29,7 +29,7 @@ from src.api.app import create_app
 from src.auth import service
 from src.cache.keys import CacheKeys
 from src.config import PROJECT_ROOT, reset_settings_cache
-from src.db.models import Chunk, EndedSession, SessionCutoff, Upload, UploadPart, User, UserStats
+from src.db.models import Chunk, EndedSession, SavedConversation, SessionCutoff, Upload, UploadPart, User, UserStats
 from src.db.session import reset_engine, session_scope
 from src.observability import get_metrics, reset_metrics
 from src.providers import reset_secret_store
@@ -137,7 +137,7 @@ def _stored(client: TestClient) -> List[str]:
 def _rows_of(user_id: str) -> Dict[str, int]:
     """How many rows each table holds for ``user_id``, and how many parts of files wait in all."""
     owned = {"users": User.id, "user_stats": UserStats.user_id, "ended_sessions": EndedSession.user_id,
-             "session_cutoffs": SessionCutoff.user_id, "uploads": Upload.user_id}
+             "session_cutoffs": SessionCutoff.user_id, "uploads": Upload.user_id, "conversations": SavedConversation.user_id}
     with session_scope() as db:
         rows = {name: db.scalar(select(func.count()).where(column == user_id)) or 0 for name, column in owned.items()}
         rows["upload_parts"] = db.scalar(select(func.count()).select_from(UploadPart)) or 0
@@ -145,11 +145,14 @@ def _rows_of(user_id: str) -> Dict[str, int]:
 
 
 def _leave_something_in_every_table(client: TestClient, who: Headers, name: str) -> Headers:
-    """A signed-out session, a "sign out everywhere" mark and a file sent half
-    way. Returns the sign-in that replaces ``who``."""
+    """A signed-out session, a "sign out everywhere" mark, a conversation and a
+    file sent half way. Returns the sign-in that replaces ``who``."""
     client.post(f"{API}/auth/logout", headers=_login(client, name))
     client.post(f"{API}/auth/sessions/end-all", headers=who)
     who = _login(client, name)
+    turn = {"id": "t1", "question": "Quince?", "mode": "answer", "answer": "Forty.", "state": "done", "sources": []}
+    talk = {"changed": [{"id": "c1", "at": 1, "turns": [turn]}]}
+    assert client.post(f"{API}/conversations/sync", headers=who, json=talk).status_code == 200
     r = client.post(f"{API}/ingest/uploads", headers=who, json={"filename": "Quince ledger.txt", "size": 3})
     assert r.status_code == 201, r.text
     part = client.put(f"{API}/ingest/uploads/{r.json()['upload_id']}/parts/0", headers=who, content=b"abc")
@@ -173,7 +176,7 @@ def test_the_account_goes_with_everything_kept_for_it(start, storage, caplog):
     elsewhere = _login(client, "ann")
     ann_id = _id(client, ann)
     assert _rows_of(ann_id) == dict.fromkeys(
-        ("users", "user_stats", "ended_sessions", "session_cutoffs", "uploads", "upload_parts"), 1)
+        ("users", "user_stats", "ended_sessions", "session_cutoffs", "uploads", "upload_parts", "conversations"), 1)
 
     caplog.clear()  # signing up is logged with the address, as the Privacy page says
     with caplog.at_level(logging.DEBUG):

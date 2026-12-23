@@ -27,13 +27,14 @@ export function AskPage() {
   React.useEffect(() => setFocus(null), [asked?.question]);
 
   if (!asked) {
+    const listed = ctx.conversations.length > 0 || ctx.syncProblem;
     if (library?.length === 0) {
       return (
         <div className="mx-auto max-w-[40rem] py-16 sm:py-24">
           <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl">Add your first file.</h1>
           <p className="mb-8 mt-3 text-xl text-fg-muted">Then ask it anything.</p>
           <IngestForm onAdded={ctx.refreshLibrary} />
-          {ctx.conversations.length > 0 && <div className="mt-16"><ConversationList /></div>}
+          {listed && <div className="mt-16"><ConversationList /></div>}
         </div>
       );
     }
@@ -44,7 +45,7 @@ export function AskPage() {
           <div className="mt-8 text-left"><AppSearch size="hero" autoFocus id="start-question" /></div>
           <ModeSwitch className="mt-5 justify-center" />
         </div>
-        {ctx.conversations.length > 0 && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
+        {listed && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
         {library && <FilesRow />}
       </div>
     );

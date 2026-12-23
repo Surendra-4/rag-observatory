@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ApiError, documentsApi, searchApi, type ConversationTurn, type DocumentSummary, type RetrievalResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -10,6 +11,7 @@ import {
   forgetConversations, isDeleted, keepOpenHere, markWriting, newId, newTurn, openHere, readConversations, saveTurn, wasForgotten,
   type Conversation, type SavedTurn,
 } from "./conversations";
+import { deleteFromAccount, useConversationSync, type SyncProblem } from "./sync";
 
 export type Mode = "answer" | "passages";
 
@@ -56,7 +58,7 @@ const brokeOff = (e: Error) => !(e instanceof ApiError) || e.code === "network_e
 
 const IDLE = { results: null, error: null, busy: false };
 
-/** What a conversation's turns say, to tell whether another tab changed it. */
+/** What a conversation's turns say, to tell whether another tab or device changed it. */
 const turnsOf = (c: Conversation) => JSON.stringify(c.turns.map((t) => [t.id, t.state, t.answer, t.error]));
 
 interface AskContextValue {
@@ -88,12 +90,17 @@ interface AskContextValue {
   /** It was limited to a file that has since been deleted, so it cannot go on. */
   fileGone: boolean;
   askAgain: () => void;
-  /** Kept in this browser for this account, newest first. */
+  /** Kept with this account, newest first, as far as this browser knows. */
   conversations: Conversation[];
+  /** Why that may not be all of them, or the latest. */
+  syncProblem: SyncProblem | null;
+  /** Ask the server for them again. Resolves when that is over, whether it worked or not. */
+  syncConversations: () => Promise<void>;
   /** Show a saved conversation as it was left, ready to carry on. */
   openConversation: (id: string) => void;
-  deleteConversation: (id: string) => void;
-  deleteAllConversations: () => void;
+  /** Deletes it on every device, and off the screen before it resolves. Rejects when the server did not do it. */
+  deleteConversation: (id: string) => Promise<void>;
+  deleteAllConversations: () => Promise<void>;
 }
 
 const AskContext = React.createContext<AskContextValue | null>(null);
@@ -127,7 +134,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
   const leaving = React.useRef(false);
   /** This account's conversations were forgotten (signed out): nothing more is kept or shown. */
   const forgotten = React.useRef(false);
-  /** The conversation on screen, for the listeners that follow other tabs. */
+  /** The conversation on screen, for what follows other tabs and devices. */
   const shown = React.useRef<Conversation | null>(null);
   React.useLayoutEffect(() => { shown.current = conversation; }, [conversation]);
 
@@ -190,10 +197,26 @@ function AskState({ userId, children }: { userId: string | null; children: React
     setDraft("");
   }, [resetAnswer, userId]);
 
+  /** Something else changed what is stored: the list follows, and so does the conversation on screen. */
+  const follow = React.useCallback(() => {
+    if (!userId || forgotten.current) return;
+    const saved = readConversations(userId);
+    setConversations(saved);
+    const open = shown.current;
+    if (!open || waiting.current || held.current) return; // this page's own answer comes first
+    if (isDeleted(userId, open.id)) return close();
+    const stored = saved.find((c) => c.id === open.id);
+    if (stored && turnsOf(stored) !== turnsOf(open)) display(stored);
+    else setUnfinished(unfinishedOf(open));
+  }, [userId, close, display, unfinishedOf]);
+
+  const { sync, problem: syncProblem } = useConversationSync(userId, forgotten, follow);
+
   /**
-   * Keep this page's `turn` of `local` in this browser, and return the conversation as
-   * it now stands, with what other tabs put in. Null when it is not to be shown any
-   * more: deleted in another tab (it is closed here too), or forgotten.
+   * Keep this page's `turn` of `local` in this browser, and hand it in once it is
+   * answered. Returns the conversation as it now stands, with what other tabs put in.
+   * Null when it is not to be shown any more: deleted meanwhile (it is closed here
+   * too), or forgotten.
    */
   const save = React.useCallback((local: Conversation, turn: SavedTurn): Conversation | null => {
     const mine = { ...local, turns: local.turns.some((t) => t.id === turn.id) ? local.turns.map((t) => (t.id === turn.id ? turn : t)) : [...local.turns, turn] };
@@ -205,8 +228,9 @@ function AskState({ userId, children }: { userId: string | null; children: React
       return null;
     }
     setConversations(kept.list);
+    if (turn.state !== "asking") void sync();
     return kept.conversation ?? mine;
-  }, [userId, close]);
+  }, [userId, close, sync]);
 
   /** On screen after its answer is saved: another tab may have asked after it meanwhile. */
   const showSaved = React.useCallback((now: Conversation, turn: SavedTurn) => {
@@ -307,19 +331,6 @@ function AskState({ userId, children }: { userId: string | null; children: React
     if (open) reopen(open);
   }, [userId, reopen]);
 
-  /** Another tab changed what is stored: the list follows, and so does the conversation on screen. */
-  const follow = React.useCallback(() => {
-    if (!userId || forgotten.current) return;
-    const saved = readConversations(userId);
-    setConversations(saved);
-    const open = shown.current;
-    if (!open || waiting.current || held.current) return; // this page's own answer comes first
-    if (isDeleted(userId, open.id)) return close();
-    const stored = saved.find((c) => c.id === open.id);
-    if (stored && turnsOf(stored) !== turnsOf(open)) display(stored);
-    else setUnfinished(unfinishedOf(open));
-  }, [userId, close, display, unfinishedOf]);
-
   /** Signed out here or in another tab: drop everything of this account, and keep nothing more. */
   const drop = React.useCallback(() => {
     if (!userId || forgotten.current) return;
@@ -419,17 +430,26 @@ function AskState({ userId, children }: { userId: string | null; children: React
     if (saved) reopen(saved);
   }, [busy, stillHere, userId, reopen]);
 
-  const deleteConversation = React.useCallback((id: string) => {
-    if (userId && !forgotten.current) setConversations(deleteSaved(userId, id));
-  }, [userId]);
+  const deleteConversation = React.useCallback(async (id: string) => {
+    if (!userId || forgotten.current) return;
+    await deleteFromAccount(userId, id);
+    if (forgotten.current) return;
+    deleteSaved(userId, id);
+    flushSync(follow);
+  }, [userId, follow]);
 
-  const deleteAllConversations = React.useCallback(() => {
-    if (userId && !forgotten.current) setConversations(deleteAllSaved(userId));
-  }, [userId]);
+  const deleteAllConversations = React.useCallback(async () => {
+    if (!userId || forgotten.current) return;
+    await deleteFromAccount(userId);
+    if (forgotten.current) return;
+    deleteAllSaved(userId);
+    flushSync(follow);
+    void sync(); // one that was being handed in just then is still there: it goes too
+  }, [userId, follow, sync]);
 
   const value: AskContextValue = {
     draft, setDraft, lookIn, setLookIn, mode, setMode, counts, setCount: (m, n) => setCounts((c) => ({ ...c, [m]: n })), asked, ask, thread, followUp, clear, answer, passages, busy, library, refreshLibrary,
-    conversation, unfinished, fileGone, askAgain, conversations, openConversation, deleteConversation, deleteAllConversations,
+    conversation, unfinished, fileGone, askAgain, conversations, syncProblem, syncConversations: sync, openConversation, deleteConversation, deleteAllConversations,
   };
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;
 }

@@ -153,9 +153,9 @@ describe("deleting the account", () => {
 
   it("says what goes, asks for the password, and can be backed out of", () => {
     page();
-    expect(panel().getByText("Deletes your account and the files only you can search. This can’t be undone.")).toBeInTheDocument();
+    expect(panel().getByText("Deletes your account, your conversations and the files only you can search. This can’t be undone.")).toBeInTheDocument();
     ask();
-    expect(panel().getByRole("form", { name: "Delete your account and your files now?" })).toBeInTheDocument();
+    expect(panel().getByRole("form", { name: "Delete your account, your conversations and your files now?" })).toBeInTheDocument();
     expect(panel().getByLabelText("Your password")).toHaveFocus();
     type("Your password", mine);
     fireEvent.click(panel().getByRole("button", { name: "Keep my account" }));

@@ -28,7 +28,7 @@ There are two ways to put VectorFlow-RAG online. Both are free.
 
 4. Deploy, sign up, then choose a chat provider in **Settings**.
 
-Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again.
+Keep `VFR_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again, and conversations saved until then cannot be opened unless the old key comes back.
 
 Optional variables:
 

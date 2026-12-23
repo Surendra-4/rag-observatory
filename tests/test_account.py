@@ -278,7 +278,8 @@ def test_a_failing_account_lookup_lets_nobody_in(client, monkeypatch):
         raise RuntimeError("database down")
 
     monkeypatch.setattr(service, "account_for_token", broken)
-    assert client.get(f"{API}/me", headers=_bearer(token)).status_code == 401
+    # Not 401: that would tell the browser its sign-in has ended, and it would drop it.
+    assert client.get(f"{API}/me", headers=_bearer(token)).status_code == 503
     assert service.token_is_current(token) is False
 
 

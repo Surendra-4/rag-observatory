@@ -168,6 +168,14 @@ def _part(c, who):
     return c.put(f"{API}/ingest/uploads/no-such-upload/parts/0", headers=headers, content=b"x")
 
 
+def _bring_up_to_date(c, who):
+    return c.post(f"{API}/conversations/sync", headers=who, json={})
+
+
+def _delete_conversations(c, who):
+    return c.delete(f"{API}/conversations", headers=who)
+
+
 def _github(c, caller=CALLER):
     return c.get(f"{API}/auth/github", headers=_from(caller), follow_redirects=False)
 
@@ -262,8 +270,18 @@ CASES = {
     "sign_up_per_caller": (
         lambda c, p, i: _sign_up(c, f"new{i}@example.com"), lambda c, p: _sign_up(c, "other@example.com", OTHER_CALLER),
     ),
+    "sign_up_code_per_address_and_caller": (
+        lambda c, p, i: _get_code(c, "new@example.com"), lambda c, p: _get_code(c, "new@example.com", OTHER_CALLER),
+    ),
     "sign_up_code_per_address": (
         lambda c, p, i: _get_code(c, "new@example.com", f"198.51.100.{20 + i}"), lambda c, p: _get_code(c, "other@example.com"),
+    ),
+    "sign_up_codes_per_caller_per_day": (
+        lambda c, p, i: _get_code(c, f"new{i}@example.com"), lambda c, p: _get_code(c, "other@example.com", OTHER_CALLER),
+    ),
+    "sign_up_codes_per_block_per_day": (
+        lambda c, p, i: _get_code(c, f"new{i}@example.com", _in_block(1, i)),
+        lambda c, p: _get_code(c, "other@example.com", _in_block(2, 0)),
     ),
     # The one rule for everyone together: someone else is refused too (see the test after this one).
     "sign_up_codes_per_day": (lambda c, p, i: _get_code(c, f"new{i}@example.com", f"198.51.100.{20 + i}"), None),
@@ -301,6 +319,10 @@ CASES = {
     # Adding text, and starting an upload, count together.
     "adding": (lambda c, p, i: (_add_text, _start_upload)[i % 2](c, p.ann), lambda c, p: _add_text(c, p.bob)),
     "upload_parts": (lambda c, p, i: _part(c, p.ann), lambda c, p: _part(c, p.bob)),
+    # Bringing them up to date, and deleting them, count together.
+    "conversations": (
+        lambda c, p, i: (_bring_up_to_date, _delete_conversations)[i % 2](c, p.ann), lambda c, p: _bring_up_to_date(c, p.bob),
+    ),
 }
 
 
@@ -330,13 +352,53 @@ def test_a_refused_sign_up_sends_no_code_and_says_why(start, codes):
     assert _get_code(c, "ann@example.com").status_code == 202
     again = _get_code(c, " ANN@example.com ")
     assert (again.status_code, again.json()["message"]) == (
-        429, "Too many codes were sent to this address. Try again in 1 hour.",
+        429, "Too many sign-up codes were asked for. Try again in 1 hour.",
     )
     assert _get_code(c, "bob@example.com").status_code == 202  # the refused one took none of the day's
     late = _get_code(c, "cat@example.com")
     assert late.status_code == 429
     assert late.json()["message"].startswith("This site has sent all the sign-up codes it can for today. Try again in ")
     assert codes == ["ann@example.com", "bob@example.com"]
+
+
+def test_one_caller_cannot_use_up_what_an_address_has_for_everyone(start, codes):
+    """Its tries past its own share are refused before the address's count is
+    touched. Keeping someone out of signing in, or of getting a sign-up code
+    (which works only in the browser that asked for it), takes several networks."""
+    c = start(**{
+        **_only(),
+        "VFR_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[2, 900]", "VFR_LIMITS__SIGN_IN_PER_ADDRESS": "[4, 3600]",
+        "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[2, 3600]", "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[4, 3600]",
+    })
+    assert [_sign_in(c).status_code for _ in range(8)] == [401, 401] + [429] * 6
+    assert _sign_in(c, caller=OTHER_CALLER).status_code == 401
+    assert [_get_code(c, "new@example.com").status_code for _ in range(8)] == [202, 202] + [429] * 6
+    assert _get_code(c, "new@example.com", OTHER_CALLER).status_code == 202
+    assert codes == ["new@example.com"] * 3
+
+
+def test_at_the_usual_limits_one_network_leaves_codes_for_the_owner_of_an_address(start, codes):
+    c = start()
+    assert [_get_code(c, "ann@example.com").status_code for _ in range(5)] == [202, 202, 202, 429, 429]
+    assert _get_code(c, "ann@example.com", OTHER_CALLER).status_code == 202
+
+
+def test_a_code_that_could_not_be_mailed_uses_up_nobodys_codes(start, monkeypatch):
+    sent: List[str] = []
+    mail = {"works": False}
+    monkeypatch.setattr(
+        "src.api.routes.auth.send_signup_code", lambda email, code, **how: mail["works"] and (sent.append(email) or True),
+    )
+    c = start(**{
+        **_only(),
+        "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[1, 3600]", "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[1, 3600]",
+        "VFR_LIMITS__SIGN_UP_CODES_PER_CALLER_PER_DAY": "[1, 86400]", "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]",
+    })
+    assert [_get_code(c, "new@example.com").status_code for _ in range(3)] == [503, 503, 503]  # the mail server is away
+    mail["works"] = True
+    assert _get_code(c, "new@example.com").status_code == 202
+    assert _get_code(c, "new@example.com").status_code == 429  # that one went out, and counts
+    assert sent == ["new@example.com"]
 
 
 def test_a_sign_up_refused_for_what_was_typed_uses_up_no_code(start, codes):
@@ -369,12 +431,12 @@ def test_a_rule_set_to_0_is_not_counted_at_all(start):
 
 
 def test_the_admin_is_never_refused_questions_searches_or_adding_but_is_signing_in(start):
-    limited = ("questions", "questions_per_day", "searches", "searches_per_day", "adding", "upload_parts")
+    limited = ("questions", "questions_per_day", "searches", "searches_per_day", "adding", "upload_parts", "conversations")
     env = {f"VFR_LIMITS__{rule.upper()}": "[1, 600]" for rule in limited}
     c = start(**{**_only("sign_in_per_address_and_caller", times=1), **env})
     people = _people(c)
     for _ in range(3):
-        for request in (_ask, _search, _add_text, _start_upload, _part):
+        for request in (_ask, _search, _add_text, _start_upload, _part, _bring_up_to_date):
             assert request(c, people.admin).status_code != 429, request.__name__
     assert _ask(c, people.ann).status_code != 429
     assert _ask(c, people.ann).status_code == 429  # members are
@@ -589,8 +651,8 @@ def test_all_rules_of_a_request_are_counted_in_one_transaction(start):
     ratelimit.enforce(_request(), "sign_in", address="ann@example.com")  # creates the rows, and sweeps
     with _statements() as seen:
         ratelimit.enforce(_request(), "sign_in", address="ann@example.com")
-    # The caller's rule first, then the two that count what was typed.
-    assert seen == ["checkout", "UPDATE", "SELECT", "UPDATE", "UPDATE", "SELECT", "COMMIT"]
+    # The caller's rule first, then the caller with the address it typed, then that address for everyone.
+    assert seen == ["checkout", "UPDATE", "SELECT", "UPDATE", "SELECT", "UPDATE", "SELECT", "COMMIT"]
 
 
 def test_a_refused_caller_adds_no_rows_whatever_it_types(start):
@@ -615,14 +677,16 @@ def test_a_refused_caller_adds_no_rows_whatever_it_types(start):
 @pytest.mark.parametrize("v6, most", [
     # One IPv4 address. Each quarter hour: its sign-in row, and two rows for each
     # of the 50 sign-ins let through (101, so 404 an hour); 4 + 4 for Google and
-    # GitHub sign-in; 1 for sign-ups, 10 for the addresses their codes went to, 1 for
-    # the day's codes and 1 for trying them; 1 + 10 for reset requests; 1 for reset links.
-    (False, 404 + 8 + 13 + 11 + 1),
+    # GitHub sign-in; 1 for sign-ups, 1 for its codes of the day, 2 for each of the 10
+    # addresses they went to, 1 for the server's day and 1 for trying them; 1 + 10 for
+    # reset requests; 1 for reset links.
+    (False, 404 + 8 + 24 + 11 + 1),
     # One IPv6 /48, a new /64 each time. Each quarter hour: the /48's sign-in row
     # and three for each of the 150 let through (451, so 1804 an hour); 4 x (1 + 90)
-    # twice for Google and GitHub; 1 + 30 sign-ups, 30 addresses, 1 for the day and
-    # 1 + 90 for trying codes; 1 + 30 x 2 reset requests; 1 + 60 reset links.
-    (True, 1804 + 2 * 364 + 31 + 30 + 1 + 91 + 61 + 61),
+    # twice for Google and GitHub; 1 + 30 sign-ups; for their codes 1 for the /48's
+    # day and, for each of the 30, its /64's day and 2 for the address; 1 for the
+    # server's day and 1 + 90 for trying codes; 1 + 30 x 2 reset requests; 1 + 60 reset links.
+    (True, 1804 + 2 * 364 + 31 + 91 + 1 + 91 + 61 + 61),
 ])
 def test_the_most_rows_one_caller_can_add_in_an_hour(start, clock, monkeypatch, v6, most):
     """Everything a caller can do without an account, far past every limit, with

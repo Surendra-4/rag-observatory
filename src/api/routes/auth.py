@@ -112,8 +112,8 @@ def signup(
 def _send_code(req: SignupRequest, request: Request, db: Session, request_id: str) -> CodeSent:
     email = service.check_new_account(db, email=req.email, password=req.password)
     # Only now, so that a sign-up refused for what was typed uses up no code.
-    ratelimit.enforce(request, "sign_up_code", address=email)
-    ratelimit.enforce(request, "sign_up_codes_today")
+    counted = ratelimit.enforce(request, "sign_up_code", address=email)
+    counted += ratelimit.enforce(request, "sign_up_codes_today")
     waiting = signups.begin(db, email=email, password=req.password, name=req.name)
     db.commit()
     # Before answering: some hosts stop a server's work once its response has gone,
@@ -122,6 +122,7 @@ def _send_code(req: SignupRequest, request: Request, db: Session, request_id: st
     if not send_signup_code(waiting.email, waiting.code, minutes=signups.CODE_MINUTES, deadline=deadline):
         signups.drop(db, waiting.id)
         db.commit()
+        ratelimit.give_back(counted)  # no code went out
         raise HTTPException(
             status_code=503,
             detail="The email with your code could not be sent. Check the address, or try again in a few minutes.",

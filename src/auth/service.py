@@ -27,7 +27,16 @@ from src.auth.security import (
     verify_password,
 )
 from src.config import get_settings
-from src.db.models import EndedSession, PendingSignup, SessionCutoff, Upload, UploadPart, User, UserStats
+from src.db.models import (
+    EndedSession,
+    PendingSignup,
+    SavedConversation,
+    SessionCutoff,
+    Upload,
+    UploadPart,
+    User,
+    UserStats,
+)
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -102,14 +111,16 @@ def account_exists(user_id: str) -> bool:
         return db.scalar(select(User.id).where(User.id == user_id)) is not None
 
 
-def hold_account(db: Session, user_id: str) -> None:
+def hold_account(db: Session, user_id: str, *, alone: bool = False) -> None:
     """Keep the account from being deleted until this transaction ends, or raise
-    if it is gone. For a request that writes something down for it.
+    if it is gone. For a request that writes something down for it. With
+    ``alone``, whoever else holds it goes first, and later ones wait.
 
     Postgres locks the row. SQLite has no row locks but lets one transaction
     write at a time, so there this has to come after a write.
     """
-    if db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True)) is None:
+    held = select(User.id).where(User.id == user_id).with_for_update(read=not alone, key_share=alone)
+    if db.scalar(held) is None:
         raise _signed_out()
 
 
@@ -313,8 +324,9 @@ def delete_account(db: Session, user_id: str) -> None:
     table is named because SQLite does not enforce the foreign keys that would
     take the rows along. Uploads go before their parts, the order every request
     locks them in, and before the account, the order ``create_upload`` locks
-    those in. Rate-limit counts are left to end with their windows: they are
-    kept under a keyed digest and name nobody.
+    those in. Conversations go after it, the order saving one locks them in.
+    Rate-limit counts are left to end with their windows: they are kept under a
+    keyed digest and name nobody.
     """
     db.execute(delete(PendingSignup).where(PendingSignup.email.in_(select(User.email).where(User.id == user_id))))
     db.execute(delete(Upload).where(Upload.user_id == user_id))
@@ -323,6 +335,7 @@ def delete_account(db: Session, user_id: str) -> None:
     db.execute(delete(EndedSession).where(EndedSession.user_id == user_id))
     db.execute(delete(SessionCutoff).where(SessionCutoff.user_id == user_id))
     db.execute(delete(User).where(User.id == user_id))
+    db.execute(delete(SavedConversation).where(SavedConversation.user_id == user_id))
 
 
 def _email_taken() -> AuthError:

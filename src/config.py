@@ -391,9 +391,15 @@ class LimitsSettings(BaseModel):
     sign_in_per_address: Limit = Limit(100, 60 * 60)
     sign_up_per_caller: Limit = Limit(10, 60 * 60)
     sign_up_per_block: Limit = Limit(30, 60 * 60)
-    # Codes that confirm an address (with a mail server): how many are sent to one
-    # address, and by the whole server in a day, and how many tries a caller has.
-    sign_up_code_per_address: Limit = Limit(5, 60 * 60)
+    # Codes that confirm an address (with a mail server). How many are sent to one
+    # address, of which one caller can ask for only a part: a code works only in
+    # the browser that asked, so whoever asked first must not use up the rest.
+    # How many the whole server sends in a day, of which one caller, or one
+    # block, can use up only a part. And how many tries at a code a caller has.
+    sign_up_code_per_address_and_caller: Limit = Limit(3, 60 * 60)
+    sign_up_code_per_address: Limit = Limit(8, 60 * 60)
+    sign_up_codes_per_caller_per_day: Limit = Limit(40, 24 * 60 * 60)
+    sign_up_codes_per_block_per_day: Limit = Limit(120, 24 * 60 * 60)
     sign_up_codes_per_day: Limit = Limit(200, 24 * 60 * 60)
     sign_up_confirm_per_caller: Limit = Limit(30, 60 * 60)
     sign_up_confirm_per_block: Limit = Limit(90, 60 * 60)
@@ -416,6 +422,7 @@ class LimitsSettings(BaseModel):
     searches_per_day: Limit = Limit(2000, 24 * 60 * 60)
     adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload
     upload_parts: Limit = Limit(400, 10 * 60)
+    conversations: Limit = Limit(60, 60)  # bringing a browser's conversations up to date, or deleting them
     # Per account, the admin included: each try is a guess at the current password.
     # Trying to delete the account counts here too.
     password_change: Limit = Limit(10, 15 * 60)

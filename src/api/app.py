@@ -33,7 +33,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api import ratelimit
-from src.api.dependencies import require_admin_if_enabled, require_user_if_enabled
+from src.api.dependencies import get_current_user, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
 from src.config import Settings, get_settings
@@ -186,6 +186,7 @@ def create_app(
         ask,
         auth,
         cache,
+        conversations,
         documents,
         health,
         indexes,
@@ -212,6 +213,7 @@ def create_app(
         (uploads.router, require_user_if_enabled, ratelimit.adding),
         (search.router, require_user_if_enabled, ratelimit.searches),
         (ask.router, require_user_if_enabled, ratelimit.questions),
+        (conversations.router, get_current_user, ratelimit.conversations),
         (cache.router, require_user_if_enabled),
         (documents.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),

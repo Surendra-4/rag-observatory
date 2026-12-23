@@ -1,5 +1,6 @@
 """
-Sealing stored passages, so that a copy of the database cannot be read on its own.
+Sealing stored passages and conversations, so that a copy of the database cannot
+be read on its own.
 
 AES-256-GCM, with a key derived (HKDF-SHA256) from ``VFR_SECRET_KEY`` under a
 label of its own: the provider-key store uses that secret as well, and the two
@@ -12,7 +13,7 @@ the associated data, so a value moved to another row or column does not open.
 The key id, derived from the secret under yet another label, tells "sealed with
 another key" apart from "changed in the database"; it says nothing about the key.
 
-A row's id is a hash of its text and its document, so a sealed row is stored
+A passage's id is a hash of its text and its document, so its row is stored
 under :meth:`Sealer.row_id` instead: an HMAC of the id under a key of its own.
 It is the same for the same id, so the row can still be found and is still
 unique, but without the key it cannot be worked out from a guess at the text.
@@ -33,6 +34,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 VERSION = 2  # 2: bound to the row id as stored, which is keyed
+HEADER_BYTES = 5  # the version and the key id, in front of every sealed value
 _KEY_LABEL = b"vectorflow-rag stored passages: key"
 _KEY_ID_LABEL = b"vectorflow-rag stored passages: key id"
 _ROW_ID_LABEL = b"vectorflow-rag stored passages: row id"
@@ -72,6 +74,11 @@ class Sealer:
     def seal(self, data: bytes, row: str, column: str) -> bytes:
         nonce = os.urandom(_NONCE_BYTES)
         return self._header + nonce + self._aead.encrypt(nonce, data, self._context(row, column))
+
+    def sealed_here(self, start: bytes) -> bool:
+        """Whether the sealed value that begins with ``start``, its first
+        HEADER_BYTES, was sealed with this key. Answered without the rest of it."""
+        return start[:HEADER_BYTES] == self._header
 
     def open(self, sealed: bytes, row: str, column: str) -> bytes:
         """The value sealed for ``row`` and ``column``. Raises :class:`OtherKey`

@@ -30,6 +30,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
   // Signing up, the code still to be typed. `sentAgain` once there has been more than one.
   const [waiting, setWaiting] = React.useState<WaitingSignup | null>(null);
   const [sentAgain, setSentAgain] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -89,12 +90,17 @@ export function AuthCard({ mode }: { mode: Mode }) {
       setError(null);
       setNote(why);
     };
+    const sendAgain = async () => {
+      setSending(true);
+      await create();
+      setSending(false);
+    };
     return (
       <ConfirmEmail
-        waiting={waiting} error={error} busy={busy} sentAgain={sentAgain}
+        waiting={waiting} error={error} busy={busy && !sending} sending={sending} sentAgain={sentAgain}
         onConfirm={(code) => void attempt(async () => { await confirmSignup(waiting.id, code); keepWaitingSignup(null); return true; })}
         // After a reload the password is gone from here, and it was never kept anywhere else.
-        onSendAgain={() => (password ? void create() : back("Type your password again, and we’ll send you a new code."))}
+        onSendAgain={() => (password ? void sendAgain() : back("Type your password again, and we’ll send you a new code."))}
         onChangeAddress={() => back(null)}
       />
     );

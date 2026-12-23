@@ -153,6 +153,26 @@ class PendingSignup(Base):
     expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
 
 
+class SavedConversation(Base):
+    """A conversation from the Ask page, kept with the account; see :mod:`src.conversations`."""
+
+    __tablename__ = "conversations"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Made up by the browser it was started in.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Goes up with every change and is never used twice: how a browser tells
+    # that its copy is an old one.
+    rev: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # When it was last asked in, or deleted, in milliseconds.
+    at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # What was asked and answered, sealed where the server has a key for that.
+    # Null once deleted: the row stays a while, so that no browser brings it back.
+    body: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+
+
 class Chunk(Base):
     """One searchable piece of a document with its embedding (float32 bytes)."""
 

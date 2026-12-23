@@ -159,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = React.useCallback(() => {
     // Sent first: the request takes the token with it before it is forgotten.
     void authApi.logout().catch(() => {});
-    // Conversations are kept in this browser only until its owner signs out.
+    // The account keeps its conversations; this browser's copy of them goes.
     if (user) forgetConversations(user.id);
     forget();
   }, [forget, user]);

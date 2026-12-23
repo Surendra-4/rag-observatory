@@ -12,9 +12,9 @@ logs across distributed callers.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
 # --------------------------------------------------------------------------- #
@@ -271,6 +271,121 @@ class AskResponse(BaseModel):
     cut_short: bool = False
     sources: Optional[List[RetrievalResult]] = None
     metrics: AskMetrics
+    request_id: str
+
+
+# --------------------------------------------------------------------------- #
+# Conversations (see src/conversations.py)
+# --------------------------------------------------------------------------- #
+
+
+def _first(n: int) -> AfterValidator:
+    """The first ``n`` characters. A longer text is cut, not refused: a refusal
+    would keep everything sent along with it from being saved, every time."""
+    return AfterValidator(lambda text: text[:n])
+
+
+# Made up by the browser, for conversations and for turns.
+MadeUpId = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
+# Versions and times: whole numbers that a browser can hold.
+Whole = Annotated[int, Field(ge=0, lt=2**53)]
+# Far past what a browser sends at once (SEND_CHARS in frontend/src/lib/ask/conversations.ts).
+SYNC_MAX_CHARS = 2_000_000
+
+
+class LookIn(BaseModel):
+    """The file a conversation was limited to, by name too, for when it is gone."""
+
+    id: str = Field(max_length=200)
+    name: Optional[Annotated[str, _first(300)]] = None
+
+
+class SentPassage(BaseModel):
+    """A passage of an answer: which one, and how it was found. Its words stay in the library."""
+
+    chunk_id: Optional[str] = Field(default=None, max_length=200)
+    doc_id: Optional[str] = Field(default=None, max_length=200)
+    hybrid_score: FiniteFloat
+    rrf_score: Optional[FiniteFloat] = None
+    vector_rank: Optional[Whole] = None
+    bm25_rank: Optional[Whole] = None
+    rerank_score: Optional[FiniteFloat] = None
+
+
+class _Turn(BaseModel):
+    id: MadeUpId
+    question: Annotated[str, _first(2000)]
+    mode: Literal["answer", "passages"]
+    # As far as the person saw it: empty when none was written.
+    answer: Annotated[str, _first(100_000)]
+    state: Literal["done", "failed"]
+    error: Optional[Annotated[str, _first(1000)]] = None
+    # Why the answer is not whole, when it stops early.
+    cut_short: Optional[Literal["room", "stopped"]] = None
+    search_query: Optional[Annotated[str, _first(2000)]] = None
+
+
+class SentTurn(_Turn):
+    sources: List[SentPassage] = Field(max_length=100)
+    # The turn after it in this browser, if the server has that one already.
+    before: Optional[MadeUpId] = None
+
+
+class SentConversation(BaseModel):
+    id: MadeUpId
+    at: Whole = Field(description="When it was last asked in, in milliseconds.")
+    look_in: Optional[LookIn] = None
+    turns: List[SentTurn] = Field(min_length=1, max_length=1000)
+
+
+class ConversationSyncRequest(BaseModel):
+    # The version of each conversation this browser has from the server.
+    have: Dict[MadeUpId, Whole] = Field(default_factory=dict, max_length=200)
+    # Conversations with turns the server does not have yet, and only those turns.
+    changed: List[SentConversation] = Field(default_factory=list, max_length=100)
+
+    @field_validator("changed")
+    @classmethod
+    def _not_too_much(cls, changed: List[SentConversation]) -> List[SentConversation]:
+        if sum(len(t.question) + len(t.answer) for c in changed for t in c.turns) > SYNC_MAX_CHARS:
+            raise PydanticCustomError(
+                "too_much_at_once", "These conversations hold more than {max_chars} characters.", {"max_chars": SYNC_MAX_CHARS},
+            )
+        return changed
+
+
+class SavedTurn(_Turn):
+    # Of the last turn only. A passage whose file is gone keeps its place, since
+    # the answer cites by number, but its ``text`` is empty.
+    sources: List[RetrievalResult]
+
+
+class SavedConversationResponse(BaseModel):
+    id: str
+    rev: int
+    at: int
+    look_in: Optional[LookIn] = None
+    turns: List[SavedTurn]
+
+
+class ConversationSyncResponse(BaseModel):
+    # New to this browser, or changed since the version it has. Whole.
+    conversations: List[SavedConversationResponse]
+    # What was handed in and is all there is: the version it has now, by id.
+    saved: Dict[str, int]
+    # Deleted for good, on whichever device.
+    deleted: List[str]
+    # No longer kept, to make room for more recent ones.
+    dropped: List[str]
+    # Some could not be opened, so they are missing here.
+    unreadable: bool = False
+    # There is more to send than fits in one answer: ask again.
+    more: bool = False
+    request_id: str
+
+
+class ConversationsDeletedResponse(BaseModel):
+    deleted: bool = True
     request_id: str
 
 

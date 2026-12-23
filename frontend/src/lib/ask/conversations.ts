@@ -1,12 +1,13 @@
-import type { RetrievalResult } from "@/lib/api";
+import type { ConversationSyncRequest, ConversationSyncResponse, KeptConversation, RetrievalResult, SentConversation } from "@/lib/api";
 import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import type { Mode } from "./AskContext";
 
 /*
- * Conversations are kept in this browser only, one list per account. The server
- * keeps no record of what people asked, so this is what brings a conversation back
- * after a reload, or tomorrow. Nothing here throws: a browser that will not store
- * anything simply forgets, and the page goes on as before.
+ * This browser's copy of the conversations kept with the account, one list per
+ * account. The page works from it, so a reload brings a conversation back at once;
+ * sync.ts brings it and the account's together, so that every device has the same.
+ * Nothing here throws: a browser that will not store anything simply forgets, and
+ * the page goes on as before.
  *
  * Several tabs may have the same conversation open. The rule: a tab only ever puts
  * in its own turn, by its id, into what is stored at that moment, so a turn asked in
@@ -35,6 +36,8 @@ export interface SavedTurn {
   error?: string;
   /** Why the answer is not whole, when it stops early. */
   cutShort?: CutShort;
+  /** The server has it. */
+  kept?: true;
 }
 
 export interface Conversation {
@@ -44,10 +47,14 @@ export interface Conversation {
   /** The file it was limited to, by name too, for when the file is gone. */
   lookIn: { id: string; name: string | null } | null;
   turns: SavedTurn[];
+  /** The version of it that this browser has from the server; none until it is there. */
+  rev?: number;
 }
 
-/** How much is kept: whole conversations, characters of stored text in one, and ids of deleted ones. */
+/** How much is kept, here as on the server: whole conversations, characters of stored text in one, and ids of deleted ones. */
 export const KEEP = { conversations: 30, chars: 100_000, deleted: 100 } as const;
+/** About how many characters are sent at once. A serverless host takes a few megabytes. */
+const SEND_CHARS = 300_000;
 /** A tab writing an answer says so this often; a mark older than ALIVE_MS is from a tab that has gone. */
 export const BEAT_MS = 3_000;
 const ALIVE_MS = 10_000;
@@ -65,7 +72,7 @@ const listKey = (userId: string) => `vf_conversations_${userId}`;
 const writingKey = (userId: string) => `vf_writing_${userId}`;
 const openKey = (userId: string) => `vf_open_conversation_${userId}`;
 
-/** For conversations and turns: unique within one browser, which is all they need. */
+/** For conversations and turns: unique within one account, on all its devices. */
 export function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -103,11 +110,16 @@ export function saveTurn(userId: string, c: Conversation, turn: SavedTurn): { li
   const base = store.conversations.find((o) => o.id === c.id) ?? c;
   const turns = base.turns.some((t) => t.id === turn.id) ? base.turns.map((t) => (t.id === turn.id ? turn : t)) : [...base.turns, turn];
   const next = fit({ ...base, at: Date.now(), turns });
-  const all = [next, ...store.conversations.filter((o) => o.id !== c.id)].slice(0, KEEP.conversations);
-  for (let n = all.length; n > 0; n--) {
-    if (write(userId, { conversations: all.slice(0, n), deleted: store.deleted })) return { list: all.slice(0, n), conversation: next, deleted: false };
+  const list = keep(userId, { conversations: [next, ...store.conversations.filter((o) => o.id !== c.id)], deleted: store.deleted });
+  return list ? { list, conversation: next, deleted: false } : { list: store.conversations, conversation: null, deleted: false };
+}
+
+/** Store the most recent of `conversations`, newest first: as many as this browser takes, or null when it takes none. */
+function keep(userId: string, { conversations, deleted }: Store): Conversation[] | null {
+  for (let n = Math.min(conversations.length, KEEP.conversations); n > 0; n--) {
+    if (write(userId, { conversations: conversations.slice(0, n), deleted })) return conversations.slice(0, n);
   }
-  return { list: store.conversations, conversation: null, deleted: false };
+  return null;
 }
 
 export function deleteConversation(userId: string, id: string): Conversation[] {
@@ -122,6 +134,106 @@ export function deleteAllConversations(userId: string): Conversation[] {
   write(userId, { conversations: [], deleted: [...store.conversations.map((c) => c.id), ...store.deleted].slice(0, KEEP.deleted) });
   return readConversations(userId);
 }
+
+/**
+ * What the server is asked: the version of each conversation this browser has from
+ * it, and the answers it does not have yet. A question still waiting for its answer
+ * stays here. With a lot to send, some of it is left for the next request.
+ */
+export function toSend(userId: string): ConversationSyncRequest {
+  const have: Record<string, number> = {};
+  const changed: SentConversation[] = [];
+  let size = 0;
+  for (const c of readConversations(userId)) {
+    if (c.rev !== undefined) have[c.id] = c.rev;
+    const turns = c.turns.flatMap((t, i) => (t.kept || t.state === "asking" ? [] : [{
+      id: t.id, question: clean(t.question), mode: t.mode, answer: clean(t.answer), state: t.state, error: t.error === undefined ? null : clean(t.error),
+      cut_short: t.cutShort ?? null, search_query: t.searchQuery === null ? null : clean(t.searchQuery),
+      sources: t.sources.map((p) => ({
+        chunk_id: p.chunk_id, doc_id: p.doc_id, hybrid_score: p.hybrid_score, rrf_score: p.rrf_score,
+        vector_rank: p.vector_rank, bm25_rank: p.bm25_rank, rerank_score: p.rerank_score,
+      })),
+      before: c.turns.slice(i + 1).find((later) => later.kept)?.id ?? null,
+    }]));
+    if (!turns.length || size >= SEND_CHARS) continue;
+    const one: SentConversation = { id: c.id, at: c.at, look_in: c.lookIn && { id: c.lookIn.id, name: c.lookIn.name && clean(c.lookIn.name) }, turns };
+    size += JSON.stringify(one).length;
+    changed.push(one);
+  }
+  return { have, changed };
+}
+
+/** Without half an emoji, which the server cannot read and would refuse everything for. */
+const clean = (text: string): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(new TextEncoder().encode(text));
+
+/**
+ * Put what the server answered to `sent` into what is stored now. That may have moved
+ * on meanwhile: a turn asked since then stays, and is sent the next time. Says whether
+ * anything changed.
+ */
+export function takeIn(userId: string, sent: ConversationSyncRequest, got: ConversationSyncResponse): boolean {
+  const store = readStore(userId);
+  const now = new Map(store.conversations.map((c) => [c.id, c]));
+  const handedIn = new Map(sent.changed.map((c) => [c.id, new Set(c.turns.map((t) => t.id))]));
+  for (const c of got.conversations) {
+    const theirs = store.deleted.includes(c.id) ? null : fromServer(c);
+    if (theirs) now.set(c.id, fit(joined(theirs, now.get(c.id), handedIn.get(c.id))));
+  }
+  for (const [id, rev] of Object.entries(got.saved)) {
+    const c = now.get(id);
+    if (!c) continue;
+    const turns = c.turns.map((t) => (handedIn.get(id)?.has(t.id) ? { ...t, kept: true as const } : t));
+    now.set(id, { ...c, rev: Math.max(rev, c.rev ?? 0), turns });
+  }
+  for (const id of got.deleted) now.delete(id);
+  for (const id of got.dropped) {
+    const c = now.get(id);
+    // Said of the version this request named. Another tab may have handed it in again
+    // since then, and what it was told stands.
+    if (!c || c.rev !== sent.have[id]) continue;
+    // One the server had let go before gets all of it again, if there is something new
+    // in it: a turn not handed in yet, or an answer being written this moment, whose
+    // question must not go from under it. One that was new to the server was read, and
+    // there was no room.
+    const read = id in sent.have ? undefined : handedIn.get(id);
+    const more = c.turns.some((t) => (t.state === "asking" ? beingWritten(userId, t.id) : !t.kept && !read?.has(t.id)));
+    if (more) now.set(id, { ...c, rev: undefined, turns: c.turns.map((t) => ({ ...t, kept: undefined })) });
+    else now.delete(id);
+  }
+  const next: Store = {
+    conversations: [...now.values()].sort((a, b) => b.at - a.at),
+    deleted: [...new Set([...got.deleted, ...store.deleted])].slice(0, KEEP.deleted),
+  };
+  if (JSON.stringify(next) === JSON.stringify(store)) return false; // other tabs hear of every write
+  if (!keep(userId, next)) write(userId, { ...next, conversations: [] });
+  return true;
+}
+
+/**
+ * The server's copy with what only this browser has: turns the server has yet to get,
+ * where they were asked, and the passages of an answer as they were shown. Of the turns
+ * it has `read`, those missing from its copy made room for later ones.
+ */
+function joined(theirs: Conversation, mine: Conversation | undefined, read: Set<string> | undefined): Conversation {
+  if (!mine) return theirs;
+  if ((mine.rev ?? -1) >= (theirs.rev ?? 0)) return mine; // another tab was told something newer meanwhile
+  const turns = theirs.turns.map((t) => {
+    const own = mine.turns.find((m) => m.id === t.id && m.state !== "asking");
+    return own ? { ...own, kept: true as const } : t;
+  });
+  const has = (id: string) => turns.some((t) => t.id === id);
+  mine.turns.forEach((t, i) => {
+    if (t.kept || read?.has(t.id) || has(t.id)) return;
+    const next = mine.turns.slice(i + 1).find((later) => has(later.id));
+    turns.splice(next ? turns.findIndex((o) => o.id === next.id) : turns.length, 0, t);
+  });
+  return { ...theirs, at: turns.every((t) => t.kept) ? theirs.at : Math.max(theirs.at, mine.at), turns };
+}
+
+const fromServer = (c: KeptConversation): Conversation | null => conversation({
+  id: c.id, at: c.at, rev: c.rev, lookIn: c.look_in,
+  turns: c.turns.map((t) => ({ ...t, cutShort: t.cut_short, searchQuery: t.search_query, kept: true })),
+});
 
 /**
  * Everything this browser keeps for one account, for when it signs out: nothing of
@@ -272,6 +384,7 @@ function turn(x: unknown): SavedTurn | null {
   return {
     id: x.id, question: x.question, mode: x.mode, answer: x.answer, sources: sources as RetrievalResult[], searchQuery: x.searchQuery ?? null, state: x.state,
     ...(isText(x.error) && { error: x.error }), ...((x.cutShort === "room" || x.cutShort === "stopped") && { cutShort: x.cutShort }),
+    ...(x.kept === true && { kept: true }),
   };
 }
 
@@ -280,5 +393,5 @@ function conversation(x: unknown): Conversation | null {
   const lookIn = x.lookIn === null ? null : isRecord(x.lookIn) && isText(x.lookIn.id) && orNull(x.lookIn.name, isText) ? { id: x.lookIn.id, name: x.lookIn.name ?? null } : undefined;
   const turns = x.turns.map(turn);
   if (lookIn === undefined || turns.includes(null)) return null;
-  return { id: x.id, at: x.at, lookIn, turns: turns as SavedTurn[] };
+  return { id: x.id, at: x.at, lookIn, turns: turns as SavedTurn[], ...(isNumber(x.rev) && { rev: x.rev }) };
 }

@@ -7,10 +7,13 @@ import { Field, Input } from "@/components/ui/Input";
 import type { WaitingSignup } from "@/lib/auth/waitingSignup";
 
 /** The second step of signing up, where the server confirms addresses: typing the code it sent. */
-export function ConfirmEmail({ waiting, error, busy, sentAgain, onConfirm, onSendAgain, onChangeAddress }: {
+export function ConfirmEmail({ waiting, error, busy, sending, sentAgain, onConfirm, onSendAgain, onChangeAddress }: {
   waiting: WaitingSignup;
   error: string | null;
+  /** The code that was typed is being checked. */
   busy: boolean;
+  /** Another code is on its way to the mail server. */
+  sending: boolean;
   /** True once a second code has gone out: the first no longer works here. */
   sentAgain: boolean;
   onConfirm: (code: string) => void;
@@ -35,16 +38,17 @@ export function ConfirmEmail({ waiting, error, busy, sentAgain, onConfirm, onSen
           />
         </Field>
         {error && <FormError>{error}</FormError>}
-        <Button type="submit" loading={busy} className="w-full">Confirm</Button>
+        <Button type="submit" loading={busy} disabled={sending} className="w-full">Confirm</Button>
       </form>
 
-      <p role="status" className={sentAgain ? "mt-6 font-medium" : "sr-only"}>
-        {sentAgain && "We sent a new code. Use the one in the newest email."}
+      {/* Said while it is going out too, so that each further code changes these words and is heard. */}
+      <p role="status" className={sending || sentAgain ? "mt-6 font-medium" : "sr-only"}>
+        {sending ? "Sending a new code…" : sentAgain && "We sent a new code. Use the one in the newest email."}
       </p>
-      <p className={sentAgain ? "mt-2 text-fg-muted" : "mt-6 text-fg-muted"}>
+      <p className={sending || sentAgain ? "mt-2 text-fg-muted" : "mt-6 text-fg-muted"}>
         Nothing there? Look in your spam folder,{" "}
-        <button type="button" className="link" disabled={busy} onClick={onSendAgain}>send a new code</button> or{" "}
-        <button type="button" className="link" disabled={busy} onClick={onChangeAddress}>change the address</button>.
+        <button type="button" className="link" disabled={busy || sending} onClick={onSendAgain}>send a new code</button> or{" "}
+        <button type="button" className="link" disabled={busy || sending} onClick={onChangeAddress}>change the address</button>.
       </p>
     </div>
   );

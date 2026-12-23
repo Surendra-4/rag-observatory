@@ -13,6 +13,7 @@ import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Collection, Dict, FrozenSet, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
@@ -256,6 +257,10 @@ class Library:
             return visible
         wanted = frozenset(document_ids)
         return wanted if visible is None else wanted & visible
+
+    @cached_property
+    def by_chunk_id(self) -> Dict[str, Dict[str, Any]]:
+        return {record["chunk_id"]: record for record in self.records if record.get("chunk_id")}
 
 
 class RAGPipeline:
@@ -803,6 +808,18 @@ class RAGPipeline:
         that is every document. For display only: a search works out what it
         may read for itself, from the library it searches (``viewer=``)."""
         return self._library.readable(viewer)
+
+    def passages(self, viewer: Viewer, chunk_ids: Collection[str]) -> Dict[str, Dict[str, Any]]:
+        """Those of the passages ``chunk_ids`` that ``viewer`` may read right now, as
+        they are stored. Looked up one by one, so how long it takes says nothing
+        about anyone else's files."""
+        library = self._library
+        readable = library.readable(viewer)
+        records = [library.by_chunk_id[chunk_id] for chunk_id in chunk_ids if chunk_id in library.by_chunk_id]
+        return {
+            record["chunk_id"]: record for record in records
+            if readable is None or (record.get("metadata") or {}).get("document_id") in readable
+        }
 
     def can_read_anything(self, viewer: Viewer = NO_FILTER, document_ids: Optional[Collection[str]] = None) -> bool:
         """Whether a search for ``viewer`` would find anything to read right now.

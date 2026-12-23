@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import { HEADING_ID } from "./heading";
 import { splitCitations } from "@/lib/utils/citations";
+import { isGone } from "@/lib/utils/evidence";
 import { formatLatencyMs, plural } from "@/lib/utils/format";
 
 /** Said under an answer that stops early: its words alone read as if they were all of it. */
@@ -26,12 +27,13 @@ export function AnswerText({ children, long }: { children: React.ReactNode; long
 
 /** The answer with each "[1]" turned into a button that shows passage 1. */
 export function CitedAnswer({ answer, sources, onCite }: { answer: string; sources: RetrievalResult[]; onCite?: (passage: number) => void }) {
+  const from = (passage: RetrievalResult) => (isGone(passage) ? "no longer in your files" : `from ${fileTitle(passage.document_name)}`);
   return (
     <AnswerText long={answer.length > 140}>
       {splitCitations(answer, sources.length).map((part, i) => typeof part === "string" ? part : (
         <button
           key={i} type="button" onClick={() => onCite?.(part)}
-          aria-label={`Passage ${part}, from ${fileTitle(sources[part - 1].document_name)}`} title={fileTitle(sources[part - 1].document_name)}
+          aria-label={`Passage ${part}, ${from(sources[part - 1])}`} title={isGone(sources[part - 1]) ? undefined : fileTitle(sources[part - 1].document_name)}
           className="ml-1 inline-flex h-6 min-w-6 -translate-y-[0.12em] items-center justify-center rounded-full bg-accent-soft px-1.5 align-middle text-[0.8125rem] font-bold leading-none tracking-normal text-accent-text transition-colors hover:bg-accent-text hover:text-accent-soft"
         >
           {part}
