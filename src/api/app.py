@@ -1,5 +1,5 @@
 """
-FastAPI app factory for VectorFlow-RAG.
+FastAPI app factory for the RAG Observatory.
 
 Usage::
 

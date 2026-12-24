@@ -10,7 +10,7 @@ const LINE = "Encrypted in the database";
 
 function status(passages_encrypted?: string): StatusResponse {
   return {
-    app_name: "VectorFlow", app_version: "1.0", vector_store_backend: "database", embedder_model: "e5", reranker_enabled: false,
+    app_name: "The RAG Observatory", app_version: "1.0", vector_store_backend: "database", embedder_model: "e5", reranker_enabled: false,
     expansion_enabled: false, cache_backend: "null", documents_ingested: 3, chunks_indexed: 9, uptime_s: 5, request_id: "r",
     hosted: true, ...(passages_encrypted ? { passages_encrypted } : {}),
   } as StatusResponse;

@@ -143,8 +143,8 @@ export function AuthCard({ mode }: { mode: Mode }) {
       </div>
 
       <p className="mt-8 text-fg-muted">
-        {isSignup ? "Already have an account? " : "New to VectorFlow? "}
-        <Link href={isSignup ? "/login" : "/signup"} className="link">{isSignup ? "Sign in" : "Create an account"}</Link>
+        {isSignup ? "Already have an account? " : "New to the RAG Observatory? "}
+        <Link href={isSignup ? "/login" : "/signup"} className="link whitespace-nowrap">{isSignup ? "Sign in" : "Create an account"}</Link>
       </p>
     </div>
   );

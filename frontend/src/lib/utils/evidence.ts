@@ -72,7 +72,7 @@ export function foundBy(source: Pick<RetrievalResult, "bm25_rank" | "vector_rank
   }
   if (words != null) return `Placed ${formatPlace(words)} for your words`;
   if (meaning != null) return `Placed ${formatPlace(meaning)} for your meaning`;
-  return "Found by VectorFlow";
+  return "Found by the RAG Observatory";
 }
 
 

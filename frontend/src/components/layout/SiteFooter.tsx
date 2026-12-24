@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
-export const REPO = "https://github.com/Surendra-4/vectorflow-rag";
+export const REPO = "https://github.com/Surendra-4/rag-observatory";
 
 /** The foot of the public pages: what is kept about you, the code, and the theme. */
 export function SiteFooter() {

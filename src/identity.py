@@ -1,5 +1,5 @@
 """
-Canonical document and chunk identity for VectorFlow-RAG.
+Canonical document and chunk identity for the RAG Observatory.
 
 Provides deterministic, content-derived IDs so that:
 

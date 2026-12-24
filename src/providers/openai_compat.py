@@ -249,7 +249,7 @@ class OpenRouterProvider(OpenAICompatibleProvider):
 
     def _auth_headers(self) -> Dict[str, str]:
         headers = super()._auth_headers()
-        headers["X-Title"] = "VectorFlow-RAG"
+        headers["X-Title"] = "The RAG Observatory"
         return headers
 
     def _models_url(self) -> str:

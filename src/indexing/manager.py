@@ -385,7 +385,7 @@ class IndexManager:
                 profile_data = json.loads(zf.read(PROFILE_ARCHIVE_NAME).decode("utf-8"))
             except KeyError as exc:
                 raise IndexRegistryError(
-                    f"Archive missing {PROFILE_ARCHIVE_NAME}; not a VectorFlow index export"
+                    f"Archive missing {PROFILE_ARCHIVE_NAME}; not an index export of the RAG Observatory"
                 ) from exc
 
             profile = IndexProfile.from_dict(profile_data)

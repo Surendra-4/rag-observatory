@@ -1,5 +1,5 @@
 ---
-name: VectorFlow
+name: The RAG Observatory
 description: A bright, friendly search box over your files, with the answer and the line it came from side by side.
 colors:
   bg: "#FFFFFF"
@@ -147,11 +147,11 @@ components:
     textColor: "{colors.marker-fg}"
 ---
 
-# Design System: VectorFlow
+# Design System: The RAG Observatory
 
 ## Overview
 
-VectorFlow should feel like a product thousands of people open every day: white, soft, rounded and obvious, in the family of Notion and Airbnb rather than developer tools. The page is mostly white space. The one search bar is the centre of gravity, the files are shown as friendly covers instead of rows of names, and the answer sits next to the passage it came from with the supporting sentence marked in peach.
+The RAG Observatory should feel like a product thousands of people open every day: white, soft, rounded and obvious, in the family of Notion and Airbnb rather than developer tools. The page is mostly white space. The one search bar is the centre of gravity, the files are shown as friendly covers instead of rows of names, and the answer sits next to the passage it came from with the supporting sentence marked in peach.
 
 Two jobs share the app and are kept apart. **Asking and adding** (the home page, Ask, Files) is for everyone and stays nearly wordless. **Operating** (Indexes, Dashboard, Settings) is for the admin; there the same components carry more numbers, but every page still follows one structure: a title, one sentence, the actions, then content in panels.
 

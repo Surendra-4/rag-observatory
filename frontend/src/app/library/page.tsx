@@ -44,7 +44,7 @@ export default function LibraryPage() {
   const [problem, setProblem] = React.useState<string | null>(null);
 
   React.useEffect(() => { refreshLibrary(); }, [refreshLibrary]);
-  React.useEffect(() => { document.title = "Files · VectorFlow"; }, []);
+  React.useEffect(() => { document.title = "Files · The RAG Observatory"; }, []);
   React.useEffect(() => {
     statusApi.getStatus().then((s) => {
       // Only the admin's count covers the whole server; anyone else's is their own.

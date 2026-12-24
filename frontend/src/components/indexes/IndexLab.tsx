@@ -98,7 +98,7 @@ export function IndexLab() {
         <EmptyState icon={<LayersIcon />} title="The index lab runs on the full version">
           Building FAISS indexes from 11 recipes, measuring them (recall, NDCG, MRR, speed and size) and switching the live index need a server
           with its own disk. This online server keeps everything in its database instead.{" "}
-          <a href="https://github.com/Surendra-4/vectorflow-rag#quickstart" className="link text-fg">Run it on your own computer</a>
+          <a href="https://github.com/Surendra-4/rag-observatory#quickstart" className="link text-fg">Run it on your own computer</a>
         </EmptyState>
       </>
     );

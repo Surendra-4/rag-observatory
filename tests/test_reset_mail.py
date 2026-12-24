@@ -272,7 +272,7 @@ def test_the_link_arrives_encrypted_at_a_server_that_proved_who_it_is(mail):
     assert MAIL_USER in message["from"] and "r@example.com" in message["to"][0]
     parsed = message_from_string(message["text"])
     assert parsed["From"] == MAIL_USER and parsed["To"] == "r@example.com"
-    assert parsed["Subject"] == "Reset your VectorFlow password"
+    assert parsed["Subject"] == "Reset your password for the RAG Observatory"
     assert parsed["Date"] and parsed["Message-ID"].endswith("@example.com>")
     body = parsed.get_payload(decode=True).decode()
     assert "works once, for 60 minutes" in body
@@ -572,7 +572,7 @@ def test_the_code_arrives_with_nothing_the_other_person_typed(mail, caplog):
     (message,) = server.messages
     assert message["encrypted"] is True and message["to"][0].partition(":")[2] == "<r@example.com>"
     parsed = message_from_string(message["text"])
-    assert (parsed["Subject"], parsed["To"]) == ("Your VectorFlow code", "r@example.com")
+    assert (parsed["Subject"], parsed["To"]) == ("Your code for the RAG Observatory", "r@example.com")
     body = parsed.get_payload(decode=True).decode()
     assert "04821773" in body.splitlines()  # on a line of its own
     assert "It works for 60 minutes." in body
