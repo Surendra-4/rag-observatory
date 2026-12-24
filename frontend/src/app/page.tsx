@@ -17,13 +17,14 @@ export default function HomePage() {
     <>
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[90rem] items-center gap-6 px-4 py-4 sm:px-8">
-          <Logo />
+          {/* A phone has no room for the name on one line beside the ways in: there it stands in two, as tall as the mark. */}
+          <Logo className="max-sm:text-lg max-sm:leading-none" />
           <nav aria-label="Main" className="mx-auto hidden gap-8 font-semibold text-fg-muted md:flex">
             <a href="#how" className="rounded hover:text-fg">How it works</a>
             <a href={REPO} className="rounded hover:text-fg">GitHub</a>
           </nav>
           <div className="ml-auto flex items-center gap-1 md:ml-0">
-            <Link href="/login" className={buttonClass({ variant: "ghost" })}>Log in</Link>
+            <Link href="/login" className={buttonClass({ variant: "ghost" }, "max-sm:px-3")}>Log in</Link>
             <Link href="/signup" className={buttonClass()}>Sign up</Link>
           </div>
         </div>

@@ -1,4 +1,4 @@
-"""VectorFlow-RAG package root.
+"""The RAG Observatory package root.
 
 macOS OpenMP guard (must run before torch/faiss/numpy load their OpenMP
 runtimes — hence at the very top of the package import):

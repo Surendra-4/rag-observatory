@@ -1,5 +1,5 @@
 """
-Pydantic request/response models for the VectorFlow-RAG HTTP API.
+Pydantic request/response models for the RAG Observatory HTTP API.
 
 These are the **stable contract** with API consumers (the future Next.js
 frontend, the monitoring dashboard, external integrations). Adding

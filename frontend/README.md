@@ -1,4 +1,4 @@
-# VectorFlow-RAG frontend
+# The RAG Observatory frontend
 
 Next.js 16 (App Router), React 19, TypeScript and Tailwind. No UI kit and no state library. Needs Node 20.19 or newer.
 

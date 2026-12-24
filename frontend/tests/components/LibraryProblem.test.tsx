@@ -22,7 +22,7 @@ const REASON = "The saved library is damaged, so the server started without it."
 
 function status(library_problem: string | null): StatusResponse {
   return {
-    app_name: "VectorFlow", app_version: "1.0", vector_store_backend: "faiss", embedder_model: "e5", reranker_enabled: false,
+    app_name: "The RAG Observatory", app_version: "1.0", vector_store_backend: "faiss", embedder_model: "e5", reranker_enabled: false,
     expansion_enabled: false, cache_backend: "null", documents_ingested: 0, chunks_indexed: 0, uptime_s: 5, request_id: "r", library_problem,
   };
 }

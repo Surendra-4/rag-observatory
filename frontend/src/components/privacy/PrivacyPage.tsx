@@ -25,7 +25,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
     <>
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[90rem] items-center px-4 py-4 sm:px-8">
-          <Link href="/" aria-label="VectorFlow home" className="rounded-xl"><Logo /></Link>
+          <Link href="/" aria-label="The RAG Observatory home" className="rounded-xl"><Logo /></Link>
         </div>
       </header>
 
@@ -36,7 +36,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
         />
 
         <p>
-          VectorFlow is open source, and anyone can run a copy of it. This page says what its code does.
+          The RAG Observatory is open source, and anyone can run a copy of it. This page says what its code does.
           “Whoever runs this site” means the people who set up this copy: they control its server and database, and choose the services it uses.
           “The admin” is the account they named to manage the site in the app, or else the first account created.
         </p>
@@ -146,7 +146,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
 
         <Part id="open-servers" title="Servers without sign-in" list={false}>
           <p className="mt-3">
-            A copy of VectorFlow can be run without requiring sign-in, which is meant for one person on their own computer.
+            A copy of the RAG Observatory can be run without requiring sign-in, which is meant for one person on their own computer.
             There, everyone who can reach the server is the admin: they can read the words of every search, change its settings and delete every file.
             The limits above are off unless whoever runs it turns them on.
           </p>

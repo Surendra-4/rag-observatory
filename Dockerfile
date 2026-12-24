@@ -1,8 +1,8 @@
-# Dockerfile — VectorFlow-RAG backend (FastAPI + hybrid-RAG pipeline).
+# Dockerfile — The RAG Observatory backend (FastAPI + hybrid-RAG pipeline).
 #
 # The Next.js frontend deploys separately (Vercel); this image is the API only.
-# Build:  docker build -t vectorflow-rag .
-# Run:    docker run -p 127.0.0.1:8000:8000 --env-file .env vectorflow-rag
+# Build:  docker build -t rag-observatory .
+# Run:    docker run -p 127.0.0.1:8000:8000 --env-file .env rag-observatory
 #         (SQLite + local Ollama work out of the box; set DATABASE_URL +
 #          provider keys via --env-file for Postgres / hosted models.)
 

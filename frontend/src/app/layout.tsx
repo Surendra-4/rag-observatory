@@ -10,7 +10,7 @@ import { AuthProvider } from "@/lib/auth/AuthContext";
 const sans = localFont({ src: "./fonts/figtree-latin.woff2", weight: "300 900", variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: { default: "VectorFlow", template: "%s · VectorFlow" },
+  title: { default: "The RAG Observatory", template: "%s · The RAG Observatory" },
   description: "Ask your files anything. Get answers that point to the exact line.",
 };
 

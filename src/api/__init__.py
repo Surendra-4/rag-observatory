@@ -1,5 +1,5 @@
 """
-FastAPI service layer for VectorFlow-RAG.
+FastAPI service layer for the RAG Observatory.
 
 Public surface:
 

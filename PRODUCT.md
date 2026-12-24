@@ -43,14 +43,14 @@ Every question is searched two ways at once: by the words it uses (BM25) and by 
 ## Brand Commitments
 
 - Light, dark and system themes stay (confirmed).
-- The name VectorFlow stays: it matches the web address and repository. The logo and page structure are free to change (confirmed).
+- The name is The RAG Observatory since 24 December 2026 (confirmed). As a title, in the logo and in page titles it is written in full, "The RAG Observatory"; inside a sentence the article is small, "the RAG Observatory". The mark is an observatory on the orange tile: a white dome stands open towards a star, over a house with a door. Names only machines read (the `VFR_` settings, the keys the browser stores, the name the library is stored under, the labels the server seals passages with) keep their earlier form in this version, so nothing stored is lost and nobody is signed out. The page structure is free to change (confirmed).
 - A first-time visitor must know what this is and how to use it within seconds. Keep text to a minimum: one sentence where three would fit, and detail only when asked for.
 - The owner wants it to look like "a product 1000s of people use everyday": bright, soft, rounded and friendly, in the family of Notion and Airbnb (confirmed). Do not bring back earlier looks: aurora gradients, glow, gradient text, glass, constellation lines, the dark-green "reading room", small labels above headings, grids of icon cards.
 - Admin features are designed with the same care as the public ones: every page has a title, one sentence, its actions, then panels, and every action gives visible feedback (confirmed: "features are just dropped in" was rejected).
 
 ## Evidence on Hand
 
-- Public repository: github.com/Surendra-4/vectorflow-rag, MIT licensed.
+- Public repository: github.com/Surendra-4/rag-observatory, MIT licensed.
 - Measured retrieval benchmarks in README.md.
 - No customers, testimonials, press, usage numbers or pricing exist. Do not invent any. The service costs nothing to sign up for; do not promise it always will.
 - Worked examples may be authored from public-domain text and must be labelled as examples.

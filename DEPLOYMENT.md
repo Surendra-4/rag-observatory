@@ -1,6 +1,6 @@
 # Deployment
 
-There are two ways to put VectorFlow-RAG online. Both are free.
+There are two ways to put the RAG Observatory online. Both are free.
 
 | | [Vercel](#vercel) | [Your own machine](#your-own-machine) |
 |---|---|---|

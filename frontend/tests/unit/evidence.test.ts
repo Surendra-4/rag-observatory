@@ -57,6 +57,22 @@ describe("foundBy", () => {
 });
 
 describe("safeNext", () => {
+  it("is not fooled by characters a browser drops from an address", () => {
+    // A browser takes tabs and line breaks out of an address, so "/<tab>/other.example" is "//other.example": another site.
+    for (const bad of ["/\t/other.example", "/\n/other.example", "/\r/other.example/path", "/\t\\other.example"]) {
+      expect(safeNext(bad)).toBe("/ask");
+    }
+    expect(safeNext("/files/abc?tab=steps#cut")).toBe("/files/abc?tab=steps#cut");
+  });
+
+  it("is not fooled by dots that leave two slashes at the start of the path", () => {
+    for (const bad of ["/.//other.example", "/files/..//other.example", "/.\\/other.example", "/%2e//other.example", "/./\t/other.example/path?a=1"]) {
+      expect(safeNext(bad)).toBe("/ask");
+    }
+    expect(safeNext("/files/../ask")).toBe("/ask");
+    expect(safeNext("/files//abc")).toBe("/files//abc");
+  });
+
   it("only follows paths on this site", () => {
     expect(safeNext("/library")).toBe("/library");
     for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)"]) {

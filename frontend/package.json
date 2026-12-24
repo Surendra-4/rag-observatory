@@ -1,8 +1,8 @@
 {
-  "name": "vectorflow-rag-frontend",
+  "name": "rag-observatory-frontend",
   "version": "0.1.0",
   "private": true,
-  "description": "Next.js (App Router) frontend for VectorFlow-RAG.",
+  "description": "Next.js (App Router) frontend for the RAG Observatory.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

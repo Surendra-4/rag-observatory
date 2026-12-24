@@ -208,7 +208,7 @@ def test_groq_uses_groq_base(http):
 def test_openrouter_sends_attribution_header(http):
     http.next_response = _openai_nonstream_resp("ok")
     _openrouter().generate("Q?")
-    assert http.calls[0]["headers"]["X-Title"] == "VectorFlow-RAG"
+    assert http.calls[0]["headers"]["X-Title"] == "The RAG Observatory"
 
 
 # --------------------------------------------------------------------------- #

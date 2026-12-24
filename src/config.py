@@ -1,5 +1,5 @@
 """
-Centralized, environment-driven configuration for VectorFlow-RAG.
+Centralized, environment-driven configuration for the RAG Observatory.
 
 All defaults can be overridden via:
 - Environment variables (prefix ``VFR_``, nested delimiter ``__``)
@@ -59,7 +59,7 @@ def _to_path(value) -> Path:
 class AppSettings(BaseModel):
     """Top-level application metadata."""
 
-    name: str = "VectorFlow-RAG"
+    name: str = "The RAG Observatory"
     version: str = "0.2.0-foundation"
     project_root: Path = PROJECT_ROOT
 

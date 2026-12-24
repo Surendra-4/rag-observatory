@@ -1,5 +1,5 @@
 """
-Structured logging for VectorFlow-RAG.
+Structured logging for the RAG Observatory.
 
 Implements two formatters using only the stdlib (no extra runtime deps):
 

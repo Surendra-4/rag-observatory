@@ -1,6 +1,6 @@
-# VectorFlow-RAG
+# The RAG Observatory
 
-[![CI](https://github.com/Surendra-4/vectorflow-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/Surendra-4/vectorflow-rag/actions/workflows/ci.yml)
+[![CI](https://github.com/Surendra-4/rag-observatory/actions/workflows/ci.yml/badge.svg)](https://github.com/Surendra-4/rag-observatory/actions/workflows/ci.yml)
 
 A local-first retrieval-augmented generation platform. Ingest your documents, search them with hybrid BM25 + vector retrieval, and get answers with citations from a local or hosted LLM.
 
@@ -44,12 +44,12 @@ The first start downloads an 80 MB embedding model. The web app asks you to crea
 
 ```bash
 curl -X POST localhost:8000/api/v1/ingest/text -H 'Content-Type: application/json' \
-  -d '{"documents": ["VectorFlow-RAG is a local-first hybrid RAG platform."]}'
+  -d '{"documents": ["The RAG Observatory is a local-first hybrid RAG platform."]}'
 curl -X POST localhost:8000/api/v1/search -H 'Content-Type: application/json' \
-  -d '{"query": "what is VectorFlow?", "k": 3}'
+  -d '{"query": "What is the RAG Observatory?", "k": 3}'
 ```
 
-With Docker (backend only): `docker build -t vectorflow-rag . && docker run -p 127.0.0.1:8000:8000 vectorflow-rag`
+With Docker (backend only): `docker build -t rag-observatory . && docker run -p 127.0.0.1:8000:8000 rag-observatory`
 
 ## How retrieval works
 

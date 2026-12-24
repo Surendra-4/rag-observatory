@@ -36,7 +36,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/95 backdrop-blur">
       <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8 md:flex-nowrap">
-        <Link href={APP_HOME} aria-label="VectorFlow, ask a question" className="rounded-xl"><Logo compact /></Link>
+        <Link href={APP_HOME} aria-label="The RAG Observatory, ask a question" className="rounded-xl"><Logo compact className="lg:max-xl:text-lg" /></Link>
         <div className={cn("order-last w-full md:order-none md:mx-auto md:max-w-[42rem] md:flex-1", !showSearch && "hidden")}>
           {showSearch && <AppSearch id="header-question" />}
         </div>

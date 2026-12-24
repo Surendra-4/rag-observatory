@@ -66,7 +66,7 @@ def test_a_file_that_cannot_be_read_is_named_without_saying_where_the_server_put
 
 def test_an_unexpected_failure_says_nothing_about_the_server(client, pipeline, monkeypatch):
     def broken(*args, **kwargs):
-        raise RuntimeError("could not read /srv/vectorflow/indices/rag_system/secret.bin with key hunter2")
+        raise RuntimeError("could not read /srv/rag-observatory/indices/rag_system/secret.bin with key hunter2")
 
     monkeypatch.setattr(pipeline, "search", broken)
     failed = client.post(f"{API}/search", json={"query": "penguins"})

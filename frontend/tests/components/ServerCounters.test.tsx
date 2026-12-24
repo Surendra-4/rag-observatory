@@ -29,7 +29,7 @@ const REPLIES: Array<[RegExp, object]> = [
   [/\/auth\/me\/stats$/, { stats: { searches: 4, asks: 2, retrievals: 4, documents_ingested: 1, chunks_ingested: 3, cache_hits: 0, tokens_generated: 0 }, request_id: "r" }],
   [/\/metrics\/snapshot$/, { uptime_s: 60, counters: { retrievals_total: 42 }, gauges: {}, labeled_counters: {}, histograms: {}, labeled_histograms: {}, ring_buffer_sizes: {}, request_id: "r" }],
   [/\/cache\/stats$/, { backend: "memory", hits: 3, misses: 1, sets: 1, deletes: 0, errors: 0, hit_ratio: 0.75, request_id: "r" }],
-  [/\/status$/, { app_name: "VectorFlow", app_version: "1.0", vector_store_backend: "faiss", embedder_model: "e5", reranker_enabled: false, expansion_enabled: false, cache_backend: "memory", documents_ingested: 0, chunks_indexed: 0, uptime_s: 5, request_id: "r", library_problem: null }],
+  [/\/status$/, { app_name: "The RAG Observatory", app_version: "1.0", vector_store_backend: "faiss", embedder_model: "e5", reranker_enabled: false, expansion_enabled: false, cache_backend: "memory", documents_ingested: 0, chunks_indexed: 0, uptime_s: 5, request_id: "r", library_problem: null }],
   [/\/documents$/, { documents: [], total_documents: 0, total_chunks: 0, request_id: "r" }],
   [/\/ingest\/jobs$/, { jobs: [], request_id: "r" }],
 ];

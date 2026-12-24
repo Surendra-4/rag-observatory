@@ -1,5 +1,5 @@
 """
-Authentication + accounts for VectorFlow-RAG.
+Authentication + accounts for the RAG Observatory.
 
 Backend-owned: email/password + Google/GitHub OAuth, JWT sessions, password
 reset, and per-user statistics — all in the FastAPI service alongside the data

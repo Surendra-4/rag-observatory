@@ -115,11 +115,11 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
         return False
 
     text = (
-        f"Reset your VectorFlow password using the link below.\n\n{link}\n\n"
+        f"Reset your password for the RAG Observatory using the link below.\n\n{link}\n\n"
         f"The link works once, for {cfg.reset_token_expiry_minutes} minutes. "
         "If you didn't request this, you can ignore this email.\n"
     )
-    if not _send(email, "Reset your VectorFlow password", text, what="Password-reset email", deadline=deadline):
+    if not _send(email, "Reset your password for the RAG Observatory", text, what="Password-reset email", deadline=deadline):
         return False
     logger.info("Sent password-reset email to %s", email)
     return True
@@ -132,13 +132,13 @@ def send_signup_code(email: str, code: str, *, minutes: int, deadline: Optional[
     typed (their name) is in it, and it says not to pass the code on.
     """
     text = (
-        f"Your code to finish signing up for VectorFlow:\n\n{code}\n\n"
+        f"Your code to finish signing up for the RAG Observatory:\n\n{code}\n\n"
         f"Type it on the page where you signed up. It works for {minutes} minutes.\n\n"
         "If you didn't sign up, ignore this email: without the code, no account is made. "
         "Don't give the code to anyone.\n"
     )
     # Not logged with the address: it may be that of someone who never came here.
-    if not _send(email, "Your VectorFlow code", text, what="Sign-up code", deadline=deadline):
+    if not _send(email, "Your code for the RAG Observatory", text, what="Sign-up code", deadline=deadline):
         return False
     logger.info("Sent a sign-up code")
     return True
@@ -154,7 +154,7 @@ def _send(to: str, subject: str, text: str, *, what: str, deadline: Optional[flo
     if not cfg.smtp_host:
         logger.error("%s could not be sent (no mail server is set up)", what)
         return False
-    sender = cfg.smtp_from or cfg.smtp_user or "no-reply@vectorflow.local"
+    sender = cfg.smtp_from or cfg.smtp_user or "no-reply@ragobservatory.local"
     try:
         msg = _message(sender, to, subject, text)
         context = _tls_context()
