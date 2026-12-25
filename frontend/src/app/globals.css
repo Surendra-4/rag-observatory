@@ -206,6 +206,9 @@
   .marked:dir(rtl) { background-position: right; }
   @keyframes draw-marker { from { background-size: 0% 100%; color: inherit; } }
 
+  /* What opens at a press of a button lies open where no script runs that could open it. */
+  @media (scripting: none) { .opens[hidden] { display: block; } }
+
   summary { @apply inline-flex cursor-pointer list-none items-center gap-1.5 rounded; }
   summary::-webkit-details-marker { display: none; }
   summary > svg { transition: transform 150ms; }

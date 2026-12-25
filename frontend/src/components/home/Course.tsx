@@ -2,9 +2,10 @@ import Link from "next/link";
 import { DoubleRule } from "@/components/brand/DoubleRule";
 import { WRAP } from "@/components/layout/wrap";
 import { Numeral } from "@/components/ui/Numeral";
+import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
 import { SAY, SPREAD, TITLE } from "./look";
-import { RoomLink, WhatIsRag } from "./WayIn";
+import { RoomLink } from "./WayIn";
 
 interface Unit {
   name: string;
@@ -34,7 +35,7 @@ export function Course() {
           <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>
             A course in five parts, best taken in order. The first is ready now, with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches.
           </p>
-          <div className="mt-3"><WhatIsRag /></div>
+          <WhatIsRag />
         </div>
         <div>
           <DoubleRule />
@@ -66,6 +67,18 @@ export function Course() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** For whoever does not know the word in the name of this place: what the glossary says of it, and the way there. */
+function WhatIsRag() {
+  const { text, more } = termOf("rag").explanation;
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      <h3>What is RAG?</h3>
+      <p className="mt-1 max-w-[21em] leading-[1.55] text-fg-muted">{text}</p>
+      <Link href={more} className="link mt-1 inline-flex min-h-11 items-center rounded font-semibold underline-offset-[6px]">RAG in the glossary</Link>
+    </div>
   );
 }
 

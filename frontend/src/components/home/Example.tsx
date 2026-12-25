@@ -5,37 +5,55 @@ import { intoView } from "@/components/citations/intoView";
 import { WRAP } from "@/components/layout/wrap";
 import { ChevronIcon } from "@/components/ui/icons";
 import { RefMark } from "@/components/ui/Reference";
+import { WhenNear } from "@/components/ui/WhenNear";
 import type { ExampleDocument } from "@/lib/example/types";
 import { citedPassages, splitCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
-import { sourcesOf, withTitles } from "./answered";
+import { allAnswered, sourcesOf, withTitles, type Answered } from "./answered";
 import { arriving } from "./arriving";
 import { useAsked } from "./asked";
-import { ExampleThread } from "./ExampleThread";
 import { Passage } from "./Passage";
 import { QuestionLinks } from "./QuestionLinks";
 
 /** Between two columns of the card there is a fine line, and between two rows where it is narrower. */
 const COLUMN = "min-w-0 min-[901px]:px-7 min-[901px]:border-l min-[901px]:border-border";
 
+type Thread = { ExampleThread: typeof import("./ExampleThread").ExampleThread; all: readonly Answered[] };
+
+/** Kept for the page, once it has come. */
+let here: Thread | null = null;
+
+/** The steps that open: their code, and the answers with all of their steps. Both come when someone reaches for them. */
+async function bring(): Promise<Thread> {
+  const [{ ExampleThread }, all] = await Promise.all([import("./ExampleThread"), allAnswered()]);
+  return (here = { ExampleThread, all });
+}
+
 /**
  * The product at work on the example: a question already asked, its real answer with the numbers of its sources, and the
  * sources as references. A number opens its passage at the foot of the card; the steps that made the answer open under it.
  */
-export function Example({ documents, passages }: { documents: readonly ExampleDocument[]; /** How many there are in all. */ passages: number }) {
+export function Example({ documents, passages, children }: {
+  documents: readonly ExampleDocument[];
+  /** How many there are in all. */
+  passages: number;
+  /** The steps of the first question as the page is served with them (`ServedSteps`). They stand there until the ones that open have come. */
+  children?: React.ReactNode;
+}) {
   const { asked, turn, questions, coming, failed, ask } = useAsked();
   /** The passage that is open, and of which question: another one has passages of its own. */
   const [opened, setOpened] = React.useState<{ of: string; n: number } | null>(null);
   const open = opened?.of === asked.id ? opened.n : null;
   const [steps, setSteps] = React.useState(false);
-  /** Made the first time they are opened, and then kept as they were left. */
-  const [made, setMade] = React.useState(false);
+  /** The steps that open: made the first time someone opens them, and then kept as they were left. */
+  const [thread, setThread] = React.useState<Thread | null>(null);
+  const [lost, setLost] = React.useState(false);
   const panel = React.useId();
 
   const sources = React.useMemo(() => sourcesOf(asked), [asked]);
   const cited = React.useMemo(() => citedPassages(asked.answer, sources.length), [asked, sources]);
-  const told = React.useMemo(() => withTitles(asked, documents), [asked, documents]);
+  const told = React.useMemo(() => { const whole = thread?.all.find(({ id }) => id === asked.id); return whole && withTitles(whole, documents); }, [thread, asked, documents]);
   const titleOf = (id: string | null | undefined) => documents.find(({ doc_id }) => doc_id === id)?.title ?? "";
 
   const show = (passage: number) => setOpened({ of: asked.id, n: passage });
@@ -45,6 +63,17 @@ export function Example({ documents, passages }: { documents: readonly ExampleDo
     return () => window.cancelAnimationFrame(frame);
   }, [opened]);
   const press = (passage: number) => (open === passage ? setOpened(null) : show(passage));
+  const reach = () => { if (!here) bring().catch(() => {}); }; // said when they are asked for
+  const showSteps = () => {
+    setLost(false);
+    setSteps(!steps);
+    if (here) return setThread(here);
+    bring().then(setThread, (error: unknown) => {
+      console.error("The steps of the example did not load.", error);
+      setSteps(false);
+      setLost(true);
+    });
+  };
 
   return (
     <section id="example" aria-label="The built-in example" tabIndex={-1} className={cn(WRAP, "mt-5 focus:outline-none")}>
@@ -90,14 +119,17 @@ export function Example({ documents, passages }: { documents: readonly ExampleDo
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 sm:px-[1.875rem]">
         <QuestionLinks label="Questions to try" questions={questions} chosen={coming ?? asked.id} onChoose={ask} />
         <button
-          id={`${panel}-title`} type="button" aria-expanded={steps} aria-controls={panel} onClick={() => { setMade(true); setSteps(!steps); }}
+          id={`${panel}-title`} type="button" aria-expanded={steps} aria-controls={panel} onClick={showSteps} onPointerEnter={reach} onFocus={reach}
           className="inline-flex min-h-11 items-center gap-2 rounded text-[0.9375rem] font-semibold text-accent-text decoration-1 underline-offset-4 hover:underline"
         >
           How this answer was made
           <ChevronIcon className={cn("transition-transform duration-200", steps && "rotate-180")} />
         </button>
       </div>
-      <div id={panel} hidden={!steps} className="mt-4 sm:px-[1.875rem]">{made && <ExampleThread labelledBy={`${panel}-title`} asked={told} turn={turn} onShow={show} />}</div>
+      {lost && <p role="alert" className="mt-2 text-danger sm:px-[1.875rem]">The steps did not load. Check your connection and press the button again. If that does not help, load the page again.</p>}
+      <div id={panel} hidden={!steps} className="opens mt-4 sm:px-[1.875rem]">
+        {thread && told ? <thread.ExampleThread labelledBy={`${panel}-title`} asked={told} turn={turn} onShow={show} /> : asked.id === questions[0].id && <WhenNear>{children}</WhenNear>}
+      </div>
     </section>
   );
 }

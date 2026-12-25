@@ -5,6 +5,7 @@ import { itemOf, useChoice, useWidth } from "@/components/charts/hooks";
 import { MarkPaths } from "@/components/charts/MarkPaths";
 import { Sentence } from "@/components/charts/Sentence";
 import { arrowStep, moveTo } from "@/components/ui/keys";
+import { WhenNear } from "@/components/ui/WhenNear";
 import type { Sweep } from "@/lib/findings/types";
 import { headed } from "@/lib/findings/units";
 import { cn } from "@/lib/utils/cn";
@@ -21,15 +22,16 @@ type Props = { sweep: Sweep; looks: readonly Look[]; about?: number; among?: rea
 /**
  * What one or more measures did as one setting was changed. The table with the same numbers is on the page from the start,
  * closed, and takes the place of the chart at a press. `about` is the line that the chart is about, which its look puts in
- * the one colour. `among` are the charts around it, of which those that it can be compared with have its scale.
+ * the one colour. `among` are the charts around it, of which those that it can be compared with have its scale. What the
+ * server sent stands until someone comes near the drawing, or opens the table: the marks of three charts would hold up the page.
  */
 export function SweepChart({ sweep, looks, about, among }: Props) {
   return (
     <div className="relative [container-type:inline-size]">
       {/* It leaves the end of its line to the words that open the table. */}
       <p className="pe-[7.75rem] text-sm text-fg-muted">{headed(sweep.y.label, sweep.y.unit)}</p>
-      <AsTable><SweepTable sweep={sweep} /></AsTable>
-      <div className="peer-open:hidden"><Plot sweep={sweep} looks={looks} about={about} among={among} /></div>
+      <AsTable><WhenNear><SweepTable sweep={sweep} /></WhenNear></AsTable>
+      <div className="peer-open:hidden"><WhenNear><Plot sweep={sweep} looks={looks} about={about} among={among} /></WhenNear></div>
     </div>
   );
 }

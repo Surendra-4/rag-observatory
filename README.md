@@ -172,7 +172,8 @@ src/
 frontend/             the site; frontend/README.md says how it is laid out
 scripts/              fetch_models.py; build_example.py, which rebuilds the example on
                       the home page with the real pipeline; try_orders.py, which counts how often
-                      a local model obeys a sentence in a file; findings/, the experiments
+                      a local model obeys a sentence in a file; indexnow.py, which tells search
+                      engines that pages have changed; findings/, the experiments
 experiments/          the multilingual check, and the results behind the table above
 ```
 

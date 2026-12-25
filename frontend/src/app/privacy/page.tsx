@@ -2,6 +2,7 @@ import { PrivacyPage } from "@/components/privacy/PrivacyPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { pageMeta } from "@/lib/seo/meta";
 import { privacyGraph } from "@/lib/seo/schema";
+import { serverAsBuilt } from "@/lib/serverAsBuilt";
 
 export const metadata = pageMeta({
   kind: "page",
@@ -16,5 +17,5 @@ export const metadata = pageMeta({
  * it is never written into the code.
  */
 export default function Privacy() {
-  return <><PrivacyPage contact={process.env.NEXT_PUBLIC_CONTACT_EMAIL} /><JsonLd graph={privacyGraph(metadata)} /></>;
+  return <><PrivacyPage contact={process.env.NEXT_PUBLIC_CONTACT_EMAIL} server={serverAsBuilt()} /><JsonLd graph={privacyGraph(metadata)} /></>;
 }

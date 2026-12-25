@@ -6,7 +6,7 @@ import { allAnswered, type Answered } from "./answered";
 export type Choice = Pick<Answered, "id" | "question">;
 
 interface Asked {
-  /** The question on the card, with its answer and its steps. */
+  /** The question on the card, with its answer and as much of its steps as the card needs (`forCard`). */
   asked: Answered;
   /** How many were asked before it. */
   turn: number;

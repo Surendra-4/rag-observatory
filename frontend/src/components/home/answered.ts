@@ -1,9 +1,33 @@
 import type { RetrievalResult } from "@/lib/api";
+import type { RankedList } from "@/lib/api/steps";
 import type { ExampleDocument, ExampleQuestion } from "@/lib/example/types";
 import { sentencesWith } from "./quote";
 
 /** A question of the example with its answer and its steps. */
 export type Answered = Omit<ExampleQuestion, "vector_b64">;
+
+/**
+ * A question as its card needs it: with the passages that were sent on, and without the others and the prompt. The page brings
+ * the first one so; whoever opens the steps gets the whole of it from the file.
+ */
+export function forCard({ id, question, answer, citations, steps }: Answered): Answered {
+  const kept = steps.sent_on.passages.map(({ chunk_id }) => chunk_id);
+  const only = <P extends { chunk_id: string }>(passages: readonly P[]): P[] => passages.filter(({ chunk_id }) => kept.includes(chunk_id));
+  const lists = (all: readonly RankedList[]) => all.map((list) => ({ ...list, passages: only(list.passages) }));
+  const { passages, meaning_search, word_search, merge, second_reading, prompt } = steps;
+  return {
+    id, question, answer, citations,
+    steps: {
+      ...steps,
+      passages: Object.fromEntries(kept.map((chunk_id) => [chunk_id, passages[chunk_id]])),
+      meaning_search: { ...meaning_search, lists: lists(meaning_search.lists) },
+      word_search: { ...word_search, lists: lists(word_search.lists) },
+      merge: { ...merge, passages: only(merge.passages) },
+      second_reading: { ...second_reading, passages: only(second_reading.passages) },
+      prompt: { ...prompt, messages: [] },
+    },
+  };
+}
 
 /** All five. The page itself brings only the first; the others are in a file of their own, so that nobody waits for them. */
 export async function allAnswered(): Promise<readonly Answered[]> {

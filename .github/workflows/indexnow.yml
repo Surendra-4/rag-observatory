@@ -1,0 +1,36 @@
+name: IndexNow
+
+# Asks Bing and the other search engines of IndexNow to read the site's pages
+# again: scripts/indexnow.py, which says what is sent, and what its key is (a
+# file that the site shows to everyone, and no secret). The host reports a
+# deployment once what was pushed to main is live. At the push itself they
+# would still find the old pages.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tell:
+    # Not from a copy of the repository: the address in the code is this site's.
+    if: >-
+      github.repository == 'Surendra-4/rag-observatory' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Nothing waits for this, and nothing may fail for it.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+          fetch-depth: 2
+      - name: Tell them, if the site changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = deployment_status ] && git diff --quiet HEAD^ HEAD -- frontend/src frontend/public; then
+            echo "This change is not one of the pages."
+          else
+            python3 scripts/indexnow.py --send
+          fi

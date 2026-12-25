@@ -95,7 +95,8 @@ export type Results = {
  * Text that may quote the results: "{recall_at_5:share}" prints the fact `recall_at_5` as a share ("86%"),
  * "{best_size:chars}" as characters ("500 characters"), "{best_name}" a word as it stands. A measured number is
  * never typed into a sentence: it is quoted from the file, so that the text cannot drift from the data.
- * "*so*" sets a word in italics and "`so`" as code; there is no other markup.
+ * "*so*" sets a word in italics and "`so`" as code. "[BM25](bm25)" leads to a term of the glossary, by its id there: once in
+ * a post, where the term first stands, and only in a paragraph, a list or a note. There is no other markup.
  */
 export type Text = string;
 

@@ -84,7 +84,22 @@ describe("a text", () => {
   });
 
   it("with a mark that has no partner is found", () => {
-    for (const words of ["It found {recall:share.", "It was *so.", "It was `so.", "It found recall:share}."]) expect(problems(words).join()).toContain("has no partner");
+    for (const words of ["It found {recall:share.", "It was *so.", "It was `so.", "It found recall:share}.", "It was [so."]) expect(problems(words).join()).toContain("has no partner");
+  });
+});
+
+describe("a term", () => {
+  it("leads to the glossary once, from running text", () => {
+    const blocks: Block[] = [text("Word search ([BM25](bm25))."), { type: "list", items: ["The [merge](rrf)."] }, { type: "note", title: "Recall", text: "The [share](recall)." }];
+    expect(problemsIn(post({ means: blocks }))).toEqual([]);
+    expect(problemsIn(post({ means: [...blocks, text("[BM25](bm25) again.")] }))).toEqual(["cut, the terms: “bm25” is there twice"]);
+    expect(problemsIn(post({ means: [text("[Magic](magic).")] }))).toEqual(["cut, the terms: the glossary has no “magic”"]);
+  });
+
+  it("is not linked where all of the text is a link already, or can be none", () => {
+    const caption: Block = { type: "sweep", of: "size", caption: "The [share](recall)." };
+    const changed = post({ result: [caption] }, { title: "What is [BM25](bm25)?", answer: "[Short](chunk). It found {recall:share}." });
+    expect(problemsIn(changed).filter((problem) => problem.includes("there can be no link"))).toHaveLength(3);
   });
 });
 

@@ -1,4 +1,5 @@
 import { AccountDeletedNotice } from "@/components/home/AccountDeletedNotice";
+import { forCard } from "@/components/home/answered";
 import { AskedProvider } from "@/components/home/asked";
 import { Closing } from "@/components/home/Closing";
 import { Course } from "@/components/home/Course";
@@ -6,6 +7,7 @@ import { Example } from "@/components/home/Example";
 import { Journal } from "@/components/home/Journal";
 import { LabDemo } from "@/components/home/LabDemo";
 import { Opening } from "@/components/home/Opening";
+import { ServedSteps } from "@/components/home/ServedSteps";
 import { HomeHeader } from "@/components/home/WayIn";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -23,9 +25,10 @@ export const metadata = pageMeta({
   markdown: true,
 });
 
-// Of the example's files only this much goes along with the page: one question with its steps, and what the others ask.
+// Of the example's files only this much goes along with the page: one question with its answer and its passages, what the others ask,
+// and the steps of the first as text.
 const { documents, count } = libraryFile as ExampleLibrary;
-const QUESTIONS = (questionsFile as unknown as ExampleQuestion[]).map(({ id, question, answer, citations, steps }) => ({ id, question, answer, citations, steps }));
+const QUESTIONS = questionsFile as unknown as ExampleQuestion[];
 const CHOICES = QUESTIONS.map(({ id, question }) => ({ id, question }));
 
 export default function HomePage() {
@@ -34,9 +37,9 @@ export default function HomePage() {
       <HomeHeader />
       <main>
         <AccountDeletedNotice />
-        <AskedProvider first={QUESTIONS[0]} questions={CHOICES}>
+        <AskedProvider first={forCard(QUESTIONS[0])} questions={CHOICES}>
           <Opening />
-          <Example documents={documents} passages={count} />
+          <Example documents={documents} passages={count}><ServedSteps asked={QUESTIONS[0]} documents={documents} /></Example>
           <div className="mt-10 sm:mt-12"><Course /></div>
           <Journal />
           <LabDemo />

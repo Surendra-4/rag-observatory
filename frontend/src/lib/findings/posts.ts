@@ -5,6 +5,13 @@ import type { Post } from "./types";
 /** Of two from the same day, the one that came first stays first. */
 export const newestFirst = (posts: readonly Post[]): Post[] => [...posts].sort((a, b) => b.date.localeCompare(a.date));
 
+/** The posts to go on to after one, from the next in the list, and after its end from the start again: without those that it names itself under "Read next". */
+export function othersAfter(post: Post, posts: readonly Post[]): Post[] {
+  const at = posts.indexOf(post);
+  const named = post.next?.map(({ href }) => href) ?? [];
+  return [...posts.slice(at + 1), ...posts.slice(0, at)].filter(({ slug }) => !named.includes(`/findings/${slug}`));
+}
+
 /** "24 December 2026", on whichever side of midnight the reader is. */
 export function dayInWords(day: string): string {
   // The browser would print "Invalid Date", or another day for one that there is not.

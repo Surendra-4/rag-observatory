@@ -14,7 +14,7 @@ export function Opens({ title, className, children }: { title: string; className
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className={OPENS}>
         {title}<ChevronIcon className={cn("shrink-0 transition-transform duration-200", open && "rotate-180")} />
       </button>
-      <div id={id} hidden={!open} className="pt-4">{children}</div>
+      <div id={id} hidden={!open} className="opens pt-4">{children}</div>
     </div>
   );
 }

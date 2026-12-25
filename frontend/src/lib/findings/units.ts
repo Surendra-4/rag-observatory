@@ -20,10 +20,13 @@ const rounded = (value: number, decimals: number): number => Math.sign(value) * 
 
 const twoFigures = (value: number): number => (value ? rounded(value, 1 - Number(value.toExponential().split("e")[1])) : 0);
 
-/** With so many decimals at most, and never "−0". */
+/** For each number of decimals the browser's own printer, made once: `toLocaleString` makes a new one for every number, which for the hundreds in a chart is most of its work. */
+const PRINTERS = [0, 1, 2, 3].map((decimals) => new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals }));
+
+/** With so many decimals at most, up to three, and never "−0". */
 function written(value: number, decimals: number): string {
   const near = rounded(value, decimals);
-  const size = Math.abs(near).toLocaleString("en-US", { maximumFractionDigits: decimals });
+  const size = PRINTERS[decimals].format(Math.abs(near));
   return near < 0 ? `−${size}` : size;
 }
 
