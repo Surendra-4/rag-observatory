@@ -18,6 +18,7 @@ import { GLOSSARY, GLOSSARY_GROUPS, type GlossaryId } from "@/lib/learn/glossary
 import { LAB_GUIDE } from "@/lib/learn/guide";
 import { learnHref } from "@/lib/learn/terms";
 import { MAKER, SITE_NAME, absolute, handleOf } from "@/lib/site";
+import { SUPPORT } from "@/lib/support";
 
 export type Thing = { readonly "@type": string | readonly string[]; readonly "@id"?: string; readonly [property: string]: unknown };
 export type Graph = readonly Thing[];
@@ -238,6 +239,15 @@ export function privacyGraph(head: Head): Graph {
   const path = "/privacy";
   const trail = trailTo(path, { name: nameOf(path), path });
   return [AUTHOR, pageAt(path, head, { breadcrumb: refTo(trail) }), trail];
+}
+
+// ---- Support ---- //
+
+/** A page like any other: the way to give is on it to read, and there is no organization and no offer to describe. */
+export function supportGraph(head: Head): Graph {
+  const name = "Support";
+  const trail = trailTo(SUPPORT, { name, path: SUPPORT });
+  return [AUTHOR, pageAt(SUPPORT, head, { name, breadcrumb: refTo(trail) }), trail];
 }
 
 // ---- The author ---- //

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { REPO } from "@/components/layout/SiteFooter";
 import { PageHeader } from "@/components/ui/Page";
 import { MAKER, SITE_NAME_IN_A_SENTENCE, handleOf } from "@/lib/site";
+import { SUPPORT, waysToGive } from "@/lib/support";
 
 /** The first sentence of the page, and of what a search result says of it. */
 export const WHO = `I am ${MAKER.name}, and I make ${SITE_NAME_IN_A_SENTENCE}, a study platform for retrieval-augmented generation (RAG).`;
@@ -28,6 +29,7 @@ export function AboutPage({ contact }: { contact?: string | null }) {
           You do not need to know the vocabulary to start. <Link href="/learn" className="link">How it works</Link> and <Link href="/findings" className="link">Findings</Link> are open to everyone.
           For files of your own you make an account.
         </p>
+        {waysToGive() && <p>The site is free to use, and if you want to give something, <Link href={SUPPORT} className="link">Support</Link> says how.</p>}
       </Part>
       <Part id="findings" title="How the findings are made">
         <p>
@@ -55,7 +57,7 @@ export function AboutPage({ contact }: { contact?: string | null }) {
 }
 
 /** One part, set as on the home page: its title at the left, and the text beside it. */
-function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+export function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="grid gap-x-14 gap-y-4 border-t border-border pb-12 pt-8 min-[901px]:grid-cols-[20.625rem_minmax(0,1fr)] xl:gap-x-20">
       <h2 id={id} className="text-balance font-display text-[1.75rem] leading-tight tracking-[-0.012em] sm:text-[2rem]">{title}</h2>

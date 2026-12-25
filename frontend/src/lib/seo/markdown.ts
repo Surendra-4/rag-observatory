@@ -15,6 +15,7 @@ import { dayInWords } from "@/lib/findings/posts";
 import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
 import { MAKER, SITE_NAME, absolute } from "@/lib/site";
+import { SUPPORT, waysToGive } from "@/lib/support";
 import { formatBytes } from "@/lib/utils/format";
 import { heading, link, list, p, toMarkdown, type Block, type Words } from "./document";
 import { GUIDE, inPart, textOfGuide } from "./guideText";
@@ -103,6 +104,7 @@ export const llms = (): string => {
         entry("/", "Home", "a worked example to open step by step, without an account."),
         entry("/findings", "All findings", "the list of the experiments, the newest first."),
         entry(MAKER.page, "About", "what the site is, who makes it, how the findings are made, and how to report a mistake."),
+        ...(waysToGive() ? [entry(SUPPORT, "Support", "how to give something to the site, which is free to use.")] : []),
         entry("/privacy", "Privacy", "what the site keeps about its visitors, where, and who can see it."),
         entry(REPO, "The repository", "the code of the site and its server, under the MITNC-1.1 license, and how to run both yourself."),
         entry(`${REPO}/tree/main/scripts/findings`, "The scripts of the experiments", "what to run to make the numbers again."),

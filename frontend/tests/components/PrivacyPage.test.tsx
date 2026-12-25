@@ -77,7 +77,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 25 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 26 December 2026.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -265,6 +265,20 @@ describe("the privacy page", () => {
     expect(screen.getByText(/^Delete your account:/)).toHaveTextContent("Delete your account: “Delete my account” on the Account page.");
     expect(screen.getByText(/It does not reach the server’s log, or backups/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/no way to do this/);
+  });
+
+  it("says that the site takes no payment and learns nothing of a gift, where there is a way to give, and speaks of none where there is not", () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "");
+    const { unmount } = render(<Privacy />);
+    expect(document.body).not.toHaveTextContent(/Support page|a gift/);
+    unmount();
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/Surendra-4");
+    render(<Privacy />);
+    const link = within(screen.getByRole("region", { name: "Other services" })).getByRole("link", { name: "Support page" });
+    expect(link).toHaveAttribute("href", "/support");
+    expect(link.closest("li")).toHaveTextContent(
+      "The Support page says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.",
+    );
   });
 
   it("shows the address set in NEXT_PUBLIC_CONTACT_EMAIL", () => {

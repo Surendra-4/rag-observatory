@@ -5,13 +5,14 @@ import { REPO } from "@/components/layout/SiteFooter";
 import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
+import { SUPPORT, waysToGive } from "@/lib/support";
 import { COUNTED } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
 import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "25 December 2026";
+const LAST_UPDATED = "26 December 2026";
 
 /** The parts of the page, in order. */
 const PARTS = [
@@ -188,6 +189,7 @@ export function PrivacyPage({ contact, server = null }: { contact?: string | nul
           <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
           <li>A mail server, if one is set up, receives your email address, with the code when you sign up and with the link when you ask for a new password.</li>
           <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site.</li>
+          {waysToGive() && <li>The <Link href={SUPPORT} className="link">Support page</Link> says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.</li>}
         </Part>
 
         <Part id="yourself">
