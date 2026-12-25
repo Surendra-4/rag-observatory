@@ -255,15 +255,18 @@ def test_a_server_with_little_room_takes_no_text_that_could_not_fit(settings, tm
 
 
 def test_memory_is_watched_where_the_system_does_not_keep_a_limit():
-    """As on macOS and Windows."""
+    """As on macOS and Windows. The process that starts the reader is large, as a server with its models is: the
+    reader is stopped for what it takes itself, however much the one that started it holds or once held."""
     from src.loaders.child import OUT_OF_MEMORY
 
-    # It stops by itself at 1 GB, so that a watcher which does not fire fails this test and does not fill the machine:
-    # two of GitHub's machines were shut down during this test, while the test process itself held some 13 GB.
+    large = b"x" * (600 << 20)
+    # The reader stops by itself at 400 MB, so that a watcher which does not fire fails this test and does not fill the
+    # machine: with a loop that had no end, two of GitHub's machines were shut down here.
     code = "from src.loaders.child import _watch_memory; _watch_memory(100 << 20); held = []\n" \
-           "import time\nfor _ in range(128): held.append(b'x' * (8 << 20)); time.sleep(0.01)"
+           "import time\nfor _ in range(50): held.append(b'x' * (8 << 20)); time.sleep(0.01)"
     done = subprocess.run([sys.executable, "-c", code], timeout=30, cwd=Path(__file__).parent.parent, capture_output=True)
     assert done.returncode == OUT_OF_MEMORY, done.stderr[-300:]
+    assert len(large) == 600 << 20
 
 
 # --------------------------------------------------------------------------- #

@@ -162,11 +162,17 @@ def _watch_memory(memory: int, every: float = 0.05) -> None:
 
 
 def _used() -> Optional[int]:
-    """The most memory this process has held so far, in bytes."""
+    """The memory this process holds, in bytes: what it holds now where Linux says, and elsewhere the most it has held
+    so far. On Linux "the most so far" will not do: a new process begins there with the most that the process which
+    started it ever held, so the reader of a server of 1.5 GB could take 1.5 GB more before anything was seen to grow."""
     if sys.platform == "win32":
         return _used_on_windows()
     import resource
 
+    try:
+        return int(Path("/proc/self/statm").read_text().split()[1]) * resource.getpagesize()
+    except (OSError, ValueError, IndexError):
+        pass
     most = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return most if sys.platform == "darwin" else most * 1024
 
