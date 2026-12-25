@@ -89,13 +89,13 @@ class GeminiProvider(HTTPChatProvider):
         config = payload.get("generationConfig")
         return (config, "maxOutputTokens") if isinstance(config, dict) and "maxOutputTokens" in config else None
 
-    def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
+    def _build_chat_payload(self, system, user, max_tokens, temperature, stream):
         payload: Dict[str, Any] = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"maxOutputTokens": max(max_tokens, self.MIN_OUTPUT_TOKENS)},
         }
-        if context:
-            payload["systemInstruction"] = {"parts": [{"text": self._system_prompt(context)}]}
+        if system:
+            payload["systemInstruction"] = {"parts": [{"text": system}]}
         return payload
 
     def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:

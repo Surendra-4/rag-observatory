@@ -89,7 +89,7 @@ class _AddsAFileWhileRestating:
     def __init__(self, add):
         self.add, self.added, self.contexts = add, False, []
 
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, **_):
         if context is None:  # restating the follow-up
             self.add()
             self.added = True
@@ -98,7 +98,7 @@ class _AddsAFileWhileRestating:
             self.contexts.append(list(context))
             yield "An answer."
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, **_):
         return "".join(self.stream_generate(prompt, context, max_tokens, temperature))
 
 

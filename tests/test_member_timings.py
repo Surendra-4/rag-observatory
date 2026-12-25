@@ -41,13 +41,13 @@ class _Model:
     name, model, config = "scripted", "scripted", None
     capabilities = SimpleNamespace(label="Scripted")
 
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, note=None):
+    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=(), note=None):
         if note is not None:
             note.messages = [{"role": "user", "content": prompt}]
             yield ""
         yield "In deserts [1]."
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, note=None):
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=(), note=None):
         return "".join(self.stream_generate(prompt, context, note=note))
 
 

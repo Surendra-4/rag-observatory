@@ -291,8 +291,9 @@ def _stream_ask_response(
                 if missing:
                     raise _NoChatModel(missing[1])
                 for token in llm.stream_generate(
-                    prompt=pipeline.with_history(req.query, history),
+                    prompt=req.query,
                     context=context_texts,
+                    **pipeline.after(history),
                     **noting(note),
                 ):
                     if steps is not None and not prompt_shown:

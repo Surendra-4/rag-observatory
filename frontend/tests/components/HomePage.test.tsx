@@ -376,7 +376,7 @@ describe("how the answer was made", () => {
     expect(step("second_reading").whole.getByText("The new order")).toBeVisible();
     expect(within(list("second_reading", "Passages, best score first")).getAllByText(/^passage \d+$/)).toHaveLength(second_reading.passages.length);
     expect(step("sent_on").whole.getByText("What was kept, and what was left out")).toBeVisible();
-    expect(step("prompt").whole.getByText(/Answer the question using only the numbered passages below/)).toBeVisible();
+    expect(step("prompt").whole.getByText(/^Answer the question at the end of the message, using only the numbered passages in it/)).toBeVisible();
     expect(step("prompt").whole.getByText("What a chat model would be given")).toBeVisible();
   });
 

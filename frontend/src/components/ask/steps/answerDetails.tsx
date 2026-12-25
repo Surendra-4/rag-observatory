@@ -5,15 +5,13 @@ import { Facts } from "@/components/ui/Section";
 import { Term, TermPill } from "@/components/ui/Term";
 import { StepPart } from "@/components/ui/Thread";
 import type { AskMetrics } from "@/lib/api";
-import type { AnswerStep, Message, PromptStep, SearchSteps } from "@/lib/api/steps";
+import type { AnswerStep, PromptStep, SearchSteps } from "@/lib/api/steps";
 import type { GlossaryId } from "@/lib/learn/glossary";
 import { termOf } from "@/lib/learn/terms";
 import { formatNumber, plural } from "@/lib/utils/format";
 import { endingOf } from "./making";
-import { isLimit, passagesIn, roomIn, settingsIn } from "./prompt";
+import { PARTS, isLimit, passagesIn, roomIn, settingsIn } from "./prompt";
 import { Known } from "./words";
-
-const ROLES: Record<Message["role"], string> = { system: "System message", user: "User message", assistant: "Assistant message" };
 
 /** Where the glossary explains a setting that a provider was sent. The limit has many names, so it is not in here. */
 const SETTINGS: Partial<Record<string, GlossaryId>> = {
@@ -46,7 +44,7 @@ export function PromptDetail({ prompt, steps }: { prompt: PromptStep; steps: Sea
         <div className="space-y-3">
           {prompt.messages.map((message, i) => (
             <React.Fragment key={i}>
-              <CodeBlock label={ROLES[message.role]} text={message.content} marks={marks[i]} />
+              <CodeBlock label={PARTS[message.role]} text={message.content} marks={marks[i]} />
               {message.chars !== undefined && <p className="text-sm text-fg-muted">This is the beginning of what was sent: {plural(message.chars, "character")} in all.</p>}
             </React.Fragment>
           ))}

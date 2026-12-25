@@ -177,12 +177,12 @@ def test_an_answer_from_long_passages_can_be_sent(server, streamed):
     _check_beginnings(sources, texts)
 
     # The chat model was sent every passage whole. The steps show the beginning, and say how much it was.
-    system, question = wire.bodies[0]["messages"]
-    assert all(text in system["content"] for text in texts.values())
-    shown, asked = steps["prompt"]["messages"]
-    assert _bytes(steps["prompt"]["messages"]) <= PROMPT_BYTES and asked == question
-    assert (shown["role"], shown["chars"]) == ("system", len(system["content"]))
-    assert system["content"].startswith(shown["content"]) and len(shown["content"]) > 60_000  # most of the room
+    system, user = wire.bodies[0]["messages"]
+    assert all(text in user["content"] for text in texts.values())
+    rules, shown = steps["prompt"]["messages"]
+    assert _bytes(steps["prompt"]["messages"]) <= PROMPT_BYTES and rules == system
+    assert (shown["role"], shown["chars"]) == ("user", len(user["content"]))
+    assert user["content"].startswith(shown["content"]) and len(shown["content"]) > 60_000  # most of the room
 
 
 def test_the_parts_of_an_answer_fit_together():

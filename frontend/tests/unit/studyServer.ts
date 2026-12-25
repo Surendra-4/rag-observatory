@@ -116,7 +116,7 @@ export const searchSteps: SearchSteps = {
 
 export const promptStep: PromptStep = {
   ran: true, reason: null, provider: "groq", provider_label: "Groq", model: "openai/gpt-oss-120b",
-  messages: [{ role: "system", content: "Passages:\n[1] Penguins eat fish." }, { role: "user", content: "What do penguins eat?" }], settings: { temperature: 0.7 },
+  messages: [{ role: "system", content: "Answer from the passages." }, { role: "user", content: "=== 5d1f0c9ab372 passages begin ===\n[1] Penguins eat fish.\n=== 5d1f0c9ab372 passages end ===\n\nQuestion: What do penguins eat?" }], settings: { temperature: 0.7 },
 };
 
 export const answerStep: AnswerStep = {

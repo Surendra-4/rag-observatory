@@ -18,6 +18,7 @@ import pytest
 import requests as _real_requests
 
 import src.providers.online_base as online_base
+from src.prompting import messages
 from src.providers import (
     ChatModelConfig,
     ModelNotFoundError,
@@ -185,10 +186,8 @@ def test_openai_generate_non_stream(http):
     assert call["url"].endswith("/chat/completions")
     assert call["headers"]["Authorization"].startswith("Bearer sk-")
     payload = call["json"]
-    # System message folded in for RAG context (OpenAI-compat path).
-    assert payload["messages"][0]["role"] == "system"
-    assert "c" in payload["messages"][0]["content"]
-    assert payload["messages"][-1] == {"role": "user", "content": "Q?"}
+    system, user = messages("Q?", ["c"])
+    assert payload["messages"] == [{"role": "system", "content": system}, {"role": "user", "content": user}]
     assert payload["stream"] is False
 
 
@@ -1106,9 +1105,9 @@ def test_anthropic_payload_uses_top_level_system(http):
     _anthropic().generate("Q?", context=["alpha", "beta"])
     payload = http.calls[0]["json"]
     assert payload["model"] == "claude-sonnet-5-5"
-    assert payload["messages"] == [{"role": "user", "content": "Q?"}]
-    assert "system" in payload
-    assert "alpha" in payload["system"] and "beta" in payload["system"]
+    system, user = messages("Q?", ["alpha", "beta"])
+    assert payload["system"] == system
+    assert payload["messages"] == [{"role": "user", "content": user}]
 
 
 def test_anthropic_asks_the_way_current_claude_models_expect(http):
@@ -1375,11 +1374,11 @@ def test_gemini_payload_shape(http):
     http.next_response = FakeResp(json_data={"candidates": []})
     _gemini().generate("Q?", context=["ctx"], max_tokens=64, temperature=0.1)
     payload = http.calls[-1]["json"]
-    assert payload["contents"][0]["role"] == "user"
-    assert payload["contents"][0]["parts"][0]["text"] == "Q?"
+    system, user = messages("Q?", ["ctx"])
+    assert payload["contents"] == [{"role": "user", "parts": [{"text": user}]}]
     # Thinking is paid for out of the limit, and Google advises leaving the temperature alone.
     assert payload["generationConfig"] == {"maxOutputTokens": 8192}
-    assert "ctx" in payload["systemInstruction"]["parts"][0]["text"]
+    assert payload["systemInstruction"] == {"parts": [{"text": system}]}
 
 
 def test_gemini_explains_a_blocked_or_cut_off_answer(http):
@@ -1498,7 +1497,7 @@ def test_a_note_holds_what_went_out_and_what_came_back_about_it(http, make, repl
         body = http.calls[-1]["json"]
         assert [(m["role"], m["content"]) for m in note.messages] == _as_sent(body)
         assert [m["role"] for m in note.messages] == ["system", "user"]
-        assert all(passage in note.messages[0]["content"] for passage in PASSAGES)
+        assert all(passage in note.messages[1]["content"] for passage in PASSAGES)
         apart = {"model", "messages", "system", "contents", "systemInstruction"}
         assert note.settings == {name: value for name, value in body.items() if name not in apart}
         assert (note.model, note.stop_reason, note.error) == ("the-one-that-wrote", why, None)

@@ -60,10 +60,10 @@ class _Model:
             raise ProviderError(f"Bad request: {prompt}")
         return IMAGINED
 
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, **_):
         yield RESTATED if context is None else EARLIER_ANSWER
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, **_):
         return "".join(self.stream_generate(prompt, context, max_tokens, temperature))
 
 

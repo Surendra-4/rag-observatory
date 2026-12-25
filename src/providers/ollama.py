@@ -17,6 +17,7 @@ from typing import Any, Dict, Iterator, List, Optional
 import requests
 
 from src.logging_setup import get_logger
+from src.prompting import Turns, messages
 from src.providers.base import (
     ChatModelConfig,
     ChatNote,
@@ -141,13 +142,14 @@ class OllamaProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> str:
         """Complete answer. Degrades to an error string so /ask never 500s."""
         error: Exception = NoAnswerError("Ollama returned an empty answer.", provider=self.name)
         sentence = "No response generated."
         try:
-            answer = join_answer(self.stream_generate(prompt, context, max_tokens, temperature, note=note))
+            answer = join_answer(self.stream_generate(prompt, context, max_tokens, temperature, history=history, note=note))
             if answer:
                 return answer
         except NoAnswerError as exc:
@@ -168,22 +170,25 @@ class OllamaProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
         the model ran out of room. Raises ``ProviderError`` on failure (callers
         emit an error event), including a stream that stops after some words
         without its last line, the one marked ``done``."""
-        if context:
-            prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
-        request = {
+        system, user = messages(prompt, context, history)
+        request: Dict[str, Any] = {
             "model": self.model,
-            "prompt": prompt,
+            "prompt": user,
             "options": {"num_predict": max_tokens, "temperature": temperature},
             "stream": True,
         }
+        if system:
+            request["system"] = system
         if note is not None:
-            note.messages = [{"role": "user", "content": prompt}]  # what Ollama makes of a lone prompt
+            # What Ollama makes of the two.
+            note.messages = [{"role": role, "content": text} for role, text in (("system", system), ("user", user)) if text is not None]
             note.settings = {name: request[name] for name in ("options", "stream")}
         try:
             response = requests.post(

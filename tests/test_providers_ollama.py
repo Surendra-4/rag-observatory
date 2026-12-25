@@ -11,6 +11,7 @@ import pytest
 import requests as _real_requests
 
 import src.providers.ollama as ollama_mod
+from src.prompting import messages
 from src.providers import (
     ChatModelConfig,
     ModelNotFoundError,
@@ -241,16 +242,15 @@ def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests
     _, url, kw = fake_requests.calls[-1]
     assert url == "http://localhost:11434/api/generate"
     assert kw["json"]["model"] == "tinyllama"
-    prompt = kw["json"]["prompt"]
-    assert prompt.startswith("Answer the question using only the numbered passages below.")
-    assert prompt.endswith("Passages:\n[1] a\n\n[2] b\n\nQuestion: Q?\nAnswer:")
+    assert (kw["json"]["system"], kw["json"]["prompt"]) == messages("Q?", ["a", "b"])
     assert kw["json"]["options"] == {"num_predict": 64, "temperature": 0.1}
 
 
 def test_prompt_without_context_is_passthrough(provider, fake_requests):
     fake_requests.post_resp = _tokens("x")
     provider.generate("just this")
-    assert fake_requests.calls[-1][2]["json"]["prompt"] == "just this"
+    sent = fake_requests.calls[-1][2]["json"]
+    assert sent["prompt"] == "just this" and "system" not in sent
 
 
 def test_stream_generate_yields_tokens_and_skips_blank_lines(provider, fake_requests):
@@ -357,7 +357,7 @@ def test_a_note_holds_the_prompt_as_it_went_out_and_how_the_answer_ended(provide
         else:
             assert provider.generate("What do they eat?", ["Penguins eat fish."], note=note) == "Fish."
         body = fake_requests.calls[-1][2]["json"]
-        assert note.messages == [{"role": "user", "content": body["prompt"]}]
+        assert note.messages == [{"role": "system", "content": body["system"]}, {"role": "user", "content": body["prompt"]}]
         assert note.settings == {"options": body["options"], "stream": True}
         assert (note.model, note.stop_reason, note.error) == ("tinyllama:latest", "stop", None)
         assert note.tokens == {"prompt": 25, "answer": 15}  # it does not count the thinking apart

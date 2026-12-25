@@ -1,23 +1,43 @@
 import type { TextRange } from "@/components/ui/CodeBlock";
-import type { SearchSteps } from "@/lib/api/steps";
+import type { Message, SearchSteps } from "@/lib/api/steps";
+
+/** The parts of a prompt by what is in them, with the usual word for such a message beside it. */
+export const PARTS: Record<Message["role"], string> = {
+  system: "The rules (system message)",
+  user: "The passages and the question (user message)",
+  assistant: "An earlier answer (assistant message)",
+};
+
+/** From where to where the passages stand in a message: between two lines with the mark that its first line begins with. No text in between holds that mark. */
+function blockIn(message: string): TextRange | null {
+  const mark = /^=== (\w+) [a-z ]+ begin ===\n/.exec(message)?.[1];
+  const begin = `=== ${mark} passages begin ===\n`;
+  const at = mark ? message.indexOf(begin) : -1;
+  if (at < 0) return null;
+  const end = message.indexOf(`\n=== ${mark} passages end ===`, at);
+  return { start: at + begin.length, end: end < 0 ? message.length : end }; // a very long message comes without its end
+}
 
 /**
- * Where the kept passages stand in a message to the chat model. The server puts each behind its number, "[2] ", with
- * an empty line between them. The steps hold only the first characters of a long one: that ends where the next begins.
+ * Where the kept passages stand in a message to the chat model. The server (`src/prompting.py`) puts each behind its
+ * number, "[2] ", with an empty line between them. The steps hold only the first characters of a long one: that ends
+ * where the next begins, or where they all end.
  */
 export function passagesIn(message: string, { sent_on, passages }: SearchSteps): TextRange[] {
+  const block = blockIn(message);
+  if (!block) return [];
   const found: Array<TextRange & { whole: boolean }> = [];
-  let from = 0;
+  let from = block.start;
   for (const { chunk_id, rank } of sent_on.passages) {
     const { text, chars } = passages[chunk_id];
     const number = `[${rank}] `;
     const at = message.indexOf(number + text, from);
-    if (at < 0) continue;
+    if (at < 0 || at >= block.end) continue;
     const start = at + number.length;
     const last = found.at(-1);
     if (last && !last.whole) last.end = at - 2;
     const whole = chars <= Array.from(text).length;
-    found.push({ start, end: whole ? start + text.length : message.length, whole });
+    found.push({ start, end: whole ? start + text.length : block.end, whole });
     from = start + text.length;
   }
   return found.map(({ start, end }) => ({ start, end }));

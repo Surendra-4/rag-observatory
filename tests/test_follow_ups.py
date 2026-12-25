@@ -19,6 +19,7 @@ from src.api import schemas
 from src.api.app import create_app
 from src.config import reset_settings_cache
 from src.db.session import reset_engine
+from src.prompting import messages
 from src.rag_pipeline import HISTORY_ANSWER_CHARS, HISTORY_TURNS, RAGPipeline
 
 API = "/api/v1"
@@ -35,15 +36,15 @@ class _Scripted:
     def __init__(self, *replies):
         self.replies, self.prompts = list(replies), []
 
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        self.prompts.append((prompt, context))
+    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=()):
+        self.prompts.append((messages(prompt, context, history)[1], context))
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
         yield from re.findall(r"\s*\S+|\s+$", reply)  # word by word, nothing lost
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        return "".join(self.stream_generate(prompt, context, max_tokens, temperature))
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=()):
+        return "".join(self.stream_generate(prompt, context, max_tokens, temperature, history=history))
 
 
 @pytest.fixture(scope="module")

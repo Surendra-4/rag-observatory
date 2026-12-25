@@ -20,6 +20,7 @@ from src.config import PROJECT_ROOT, Settings, reset_settings_cache
 from src.db.models import Chunk
 from src.db.session import init_db, reset_engine, resolve_database_url, session_scope
 from src.identity import compute_doc_id
+from src.prompting import messages
 from src.providers import CutShort, reset_secret_store
 from src.providers.base import join_answer
 from src.rag_pipeline import RAGPipeline
@@ -711,8 +712,8 @@ class _Scripted:
     def __init__(self, *replies):
         self.replies, self.prompts = list(replies), []
 
-    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        self.prompts.append((prompt, context))
+    def stream_generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=()):
+        self.prompts.append((messages(prompt, context, history)[1], context))
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
@@ -720,8 +721,8 @@ class _Scripted:
         if isinstance(reply, CutShort):
             yield CutShort()
 
-    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7):
-        return join_answer(self.stream_generate(prompt, context, max_tokens, temperature))
+    def generate(self, prompt, context=None, max_tokens=512, temperature=0.7, *, history=()):
+        return join_answer(self.stream_generate(prompt, context, max_tokens, temperature, history=history))
 
 
 HISTORY = [("Where do penguins live?", "In Antarctica [1].")]
@@ -740,9 +741,10 @@ def test_a_follow_up_is_restated_before_it_is_searched_for(tmp_path):
     (rewrite, no_context), (question, passages) = rag.llm.prompts
     assert "Where do penguins live?" in rewrite and rewrite.endswith("Last question: And what do they eat?\nRewritten question:")
     assert no_context is None and passages == [PENGUINS]
-    assert question.startswith("The conversation so far:") and question.endswith("follow-up question: And what do they eat?")
+    turns, now = question.split("passages begin")
+    assert "Question: Where do penguins live?" in turns and now.endswith("\n\nQuestion: And what do they eat?")
     # The old answer's "[1]" pointed at passages this turn no longer has.
-    assert "Answer: In Antarctica." in rewrite and "Answer: In Antarctica." in question and "[1]" not in question
+    assert "Answer: In Antarctica." in rewrite and "Answer: In Antarctica." in turns and "[1]" not in turns
 
     # If the model cannot be reached, the previous question still carries the topic along.
     rag.llm = _Scripted(RuntimeError("provider down"))

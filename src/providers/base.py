@@ -16,6 +16,8 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Dict, Iterable, Iterator, List, Optional
 
+from src.prompting import Turns
+
 # --------------------------------------------------------------------------- #
 # Errors
 # --------------------------------------------------------------------------- #
@@ -381,10 +383,13 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> str:
         """Generate a complete answer string, a ``CutShort`` one if it stops early,
         or an ``Unanswered`` one if there is none.
+        What is sent is what :func:`src.prompting.messages` makes of ``prompt``, the
+        passages in ``context`` and ``history``, the earlier turns of a conversation.
         ``note``, when given, is filled with what was sent and how it ended."""
 
     @abc.abstractmethod
@@ -395,6 +400,7 @@ class ModelProvider(abc.ABC):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield answer tokens as they arrive, and an empty ``CutShort`` at the
@@ -409,6 +415,8 @@ class ModelProvider(abc.ABC):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        history: Turns = (),
     ) -> str:
         """The model's answer, for code that uses the text rather than shows it.
 
@@ -417,27 +425,10 @@ class ModelProvider(abc.ABC):
         ``ProviderError`` on any failure instead, and ``NoAnswerError`` when the
         model wrote nothing.
         """
-        text = join_answer(self.stream_generate(prompt, context, max_tokens, temperature))
+        text = join_answer(self.stream_generate(prompt, context, max_tokens, temperature, history=history))
         if not text:
             raise NoAnswerError(f"{self.capabilities.label} returned an empty answer.", provider=self.name)
         return text
-
-    # -- shared prompt helper ------------------------------------------------ #
-
-    @staticmethod
-    def _system_prompt(context: List[str]) -> str:
-        """Grounding instruction + numbered passages.
-
-        The numbers are how an answer cites its sources: passage 1 is the first
-        source the API returns, so ``[1]`` in the answer points at it.
-        """
-        passages = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(context, 1))
-        return (
-            "Answer the question using only the numbered passages below. "
-            "After each statement, cite the passage it comes from by its number in square brackets, "
-            "like [1] or [2][3]. If the answer is not in the passages, say so.\n\n"
-            "Passages:\n" + passages
-        )
 
     # -- optional offline operations (default: unsupported) ------------------ #
 

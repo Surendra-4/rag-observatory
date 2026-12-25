@@ -68,10 +68,10 @@ class OpenAICompatibleProvider(HTTPChatProvider):
     def _models_url(self) -> str:
         return f"{self.base_url}/models"
 
-    def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
-        messages = [{"role": "user", "content": prompt}]
-        if context:
-            messages.insert(0, {"role": "system", "content": self._system_prompt(context)})
+    def _build_chat_payload(self, system, user, max_tokens, temperature, stream):
+        messages = [{"role": "user", "content": user}]
+        if system:
+            messages.insert(0, {"role": "system", "content": system})
         payload: Dict[str, Any] = {
             "model": self.config.model,
             "messages": messages,
