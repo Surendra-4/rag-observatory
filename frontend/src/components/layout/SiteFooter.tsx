@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
 import { ROOMS } from "./rooms";
 import { WRAP } from "./wrap";
@@ -19,6 +20,7 @@ export function SiteFooter() {
         <nav aria-label="Footer" className="flex w-full flex-wrap gap-x-7">
           {ROOMS.map(({ href, label }) => <Link key={href} href={href} className={LINK}>{label}</Link>)}
           <Link href="/about" className={LINK}>About</Link>
+          {waysToGive() && <Link href={SUPPORT} className={LINK}>Support</Link>}
           <Link href="/privacy" className={LINK}>Privacy</Link>
           <a href={REPO} className={cn(LINK, "min-[860px]:ml-auto")}>Run it on your own computer</a>
         </nav>

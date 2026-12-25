@@ -2,16 +2,18 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as about from "@/app/about/opengraph-image";
 import * as home from "@/app/opengraph-image";
 import * as findings from "@/app/findings/opengraph-image";
 import * as finding from "@/app/findings/[slug]/opengraph-image";
 import * as learn from "@/app/learn/opengraph-image";
 import * as privacy from "@/app/privacy/opengraph-image";
+import * as support from "@/app/support/opengraph-image";
 import { WHO } from "@/components/about/AboutPage";
 import { Crest } from "@/components/brand/Logo";
 import { EntryChart } from "@/components/findings/EntryChart";
+import { WHY } from "@/components/support/SupportPage";
 import { POSTS } from "@/content/findings";
 import { dayInWords } from "@/lib/findings/posts";
 import { firstSentence, plainText } from "@/lib/findings/text";
@@ -36,10 +38,14 @@ const PAGES = [
   { path: "/findings", page: "findings/page.tsx", file: findings, draw: () => findings.default() },
   { path: "/about", page: "about/page.tsx", file: about, draw: () => about.default() },
   { path: "/privacy", page: "privacy/page.tsx", file: privacy, draw: () => privacy.default() },
+  { path: "/support", page: "support/page.tsx", file: support, draw: () => support.default() },
   ...POSTS.map(({ slug }) => ({ path: `/findings/${slug}`, page: "findings/[slug]/page.tsx", file: finding, draw: () => finding.default({ params: Promise.resolve({ slug }) }) })),
 ];
 
 describe("the picture of a public page", () => {
+  // The Support page is there once a way to give is set.
+  beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/Surendra-4"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   // A letter that the typefaces lack would be asked of another company's server, in the build. What comes with the library is a `data:` address.
   const load = globalThis.fetch;
   const asked = vi.fn((address: string) => Promise.reject(new Error(`A picture asks nobody for anything, and not for ${address}.`)));
@@ -73,6 +79,7 @@ describe("the picture of a public page", () => {
     expect(read("components/privacy/PrivacyPage.tsx")).toContain(said(privacy.alt, "Privacy"));
     expect(read("app/findings/page.tsx").replace("retrieval-augmented generation (RAG)", "RAG")).toContain(said(findings.alt, "Findings"));
     expect(about.alt).toContain(WHO);
+    expect(support.alt).toContain(WHY);
   });
 });
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Metadata } from "next";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import sitemap from "@/app/sitemap";
 import { kindOf } from "@/components/layout/rooms";
 import { POSTS } from "@/content/findings";
@@ -9,6 +9,9 @@ import { HOME_PICTURE } from "@/lib/og/home";
 import { SITE_NAME, SITE_URL, absolute } from "@/lib/site";
 
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
+// The Support page is there once a way to give is set. SupportPage.test.tsx looks at the site without one.
+vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/Surendra-4");
+afterAll(() => { vi.unstubAllEnvs(); });
 
 const APP = join(__dirname, "../../../src/app");
 const files = readdirSync(APP, { recursive: true, encoding: "utf8" }).filter((file) => /(^|\/)page\.tsx$/.test(file));
@@ -27,12 +30,13 @@ async function headsOf(file: string): Promise<{ path: string; head: Head }[]> {
   let page = await import(join(APP, file));
   if (!page.metadata && !page.generateMetadata && existsSync(join(folder, "layout.tsx"))) page = await import(join(folder, "layout.tsx"));
   if (!page.generateMetadata) return [{ path, head: page.metadata }];
+  if (!path.includes("[slug]")) return [{ path, head: page.generateMetadata() }];
   return Promise.all(POSTS.map(async ({ slug }) => ({ path: path.replace("[slug]", slug), head: await page.generateMetadata({ params: Promise.resolve({ slug }) }) })));
 }
 
 const pages = (await Promise.all(files.map(headsOf))).flat();
 const found = pages.filter(({ head }) => head?.robots?.index);
-const TO_FIND = ["/", "/learn", "/findings", "/about", "/privacy", ...POSTS.map(({ slug }) => `/findings/${slug}`)];
+const TO_FIND = ["/", "/learn", "/findings", "/about", "/support", "/privacy", ...POSTS.map(({ slug }) => `/findings/${slug}`)];
 
 describe("the head of a page", () => {
   it("is looked at here for every page there is", () => {
