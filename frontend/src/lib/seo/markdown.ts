@@ -104,7 +104,7 @@ export const llms = (): string => {
         entry("/findings", "All findings", "the list of the experiments, the newest first."),
         entry(MAKER.page, "About", "what the site is, who makes it, how the findings are made, and how to report a mistake."),
         entry("/privacy", "Privacy", "what the site keeps about its visitors, where, and who can see it."),
-        entry(REPO, "The repository", "the code of the site and its server, under the MIT license, and how to run both yourself."),
+        entry(REPO, "The repository", "the code of the site and its server, under the MITNC-1.1 license, and how to run both yourself."),
         entry(`${REPO}/tree/main/scripts/findings`, "The scripts of the experiments", "what to run to make the numbers again."),
       ]),
 

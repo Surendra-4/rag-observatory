@@ -63,7 +63,7 @@ Most tools in this category show an answer and a list of sources, and keep the m
 
 ## Evidence on Hand
 
-- Public repository: github.com/Surendra-4/rag-observatory, MIT licensed.
+- Public repository: github.com/Surendra-4/rag-observatory, under the MITNC-1.1 license (source-available, not OSI open source).
 - Six Findings posts, each with a results file that a script in `scripts/findings/` wrote, and one table of index benchmarks from June 2026 in README.md.
 - No customers, testimonials, press, usage numbers or pricing exist. Do not invent any. The service costs nothing to sign up for; do not promise it always will.
 - The worked example is made by the real pipeline from three public-domain texts and a table written for it, and is labelled as an example. Its answers are written by hand.

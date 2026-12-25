@@ -53,7 +53,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
       {/* Text has the measure of every page to read. The two tables may be wider: their second column is what is read. */}
       <div className="max-w-[48rem] text-pretty text-[1.0625rem] leading-[1.7] [&_:is(p,ul)]:max-w-[var(--measure)]">
         <p className="text-[1.1875rem] leading-[1.6]">
-          The RAG Observatory is open source, and anyone can run a copy of it. This page says what its code does.
+          The code of the RAG Observatory is public, and you can run a copy of it. This page says what its code does.
           “Whoever runs this site” means the people who set up this copy: they control its server and database, and choose the services it uses.
           “The admin” is the account they named to manage the site in the app, or else the first account created.
         </p>
@@ -222,7 +222,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
         <Part id="contact" list={false}>
           <p className="mt-4">
             {mail ? <>If you have a question about this page, write to {mail}.</>
-              : <>Whoever runs this copy of the site has not given an address for questions. Its code is <a href={REPO} className="link">open source</a>, so what this page says can be checked there.</>}
+              : <>Whoever runs this copy of the site has not given an address for questions. Its code is <a href={REPO} className="link">public</a>, so what this page says can be checked there.</>}
           </p>
         </Part>
       </div></div>
