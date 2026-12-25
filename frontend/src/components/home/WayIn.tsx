@@ -5,9 +5,7 @@ import Link from "next/link";
 import { HeaderBar } from "@/components/layout/HeaderBar";
 import { VisitorHeader } from "@/components/layout/VisitorHeader";
 import { buttonClass } from "@/components/ui/Button";
-import { Popover } from "@/components/ui/Popover";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
 
 /*
@@ -37,15 +35,4 @@ const QUIET = "link inline-flex min-h-11 items-center rounded font-semibold unde
 /** For whoever comes with files. */
 export function UseOwnFiles({ className }: { className?: string }) {
   return <RoomLink room="/files" className={cn(QUIET, className)}>{useSignedIn() ? "Go to your files" : "Use your own files"}</RoomLink>;
-}
-
-/** For whoever does not know the word in the name of this place. */
-export function WhatIsRag() {
-  const { text, more } = termOf("rag").explanation;
-  return (
-    <Popover title="What is RAG?" trigger={<button type="button" className={QUIET}>What is RAG?</button>}>
-      <p className="leading-relaxed">{text}</p>
-      <Link href={more} className="link mt-3 inline-block">Read more</Link>
-    </Popover>
-  );
 }

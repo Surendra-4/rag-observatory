@@ -1,11 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import libraryFile from "@/content/example/library.json";
 import questionsFile from "@/content/example/questions.json";
 import { POSTS } from "@/content/findings";
 import { PENDING_QUESTION } from "@/lib/ask/pendingQuestion";
 import type { ExampleQuestion } from "@/lib/example/types";
+import { GLOSSARY } from "@/lib/learn/glossary";
 import { ANSWER_STEPS, STEPS } from "@/lib/learn/steps";
+import { readable } from "@/lib/utils/evidence";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { inPrint } from "@/components/home/Example";
 import { FOUND } from "@/components/home/found";
 import { REMARKS } from "@/components/home/remarks";
@@ -29,6 +33,9 @@ const [food, sleep, voyager, water, stars] = questions;
 /** Every request to a server, of any kind. */
 let requests: string[];
 let scrolledTo: Element[];
+
+// So that no test waits for it to be read for the first time, which takes a busy machine a while.
+beforeAll(async () => { await import("@/components/home/ExampleThread"); }, 60_000);
 
 beforeEach(() => {
   mocks.status = "anonymous";
@@ -69,7 +76,11 @@ const answered = ({ answer, steps }: ExampleQuestion) => {
   const words = inPrint(answer, steps.sent_on.passages.length).join("");
   return example().queryByText((_, element) => element?.tagName === "P" && element.getAttribute("dir") === "auto" && element.textContent === words);
 };
-const showSteps = () => fireEvent.click(example().getByText("How this answer was made", { selector: "button" }));
+/** Opens the steps, or closes them. Those that open come after the press, and take the place of the ones that the page is served with. */
+const showSteps = async () => {
+  fireEvent.click(example().getByText("How this answer was made", { selector: "button" }));
+  await waitFor(() => expect(example().getByText(STEPS.merge.name, { selector: "button" })).toBeInTheDocument(), { timeout: 20_000 });
+};
 const thread = () => document.querySelector(".thread");
 const step = (id: (typeof ANSWER_STEPS)[number]) => {
   const toggle = example().getByText(STEPS[id].name, { selector: "button" });
@@ -109,10 +120,10 @@ describe("the title page", () => {
     expect([meaning_search.lists[0], word_search.lists[0], merge, second_reading, sent_on].map(({ passages }) => passages.length)).toEqual([10, 10, 20, 10, 3]);
   });
 
-  it("explains the word in its name and leads on to the longer version, which is open to everyone", () => {
+  it("explains the word in its name in the words of the glossary, and leads there", () => {
     render(<HomePage />);
-    fireEvent.click(screen.getByRole("button", { name: "What is RAG?" }));
-    expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#rag");
+    expect(screen.getByRole("heading", { name: "What is RAG?" }).nextElementSibling).toHaveTextContent(GLOSSARY.rag.definition);
+    expect(screen.getByRole("link", { name: "RAG in the glossary" })).toHaveAttribute("href", "/learn#rag");
   });
 });
 
@@ -131,7 +142,7 @@ describe("an answer in print", () => {
 describe("another of the five questions", () => {
   it.each(questions.slice(1))("changes everything: $question", async (question) => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("merge").toggle);
     await choose(question);
     expect(example().getByText(question.question, { selector: "h2" })).toBeInTheDocument();
@@ -165,7 +176,7 @@ describe("another of the five questions", () => {
   it.each(questions)("marks the same whole sentence in the lists of the searches as in the passage: $question", async (question) => {
     render(<HomePage />);
     if (question !== food) await choose(question);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("merge").toggle);
     const { sent_on, passages } = question.steps;
     for (const [search, { lists: [list] }] of [["meaning", question.steps.meaning_search], ["word", question.steps.word_search]] as const) {
@@ -191,7 +202,7 @@ describe("another of the five questions", () => {
 
   it("arrives in the order it was made, anew each time, while the first look stands still", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     const arrivals = () => [...document.querySelectorAll<HTMLElement>("#example .rise")];
     const steps = () => [...(thread()?.querySelectorAll<HTMLElement>(".rise") ?? [])].map((part) => parseInt(part.style.animationDelay));
     expect(arrivals()).toEqual([]);
@@ -206,7 +217,7 @@ describe("another of the five questions", () => {
 
   it("leaves open what was open, on the new question", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("word_search").toggle);
     const best = () => step("word_search").whole.getByLabelText("Passages, best score first").children[0];
     expect(best()).toHaveTextContent("Apollo 11 Mission Report");
@@ -217,7 +228,7 @@ describe("another of the five questions", () => {
 
   it("says of a passage that both searches put among their first where the other one has it", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("merge").toggle);
     await choose(voyager);
     expect(within(first("meaning")).getAllByRole("listitem")[1]).toHaveTextContent("3rd by words too");
@@ -289,7 +300,7 @@ describe("a source", () => {
     render(<HomePage />);
     await choose(sleep);
     expect(sleep.answer).not.toContain("[3]");
-    showSteps();
+    await showSteps();
     fireEvent.click(step("second_reading").toggle);
     fireEvent.click(step("second_reading").whole.getByRole("button", { name: /^Place 3 / }));
     fireEvent.click(step("second_reading").whole.getByRole("button", { name: "Go to passage 3" }));
@@ -299,23 +310,23 @@ describe("a source", () => {
 });
 
 describe("how the answer was made", () => {
-  it("is one press away: a plain list of the steps, all closed, each with what it produced", () => {
+  it("is one press away: a plain list of the steps, all closed, each with what it produced", async () => {
     render(<HomePage />);
-    expect(thread()).toBeNull();
-    showSteps();
+    expect(thread()).not.toBeVisible();
+    await showSteps();
     const button = example().getByText("How this answer was made", { selector: "button" });
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(document.getElementById(button.getAttribute("aria-controls") ?? "")).toContainElement(thread() as HTMLElement);
     const all = ["question", "meaning_search", "word_search", "merge", "second_reading", "sent_on", "prompt", "answer"] as const;
     expect(all.filter((id) => step(id).toggle.getAttribute("aria-expanded") !== "false")).toEqual([]);
     expect(step("meaning_search").toggle).toHaveAccessibleDescription(/^10 passages, best from From the Earth to the Moon/);
-    showSteps();
+    await showSteps();
     expect(thread()).not.toBeVisible();
   });
 
-  it("shows what the two searches put first: word search went by the words, and the passages with the answer never say “food”", () => {
+  it("shows what the two searches put first: word search went by the words, and the passages with the answer never say “food”", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("merge").toggle);
     for (const [search, { lists: [list] }] of [["meaning", food.steps.meaning_search], ["word", food.steps.word_search]] as const) {
       const shown = within(first(search)).getAllByRole("listitem").map((item) => item.querySelector("bdi")?.textContent);
@@ -330,9 +341,9 @@ describe("how the answer was made", () => {
     for (const { chunk_id } of food.steps.sent_on.passages) expect(food.steps.passages[chunk_id].text).not.toMatch(/food/i);
   });
 
-  it("explains the terms where they stand", () => {
+  it("explains the terms where they stand", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(screen.getByRole("button", { name: "query: what it means" }));
     expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#query");
   });
@@ -340,7 +351,7 @@ describe("how the answer was made", () => {
   it.each(questions)("calls the files by their titles in every step, as the card does, and never by the names they are kept under: $question", async (question) => {
     render(<HomePage />);
     if (question !== food) await choose(question);
-    showSteps();
+    await showSteps();
     const line = document.getElementById(step("meaning_search").toggle.getAttribute("aria-describedby") ?? "") as HTMLElement;
     expect(line.querySelector("cite")).toHaveTextContent(titleOf(question, question.steps.meaning_search.lists[0].passages[0].chunk_id) as string);
     fireEvent.click(example().getByText("Open every step"));
@@ -348,9 +359,9 @@ describe("how the answer was made", () => {
     for (const { document_name } of libraryFile.documents) expect(document.querySelector("#example")).not.toHaveTextContent(document_name.replace(/\.\w+$/, ""));
   });
 
-  it("says what differs from the product, speaks to someone who asked nothing, and names nothing that is not on this page", () => {
+  it("says what differs from the product, speaks to someone who asked nothing, and names nothing that is not on this page", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     expect(step("answer").toggle).toHaveAccessibleDescription("Written in advance, for this example");
     expect(step("question").toggle).toHaveAccessibleDescription("Searched for as it was asked");
     expect(step("prompt").toggle).toHaveAccessibleDescription(/^3 passages and the question, [\d,]+ characters in all$/);
@@ -362,9 +373,9 @@ describe("how the answer was made", () => {
     expect(thread()).not.toHaveTextContent(/What steers it|Try this|Settings|“Look in”|“Passages to read”|This server/);
   });
 
-  it("opens every step, on what it holds in the product", () => {
+  it("opens every step, on what it holds in the product", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(example().getByText("Open every step"));
     // A long list shows its first five until someone asks for all of it.
     for (const more of example().getAllByText(/^Show all \d+$/, { selector: "button" })) fireEvent.click(more);
@@ -382,7 +393,7 @@ describe("how the answer was made", () => {
 
   it("shows the whole merge when asked to, and leaves it open for the next question", async () => {
     render(<HomePage />);
-    showSteps();
+    await showSteps();
     fireEvent.click(step("merge").toggle);
     const chart = () => step("merge").whole.queryByRole("figure", { name: "How the two searches were merged" });
     const said = () => step("merge").whole.getByText(/after the merge\.$/).textContent;
@@ -395,6 +406,50 @@ describe("how the answer was made", () => {
     expect(said()).toMatch(/^Apollo 11 Mission Report, passage 73: 1st in meaning search, 3rd in word search/);
     fireEvent.click(step("merge").whole.getByRole("button", { name: "Hide how they were merged" }));
     expect(chart()).toBeNull();
+  });
+});
+
+describe("the page that the server sends", () => {
+  const served = () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<HomePage />);
+    return page;
+  };
+  const spaced = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+
+  it("has the question, the answer, the passages it rests on, and what each step did and brought", () => {
+    const card = served().querySelector("#example")!;
+    const said = spaced(card.textContent);
+    expect(said).toContain(spaced(food.question));
+    expect(said).toContain(spaced(inPrint(food.answer, 3).slice(0, 1).join("")));
+    for (const { chunk_id } of food.steps.sent_on.passages) expect(said).toContain(spaced(readable(food.steps.passages[chunk_id]).text));
+    const steps = [...card.querySelectorAll(".thread-step")];
+    expect(steps.map((one) => one.querySelector("h3")!.textContent)).toEqual(["question", "meaning_search", "word_search", "merge", "second_reading", "sent_on", "prompt", "answer"].map((id) => STEPS[id as keyof typeof STEPS].name));
+    for (const one of steps) expect(one.querySelector(".opens p")!.textContent!.length).toBeGreaterThan(20);
+    expect(said).toContain(REMARKS.food);
+  });
+
+  it("says of each step what the one that opens says", async () => {
+    const steps = [...served().querySelectorAll(".thread-step")].map((one) => ({ result: spaced(one.querySelector(".thread-result")!.textContent), about: spaced(one.querySelector(".opens > div")!.textContent) }));
+    render(<HomePage />);
+    await showSteps();
+    fireEvent.click(example().getByText("Open every step"));
+    const open = [...document.querySelectorAll("#example .thread-step")];
+    expect(open).toHaveLength(steps.length);
+    open.forEach((one, i) => {
+      expect(spaced(one.querySelector(".thread-result")!.textContent)).toBe(steps[i].result);
+      if (STEPS.merge.name !== one.querySelector("h3")!.textContent) expect(spaced(one.textContent)).toContain(steps[i].about);
+    });
+  });
+
+  it("is the page that the scripts find, and they have nothing to put right", async () => {
+    const wrong: unknown[] = [];
+    vi.spyOn(console, "error").mockImplementation((...said) => { wrong.push(said); });
+    const place = document.body.appendChild(served());
+    const root = await act(async () => hydrateRoot(place, <HomePage />, { onRecoverableError: (error) => { wrong.push(error); } }));
+    expect(wrong).toEqual([]);
+    act(() => root.unmount());
+    place.remove();
   });
 });
 
@@ -475,8 +530,11 @@ describe("the experiments", () => {
     render(<HomePage />);
     const region = within(screen.getByRole("region", { name: "From the experiments" }));
     expect(region.getByRole("link", { name: "All findings" })).toHaveAttribute("href", "/findings");
-    const entries = region.getAllByRole("listitem");
+    const [entries, others] = region.getAllByRole("list").map((list) => within(list).getAllByRole("listitem"));
     expect(entries).toHaveLength(3);
+    // The rest of the posts, so that all of them can be reached from here.
+    const linked = [...entries, ...others].map((entry) => within(entry).getByRole("link").getAttribute("href"));
+    expect(linked.sort()).toEqual(POSTS.map(({ slug }) => `/findings/${slug}`).sort());
     const said = [["500 characters", "60.5%", "34.6%"], ["84.8%", "37.7%"], ["100,000", "95%"]];
     const drawn = [["60.5%", "34.6%"], ["37.7%", "84.8%"], ["53 ms", "0.88 ms"]];
     entries.forEach((entry, i) => {
@@ -540,7 +598,7 @@ it("shows how much five kinds of index find to whoever asks", () => {
 it("asks for nothing but the vectors of the example, for the map in one of the steps", async () => {
   render(<HomePage />);
   await choose(stars);
-  showSteps();
+  await showSteps();
   expect(requests).toEqual([]);
   fireEvent.click(example().getByText("Open every step"));
   fireEvent.click(numbers()[0]);

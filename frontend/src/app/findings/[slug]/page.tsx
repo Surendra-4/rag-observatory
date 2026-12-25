@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PostPage } from "@/components/findings/PostPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { POSTS } from "@/content/findings";
+import { othersAfter } from "@/lib/findings/posts";
 import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
 import { pictureOf } from "@/lib/og/post";
@@ -38,7 +39,5 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function Page(props: Props) {
   const post = await postAt(props);
-  const at = POSTS.indexOf(post);
-  // In the order of the list, and after its end from the start again.
-  return <><PostPage post={post} others={[...POSTS.slice(at + 1), ...POSTS.slice(0, at)].slice(0, 3)} /><JsonLd graph={postGraph(post)} /></>;
+  return <><PostPage post={post} others={othersAfter(post, POSTS)} /><JsonLd graph={postGraph(post)} /></>;
 }

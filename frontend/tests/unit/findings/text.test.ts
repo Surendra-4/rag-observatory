@@ -27,6 +27,17 @@ describe("the text of a post", () => {
     ]);
   });
 
+  it("can lead to a term of the glossary, with a quote or italics in its words", () => {
+    expect(readText("Word search ([BM25](bm25)), its [*recall* at {size:count}](recall).")).toEqual([
+      { type: "words", text: "Word search (" },
+      { type: "term", id: "bm25", pieces: [{ type: "words", text: "BM25" }] },
+      { type: "words", text: "), its " },
+      { type: "term", id: "recall", pieces: [{ type: "italics", pieces: [{ type: "words", text: "recall" }] }, { type: "words", text: " at " }, { type: "quote", name: "size", unit: "count" }] },
+      { type: "words", text: "." },
+    ]);
+    expect(plainText("Word search ([BM25](bm25))", facts)).toBe("Word search (BM25)");
+  });
+
   it("reads as one plain line where there can be no markup", () => {
     expect(plainText("*{best}* found {recall:share} at {size:chars}, {gain:plain} points more. Set `size={size:plain}`.", facts))
       .toBe("Word search found 86.4% at 500 characters, 5.2 points more. Set size=500.");

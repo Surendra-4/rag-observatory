@@ -1,5 +1,6 @@
 import type { Post, Results } from "@/lib/findings/types";
 import { toFinding } from "@/lib/learn/findings";
+import { learnHref } from "@/lib/learn/terms";
 import file from "./second-reading.json";
 
 export const post: Post = {
@@ -13,7 +14,7 @@ export const post: Post = {
     description: "Reranking the best ten chunks with a cross-encoder put a right one in the first three {claims_recall_at_3_reading_10_vs_off_points:plain} to {papers_recall_at_3_reading_10_vs_off_points:plain} points more often, and added {reading_10_ms:ms}. Twenty added little.",
   },
   next: [
-    { href: "/learn#step-second_reading", label: "How a second reading works (reranking)" },
+    { href: learnHref("step-second_reading"), label: "How a second reading works (reranking)" },
     toFinding("rank-fusion"),
     toFinding("how-many-passages"),
   ],
@@ -28,7 +29,7 @@ export const post: Post = {
       blocks: [
         {
           type: "p",
-          text: "This site works by retrieval-augmented generation (RAG): a search finds passages (chunks), and a chat model answers from the first few. Word search (BM25) and meaning search (dense vectors) each make a list, and a merge (reciprocal rank fusion) makes one of the two (hybrid search). A second reading (reranking) comes after that, if it is turned on. Another model, a cross-encoder, reads the question together with each of the best passages, and sorts them again by how well they fit.",
+          text: "This site works by [retrieval-augmented generation (RAG)](rag): a search finds passages (chunks), and a chat model answers from the first few. Word search ([BM25](bm25)) and meaning search ([dense vectors](vector-search)) each make a list, and a merge ([reciprocal rank fusion](rrf)) makes one of the two (hybrid search). A second reading ([reranking](reranker)) comes after that, if it is turned on. Another model, a cross-encoder, reads the question together with each of the best passages, and sorts them again by how well they fit.",
         },
         { type: "p", text: "I asked {wikipedia_questions:count} questions of each of three sets of texts:" },
         {
@@ -46,13 +47,13 @@ export const post: Post = {
         {
           type: "note",
           title: "One number for two things",
-          text: "The shortlist sets how many passages each search hands to the merge, and how many are read again. With {most_read:count}, the merge had more to choose from too. Without a second reading that changed little: the first three on papers went from {papers_recall_at_3_off:share} to {papers_recall_at_3_merged_20:share}.",
+          text: "The [shortlist](candidates) sets how many passages each search hands to the merge, and how many are read again. With {most_read:count}, the merge had more to choose from too. Without a second reading that changed little: the first three on papers went from {papers_recall_at_3_off:share} to {papers_recall_at_3_merged_20:share}.",
         },
       ],
     },
     {
       id: "result",
-      title: "What came out",
+      title: "What came out: reading ten again helped, twenty added little",
       blocks: [
         { type: "sweep", of: "gain_for_time_at_3", caption: "Each line starts with no second reading. At its middle mark ten passages are read again, and at its end twenty. The first ten bring most of the gain." },
         {
@@ -130,7 +131,7 @@ export const post: Post = {
         {
           type: "list",
           items: [
-            "This is one reranker, one embedding model and only English. Another reranker may gain more, or less.",
+            "This is one reranker, one [embedding model](embedding-model) and only English. Another reranker may gain more, or less.",
             "This one learned from questions typed into a web search (MS MARCO). Questions unlike those may gain less.",
             "The {wikipedia_questions:count} questions of each set were drawn at random from a larger number. A gain of a point or two can be chance.",
             "The same answer at another place in a file counts as a miss. So some passages that were pushed out may have made room for others that are as good. It also keeps the shares low: use them only to compare settings.",

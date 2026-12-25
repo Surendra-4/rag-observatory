@@ -4,6 +4,7 @@ import { Contents } from "@/components/learn/Contents";
 import { REPO } from "@/components/layout/SiteFooter";
 import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
+import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
 import { COUNTED } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
 import { SignInStatus } from "./SignInStatus";
@@ -39,7 +40,7 @@ const PARTS = [
  * comes from NEXT_PUBLIC_CONTACT_EMAIL, and without it the page says that
  * none was given.
  */
-export function PrivacyPage({ contact }: { contact?: string | null }) {
+export function PrivacyPage({ contact, server = null }: { contact?: string | null; /** What its server is set to, where the build knows it. */ server?: ServerAsBuilt | null }) {
   const email = contact?.trim() || null;
   const mail = email && <a href={`mailto:${email}`} className="link">{email}</a>;
 
@@ -137,7 +138,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
             <li>For someone who is not signed in, the site counts only how often its public pages are opened: home, How it works, Findings, a post and this page. It keeps one number for each page and day, for 12 months too, and nothing that tells one visitor from another. These numbers are rough: they wait in the server’s memory before they are written down, and are lost if it stops without warning.</li>
             <li>Whoever runs a copy of the site can turn all of this off for everyone. Then no page sends anything of it, and nothing is counted. What was counted before stays until it is 12 months old.</li>
           </ul>
-          <UsageStatus />
+          <UsageStatus built={server?.countsUsage} />
         </Part>
 
         <Part id="log">
@@ -216,7 +217,7 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
             The limits above are off unless whoever runs it turns them on.
             If it has no mail server, a link for a new password is written to its log, without the email address it is for.
           </p>
-          <SignInStatus />
+          <SignInStatus built={server?.requiresSignIn} />
         </Part>
 
         <Part id="contact" list={false}>

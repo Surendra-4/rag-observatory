@@ -3,34 +3,23 @@
 import * as React from "react";
 import { MergeDetail } from "@/components/ask/steps/searchDetails";
 import { detailOf } from "@/components/ask/steps/StepsThread";
-import { THREAD, linesOf, type Line, type ThreadStepId } from "@/components/ask/steps/making";
+import { THREAD, type ThreadStepId } from "@/components/ask/steps/making";
 import { PARTS, passagesIn } from "@/components/ask/steps/prompt";
 import { NotRunWords, Notes, pillOf } from "@/components/ask/steps/words";
-import { FileName } from "@/components/files/FileName";
 import { Button } from "@/components/ui/Button";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { StepPart, Thread, ThreadStep } from "@/components/ui/Thread";
-import { EXAMPLE_ANSWER_LOOK, EXAMPLE_NOT_RUN, EXAMPLE_WHAT, exampleLines } from "@/lib/learn/example";
+import { EXAMPLE_NOT_RUN } from "@/lib/learn/example";
 import { STEPS } from "@/lib/learn/steps";
 import type { Answered } from "./answered";
 import { arriving } from "./arriving";
-import { REMARKS } from "./remarks";
 import { StepMap } from "./StepMap";
+import { About, Remark, resultsOf } from "./told";
 import { TwoSearches } from "./TwoSearches";
-
-/** What a step does, in one sentence. The answer needs one more, because no model wrote it. */
-const About = ({ id }: { id: ThreadStepId }) => (
-  <div className="max-w-[50ch] space-y-2">
-    <p>{EXAMPLE_WHAT[id] ?? STEPS[id].what}</p>
-    {id === "answer" && <p className="text-fg-muted"><span className="font-semibold text-fg">What to look at.</span> {EXAMPLE_ANSWER_LOOK}</p>}
-  </div>
-);
-
-/** What came of a step. A title in it is set as one, or "best from From the Earth to the Moon" would stumble. */
-const lineWithTitle = ({ said, parts }: Line): React.ReactNode => (parts ? <>{parts[0]}<cite className="font-display"><FileName name={parts[1]} /></cite>{parts[2]}</> : said);
 
 /**
  * How the answer on the home page was made: the steps of the Ask room, on the example. The two last steps say what is different here: no chat model was asked.
+ * Its code is as much as the rest of the page, so it comes when someone reaches for it (`Example`). Until then `ServedSteps` stands in its place.
  */
 export function ExampleThread({ labelledBy, asked, turn, onShow }: {
   /** The id of what is its title on the page, where there is one. */
@@ -42,16 +31,15 @@ export function ExampleThread({ labelledBy, asked, turn, onShow }: {
   onShow: (passage: number) => void;
 }) {
   const [merge, setMerge] = React.useState(false);
-  const { question, steps } = asked;
-  const lines = linesOf({ question, steps, standing: "over" });
-  const own: Partial<Record<ThreadStepId, string>> = exampleLines(steps);
+  const { steps } = asked;
+  const results = resultsOf(asked);
   const { messages } = steps.prompt;
 
   const detail = (id: ThreadStepId): React.ReactNode => {
     switch (id) {
       case "merge": return (
         <>
-          <p className="max-w-[56ch] font-display text-xl leading-snug">{REMARKS[asked.id]}</p>
+          <Remark asked={asked} />
           <TwoSearches asked={asked} />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <p className="max-w-[34ch]"><b>{STEPS.merge.name}</b> {STEPS.merge.what.charAt(0).toLowerCase()}{STEPS.merge.what.slice(1)}</p>
@@ -81,7 +69,7 @@ export function ExampleThread({ labelledBy, asked, turn, onShow }: {
         return (
           <ThreadStep
             key={id} id={id} n={i + 1} name={STEPS[id].name} {...pillOf(id)}
-            result={<span key={turn} {...arriving(turn, i, "inline-block")}>{own[id] ?? lineWithTitle(lines[id])}</span>}
+            result={<span key={turn} {...arriving(turn, i, "inline-block")}>{results[id]}</span>}
             about={id === "merge" ? undefined : <About id={id} />}
           >
             <div key={turn} {...arriving(turn, i, "max-w-3xl space-y-5")}>

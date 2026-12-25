@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { countedPage, useCountedPages } from "@/components/layout/useCountedPages";
+import { POSTS } from "@/content/findings";
 import { setToken } from "@/lib/auth/token";
 import { count, SENT_BY_PAGES } from "@/lib/usage";
 
@@ -12,7 +13,7 @@ beforeEach(() => vi.mocked(count).mockClear());
 /** Every address of the app, with something in place of what changes from one to the next. */
 const ADDRESSES = readdirSync(path.resolve(__dirname, "../../src/app"), { recursive: true, encoding: "utf8" })
   .filter((file) => /(^|\/)page\.tsx$/.test(file))
-  .map((file) => `/${file.replace(/\/?page\.tsx$/, "").replace(/\[\w+\]/, "some-1")}`);
+  .map((file) => `/${file.replace(/\/?page\.tsx$/, "").replace("[slug]", "chunk-size").replace(/\[\w+\]/, "some-1")}`);
 
 // The Privacy page names every page that is counted. "About" is not among them.
 it("counts every page but the ways in, About and those that show the kit, and never says which file or post", () => {
@@ -23,12 +24,18 @@ it("counts every page but the ways in, About and those that show the kit, and ne
   expect(countedPage("/files/lease.pdf")).toBe("file");
   expect(countedPage("/findings/chunk-size")).toBe("post");
   expect(countedPage("/toString")).toBeNull();
+  // No post was read where there is none.
+  expect(["/findings/nope", "/findings/toString", "/findings/feed.xml"].map(countedPage)).toEqual([null, null, null]);
 });
 
 const Frame = ({ at, known }: { at: string; known: boolean }) => { useCountedPages(at, known); return null; };
 
 const LEARN = ["page_read", { kind: "learn" }];
 const FILE = ["page_read", { kind: "file" }];
+
+it("knows every post", () => {
+  expect(POSTS.map(({ slug }) => countedPage(`/findings/${slug}`))).toEqual(POSTS.map(() => "post"));
+});
 
 it("counts a page once for a visit of someone who is not signed in, and again once they are", () => {
   setToken(null);

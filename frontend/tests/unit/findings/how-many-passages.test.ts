@@ -126,7 +126,7 @@ describe("what the post says without a number", () => {
     ["was off, as it is by default", made.settings["second reading"] === "off" && !DEFAULTS.search.second_reading.on],
     ["with one embedding model", Object.keys(made.models).join() === "embedding"],
   ])("“%s” is what was measured", (words, holds) => {
-    expect(texts.join("\n")).toContain(words);
+    expect(texts.join("\n").replace(/\[([^\]]+)\]\([\w-]+\)/g, "$1")).toContain(words); // without the ways to the glossary
     expect(holds).toBe(true);
   });
 });

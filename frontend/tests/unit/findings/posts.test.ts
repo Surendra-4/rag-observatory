@@ -5,7 +5,7 @@ import { SECTIONS, indexAnchor, stepAnchor } from "@/components/learn/anchors";
 import { POSTS } from "@/content/findings";
 import { post as sample } from "../../setup/samplePost";
 import { problemsIn } from "@/lib/findings/check";
-import { dayInWords, newestFirst } from "@/lib/findings/posts";
+import { dayInWords, newestFirst, othersAfter } from "@/lib/findings/posts";
 import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
 import { EVERY_RECIPE } from "@/lib/lab/recipes";
@@ -60,6 +60,28 @@ describe("the posts that readers see", () => {
       expect([2, 3], slug).toContain(new Set(ways).size);
       expect(ways.filter((href) => ![...guide, ...others].includes(href)), slug).toEqual([]);
       expect([guide, others].map((some) => ways.some((href) => some.includes(href))), slug).toEqual([true, true]);
+    }
+  });
+
+  it("lead at their end to every other post, and to none twice", () => {
+    for (const post of POSTS) {
+      const ways = [...(post.next ?? []).map(({ href }) => href), ...othersAfter(post, POSTS).map(({ slug }) => `/findings/${slug}`)].filter((href) => href.startsWith("/findings/"));
+      expect([...ways].sort(), post.slug).toEqual(POSTS.filter((other) => other !== post).map(({ slug }) => `/findings/${slug}`).sort());
+    }
+  });
+
+  it("explain their words where these first stand: each leads to the glossary, RAG first", () => {
+    for (const { slug, sections } of POSTS) {
+      const linked = [...JSON.stringify(sections).matchAll(/\]\(([\w-]+)\)/g)].map(([, id]) => id);
+      expect(linked[0], slug).toBe("rag");
+      expect(linked.length, slug).toBeGreaterThan(4);
+    }
+  });
+
+  it("say in a heading what came out, in a line that the contents have room for", () => {
+    for (const { slug, sections, results: { facts } } of POSTS) {
+      const title = plainText(sections.find(({ id }) => id === "result")!.title, facts);
+      expect(title, slug).toMatch(/^What came out: [^.]{20,70}$/);
     }
   });
 

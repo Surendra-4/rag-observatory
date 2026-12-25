@@ -16,7 +16,7 @@ describe("the address of the site", () => {
   };
 
   it.each([
-    ["", "https://rag-observatory.vercel.app/learn"],
+    ["", "https://ragobservatory.com/learn"],
     ["https://rag.example.org", "https://rag.example.org/learn"],
     [" https://rag.example.org/ ", "https://rag.example.org/learn"],
     ["rag.example.org", "https://rag.example.org/learn"],
@@ -56,7 +56,7 @@ describe("robots.txt", () => {
 
   it("opens every page to everyone and to each crawler by its name, closes the server’s own addresses, and names the sitemap", async () => {
     const { rules, sitemap } = await rulesOn("production");
-    expect(sitemap).toBe("https://rag-observatory.vercel.app/sitemap.xml");
+    expect(sitemap).toBe("https://ragobservatory.com/sitemap.xml");
     const names = rules.map(({ userAgent }) => userAgent);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(expect.arrayContaining([

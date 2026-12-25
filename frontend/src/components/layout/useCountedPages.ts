@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { getToken } from "@/lib/auth/token";
+import { toFinding, type FindingSlug } from "@/lib/learn/findings";
 import { count, type CountedPage } from "@/lib/usage";
 
 const PAGES: Readonly<Record<string, CountedPage>> = {
@@ -9,11 +10,15 @@ const PAGES: Readonly<Record<string, CountedPage>> = {
   "/ask": "ask", "/files": "files", "/indexes": "indexes", "/settings": "settings", "/account": "account", "/dashboard": "dashboard",
 };
 
+/** Whether there is a post at an address under /findings. Someone who is told that there is none has read none. */
+const isPost = (slug: string): boolean => typeof toFinding(slug as FindingSlug).label === "string";
+
 /** Which page `pathname` is, without saying which file or which post. Null for one that is not counted, such as the sign-in page. */
 export function countedPage(pathname: string): CountedPage | null {
   if (Object.hasOwn(PAGES, pathname)) return PAGES[pathname];
   if (/^\/files\/[^/]+$/.test(pathname)) return "file";
-  return /^\/findings\/[^/]+$/.test(pathname) ? "post" : null;
+  const [, slug] = /^\/findings\/([^/]+)$/.exec(pathname) ?? [];
+  return slug && isPost(slug) ? "post" : null;
 }
 
 /**

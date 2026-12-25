@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Figure } from "@/components/ui/Figure";
 import { ChevronIcon } from "@/components/ui/icons";
+import { WhenNear } from "@/components/ui/WhenNear";
 import { CAPTION } from "./sizes";
 
 type Props = {
@@ -39,7 +40,7 @@ export function TableFigure({ n, title, caption, folded, children }: Props & { f
             <span className="min-w-0">{head}</span>
             <ChevronIcon className="shrink-0 text-xl text-fg-muted" />
           </summary>
-          <div className="mt-5">{children}</div>
+          <div className="mt-5"><WhenNear>{children}</WhenNear></div>
         </details>
       </figure>
     );

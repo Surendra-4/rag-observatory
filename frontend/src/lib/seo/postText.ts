@@ -12,6 +12,7 @@ import { dayInWords } from "@/lib/findings/posts";
 import { quoted, readText, type Piece } from "@/lib/findings/text";
 import type { Bars, Block as PostBlock, Made, Post, Results, Sweep, Table, Text } from "@/lib/findings/types";
 import { headed, print, printerFor, withCommas } from "@/lib/findings/units";
+import { learnHref } from "@/lib/learn/terms";
 import { absolute } from "@/lib/site";
 import { code, em, heading, link, list, p, strong, type Block, type Words } from "./document";
 
@@ -24,6 +25,7 @@ function rich(text: Text, facts: Facts): Words {
   const say = (piece: Piece): Words[number] => {
     if (piece.type === "words") return piece.text;
     if (piece.type === "quote") return quoted(facts, piece.name, piece.unit);
+    if (piece.type === "term") return link(absolute(learnHref(piece.id)), ...piece.pieces.map(say));
     return piece.type === "italics" ? em(...piece.pieces.map(say)) : code(piece.pieces.map(say).join(""));
   };
   return readText(text).map(say);

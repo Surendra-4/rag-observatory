@@ -27,6 +27,12 @@ describe("the list of findings", () => {
     expect(metadata.title).toBe("RAG experiments with their numbers");
   });
 
+  it("names the author once, and the day of the newest", () => {
+    content.POSTS[2] = { ...content.POSTS[2], date: "2027-01-02" };
+    render(<ListRoute />);
+    expect(screen.getByText(/^By/)).toHaveTextContent("By Surendra. The newest is from 2 January 2027.");
+  });
+
   it("has a small chart beside each question, and says in words what is in it", () => {
     const [first] = content.POSTS;
     const bars: Post = { ...first, slug: "bars", sections: [{ id: "result", title: "", blocks: [{ type: "bars", of: "time", caption: "" }] }] };
@@ -52,11 +58,17 @@ describe("the page of a finding", () => {
     expect(generateStaticParams()).toEqual([{ slug: "one" }, { slug: "two" }, { slug: "three" }, { slug: "four" }]);
   });
 
-  it("shows the post, and up to three others at its end, from the next one on", async () => {
+  it("shows the post, and the others at its end, from the next one on", async () => {
     render(await PostRoute(at("two")));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Second?");
     const others = within(screen.getByRole("region", { name: "Other questions" })).getAllByRole("link");
     expect(others.map((link) => link.textContent)).toEqual(["Third?", "Fourth?", "First?"]);
+  });
+
+  it("asks no other question again that it has under “Read next”", async () => {
+    content.POSTS[1] = { ...content.POSTS[1], next: [{ href: "/learn#step-cut", label: "How a file is cut" }, { href: "/findings/three", label: "The third question" }] };
+    render(await PostRoute(at("two")));
+    expect(within(screen.getByRole("region", { name: "Other questions" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Fourth?", "First?"]);
   });
 
   it("is named by its question and described by its short answer, with the numbers in their places", async () => {

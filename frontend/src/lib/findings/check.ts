@@ -1,5 +1,6 @@
 /** What is wrong with a post that its types cannot say. `tests/unit/findings/posts.test.ts` holds every post to it. */
 
+import { GLOSSARY } from "@/lib/learn/glossary";
 import { isDay } from "./posts";
 import { firstSentence, readText, type Piece } from "./text";
 import { QUOTED, typedNumbers } from "./typed";
@@ -14,7 +15,7 @@ type Problem = [where: string, what: string];
 
 /** Each problem in a sentence that says where it is. A post without any can be shown. */
 export function problemsIn(post: Post): string[] {
-  return [...inPost(post), ...inTexts(post), ...inBlocks(post), ...inCharts(post), ...inResults(post.results)].map(([where, what]) => `${post.slug}, ${where}: ${what}`);
+  return [...inPost(post), ...inTexts(post), ...inTerms(post), ...inBlocks(post), ...inCharts(post), ...inResults(post.results)].map(([where, what]) => `${post.slug}, ${where}: ${what}`);
 }
 
 function* inPost({ slug, date, topics, answer, sections }: Post): Generator<Problem> {
@@ -68,7 +69,7 @@ function* inText(text: Text, facts: Results["facts"]): Generator<string> {
     }
   }
   const words = outsideCode(pieces);
-  if (/[{}*`]/.test(words)) yield "A brace, a star or a backtick has no partner.";
+  if (/[{}[\]*`]/.test(words)) yield "A brace, a bracket, a star or a backtick has no partner.";
   for (const number of typedNumbers(words)) yield `“${number}” was typed by hand. Put the number in the results and quote it.`;
 }
 
@@ -77,6 +78,19 @@ const quotesIn = (pieces: readonly Piece[]): Extract<Piece, { type: "quote" }>[]
 
 const outsideCode = (pieces: readonly Piece[]): string =>
   pieces.map((piece) => (piece.type === "words" ? piece.text : piece.type === "quote" ? QUOTED : piece.type === "code" ? "“”" : outsideCode(piece.pieces))).join("");
+
+/** A term leads to the glossary where it first stands, and only from running text: a title and the answer stand in lists too, where all of the entry is a link already. */
+function* inTerms({ title, answer, head, sections }: Post): Generator<Problem> {
+  const elsewhere = [title, answer, head?.title, head?.description, ...sections.flatMap(({ title, blocks }) => [title, ...blocks.flatMap((block) => textsOf(block).filter((text) => !running(block).includes(text)))])];
+  for (const text of elsewhere) for (const id of termsIn(readText(text ?? ""))) yield ["the terms", `“${id}” is linked where there can be no link: “${text}”`];
+  const linked = sections.flatMap(({ blocks }) => blocks.flatMap((block) => running(block).flatMap((text) => termsIn(readText(text)))));
+  for (const id of new Set(linked)) if (!Object.hasOwn(GLOSSARY, id)) yield ["the terms", `the glossary has no “${id}”`];
+  yield* twice("the terms", linked);
+}
+
+const running = (block: Block): readonly Text[] => (block.type === "p" || block.type === "note" ? [block.text] : block.type === "list" ? block.items : []);
+
+const termsIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((piece) => (piece.type === "term" ? [piece.id] : piece.type === "italics" ? termsIn(piece.pieces) : []));
 
 function* inBlocks({ sections, results }: Post): Generator<Problem> {
   for (const { id, blocks } of sections) {

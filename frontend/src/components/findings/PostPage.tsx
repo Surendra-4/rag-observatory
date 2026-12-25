@@ -25,7 +25,8 @@ import { TryIt } from "./TryIt";
 
 /**
  * One finding, set as a paper: the question, the result in a sentence with the rest of the short answer under it, the
- * six parts of the post, and how it was measured. `others` are asked at its end, the next one first.
+ * six parts of the post, where to read on, and how it was measured. `others` are asked at its end: they are none of those
+ * that the post names itself under "Read next".
  */
 export function PostPage({ post, others = [] }: { post: Post; others?: readonly Post[] }) {
   const { title, answer, results, sections } = post;

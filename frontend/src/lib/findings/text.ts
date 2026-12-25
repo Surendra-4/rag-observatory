@@ -7,9 +7,11 @@ export type Piece =
   | { type: "words"; text: string }
   /** The fact called `name`, printed as `unit`. A fact that is a word has none. */
   | { type: "quote"; name: string; unit?: string }
-  | { type: "italics" | "code"; pieces: readonly Piece[] };
+  | { type: "italics" | "code"; pieces: readonly Piece[] }
+  /** The way to a term of the glossary: its id there. */
+  | { type: "term"; id: string; pieces: readonly Piece[] };
 
-const MARKS = /\{([^{}:]+)(?::([^{}]*))?\}|\*([^*]+)\*|`([^`]+)`/g;
+const MARKS = /\{([^{}:]+)(?::([^{}]*))?\}|\*([^*]+)\*|`([^`]+)`|\[([^[\]]+)\]\(([\w-]+)\)/g;
 /** Within code, braces are most often only braces. */
 const QUOTES_IN_CODE = /\{([\w.-]+)(?::(\w+))?\}/g;
 
@@ -20,10 +22,11 @@ export function readText(text: Text, marks = MARKS): Piece[] {
     if (end > at) pieces.push({ type: "words", text: text.slice(at, end) });
   };
   for (const match of text.matchAll(marks)) {
-    const [whole, name, unit, italics, code] = match;
+    const [whole, name, unit, italics, code, linked, id] = match;
     wordsUpTo(match.index);
     if (name !== undefined) pieces.push({ type: "quote", name, unit });
     else if (italics !== undefined) pieces.push({ type: "italics", pieces: readText(italics) });
+    else if (linked !== undefined) pieces.push({ type: "term", id, pieces: readText(linked) });
     else pieces.push({ type: "code", pieces: readText(code, QUOTES_IN_CODE) });
     at = match.index + whole.length;
   }

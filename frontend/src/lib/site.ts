@@ -6,7 +6,7 @@
  * NEXT_PUBLIC_SITE_URL when the site is built; without it this is the address of the public site. "https://" may be
  * left out, and whatever follows the name of the site is dropped.
  */
-const given = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim() || "https://rag-observatory.vercel.app";
+const given = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim() || "https://ragobservatory.com";
 
 /** The site's address, without a slash at its end. */
 export const SITE_URL = new URL(/^https?:\/\//i.test(given) ? given : `https://${given}`).origin;

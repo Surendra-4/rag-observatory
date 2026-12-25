@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
   path: "/privacy",
@@ -54,6 +55,7 @@ function keptByTheCode(): string[] {
   return [...new Set([...names, ...cookies])].sort();
 }
 const ADDRESS = "privacy@example.org";
+const REPOSITORY = path.resolve(__dirname, "../../..");
 
 function providers(auth_required: boolean) {
   return { password: true, google: false, github: false, auth_required, request_id: "r" };
@@ -435,6 +437,42 @@ describe("what it says of counting how the site is used", () => {
   ])("ends with what this server says (%j)", async (says, said) => {
     mocks.getProviders.mockResolvedValue({ ...providers(true), ...says });
     expect(await section().findByText(said)).toBeInTheDocument();
+  });
+});
+
+describe("what the page says of its server before a browser has asked it", () => {
+  const LINES = /This server (?:requires|does not require|counts|does not count)[^.]*\./g;
+  const served = () => renderToString(<Privacy />).replace(/<!-- -->/g, "").match(LINES) ?? [];
+
+  it("is what the server is set to, where the two are built together as on the hosted site", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    expect(served()).toEqual(["This server counts how it is used.", "This server requires sign-in."]);
+    // Those are what the server itself starts with there.
+    expect(readFileSync(path.join(REPOSITORY, "vercel.json"), "utf8")).toContain("NEXT_PUBLIC_API_BASE_URL=/ npm run build");
+    expect(readFileSync(path.join(REPOSITORY, "src/api/hosted.py"), "utf8")).toContain(`"RAG_AUTH__REQUIRED": "true"`);
+    expect(readFileSync(path.join(REPOSITORY, "src/config.py"), "utf8")).toMatch(/^ {4}counted: bool = True$/m);
+  });
+
+  it.each(["RAG_", "VFR_"])("follows the server’s own settings, by the names it reads: %s", (prefix) => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    vi.stubEnv(`${prefix}USAGE__COUNTED`, "false");
+    vi.stubEnv(`${prefix}AUTH__REQUIRED`, "0");
+    expect(served()).toEqual(["This server does not count how it is used.", "This server does not require sign-in."]);
+  });
+
+  it("is nothing where the site is built without its server", () => {
+    expect(served()).toEqual([]);
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://server.example");
+    expect(served()).toEqual([]);
+  });
+
+  it("gives way to what the server says", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    mocks.getProviders.mockResolvedValue({ ...providers(false), usage_counted: false });
+    render(<Privacy />);
+    expect(await screen.findByText("This server does not require sign-in.")).toBeInTheDocument();
+    expect(await screen.findByText("This server does not count how it is used.")).toBeInTheDocument();
+    expect(screen.queryByText(/^This server (?:requires|counts)/)).toBeNull();
   });
 });
 

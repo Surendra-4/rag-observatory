@@ -8,6 +8,8 @@ import { bare, lines, tables, words } from "./reading";
 const auth = vi.hoisted(() => ({ reader: null as unknown }));
 vi.mock("next/link", () => import("../../components/learn/RouterLink"));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth.reader }));
+// Each test opens all of the longest page there is, which took a machine with other work more than a minute.
+vi.setConfig({ testTimeout: 600_000 });
 
 beforeEach(() => {
   auth.reader = READERS.visitor;

@@ -1,5 +1,6 @@
 import type { Post, Results } from "@/lib/findings/types";
 import { toFinding } from "@/lib/learn/findings";
+import { learnHref } from "@/lib/learn/terms";
 import file from "./how-many-passages.json";
 
 export const post: Post = {
@@ -14,7 +15,7 @@ export const post: Post = {
     description: "On Wikipedia articles, three chunks held the answer to {wikipedia_answered_with_3_size_500:share} of the questions. On research papers three held {papers_answered_with_3_size_500:share}, and ten {papers_answered_with_10_size_500:share}. Measured from 1 to {most_passages:count}.",
   },
   next: [
-    { href: "/learn#step-sent_on", label: "How the best few passages are kept (top k)" },
+    { href: learnHref("step-sent_on"), label: "How the best few passages are kept (top k)" },
     toFinding("chunk-size"),
     toFinding("second-reading"),
   ],
@@ -28,7 +29,7 @@ export const post: Post = {
       blocks: [
         {
           type: "p",
-          text: "In retrieval-augmented generation (RAG), the search picks the passages (chunks) that the chat model gets to read: {passages_sent_by_default:count} on this site, unless you choose another number. It is usually called top k. I ran the search of this site with its default settings and counted for how many questions the answer was among the passages handed over. I went from one passage to {most_passages:count}, on two public data sets:",
+          text: "In [retrieval-augmented generation (RAG)](rag), the search picks the passages ([chunks](chunk)) that the chat model gets to read: {passages_sent_by_default:count} on this site, unless you choose another number. It is usually called [top k](top-k). I ran the search of this site with its default settings and counted for how many questions the answer was among the passages handed over. I went from one passage to {most_passages:count}, on two public data sets:",
         },
         {
           type: "list",
@@ -54,7 +55,7 @@ export const post: Post = {
     },
     {
       id: "result",
-      title: "What came out",
+      title: "What came out: few are enough on Wikipedia, papers need more",
       blocks: [
         { type: "sweep", of: "wikipedia_by_passages", caption: "Most of the rise is over by the fifth passage, whatever the passage size." },
         {
@@ -92,7 +93,7 @@ export const post: Post = {
         },
         {
           type: "p",
-          text: "The first places move because of the merge (reciprocal rank fusion, RRF) in hybrid search. Word search (BM25) and meaning search (vector search) each hand the merge their best {candidates:count} passages, or as many as you ask for, if that is more. So up to {candidates:count}, a larger number only makes the list longer. Ask for twenty, and a passage that is fifteenth on both lists then comes before one that is first on only one of them.",
+          text: "The first places move because of the merge ([reciprocal rank fusion, RRF](rrf)) in [hybrid search](hybrid-search). Word search ([BM25](bm25)) and meaning search ([vector search](vector-search)) each hand the merge their best {candidates:count} passages, or as many as you ask for, if that is more. So up to {candidates:count}, a larger number only makes the list longer. Ask for twenty, and a passage that is fifteenth on both lists then comes before one that is first on only one of them.",
         },
         {
           type: "note",
@@ -127,9 +128,9 @@ export const post: Post = {
           type: "list",
           items: [
             "A model can miss an answer that is in its prompt, and a longer prompt may make that more likely. So I cannot say that ten passages give better answers than three.",
-            "These are two data sets, in English, with one embedding model, which reads only the beginning of the largest passages. Another model may need fewer passages, or more.",
+            "These are two data sets, in English, with one [embedding model](embedding-model), which reads only the beginning of the largest passages. Another model may need fewer passages, or more.",
             "I searched only {wikipedia_files:count} articles at once. In a much larger library, more passages compete, and I would expect to need a higher number.",
-            "The second reading (reranking) was off, as it is by default. With it, a smaller number may do.",
+            "The second reading ([reranking](reranker)) was off, as it is by default. With it, a smaller number may do.",
             "I used only the development part of each data set. From QASPER I left out questions that the paper does not answer, and those answered by yes or no, a table or a picture.",
           ],
         },
