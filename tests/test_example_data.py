@@ -7,6 +7,7 @@ a search setting leaves them behind.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 from unittest.mock import patch
@@ -30,6 +31,14 @@ STALE = "the example is out of date: run python scripts/build_example.py and rea
 
 #: How close the scores of these steps have to be: machines differ in the last digits.
 CLOSE = {"word_search": 1e-3, "meaning_search": 1e-3, "merge": 5e-4}
+
+#: The second reader the scores shown are from: how the checksums of its files begin.
+SECOND_READER = {"model.onnx": "c80a8b34256e", "tokenizer.json": "d241a60d5e8f"}
+
+#: How far its scores may be from the ones shown: any one of them, and the ten of a question on average. It works in
+#: 8-bit numbers, which turn a difference in the last digit into tenths. The farthest seen on another machine is 0.80
+#: and 0.22, on some of GitHub's with onnxruntime 1.23. With the wrong texts it is 17 and 6.
+ONE_SCORE, TEN_SCORES = 2.0, 0.6
 
 
 @pytest.fixture(scope="module")
@@ -62,6 +71,14 @@ def test_the_library_and_its_vectors_are_what_adding_the_files_gives(pipeline):
 
 
 @needs_models
+def test_the_second_reader_is_the_one_the_scores_shown_are_from():
+    """Its scores cannot tell: with other 8-bit weights they are no farther off than on another machine."""
+    files = PROJECT_ROOT / "models" / "reranker"
+    found = {name: hashlib.sha256((files / name).read_bytes()).hexdigest()[:12] for name in SECOND_READER}
+    assert found == SECOND_READER, f"{STALE}, then change SECOND_READER"
+
+
+@needs_models
 def test_every_question_takes_the_steps_that_are_shown(pipeline, monkeypatch):
     shown = json.loads(example.QUESTIONS_WORKED.read_text(encoding="utf-8"))
     assert [question["id"] for question in shown] == [question.id for question in example.QUESTIONS]
@@ -80,10 +97,10 @@ def test_every_question_takes_the_steps_that_are_shown(pipeline, monkeypatch):
 
 
 def _held_to_the_shown_scores(predict, shown):
-    """The second reading: checks its scores against the ones shown, then goes
-    on with those. Its model works in 8-bit numbers, and on another kind of
-    processor a passage can score a few tenths more or less. Two that are nearly
-    as good would then change places, in the prompt and in the answer as well."""
+    """The second reading: checks that it is given the texts shown, and that its
+    scores are near the ones shown, then goes on with those. On another machine
+    two passages that are nearly as good can change places, and then they would
+    in the prompt and in the answer as well."""
     texts = {passage["chunk_id"]: passage["text"] for passage in LIBRARY["passages"]}
     scores = {
         (question["question"], texts[passage["chunk_id"]]): passage["score"]
@@ -91,8 +108,11 @@ def _held_to_the_shown_scores(predict, shown):
     }
 
     def read(pairs, **options):
-        before = [scores.get(pair, np.nan) for pair in pairs]
-        np.testing.assert_allclose(predict(pairs, **options), before, atol=0.5, err_msg=STALE)
+        assert set(pairs) <= scores.keys(), STALE
+        before = [scores[pair] for pair in pairs]
+        now = predict(pairs, **options)
+        apart = np.abs(now - before)
+        assert apart.max() < ONE_SCORE and apart.mean() < TEN_SCORES, f"{STALE}\n{now}\n{before}"
         return before
 
     return read
