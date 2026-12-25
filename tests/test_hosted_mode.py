@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import types
 from typing import List
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -317,6 +319,35 @@ def test_choosing_a_model_without_an_encryption_key_says_what_is_missing(start, 
         assert (answer.status_code, answer.json()["code"]) == (503, "service_unavailable"), answer.text
         assert answer.json()["message"].startswith("RAG_SECRET_KEY is not set on this server")
     assert client.get(f"{API}/config/runtime").json()["live"]["chat"]["provider"] == "ollama"  # nothing was saved
+
+
+def test_onnx_runtime_reports_nothing_to_microsoft(tmp_path):
+    """Left alone, it makes a lasting identifier of the machine as it loads, and sends it with a description of the
+    machine some seconds later. The identifier shows whether that is on. ChromaDB loads the library on its own."""
+    code = "import src, os, sys; assert 'onnxruntime' not in sys.modules; import onnxruntime; print(os.environ['ORT_DISABLE_TELEMETRY'])"
+    env = {name: value for name, value in os.environ.items() if name not in ("ORT_DISABLE_TELEMETRY", "XDG_CACHE_HOME")}
+    done = subprocess.run(
+        [sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env={**env, "HOME": str(tmp_path)}, capture_output=True, text=True,
+    )
+    assert done.stdout.split() == ["1"]
+    assert [p for p in tmp_path.rglob("*") if "Microsoft" in p.parts] == []
+
+
+@pytest.mark.parametrize("has_the_call", [True, False], ids=["with the call", "a version without it"])
+def test_the_reports_are_off_before_a_model_is_loaded(tmp_path, monkeypatch, has_the_call):
+    from src.onnx_models import OnnxSentenceModel
+
+    done = []
+    library = types.ModuleType("onnxruntime")
+    library.InferenceSession = lambda *_, **__: done.append("session") or MagicMock()
+    if has_the_call:
+        library.disable_telemetry_events = lambda: done.append("off")
+    monkeypatch.setitem(sys.modules, "onnxruntime", library)
+    monkeypatch.setattr("tokenizers.Tokenizer", MagicMock())
+    (tmp_path / "model.onnx").touch()
+
+    OnnxSentenceModel(tmp_path)
+    assert done == (["off", "session"] if has_the_call else ["session"])
 
 
 @needs_models

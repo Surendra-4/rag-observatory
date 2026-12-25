@@ -18,6 +18,7 @@ import os
 import time
 from bisect import bisect_left, bisect_right
 from concurrent.futures import ProcessPoolExecutor
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache, partial
 from multiprocessing import get_context
 from pathlib import Path
@@ -426,12 +427,24 @@ def points(share_: float) -> float:
     return round(100 * float(share_), 1) + 0.0  # -0.0 becomes 0.0
 
 
+def in_points(share_: float, decimals: int) -> Decimal:
+    """A share in points, from its digits as they are written, to so many decimals of the share. A half goes up."""
+    return 100 * Decimal(str(float(share_))).quantize(Decimal(1).scaleb(-decimals), ROUND_HALF_UP)
+
+
+def as_printed(share_: float) -> Decimal:
+    """A share as the pages print it, in points: 50.9 for 0.5085. They round the four decimals a results file holds, by
+    their written digits (``rounded`` in frontend/src/lib/findings/units.ts): in floats, 1000 times 0.5085 is under 508.5."""
+    return in_points(round(float(share_), 4), 3)
+
+
 def points_between(one: float, other: float) -> float:
     """How far the share ``one`` is above ``other``, in points. 5.25 points can be written as 5.2 or as 5.3, and then it
     is the one that a reader gets who subtracts the shares as the pages print them: 71.3% and 66.0% lie 5.3 apart."""
-    exact = 100 * (one - other)
-    printed = (math.floor(1000 * round(one, 4) + 0.5) - math.floor(1000 * round(other, 4) + 0.5)) / 10
-    return printed if abs(printed - exact) <= 0.05 + 1e-9 else points(one - other)
+    printed = as_printed(one) - as_printed(other)
+    # An average of floats can be off in its last digits, which would put a half on either side: twelve decimals are without them.
+    exact = in_points(one, 12) - in_points(other, 12)
+    return float(printed) if abs(printed - exact) <= Decimal("0.05") else points(one - other)
 
 
 def gap(name: str, one: np.ndarray, other: np.ndarray, groups: Sequence[int]) -> Dict[str, float]:
