@@ -251,6 +251,22 @@ describe("the plot", () => {
     }
   });
 
+  it("leaves no mark without a name: whichever has none in the plot is in the list under it, from left to right", () => {
+    for (const indexes of [FIVE, SAME, TWELVE, CROWDED, ALIKE, FOURTEEN]) for (let width = 264; width <= 768; width += 24) {
+      const { points, rest } = at(indexes, width);
+      const inPlot = points.flatMap(({ index: one, name, note }) => [...(name ? [one, ...name.stack.map((other) => other.index)] : []), ...(note ? [one] : [])]);
+      const said = [...inPlot, ...rest.map((one) => one.index)].map(({ name }) => name);
+      expect(said.sort(), `at ${width}`).toEqual(indexes.map(({ name }) => name).sort());
+      const order = points.map((point) => point.index);
+      expect(rest.map((one) => order.indexOf(one.index)), `at ${width}`).toEqual(order.flatMap((one, i) => (rest.some((other) => other.index === one) ? [i] : [])));
+    }
+    // As wide as a phone of 360 pixels leaves it, and as wide as beside the settings on a desk.
+    expect(at(FOURTEEN, 328).rest.length).toBeGreaterThan(5);
+    expect([at(FIVE, 328).rest, at(FIVE, 592).rest]).toEqual([[], []]);
+    // Two of one kind have one mark, so there it is the whole name.
+    expect(at(TWELVE, 328).rest.map(({ text }) => text)).toContain("Compressed, 96 codes");
+  });
+
   it("keeps the name of the best trade well under what stands over the plot, also with another mark right below it", () => {
     // The stress test: the mark under the best one pushes its name up.
     for (const [scan, clusters, codes, times] of [[3.5, 0.75, 0.6, "5.8×"], [4.6, 1.3, 1, "4.6×"]] as const) for (const width of [326, 358, 592, 720]) {
@@ -504,6 +520,32 @@ describe("Scatter", () => {
       return size;
     };
     expect([drawn(326), drawn(700)]).toEqual([["326", "340", 12], ["700", "400", 12]]);
+  });
+
+  it("names under the chart, after its mark, whichever has no name in it, as on a phone", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(328);
+    const listed = () => screen.queryAllByRole("listitem", { hidden: true }).map((item) => item.textContent);
+    const { unmount } = render(<Scatter label="Recall against time" indexes={FOURTEEN} />);
+    const { rest } = plotOf(FOURTEEN, 328, 340);
+    expect(listed()).toEqual(rest.map(({ text }) => text));
+    expect(screen.getByText("The other marks, from left to right:")).toBeInTheDocument();
+    // The mark says which one it is, so it is the one in the plot.
+    const shape = (element: Element) => element.querySelector("svg path:last-child")!.getAttribute("d");
+    const item = screen.getByText("Signatures").closest("li")!;
+    const button = screen.getByRole("button", { name: /^Signatures, 384 bits: / });
+    expect(shape(item)).toBe(shape(button));
+    expect(item).not.toHaveClass("text-fg");
+    fireEvent.click(button);
+    expect(item).toHaveClass("text-fg");
+    unmount();
+    // Nobody hears it twice: the button of each mark has its whole name.
+    expect(item.closest("[aria-hidden=true]")).not.toBeNull();
+
+    width.mockReturnValue(720);
+    const { rerender } = render(<Scatter label="Recall against time" indexes={FOURTEEN} />);
+    expect([listed(), screen.queryByText("The other mark:") !== null]).toEqual([["Two-part clusters"], true]);
+    rerender(<Scatter label="Recall against time" indexes={FIVE} />);
+    expect([listed(), screen.queryByText(/^The other mark/)]).toEqual([[], null]);
   });
 
   it("says under the chart what the marked corner is, if it could not be said in it", () => {

@@ -295,6 +295,23 @@ def test_a_gap_between_two_tenths_is_the_one_between_the_shares_as_they_are_prin
     assert h.points_between(0.84449, 0.79551) == 4.9  # not 84.4 less 79.6, which is 4.8: that is no rounding of 4.898
 
 
+def test_a_share_is_printed_by_its_written_digits_and_a_half_goes_up():
+    """As in frontend/tests/unit/findings/units.test.ts, where the pages print 0.5085 as 50.9%."""
+    assert 1000 * 0.5085 < 508.5  # and so 50.8 came out here
+    assert h.points_between(0.5085, 0.45) == 5.9 and h.points_between(0.45, 0.5085) == -5.9  # 50.9% and 45.0%
+    assert h.points_between(0.5085, 0.4785) == 3.0  # 50.9% and 47.9%
+    # Every share a results file can hold, against the same in whole numbers.
+    assert [float(h.as_printed(n / 10_000)) for n in range(10_001)] == [(n + 5) // 10 / 10 for n in range(10_001)]
+    assert float(h.as_printed(np.float64(0.5085))) == 50.9 and float(h.as_printed(0.50851234)) == 50.9
+
+
+def test_the_last_digits_of_an_average_do_not_decide_a_half():
+    above, below = np.nextafter(0.5085, 1), np.nextafter(0.5085, 0)
+    assert {h.points_between(float(one), 0.45) for one in (above, 0.5085, below)} == {5.9}
+    assert {h.points_between(0.66, float(one)) for one in (np.nextafter(0.7125, 1), 0.7125, np.nextafter(0.7125, 0))} == {-5.3}
+    assert h.points_between(0.71246, 0.66004) == 5.2  # 71.3% and 66.0% as printed, but 5.242 is no 5.3
+
+
 # The search
 
 

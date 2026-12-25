@@ -413,6 +413,9 @@ describe("a question of one's own", () => {
     window.sessionStorage.clear();
     render(<HomePage />);
     type("a".repeat(2001));
+    // One line around the box, on its edge as on every field, and in the colour of an error.
+    expect(field()).toHaveClass("outline-offset-0", "!outline-danger");
+    expect(field().parentElement).toHaveClass("field", "!border-danger");
     expect(field()).toHaveAccessibleDescription("A question can have at most 2,000 characters. Shorten it to ask it. 2,001 of 2,000 characters");
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
     expect(screen.queryByText(/Only the example’s five questions/)).toBeNull();

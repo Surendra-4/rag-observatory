@@ -21,3 +21,7 @@ import sys as _sys
 
 if _sys.platform == "darwin":
     _os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+# ONNX Runtime reports the machine it runs on to Microsoft at every start, unless this is set
+# before anything loads it. ChromaDB loads it too, so it is set here and not where we use it.
+_os.environ["ORT_DISABLE_TELEMETRY"] = "1"

@@ -50,8 +50,8 @@ export function PrivacyPage({ contact }: { contact?: string | null }) {
         description={<>What this site keeps about you, where it keeps it, and who can see it.<span className="mt-2 block text-base">Last updated {LAST_UPDATED}.</span></>}
       />
       <div className="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-14"><Contents parts={PARTS} />
-      {/* Text has about 68 characters to a line. The two tables may be wider: their second column is what is read. */}
-      <div className="max-w-[48rem] text-pretty text-[1.0625rem] leading-[1.65] [&_:is(p,ul)]:max-w-[36.5rem]">
+      {/* Text has the measure of every page to read. The two tables may be wider: their second column is what is read. */}
+      <div className="max-w-[48rem] text-pretty text-[1.0625rem] leading-[1.7] [&_:is(p,ul)]:max-w-[var(--measure)]">
         <p className="text-[1.1875rem] leading-[1.6]">
           The RAG Observatory is open source, and anyone can run a copy of it. This page says what its code does.
           “Whoever runs this site” means the people who set up this copy: they control its server and database, and choose the services it uses.

@@ -22,6 +22,11 @@ class _OnnxModel:
         import onnxruntime
         from tokenizers import Tokenizer
 
+        # What it reports to Microsoft is off by the setting in src/__init__.py, which some Windows builds ignore.
+        switch_off = getattr(onnxruntime, "disable_telemetry_events", None)
+        if switch_off is not None:
+            switch_off()
+
         model = Path(directory) / "model.onnx"
         if not model.exists():
             raise FileNotFoundError(f"{model} is missing. Run: python scripts/fetch_models.py")
