@@ -32,7 +32,8 @@ const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
 const accountButton = () => screen.getByRole("button", { name: "Account: Sam" });
 const askButton = () => screen.queryByRole("button", { name: "Ask your files" });
 const roomsButton = () => screen.getByRole("button", { name: "Rooms" });
-const accountLinks = () => screen.getAllByRole("link").filter((link) => !link.closest("nav") && link.getAttribute("href") !== "/ask");
+// Not the rooms, and not the name at the top, which leads home.
+const accountLinks = () => screen.getAllByRole("link").filter((link) => !link.closest("nav") && link.getAttribute("href") !== "/");
 
 describe("the rooms", () => {
   it("are five, in order, on every page", async () => {
@@ -74,7 +75,7 @@ it("a question that is longer than the server takes is not sent from there, and 
 
 it("the Tab key comes to the rooms, the question and the account in the order they stand in, the menu of a phone before the name", async () => {
   await at("/files");
-  const stops = [roomsButton(), screen.getByRole("link", { name: "The RAG Observatory, ask a question" }), nav().getByRole("link", { name: "Ask" }), nav().getByRole("link", { name: "Findings" }), askButton()!, accountButton()];
+  const stops = [roomsButton(), screen.getByRole("link", { name: "The RAG Observatory home" }), nav().getByRole("link", { name: "Ask" }), nav().getByRole("link", { name: "Findings" }), askButton()!, accountButton()];
   expect(stops.toSorted((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))).toEqual(stops);
 });
 

@@ -11,8 +11,8 @@ import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
 
 /*
- * Someone who is signed in goes straight to Ask (app/layout.tsx), but a link inside the app can still bring them
- * here. They are shown the way to their rooms, not to an account they already have.
+ * Someone who is signed in and comes from elsewhere lands in Ask (lib/landing), but the name at the top of every page
+ * brings them here. They are shown the way to their rooms, not to an account they already have.
  */
 export const useSignedIn = (): boolean => useAuth().status === "authenticated";
 
