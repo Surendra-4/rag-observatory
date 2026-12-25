@@ -1,5 +1,6 @@
 import { apiFetch } from "./client";
 import { ApiError } from "./errors";
+import { pause } from "@/lib/utils/pause";
 import type {
   IngestionResponse,
   IngestTextRequest,
@@ -18,7 +19,7 @@ export function ingestText(
 // ---- Adding files in the background ----------------------------------- //
 // A server that runs jobs (not the hosted site) can answer at once with a job
 // that adds the files, when asked to with `background`. The hosted site
-// ignores the request and answers with the outcome, as always.
+// ignores the request and answers with the outcome.
 
 /** A job on the server adding files, as the person who started it sees it. */
 export interface IngestJob {
@@ -46,7 +47,7 @@ export type SentFiles = IngestionResponse | IngestJobResponse;
 
 export const isJob = (answer: SentFiles): answer is IngestJobResponse => "job" in answer;
 
-export interface SendOptions {
+interface SendOptions {
   /** Ask the server to add them after answering, if it runs jobs. */
   background?: boolean;
   signal?: AbortSignal;
@@ -96,7 +97,7 @@ export function listIngestJobs({ signal, as }: SendOptions = {}): Promise<{ jobs
 
 const UPLOADS = "/api/v1/ingest/uploads";
 
-export function createUpload(
+function createUpload(
   filename: string,
   size: number,
   { signal, as }: SendOptions = {}
@@ -105,7 +106,7 @@ export function createUpload(
 }
 
 /** Sending a part again replaces it. */
-export function sendUploadPart(
+function sendUploadPart(
   uploadId: string,
   n: number,
   data: Blob,
@@ -120,7 +121,7 @@ export function sendUploadPart(
   });
 }
 
-export function finishUpload(
+function finishUpload(
   uploadId: string,
   reset: boolean,
   share = false,
@@ -134,14 +135,14 @@ export function finishUpload(
   });
 }
 
-export function cancelUpload(
+function cancelUpload(
   uploadId: string,
   { signal, as }: SendOptions = {}
 ): Promise<UploadCancelledResponse> {
   return apiFetch(`${UPLOADS}/${encodeURIComponent(uploadId)}`, { method: "DELETE", headers: signedAs(as), signal });
 }
 
-export interface UploadInPartsOptions extends SendOptions {
+interface UploadInPartsOptions extends SendOptions {
   reset?: boolean;
   share?: boolean;
   /** Called with (0, total) once the server says how many parts, then after each part. */
@@ -160,15 +161,6 @@ export interface UploadInPartsOptions extends SendOptions {
  */
 export const FINISH_TRIES = 3;
 export const FINISH_WAIT_MS = 4000;
-
-function pause(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const stop = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
-    const timer = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, ms);
-    if (signal?.aborted) stop();
-    else signal?.addEventListener("abort", stop, { once: true });
-  });
-}
 
 async function finishWhenFree(uploadId: string, reset: boolean, share: boolean, options: SendOptions): Promise<SentFiles> {
   for (let attempt = 1; ; attempt++) {

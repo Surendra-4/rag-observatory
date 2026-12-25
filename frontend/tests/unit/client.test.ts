@@ -17,7 +17,7 @@ describe("resolveBaseUrl", () => {
   });
 
   it("uses localStorage override when present", () => {
-    window.localStorage.setItem("vfr_api_base_url", "https://my-backend.example.com/");
+    window.localStorage.setItem("rag_api_base_url", "https://my-backend.example.com/");
     expect(resolveBaseUrl()).toBe("https://my-backend.example.com");
   });
 
@@ -58,14 +58,14 @@ describe("apiFetch", () => {
     setToken("old-token");
     let answer!: (r: Response) => void;
     fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve; }));
-    const sentBefore = apiFetch("/api/v1/status", { baseUrl: "http://api.test" });
+    const sentBefore = apiFetch("/api/v1/status");
     setToken("new-token"); // the password was changed while that request was on its way
     answer(refused());
     await expect(sentBefore).rejects.toBeInstanceOf(ApiError);
     expect(getToken()).toBe("new-token");
 
     fetchMock.mockImplementation(async () => refused());
-    await expect(apiFetch("/api/v1/status", { baseUrl: "http://api.test" })).rejects.toBeInstanceOf(ApiError);
+    await expect(apiFetch("/api/v1/status")).rejects.toBeInstanceOf(ApiError);
     expect(getToken()).toBeNull();
   });
 
@@ -84,7 +84,9 @@ describe("apiFetch", () => {
 
   it("constructs URL from base + path", async () => {
     fetchMock.mockResolvedValue(mockResponse({ body: {} }));
-    await apiFetch("/api/v1/x", { baseUrl: "http://example.test" });
+    window.localStorage.setItem("rag_api_base_url", "http://example.test");
+    await apiFetch("/api/v1/x");
+    window.localStorage.removeItem("rag_api_base_url");
     const [calledUrl] = fetchMock.mock.calls[0];
     expect(calledUrl).toBe("http://example.test/api/v1/x");
   });
@@ -147,6 +149,7 @@ describe("apiFetch", () => {
     await expect(apiFetch("/api/v1/x")).rejects.toMatchObject({
       status: 0,
       code: "network_error",
+      message: "The server could not be reached. Check your connection and try again.",
     });
   });
 
@@ -155,6 +158,16 @@ describe("apiFetch", () => {
     const res = await apiFetch<Response>("/api/v1/x", { rawResponse: true });
     expect(res).toBeInstanceOf(Response);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("takes a good answer that broke off on its way for no answer at all", async () => {
+    for (const cut of ['{"documents": [{"doc_id": "a', ""]) {
+      fetchMock.mockResolvedValue(new Response(cut, { status: 200 }));
+      await expect(apiFetch("/api/v1/x")).rejects.toMatchObject({
+        name: "ApiError", status: 0, code: "network_error", unanswered: true,
+        message: "The connection broke before everything arrived. Check it, then try again.",
+      });
+    }
   });
 
   it("returns undefined for 204 No Content", async () => {

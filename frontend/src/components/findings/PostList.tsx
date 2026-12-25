@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/Page";
+import { firstSentence } from "@/lib/findings/text";
+import type { Post } from "@/lib/findings/types";
+import { Entry } from "./Entry";
+import { Rich } from "./Rich";
+
+/** The questions, each with the verdict on it, in the order they are given: the first sentence of its answer, with the one number that carries it. */
+export function PostList({ posts }: { posts: readonly Post[] }) {
+  if (!posts.length) {
+    return (
+      <EmptyState title="Nothing has been written up yet" action={<Link href="/learn" className={buttonClass({ variant: "secondary" })}>How it works</Link>}>
+        Each experiment will be written up here, with its numbers. Until then you can read how each step works.
+      </EmptyState>
+    );
+  }
+  return (
+    <ol className="border-t border-accent">
+      {posts.map((post) => <Entry key={post.slug} post={post}><Rich text={firstSentence(post.answer)} facts={post.results.facts} marked /></Entry>)}
+    </ol>
+  );
+}

@@ -2,17 +2,25 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { CopyButton } from "@/components/ui/CodeBlock";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { ArrowUpIcon, CopyIcon, FileIcon } from "@/components/ui/icons";
-import { fileTitle } from "@/components/files/FileCover";
-import type { RetrievalResult } from "@/lib/api";
+import { ProblemIcon } from "@/components/ui/icons";
+import { Popover } from "@/components/ui/Popover";
+import { RefMark } from "@/components/ui/Reference";
+import { Facts } from "@/components/ui/Section";
+import { fileTitle } from "@/components/files/kinds";
+import type { AskMetrics, RetrievalResult } from "@/lib/api";
+import type { AnswerStep } from "@/lib/api/steps";
+import type { SetupReason } from "@/lib/api/study";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useSetup } from "@/lib/hooks/useSetup";
 import type { CutShort } from "@/lib/hooks/useStreamingAsk";
-import { HEADING_ID } from "./heading";
 import { splitCitations } from "@/lib/utils/citations";
+import { cn } from "@/lib/utils/cn";
 import { isGone } from "@/lib/utils/evidence";
-import { formatLatencyMs, plural } from "@/lib/utils/format";
+import { formatTime, plural } from "@/lib/utils/format";
+import { AskAgain } from "./Interrupted";
 
 /** Said under an answer that stops early: its words alone read as if they were all of it. */
 export const STOPS_EARLY: Record<CutShort, string> = {
@@ -21,131 +29,151 @@ export const STOPS_EARLY: Record<CutShort, string> = {
 };
 
 /** dir="auto" lets Arabic and Hebrew read the right way round. */
-export function AnswerText({ children, long }: { children: React.ReactNode; long?: boolean }) {
-  return <div dir="auto" className={long ? "whitespace-pre-wrap break-words text-[1.3125rem] font-medium leading-relaxed" : "whitespace-pre-wrap break-words text-[1.75rem] font-bold leading-[1.25] tracking-[-0.02em]"}>{children}</div>;
+export function AnswerText({ children }: { children: React.ReactNode }) {
+  return <div dir="auto" className="max-w-[42rem] whitespace-pre-wrap text-pretty break-words text-[1.0625rem] leading-7">{children}</div>;
 }
 
-/** The answer with each "[1]" turned into a button that shows passage 1. */
-export function CitedAnswer({ answer, sources, onCite }: { answer: string; sources: RetrievalResult[]; onCite?: (passage: number) => void }) {
+/** Where the last sentence of a stretch of an answer begins: it is the one that the number after it belongs to. */
+function lastSentence(text: string): number {
+  const before = [...text.matchAll(/[.!?…]["”’)]?\s+(?=\S)/g)].at(-1);
+  return before ? before.index + before[0].length : text.search(/\S/);
+}
+
+/** The answer with each "[1]" turned into a small number that shows passage 1. What `lit` is cited for is marked. */
+export function CitedAnswer({ answer, sources, onCite, lit }: { answer: string; sources: RetrievalResult[]; onCite?: (passage: number) => void; lit?: number | null }) {
   const from = (passage: RetrievalResult) => (isGone(passage) ? "no longer in your files" : `from ${fileTitle(passage.document_name)}`);
+  const parts = splitCitations(answer, sources.length);
+  /** Whether the words at `i` are followed by the number that is lit, alone or among others. */
+  const backs = (i: number): boolean => {
+    if (!lit) return false;
+    for (let next = i + 1; typeof parts[next] === "number"; next++) if (parts[next] === lit) return true;
+    return false;
+  };
   return (
-    <AnswerText long={answer.length > 140}>
-      {splitCitations(answer, sources.length).map((part, i) => typeof part === "string" ? part : (
-        <button
-          key={i} type="button" onClick={() => onCite?.(part)}
-          aria-label={`Passage ${part}, ${from(sources[part - 1])}`} title={isGone(sources[part - 1]) ? undefined : fileTitle(sources[part - 1].document_name)}
-          className="ml-1 inline-flex h-6 min-w-6 -translate-y-[0.12em] items-center justify-center rounded-full bg-accent-soft px-1.5 align-middle text-[0.8125rem] font-bold leading-none tracking-normal text-accent-text transition-colors hover:bg-accent-text hover:text-accent-soft"
-        >
-          {part}
-        </button>
-      ))}
+    <AnswerText>
+      {parts.map((part, i) => {
+        if (typeof part === "string") {
+          const at = backs(i) ? lastSentence(part) : -1;
+          return at < 0 ? part : <React.Fragment key={i}>{part.slice(0, at)}<span className="rounded-[0.1875rem] bg-marker text-marker-fg [box-decoration-break:clone]">{part.slice(at)}</span></React.Fragment>;
+        }
+        return <RefMark key={i} sup n={part} lit={lit === part} onClick={() => onCite?.(part)} label={`Passage ${part}, ${from(sources[part - 1])}`} className={typeof parts[i - 1] === "number" ? "!ms-1" : undefined} />;
+      })}
     </AnswerText>
   );
 }
 
-export function AnswerCard({ files, onCite }: { files: number; onCite?: (passage: number) => void }) {
-  const { asked, answer, passages, library, clear, conversation, fileGone } = useAsk();
-  const [copied, setCopied] = React.useState(false);
-  React.useEffect(() => setCopied(false), [asked?.question]);
+/** The answer to the last question, whatever became of it: being written, written, stopped, failed. */
+export function AnswerBody({ onCite, lit }: { onCite: (passage: number) => void; lit: number | null }) {
+  const { asked, answer, passages } = useAsk();
   if (!asked) return null;
-  // A file deleted since is still named, from what was saved with the conversation.
-  const onlyIn = asked.lookIn && (library?.find((d) => d.doc_id === asked.lookIn)?.document_name ?? conversation?.lookIn?.name);
-  const tag = onlyIn ? `Looked in ${fileTitle(onlyIn)} only` : files ? `Found in ${plural(files, "file")}` : null;
-  // A follow-up such as "and for pets?" is searched for in a fuller wording.
-  const searchedFor = answer.searchQuery && answer.searchQuery.trim().toLowerCase() !== asked.question.trim().toLowerCase() ? answer.searchQuery : null;
-
-  let body: React.ReactNode;
   if (asked.mode === "passages") {
-    body = passages.busy ? <Thinking text="Looking through your files" />
-      : passages.error ? <ErrorBox error={passages.error} />
-      : <AnswerText>{passages.results?.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched. Try other words."}</AnswerText>;
-  } else if (answer.state === "error") {
-    body = <Problem message={answer.errorMessage ?? ""} found={answer.sources.length} />;
-  } else if (answer.answer) {
-    body = <CitedAnswer answer={answer.answer} sources={answer.sources} onCite={onCite} />;
-  } else if (answer.state === "streaming") {
-    body = <Thinking text={answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
-  } else {
-    body = <p className="text-xl text-fg-muted">Stopped.</p>;
+    if (passages.busy) return <Thinking text="Looking through your files" />;
+    if (passages.error) return <ErrorBox error={passages.error} />;
+    return <AnswerText>{passages.results?.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched. Try other words."}</AnswerText>;
   }
+  if (answer.state === "error") return <Problem message={answer.errorMessage ?? ""} found={answer.sources.length} step={answer.steps?.answer} />;
+  if (answer.answer) return <CitedAnswer answer={answer.answer} sources={answer.sources} onCite={onCite} lit={lit} />;
+  if (answer.state === "streaming") return <Thinking text={answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
+  return <p className="text-[1.0625rem] text-fg-muted">Stopped.</p>;
+}
 
-  const done = asked.mode === "answer" && answer.state === "done" && !!answer.answer;
+/** Under the answer: that it stops early, that it is not kept, that nothing more can be asked of its file, or the way to ask again. */
+export function AnswerNotes() {
+  const { asked, answer, passages, busy, thread, fileGone, onlyHere } = useAsk();
+  if (!asked || busy) return null;
+  const done = isWritten({ asked, answer });
   return (
-    <section aria-live="polite" className="rounded-panel border border-border bg-surface p-6 shadow-card sm:p-8">
-      <h1 id={HEADING_ID} tabIndex={-1} dir="auto" className="text-lg text-fg-muted">{asked.question}</h1>
-      {searchedFor && <p dir="auto" className="mt-1 text-sm text-fg-muted">Searched for “{searchedFor}”</p>}
-      {tag ? <p className="my-4 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent-text"><FileIcon />{tag}</p> : <div className="h-4" />}
-      {body}
-      {done && answer.cutShort && (
-        <p className="mt-4 text-fg-muted">{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>
-      )}
-      {done && (fileGone
-        ? <p className="mt-6 text-fg-muted">The file it looked in has been deleted, so it can’t be followed up.</p>
-        : <FollowUp />)}
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-5">
-        {answer.state === "streaming" && <button type="button" className="chip" onClick={answer.cancel}>Stop</button>}
-        {done && (
-          <button type="button" className="chip" onClick={() => { void navigator.clipboard?.writeText(answer.answer); setCopied(true); }}>
-            <CopyIcon />{copied ? "Copied" : "Copy"}
-          </button>
-        )}
-        {answer.state !== "streaming" && !passages.busy && <button type="button" className="chip" onClick={clear}>New question</button>}
-        {answer.metrics && answer.state !== "streaming" && asked.mode === "answer" && (
-          <p className="ml-auto text-sm text-fg-muted" title="Total, finding passages, writing the answer">
-            {formatLatencyMs(answer.metrics.total_time_ms)} · found {plural(answer.metrics.num_context_docs, "passage")} in {formatLatencyMs(answer.metrics.retrieval_time_ms)} · wrote in {formatLatencyMs(answer.metrics.generation_time_ms)}
-          </p>
-        )}
-      </div>
-    </section>
+    <div className="mt-3 max-w-[42rem] space-y-3 text-[0.9375rem] leading-[1.4375rem] text-fg-muted empty:hidden">
+      {/* It failed, or was stopped before its first word. A search that found nothing did what it could. */}
+      {!done && !passages.results && <AskAgain turn={thread.length} />}
+      {done && answer.cutShort && <p>{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>}
+      {onlyHere && <p>This browser could not store this conversation, and it has not reached your account yet. Until it does, it is gone when you reload or close the page.{done && " Copy the answer if you need it."}</p>}
+      {done && fileGone && <p>The file it looked in has been deleted, so it can’t be followed up.</p>}
+    </div>
   );
 }
 
-/** Keep the conversation going: the next question is read in the light of the answers so far. */
-function FollowUp() {
-  const { followUp, busy } = useAsk();
-  const [text, setText] = React.useState("");
+/** Whether there is an answer to read, copy and follow up. */
+export const isWritten = ({ asked, answer }: Pick<ReturnType<typeof useAsk>, "asked" | "answer">): boolean => asked?.mode === "answer" && answer.state === "done" && !!answer.answer;
+
+/** The last line of an answer: where it was found, how long that took, and its words to take along. */
+export function AnswerFoot({ files }: { files: number }) {
+  const { asked, answer, busy, library, conversation } = useAsk();
+  if (!asked) return null;
+  const done = isWritten({ asked, answer });
+  // A file deleted since is still named, from what was saved with the conversation.
+  const onlyIn = asked.lookIn && (library?.find((d) => d.doc_id === asked.lookIn)?.document_name ?? conversation?.lookIn?.name);
+  const where = onlyIn ? `Looked in ${fileTitle(onlyIn)} only` : files ? `Found in ${plural(files, "file")}` : null;
+  const took = answer.metrics && !busy && asked.mode === "answer";
+  if (!where && !done && !took) return null;
   return (
-    <form
-      onSubmit={(e) => { e.preventDefault(); if (text.trim()) { followUp(text); setText(""); } }}
-      className="mt-6 flex items-center gap-2 rounded-full bg-sunken py-1.5 pl-5 pr-1.5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-fg"
-    >
-      <label htmlFor="follow-up" className="sr-only">Ask a follow-up</label>
-      <input
-        id="follow-up" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a follow-up" dir="auto" autoComplete="off" enterKeyHint="send"
-        className="min-w-0 flex-1 bg-transparent py-2 text-base text-fg placeholder:text-fg-muted focus:outline-none"
-      />
-      <button type="submit" disabled={busy || !text.trim()} aria-label="Ask the follow-up" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-ink-fg transition-opacity disabled:opacity-40">
-        <ArrowUpIcon />
-      </button>
-    </form>
+    <div aria-live="off" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-fg-muted">
+      {done && <CopyButton text={answer.answer} />}
+      {where && <p>{where}</p>}
+      {took && <Took metrics={answer.metrics!} written={done} />}
+    </div>
+  );
+}
+
+/** How long it took. Of an answer that was not written it says only what was found: that part worked. */
+function Took({ metrics, written }: { metrics: AskMetrics; written: boolean }) {
+  const { total_time_ms, retrieval_time_ms, generation_time_ms, num_context_docs } = metrics;
+  if (!written && !num_context_docs) return null;
+  const [passages, total, finding, writing] = [plural(num_context_docs, "passage"), ...[total_time_ms, retrieval_time_ms, generation_time_ms].map(formatTime)];
+  if (!written) return <p className="tabular-nums">Found {passages} in {finding}</p>;
+  return (
+    <p className="tabular-nums">
+      <Popover
+        title="How long it took"
+        trigger={<button type="button" aria-label={`${total}, what these times are`} className="link relative text-fg before:absolute before:-inset-x-2 before:-inset-y-3">{total}</button>}
+      >
+        <Facts rows={[["Finding the passages", finding], ["Writing the answer", writing], ["In all", total]]} />
+      </Popover>
+      {` · found ${passages} in ${finding} · wrote in ${writing}`}
+    </p>
   );
 }
 
 function Thinking({ text }: { text: string }) {
   return (
-    <div role="status" className="space-y-3">
-      <p className="text-xl text-fg-muted">{text}</p>
-      <div className="waiting h-4 w-11/12" /><div className="waiting h-4 w-8/12" />
+    <div role="status" className="max-w-[42rem] space-y-3">
+      <p className="text-[1.0625rem] text-fg-muted">{text}</p>
+      <div className="waiting h-3.5 w-11/12 !rounded-sm" /><div className="waiting h-3.5 w-8/12 !rounded-sm" />
     </div>
   );
 }
 
-/** Search can succeed when the chat model fails, so say which part worked and what to do. */
-function Problem({ message, found }: { message: string; found: number }) {
+/**
+ * What the server says of its own chat model, by the code it gives: with the steps of this answer, or else in how it is set
+ * up. That is asked for again, since the model may have stopped after it was last read.
+ */
+function useNoModel(step: AnswerStep | undefined): SetupReason | null {
+  const { setup, reload } = useSetup();
+  const old = React.useRef(setup !== null);
+  React.useEffect(() => { if (old.current) reload(); }, [reload]);
+  if (step?.reason === "no_chat_model" || step?.reason === "chat_model_not_in_use") return step.reason;
+  return setup?.left_out.find((left) => left.step === "answer")?.reason ?? null;
+}
+
+/** The cause first, in the provider's own words, and then which part did work: a search can succeed when the chat model fails. */
+function Problem({ message, found, step }: { message: string; found: number; step: AnswerStep | undefined }) {
   const isAdmin = useAuth().user?.is_admin;
-  const notSetUp = /no chat model is set up/i.test(message);
-  // Only Ollama's own "not reachable": a hosted provider that cannot be reached, or
-  // that stopped partway, says so in its own words, and those must not be hidden.
-  const localModelDown = /ollama not reachable/i.test(message);
+  const why = useNoModel(step);
+  const notSetUp = why === "no_chat_model";
   return (
-    <div role="alert" className="space-y-2">
-      <p className="text-[1.5rem] font-bold leading-tight tracking-[-0.02em]">{notSetUp ? "Written answers aren’t switched on yet." : "The answer couldn’t be written."}</p>
-      {found > 0 && <p className="text-lg">The closest passage is below.</p>}
-      {localModelDown && (isAdmin
-        ? <p>Start Ollama with <code className="font-mono">ollama serve</code>, or choose another model.</p>
-        : <p className="text-fg-muted">The chat model on this server isn’t running. Whoever runs the server can start it.</p>)}
-      {!notSetUp && !localModelDown && message && <p className="break-words text-fg-muted">{message}</p>}
-      {isAdmin ? <Link href="/settings" className="link inline-block">Choose a chat model</Link> : notSetUp && <p className="text-fg-muted">The admin can switch them on in Settings.</p>}
+    <div role="alert" className="grid max-w-[42rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <span aria-hidden="true" className={cn("grid h-8 place-items-center text-2xl", notSetUp ? "text-fg-muted" : "text-danger")}><ProblemIcon /></span>
+      <div className="space-y-1.5 text-[1.0625rem] leading-7">
+        <p className="font-display text-[1.375rem] leading-8">{notSetUp ? "Written answers aren’t switched on yet." : "The answer couldn’t be written."}</p>
+        <p className="break-words">
+          {!notSetUp && message && <>{step?.ran && "The chat model did not answer. "}<span>{message}</span> </>}
+          {found > 0 && <span>Your files were searched, and the {found === 1 ? "passage" : "passages"} found {found === 1 ? "is" : "are"} below.</span>}
+        </p>
+        {why === "not_running" && (isAdmin
+          ? <p>Start Ollama with <code className="font-mono text-base">ollama serve</code>, or choose another model.</p>
+          : <p>The chat model on this server isn’t running. Whoever runs the server can start it.</p>)}
+        {isAdmin ? <Link href="/settings" className="link inline-block">{why === "chat_model_not_in_use" ? "See why in Settings" : "Choose a chat model"}</Link> : notSetUp && <p>The admin can switch them on in Settings.</p>}
+      </div>
     </div>
   );
 }

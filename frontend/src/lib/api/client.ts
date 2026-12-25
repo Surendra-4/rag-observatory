@@ -9,6 +9,9 @@ const PLATFORM_ERRORS: Record<number, string> = {
   504: "The server took too long. Try again with less text at once.",
 };
 
+/** Said when the connection fails. The browser's own words for it ("Failed to fetch") help nobody. */
+export const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
+
 /**
  * Resolve the API base URL.
  *
@@ -24,7 +27,7 @@ export function resolveBaseUrl(): string {
   const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (typeof window !== "undefined") {
     try {
-      const override = window.localStorage.getItem("vfr_api_base_url");
+      const override = window.localStorage.getItem("rag_api_base_url");
       if (override) return stripTrailingSlash(override);
     } catch {
       // localStorage can throw in private-browsing/test contexts — ignore.
@@ -68,22 +71,28 @@ export interface ApiRequestInit {
   formData?: boolean;
   // When set, `body` is raw bytes (a Blob) sent as-is with this Content-Type.
   contentType?: string;
-  // Per-request base URL override (useful for tests).
-  baseUrl?: string;
+}
+
+/** An answer that never came, or not whole. `cause` is what the browser said of it, which goes to the console: a person is told in plain words. */
+function noAnswer(message: string, cause: unknown, signal?: AbortSignal): ApiError {
+  const error = new ApiError({ status: 0, code: "network_error", message });
+  error.cause = cause;
+  if (!signal?.aborted) console.warn(message, cause); // else someone called it off, which is no failure
+  return error;
 }
 
 /**
  * Thin fetch wrapper that:
  * - prepends the base URL
  * - JSON-encodes the body (unless `formData` or `contentType` is set)
- * - normalizes errors into `ApiError`
+ * - normalizes errors into `ApiError`, an answer that broke off on its way included
  * - propagates `X-Request-ID` when the caller provides one
  */
 export async function apiFetch<T = unknown>(
   path: string,
   init: ApiRequestInit = {}
 ): Promise<T> {
-  const base = init.baseUrl ?? resolveBaseUrl();
+  const base = resolveBaseUrl();
   const url = `${base}${path.startsWith("/") ? "" : "/"}${path}`;
 
   // Base headers (bearer token + ngrok skip) first, so an explicit caller
@@ -113,69 +122,41 @@ export async function apiFetch<T = unknown>(
       signal: init.signal,
     });
   } catch (cause) {
-    throw new ApiError({
-      status: 0,
-      code: "network_error",
-      message:
-        cause instanceof Error
-          ? `Network error: ${cause.message}`
-          : "Network error",
-    });
-  }
-
-  const requestId = res.headers.get("X-Request-ID");
-
-  if (init.rawResponse) {
-    if (!res.ok) {
-      await throwFromError(res, requestId);
-    }
-    return res as unknown as T;
-  }
-
-  // 204 — no body to parse.
-  if (res.status === 204) {
-    return undefined as unknown as T;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = await res.json();
-  } catch {
-    parsed = undefined;
+    throw noAnswer(UNREACHABLE, cause, init.signal);
   }
 
   if (!res.ok) {
+    const refusal = await refusalOf(res);
     // An expired/invalid token → drop it so the app falls back to the login gate.
-    if (res.status === 401 && typeof window !== "undefined") dropRefusedToken(headers["Authorization"]);
-    const errorBody = (parsed as Record<string, unknown> | undefined) ?? {};
-    throw new ApiError({
-      status: res.status,
-      code: typeof errorBody.code === "string" ? (errorBody.code as string) : `http_${res.status}`,
-      message:
-        typeof errorBody.message === "string"
-          ? (errorBody.message as string)
-          : PLATFORM_ERRORS[res.status] ?? (res.statusText || `HTTP ${res.status}`),
-      requestId,
-      details: (errorBody.details as Record<string, unknown> | undefined) ?? null,
-    });
+    if (res.status === 401 && !init.rawResponse && typeof window !== "undefined") dropRefusedToken(headers["Authorization"]);
+    throw refusal;
   }
 
-  return parsed as T;
+  if (init.rawResponse) return res as unknown as T;
+
+  // 204 — no body to parse.
+  if (res.status === 204) return undefined as unknown as T;
+
+  return bodyOf<T>(res, init.signal);
 }
 
-async function throwFromError(res: Response, requestId: string | null): Promise<never> {
-  let body: Record<string, unknown> = {};
+/** What a good answer says. One that broke off on its way is no answer, whatever its status was. */
+export async function bodyOf<T>(res: Response, signal?: AbortSignal): Promise<T> {
   try {
-    body = (await res.json()) as Record<string, unknown>;
-  } catch {
-    // ignore
+    return (await res.json()) as T;
+  } catch (cause) {
+    throw noAnswer("The connection broke before everything arrived. Check it, then try again.", cause, signal);
   }
-  throw new ApiError({
+}
+
+/** Why a request was refused, in the server's own words where it sent any. */
+export async function refusalOf(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return new ApiError({
     status: res.status,
-    code: typeof body.code === "string" ? (body.code as string) : `http_${res.status}`,
-    message:
-      typeof body.message === "string" ? (body.message as string) : res.statusText,
-    requestId,
-    details: (body.details as Record<string, unknown> | undefined) ?? null,
+    code: typeof body?.code === "string" ? body.code : `http_${res.status}`,
+    message: typeof body?.message === "string" ? body.message : PLATFORM_ERRORS[res.status] ?? (res.statusText || `HTTP ${res.status}`),
+    requestId: res.headers.get("X-Request-ID"),
+    details: (body?.details as Record<string, unknown> | undefined) ?? null,
   });
 }

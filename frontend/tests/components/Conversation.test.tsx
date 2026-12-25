@@ -1,14 +1,17 @@
 import * as React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskPage } from "@/components/ask/AskPage";
 import { CitedAnswer } from "@/components/ask/AnswerCard";
 import { SourcePanel } from "@/components/citations/SourcePanel";
 import { askApi, documentsApi, type AskRequest, type AskSseEvent, type RetrievalResult } from "@/lib/api";
 import { AskProvider, useAsk } from "@/lib/ask/AskContext";
+import { setWindow } from "../setup/window";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { id: "u", is_admin: false } }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/ask" }));
+
+beforeAll(() => setWindow(1440));
 
 function passage(n: number, text: string): RetrievalResult {
   return {
@@ -34,19 +37,29 @@ describe("citations", () => {
     const { rerender } = render(<SourcePanel sources={SOURCES} reference="how long can guests stay, three weeks" />);
     expect(screen.getByText("File 1")).toBeInTheDocument();
     expect(screen.queryByText("File 3")).toBeNull(); // not marked, so one press away
-    expect(document.getElementById("passage-1")).toHaveTextContent("Passage 1");
+    expect(document.getElementById("passage-1")).toHaveTextContent("Source 1");
 
     rerender(<SourcePanel sources={SOURCES} reference="how long can guests stay, three weeks" focus={{ passage: 3, at: 1 }} />);
     expect(screen.getByText("File 3")).toBeInTheDocument();
-    expect(document.getElementById("passage-3")?.className).toContain("ring-accent");
+    expect(document.getElementById("passage-3")).toHaveClass("bg-accent-soft");
   });
 
-  it("shows the passages the answer cites without being asked", () => {
-    render(<SourcePanel sources={SOURCES} reference="how long can guests stay, three weeks" cited={[3]} />);
-    expect(screen.getByText("File 1")).toBeInTheDocument(); // says so
-    expect(screen.getByText("File 3")).toBeInTheDocument(); // cited
-    expect(screen.queryByText("File 2")).toBeNull();
-    expect(screen.getByRole("button", { name: "Show 1 other passage" })).toBeInTheDocument();
+  it("shows the passages the answer cites and no others, however close their wording", () => {
+    const reference = "how long can guests stay with pets, three weeks with the landlord's consent";
+    const { container } = render(<SourcePanel sources={SOURCES} reference={reference} cited={[3]} />);
+    const marked = () => [...container.querySelectorAll("mark")].map((mark) => mark.closest("li")?.id);
+    expect(marked()).toEqual(["passage-3"]);
+    expect(screen.queryByText("File 1")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 2 other passages" }));
+    expect(screen.getByRole("list", { name: "Other passages" })).toHaveTextContent("Guests may stay for up to three weeks in a row.");
+    expect(marked()).toEqual(["passage-3"]);
+  });
+
+  it("does not open the others when the passage that was pressed is there already", () => {
+    render(<SourcePanel sources={SOURCES} reference="pets" cited={[3]} focus={{ passage: 3, at: 1 }} />);
+    expect(document.getElementById("passage-3")).toHaveClass("bg-accent-soft");
+    expect(screen.getByRole("button", { name: "Show 2 other passages" })).toBeInTheDocument();
   });
 });
 
@@ -70,9 +83,22 @@ describe("follow-up questions", () => {
 
   function Start() {
     const { ask } = useAsk();
-    React.useEffect(() => { ask("How long can guests stay?"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    React.useEffect(() => { ask("How long can guests stay?"); }, []);
     return <AskPage />;
   }
+
+  it("copies the answer, and does not say it did when it could not", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("Not allowed")).mockResolvedValueOnce();
+    await act(async () => { render(<AskProvider><Start /></AskProvider>); });
+    const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+    await press("Copy");
+    expect(screen.getByRole("status")).toHaveTextContent("It could not be copied. Select the text and copy it yourself.");
+    await press("Not copied");
+    expect(write).toHaveBeenLastCalledWith("Three weeks at most [1].");
+    expect(screen.getByRole("status")).toHaveTextContent("Copied.");
+    // The card is read out as it changes. Its buttons are not, or this would be said twice.
+    expect(screen.getByRole("button", { name: "Copied" }).closest("[aria-live]")).toHaveAttribute("aria-live", "off");
+  });
 
   it("sends the conversation along, keeps earlier turns in sight, and says what was searched for", async () => {
     render(<AskProvider><Start /></AskProvider>);

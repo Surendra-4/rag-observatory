@@ -1,0 +1,138 @@
+"use client";
+
+import * as React from "react";
+import { FileName } from "@/components/files/FileName";
+import { ChevronIcon } from "@/components/ui/icons";
+import { Thread, ThreadStep } from "@/components/ui/Thread";
+import { TermPill } from "@/components/ui/Term";
+import type { AskMetrics } from "@/lib/api";
+import type { RankedList } from "@/lib/api/steps";
+import { STEPS, TIMINGS_WITHHELD } from "@/lib/learn/steps";
+import { cn } from "@/lib/utils/cn";
+import { AnswerDetail, PromptDetail } from "./answerDetails";
+import { countOf, linesOf, rowsOf, standingOf, type Line, type Making, type ThreadStepId } from "./making";
+import type { Shown } from "./passages";
+import { QuestionMap } from "./QuestionMap";
+import { MeaningSearchDetail, MergeDetail, QuestionDetail, SecondReadingDetail, SentOnDetail, WordSearchDetail } from "./searchDetails";
+import { HowItWorks, Notes, pillOf } from "./words";
+
+/** What a step holds when it is opened. Null for one that did not run, or has not come yet. `onMap` is for `MeaningSearchDetail`. */
+export function detailOf(id: ThreadStepId, shown: Shown & { steps: NonNullable<Making["steps"]> }, metrics: AskMetrics | null, onMap?: (list: RankedList) => React.ReactNode): React.ReactNode {
+  const { steps } = shown;
+  switch (id) {
+    case "question": return <QuestionDetail question={steps.question} />;
+    case "meaning_search": return steps.meaning_search.ran ? <MeaningSearchDetail {...shown} onMap={onMap} /> : null;
+    case "word_search": return steps.word_search.ran ? <WordSearchDetail {...shown} /> : null;
+    case "merge": return steps.merge.ran ? <MergeDetail {...shown} /> : null;
+    case "second_reading": return steps.second_reading.ran ? <SecondReadingDetail {...shown} /> : null;
+    case "sent_on": return steps.sent_on.ran ? <SentOnDetail {...shown} /> : null;
+    case "prompt": return steps.prompt?.ran ? <PromptDetail prompt={steps.prompt} steps={steps} /> : null;
+    case "answer": return steps.answer?.ran ? <AnswerDetail answer={steps.answer} prompt={steps.prompt} metrics={metrics} /> : null;
+  }
+}
+
+/** The name of a file does not break at its hyphens, and one in another script does not turn the rest of the line around. */
+const lineWithName = ({ said, parts }: Line): React.ReactNode => (parts ? <>{parts[0]}<FileName name={parts[1]} />{parts[2]}</> : said);
+
+/**
+ * How an answer was made, while it is being made and after: the question as it was searched for, then the steps as a plain
+ * numbered list. One that did not run is a line with its reason, and one that is still to come opens once it has.
+ */
+export function StepsThread({ title = "Step by step", searchOnly, metrics = null, onShow, onOpen, ...making }: Making & {
+  title?: string;
+  searchOnly?: boolean;
+  metrics?: AskMetrics | null;
+  /** Brings the numbered entry of a kept passage into view. */
+  onShow?: (passage: number) => void;
+  /** Called when someone opens or closes a step. */
+  onOpen?: (open: boolean) => void;
+}) {
+  const { steps, question } = making;
+  const lines = linesOf(making);
+  const heading = React.useId();
+  const inside = (id: ThreadStepId) => steps && lines[id].status !== "skipped" && detailOf(id, { steps, onShow }, metrics, (list) => <QuestionMap step={steps.meaning_search} list={list} />);
+  return (
+    <div>
+      <h2 id={heading} className={TITLE}>{title}</h2>
+      <Asked question={question} line={lines.question} onOpen={onOpen}>{inside("question")}</Asked>
+      <Thread labelledBy={heading} remember="answer">
+        {rowsOf(searchOnly).map((row, i) => {
+          const { id, parts } = row;
+          const standing = standingOf(row, lines);
+          const told = parts.map((part) => ({ part, detail: inside(part) }));
+          // An answer that stops early says so here too.
+          const early = id === "answer" && steps?.answer?.ended !== "complete" && lines.answer.status === undefined && lines.answer.said;
+          return (
+            <ThreadStep key={id} id={id} n={i + 1} name={STEPS[id].name} status={standing.status} result={standing.status ? standing.said : early || (steps && countOf(id, steps))} onOpenChange={onOpen}>
+              {told.some(({ detail }) => detail) && (
+                <div className="space-y-7">
+                  {told.map(({ part, detail }) => <Part key={part} id={part} line={lines[part]} titled={parts.length > 1}>{detail}</Part>)}
+                </div>
+              )}
+            </ThreadStep>
+          );
+        })}
+      </Thread>
+      {steps?.timings === "withheld" && <p className="mt-3 text-pretty text-[0.8125rem] leading-5 text-fg-muted">{TIMINGS_WITHHELD}</p>}
+    </div>
+  );
+}
+
+/** The title of what the panel shows. */
+export const TITLE = "text-balance font-display text-[1.625rem] leading-8 tracking-[-0.012em]";
+
+/** The question, above the steps, since all of them go by it. Pressing it shows what became of it before it was searched for. */
+function Asked({ question, line, onOpen, children }: { question: string; line: Line; onOpen?: (open: boolean) => void; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const [made, setMade] = React.useState(false);
+  const said = (
+    <span className="min-w-0 flex-1">
+      <span className="sr-only">The question: </span>
+      <bdi dir="auto" className="font-display text-base italic leading-6 text-fg-muted">{question}</bdi>
+      {line.status !== "running" && line.said && <span className="block break-words text-sm leading-5 text-fg-muted">{lineWithName(line)}</span>}
+    </span>
+  );
+  if (!children) return <p className="mb-3 mt-0.5 flex">{said}</p>;
+  return (
+    <details className="mb-3 mt-0.5" open={open}>
+      <summary
+        className="!flex w-full items-start hover:[&_bdi]:text-fg"
+        onClick={(e) => { e.preventDefault(); setMade(true); setOpen(!open); onOpen?.(!open); }}
+      >
+        {said}<ChevronIcon className="mt-1 text-fg-muted" />
+      </summary>
+      {made && <div className="pb-4 pt-4"><Part id="question" line={line}>{children}</Part></div>}
+    </details>
+  );
+}
+
+/** What one step did: what came of it in a line, what such a step is for, and all of it. Help is one press away. */
+function Part({ id, line, titled, children }: {
+  id: ThreadStepId;
+  line: Line;
+  /** For one of several under one row: its own name, and how it stands. */
+  titled?: boolean;
+  children: React.ReactNode;
+}) {
+  const { name, what } = STEPS[id];
+  const pill = pillOf(id);
+  const title = React.useId();
+  return (
+    <div role={titled ? "group" : undefined} aria-labelledby={titled ? title : undefined} className="space-y-4">
+      <div className="text-[0.9375rem] leading-[1.4375rem]">
+        {titled && <h4 id={title} className="text-base font-semibold leading-6">{name}</h4>}
+        {id !== "question" && (line.said || line.status === "skipped") && (
+          <p className={cn("break-words", line.status === "failed" && "text-danger")}>{line.status === "skipped" ? "Did not run. " : line.status === "failed" && "Failed. "}{lineWithName(line)}</p>
+        )}
+        <p className="text-fg-muted">{what}{pill.term && <> <TermPill term={pill.term} explanation={pill.explanation} name={name} /></>}</p>
+      </div>
+      {children}
+      {children && (
+        <details className="text-[0.9375rem]">
+          <summary className="relative text-sm font-semibold text-fg-muted before:absolute before:-inset-x-2 before:-inset-y-2.5 hover:text-fg">Its setting, and one thing to try<ChevronIcon /></summary>
+          <div className="space-y-3 pt-3"><Notes id={id} /><HowItWorks id={id} /></div>
+        </details>
+      )}
+    </div>
+  );
+}

@@ -18,7 +18,6 @@
 export interface ParsedSseEvent {
   event: string;     // SSE event name; "" if not provided
   data: string;      // raw data payload
-  id?: string;       // optional event ID
 }
 
 const DELIMITER = "\n\n";
@@ -64,7 +63,6 @@ export async function* parseSseStream(
 export function parseEventBlock(block: string): ParsedSseEvent | null {
   let event = "";
   let dataLines: string[] = [];
-  let id: string | undefined;
 
   for (const rawLine of block.split("\n")) {
     const line = rawLine.replace(/\r$/, "");
@@ -77,9 +75,20 @@ export function parseEventBlock(block: string): ParsedSseEvent | null {
 
     if (field === "event") event = value;
     else if (field === "data") dataLines.push(value);
-    else if (field === "id") id = value;
   }
 
   if (dataLines.length === 0 && !event) return null;
-  return { event, data: dataLines.join("\n"), id };
+  return { event, data: dataLines.join("\n") };
+}
+
+/** The fields an event brings as JSON; null, and a word in the console, when they cannot be read. */
+export function fieldsOf({ event, data }: ParsedSseEvent): Record<string, unknown> | null {
+  try {
+    const fields: unknown = JSON.parse(data);
+    if (typeof fields === "object" && fields !== null) return fields as Record<string, unknown>;
+    console.error(`The event “${event}” of a stream brought no fields.`);
+  } catch (cause) {
+    console.error(`The event “${event}” of a stream could not be read (${data.length} characters).`, cause);
+  }
+  return null;
 }

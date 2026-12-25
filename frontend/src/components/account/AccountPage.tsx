@@ -1,11 +1,12 @@
 "use client";
 
-import * as React from "react";
+import { Fact, LINES } from "@/components/settings/Lines";
+import { PanelLinks, SettingsFrame } from "@/components/settings/SettingsFrame";
 import { PageHeader, Panel } from "@/components/ui/Page";
-import { Facts } from "@/components/ui/Section";
 import type { AuthUser } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { ChangePassword } from "./ChangePassword";
+import { CountingUse } from "./CountingUse";
 import { DeleteAccount } from "./DeleteAccount";
 import { SignOutEverywhere } from "./SignOutEverywhere";
 
@@ -21,21 +22,31 @@ export function signInMethod(user: AuthUser): string {
 export function AccountPage() {
   const { user } = useAuth();
   if (!user) return null; // only signed-in pages get this far
+  const parts = [
+    { id: "details", title: "Your details" },
+    ...(user.has_password ? [{ id: "password", title: "Change password" }] : []),
+    { id: "sessions", title: "Sign out everywhere" },
+    { id: "usage", title: "Counting how you use the site" },
+    { id: "delete-account", title: "Delete your account" },
+  ];
   return (
     <>
-      <PageHeader title="Account" description="How you sign in, and where you are signed in." />
-      <div className="max-w-[44rem] space-y-6">
-        <Panel id="details" title="Your details">
-          <Facts rows={[
-            ["Name", user.name ? <bdi dir="auto">{user.name}</bdi> : "Not set"],
-            ["Email", user.email],
-            ["Signs in with", signInMethod(user)],
-          ]} />
-        </Panel>
-        {user.has_password && <ChangePassword />}
-        <SignOutEverywhere />
-        <DeleteAccount />
-      </div>
+      <PageHeader title="Account" description="Who you are here, how you sign in, and what is counted." />
+      <SettingsFrame menu={<PanelLinks parts={parts} />}>
+        <div className="space-y-6">
+          <Panel id="details" title="Your details">
+            <dl className={LINES}>
+              <Fact name="Name" value={user.name ? <bdi dir="auto">{user.name}</bdi> : "Not set"} />
+              <Fact name="Email" value={user.email} />
+              <Fact name="Signs in with" value={signInMethod(user)} />
+            </dl>
+          </Panel>
+          {user.has_password && <ChangePassword />}
+          <SignOutEverywhere />
+          <CountingUse />
+          <DeleteAccount />
+        </div>
+      </SettingsFrame>
     </>
   );
 }

@@ -1,9 +1,9 @@
-import * as React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AskPage } from "@/components/ask/AskPage";
-import { askApi, documentsApi, searchApi, type AskRequest, type AskSseEvent, type RetrievalResult } from "@/lib/api";
+import { askApi, documentsApi, searchApi, studyApi, type AskRequest, type AskSseEvent, type RetrievalResult } from "@/lib/api";
 import { AskProvider, HISTORY_LIMITS, useAsk } from "@/lib/ask/AskContext";
+import { DEFAULTS } from "@/lib/learn/defaults";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { id: "u", is_admin: false } }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/ask" }));
@@ -54,6 +54,8 @@ describe("what a follow-up sends of the conversation", () => {
     vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({
       documents: [{ doc_id: "doc_1", document_name: "File 1.pdf", chunk_count: 1 }], total_documents: 1, total_chunks: 1, request_id: "r",
     });
+    // One that is still on its way when a test ends would be the answer to the next one.
+    vi.spyOn(studyApi, "getSetup").mockRejectedValue(new Error("not asked for here"));
     vi.spyOn(askApi, "streamAsk").mockImplementation((req: AskRequest, signal?: AbortSignal) => {
       sent.push(req);
       const next = scripts.shift();
@@ -139,10 +141,11 @@ describe("what a follow-up sends of the conversation", () => {
   });
 
   it("tells a member that the local model is not running, without the command only its operator can run", async () => {
-    await start("How long can guests stay?", fails("", "Ollama not reachable at http://localhost:11434: connection refused"));
+    vi.spyOn(studyApi, "getSetup").mockResolvedValue({ ...DEFAULTS, left_out: [{ step: "answer", reason: "not_running", why: "" }] });
+    await start("How long can guests stay?", fails("", "Ollama not reachable."));
     expect(await screen.findByText(/The chat model on this server isn’t running\./)).toBeInTheDocument();
+    expect(screen.getByText("Ollama not reachable.")).toBeInTheDocument();
     expect(screen.queryByText(/ollama serve/)).toBeNull();
-    expect(screen.queryByText(/11434/)).toBeNull();
   });
 
   it("sends the question of a passages-only search, which wrote no answer", async () => {

@@ -2,23 +2,25 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
-import { Panel } from "@/components/ui/Page";
 import { useToast } from "@/components/ui/Toast";
+import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 
 /** The server's own words, except where they are not meant for people. */
 function problem(e: unknown): string {
   if (!(e instanceof ApiError)) return "Your password could not be changed. Try again.";
+  // It may have been changed all the same, and that ends the session this page still has.
+  if (e.unanswered) return "No answer came from the server. Check your connection, then reload this page: if you have to sign in again, your password was changed, so use the new one.";
   if (e.code === "validation_error") {
     const errors = e.details?.errors as Array<{ type?: string }> | undefined;
     return errors?.some((x) => x.type === "string_too_long")
       ? "That password is too long. Use at most 72 characters."
       : "The new password needs at least 8 characters.";
   }
-  if (e.code === "network_error") return "The server could not be reached. Check your connection and try again.";
   return e.message;
 }
 
@@ -52,18 +54,19 @@ export function ChangePassword() {
   return (
     <Panel id="password" title="Change password" description="You stay signed in here. Everywhere else you will need the new password.">
       <form onSubmit={submit} className="space-y-5">
-        <Field label="Current password" htmlFor="current-password">
-          <Input id="current-password" type={type} required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-        </Field>
-        <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
-          <Input id="new-password" type={type} required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
-        </Field>
-        <label className="flex w-fit cursor-pointer items-center gap-3">
-          <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} className="h-4 w-4 shrink-0" />
-          Show passwords
-        </label>
+        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+          <Field label="Current password" htmlFor="current-password">
+            <Input id="current-password" type={type} required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+          </Field>
+          <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
+            <Input id="new-password" type={type} required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+          </Field>
+        </div>
         {error && <FormError>{error}</FormError>}
-        <Button type="submit" loading={busy}>Change password</Button>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <Checkbox label="Show passwords" checked={shown} onChange={setShown} className="w-fit" />
+          <Button type="submit" loading={busy}>Change password</Button>
+        </div>
       </form>
     </Panel>
   );

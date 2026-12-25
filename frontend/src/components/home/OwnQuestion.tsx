@@ -1,0 +1,69 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Length } from "@/components/ask/Length";
+import { intoView } from "@/components/citations/intoView";
+import { Button } from "@/components/ui/Button";
+import { keepForLater } from "@/lib/ask/pendingQuestion";
+import { roomFor } from "@/lib/ask/question";
+import { cn } from "@/lib/utils/cn";
+import { sameAs, useAsked } from "./asked";
+import { useSignedIn } from "./WayIn";
+
+/** A question of the visitor's own. It is kept until they are in; one of the example's is answered on the card at the top. */
+export function OwnQuestion() {
+  const signedIn = useSignedIn();
+  const { questions, ask } = useAsked();
+  const [text, setText] = React.useState("");
+  const [said, setSaid] = React.useState<"own" | "kept" | null>(null);
+  const field = React.useRef<HTMLTextAreaElement>(null);
+
+  // What is kept for later is sent as it is: one that is too long would be refused then.
+  const room = roomFor("question", text);
+  const submit = () => {
+    const question = text.trim();
+    if (!question || room.refusal) return field.current?.focus();
+    const known = sameAs(question, questions);
+    if (!known) return setSaid(!signedIn && keepForLater(question) ? "kept" : "own");
+    setSaid(null);
+    ask(known);
+    const card = document.getElementById("example");
+    card?.focus({ preventScroll: true });
+    intoView(card, "start");
+  };
+  return (
+    <form role="search" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <label htmlFor="own-question" className="text-[0.9375rem] font-semibold">Your question</label>
+      <div className="mt-2 flex items-stretch gap-3 max-sm:flex-col">
+        {/* It grows with the question, so that all of it can be read on a phone: the same words, unseen, make its room. */}
+        <span className={cn("field grid min-w-0 flex-1 !p-0 [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:px-4 [&>*]:py-[0.8125rem] [&>*]:leading-6", room.refusal ? "!border-danger" : "focus-within:border-accent")}>
+          <span aria-hidden="true" className="invisible whitespace-pre-wrap break-words">{text}{" "}</span>
+          <textarea
+            ref={field} id="own-question" rows={1} value={text} dir="auto" autoComplete="off" enterKeyHint="send" placeholder="What do you want to know from them?"
+            aria-invalid={!!room.refusal || undefined} aria-describedby={room.count ? "own-question-length" : undefined}
+            onChange={(e) => { setText(e.target.value); setSaid(null); }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }}
+            className={cn("w-full min-w-0 resize-none overflow-hidden break-words rounded bg-transparent placeholder:text-fg-muted", room.refusal && "!outline-danger")}
+          />
+        </span>
+        <Button type="submit" variant="ask" size="lg">Ask</Button>
+      </div>
+      <Length id="own-question-length" {...room} className="mt-2" />
+      <p role="status" className={said ? "mt-4 leading-relaxed" : undefined}>
+        {said && (
+          <>
+            Only the example’s five questions are answered here.{" "}
+            {signedIn
+              ? <><Link href="/ask" className="link">Ask your own files</Link> anything.</>
+              : <><Link href="/signup" className="link">Load your own files</Link> to ask yours.{said === "kept" && " It is kept for you until then."}</>}
+          </>
+        )}
+      </p>
+    </form>
+  );
+}

@@ -1,13 +1,24 @@
 "use client";
 
 import * as React from "react";
+import { forgetProgress } from "@/components/learn/progress";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
+import { ProblemIcon, TrashIcon } from "@/components/ui/icons";
 import { Field, Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { forgetAccount } from "@/lib/uploads/manager";
+import { forgetTold } from "@/lib/usageTold";
+
+/** What signing out leaves in this browser goes with the account. */
+function forgetHere(account: string) {
+  forgetAccount(account);
+  forgetProgress(account);
+  forgetTold(account);
+}
 
 /** The server's own words, except where they are not meant for people. */
 function problem(e: unknown): string {
@@ -18,9 +29,10 @@ function problem(e: unknown): string {
 }
 
 /**
- * Two steps: the first press asks, the second needs the password as well. An
- * account that signs in only with Google or GitHub has none, so there the
- * email address is typed out instead.
+ * Two steps, as wherever something is deleted: the first press only asks, and
+ * Escape or "Keep my account" takes it back. The second, in wine red, needs the
+ * password as well. An account that signs in only with Google or
+ * GitHub has none, so there the email address is typed out instead.
  */
 export function DeleteAccount() {
   const { user, deleteAccount } = useAuth();
@@ -30,21 +42,16 @@ export function DeleteAccount() {
   const [error, setError] = React.useState<string | null>(null);
   const start = React.useRef<HTMLButtonElement>(null);
   const field = React.useRef<HTMLInputElement>(null);
-  const asked = React.useRef(false);
 
   // Focus follows the question: to what it asks for when it appears, back to the button when it goes.
-  React.useEffect(() => {
-    if (asking) field.current?.focus();
-    else if (asked.current) start.current?.focus();
-    asked.current = asking;
-  }, [asking]);
+  useFocusFollows(asking, field, start);
 
   if (!user) return null;
   if (user.can_delete === false) {
     return (
       <Panel
         id="delete-account" title="Delete your account"
-        description="You are the admin, so your account can’t be deleted here: someone else would become the admin. Whoever runs the server can name another admin first."
+        description="You are the admin, so your account can’t be deleted here: someone else would become the admin."
       />
     );
   }
@@ -60,10 +67,10 @@ export function DeleteAccount() {
     setError(null);
     try {
       await deleteAccount(user.has_password ? { password: typed } : { email: typed });
-      forgetAccount(user.id); // the app has moved on to the home page by now
+      forgetHere(user.id); // the app has moved on to the home page by now
     } catch (err) {
       // The session is over, perhaps because an earlier try did delete the account: keep nothing more for it here.
-      if (err instanceof ApiError && err.code === "unauthorized") forgetAccount(user.id);
+      if (err instanceof ApiError && err.code === "unauthorized") forgetHere(user.id);
       setError(problem(err));
       setBusy(false);
     }
@@ -73,10 +80,17 @@ export function DeleteAccount() {
     <Panel
       id="delete-account" title="Delete your account"
       description="Deletes your account, your conversations and the files only you can search. This can’t be undone."
+      actions={!asking && <Button ref={start} variant="warn" size="sm" onClick={() => setAsking(true)}>Delete my account</Button>}
     >
-      {asking ? (
-        <form onSubmit={submit} aria-labelledby="delete-account-question" className="space-y-5">
-          <p id="delete-account-question" className="font-bold">Delete your account, your conversations and your files now?</p>
+      {asking && (
+        <form
+          onSubmit={submit} aria-labelledby="delete-account-question" className="max-w-md space-y-5"
+          onKeyDown={(e) => { if (e.key === "Escape" && !busy) { e.preventDefault(); keep(); } }}
+        >
+          <div className="flex gap-2.5 border-t border-danger pt-4 font-semibold text-danger">
+            <ProblemIcon className="mt-1 shrink-0" />
+            <p id="delete-account-question">Delete your account, your conversations and your files now?</p>
+          </div>
           {user.has_password ? (
             <Field label="Your password" htmlFor="delete-account-proof">
               <Input ref={field} id="delete-account-proof" type="password" required value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="current-password" />
@@ -88,12 +102,10 @@ export function DeleteAccount() {
           )}
           {error && <FormError>{error}</FormError>}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="danger" loading={busy}>Delete my account</Button>
+            <Button type="submit" variant="danger" loading={busy}><TrashIcon />Delete my account</Button>
             <Button variant="secondary" onClick={keep} disabled={busy}>Keep my account</Button>
           </div>
         </form>
-      ) : (
-        <Button ref={start} variant="warn" size="sm" onClick={() => setAsking(true)}>Delete my account</Button>
       )}
     </Panel>
   );

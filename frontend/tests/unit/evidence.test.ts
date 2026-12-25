@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { closestSentence, excerpt, foundBy, readable, referenceFor } from "@/lib/utils/evidence";
+import exampleFile from "@/content/example/library.json";
+import { closestSentence, excerpt, foundBy, readable, referenceFor, withMark } from "@/lib/utils/evidence";
 import type { RetrievalResult } from "@/lib/api";
 import { safeNext } from "@/lib/utils/paths";
 
@@ -27,22 +28,109 @@ describe("closestSentence", () => {
     expect(closestSentence("If the display shows F1, the pressure is low. Call us.", "The boiler says F1")?.marked).toMatch(/F1/);
   });
 
+  it("marks what a passage has of the sentence it begins inside of only when no whole sentence will do", () => {
+    const text = "is the substance of the Milky Way galaxy. A telescope shows the Milky Way as a crowd of stars. It rained.";
+    const asked = "What is the Milky Way galaxy, its substance?";
+    expect(closestSentence(text, asked)?.marked).toMatch(/^is the substance/);
+    expect(closestSentence(text, asked, true)?.marked).toBe("A telescope shows the Milky Way as a crowd of stars.");
+    expect(closestSentence("is the substance of the Milky Way galaxy. It rained.", asked, true)?.marked).toMatch(/^is the substance/);
+  });
+
+  it("does not take the stop after a title or an initial for the end of a sentence", () => {
+    const text = "It was late. The plan came from Mr. J. T. Maston of the Gun Club. Nobody slept.";
+    expect(closestSentence(text, "Whose plan was it, Maston of the Gun Club?")?.marked).toBe("The plan came from Mr. J. T. Maston of the Gun Club.");
+  });
+
   it("works in other scripts", () => {
     expect(closestSentence("Кошки спят. Собаки лают.", "почему собаки лают")?.marked).toBe("Собаки лают.");
   });
 });
 
 describe("readable", () => {
-  it("drops broken words at the cuts and says there is more", () => {
-    expect(readable({ text: "art of the home. Guests may stay.", chunk_index: 3 })).toEqual({ text: "of the home. Guests may stay.", before: true, after: false });
-    const long = readable({ text: "Whole words here. ".repeat(25) + "and then brok", chunk_index: 0 });
-    expect(long.after).toBe(true);
-    expect(long.text.endsWith("and then")).toBe(true);
+  it("keeps every word of a passage that begins in the middle of a sentence, and says there is more before it", () => {
+    for (const text of ["part of the home. Guests may stay.", "’s surface and makes it smooth.", "-one parts of oxygen.", ", and then they left."]) {
+      expect(readable({ text, chunk_index: 3 })).toEqual({ text, before: true });
+    }
+  });
+
+  it("drops the stop that ended a sentence, and the line before a cell of a table", () => {
+    const begins = (text: string) => readable({ text, chunk_index: 3 });
+    expect(begins("? The best gap grows.")).toEqual({ text: "The best gap grows.", before: true });
+    expect(begins("| Orbited the Moon from October 2007 | China")).toEqual({ text: "Orbited the Moon from October 2007 | China", before: true });
+    expect(begins(".” Then they left.")).toEqual({ text: "Then they left.", before: true });
+  });
+
+  it("keeps a number, and says that there is more before it", () => {
+    expect(readable({ text: "308 photographs were taken.", chunk_index: 3 })).toEqual({ text: "308 photographs were taken.", before: true });
+    expect(readable({ text: "4,308 photographs were taken.", chunk_index: 0 })).toEqual({ text: "4,308 photographs were taken.", before: false });
+  });
+
+  // Stored by the version before, whose passages began 50 characters back from the end of the one in front, wherever that was.
+  it("leaves out what is left of a cut word where the server says that the first one is that", () => {
+    const old = (text: string) => readable({ text, chunk_index: 3, begins_mid_word: true });
+    expect(old("eep helps memory. Rereading does not.")).toEqual({ text: "helps memory. Rereading does not.", before: true });
+    expect(old("08 photographs were taken.")).toEqual({ text: "photographs were taken.", before: true });
+    expect(old("ept. The best gap grows.")).toEqual({ text: "The best gap grows.", before: true });
+    expect(old("rth | China | 2007")).toEqual({ text: "China | 2007", before: true });
+    const passage = { text: "eep helps memory. Rereading only makes a text familiar.", chunk_index: 3, begins_mid_word: true };
+    expect(withMark(passage, "Does rereading make a text familiar?")).toMatchObject({ text: "helps memory. Rereading only makes a text familiar.", found: { before: "helps memory. ", marked: "Rereading only makes a text familiar." } });
+  });
+
+  it("keeps a whole first word, in small letters too, where it does not say so", () => {
+    for (const begins_mid_word of [undefined, false]) {
+      expect(readable({ text: "sleep helps memory.", chunk_index: 3, begins_mid_word })).toEqual({ text: "sleep helps memory.", before: true });
+    }
+    expect(readable({ text: "eep", chunk_index: 3, begins_mid_word: true }).text).toBe("eep"); // there is nothing else to show
+  });
+
+  it("finds no passage of the example that begins inside a word", () => {
+    const { passages } = exampleFile;
+    // A passage begins with the last words of the one before it. What stands before those is not in the passage.
+    const shared = ({ text }: { text: string }, i: number) => {
+      const previous = passages[i - 1].text;
+      let length = Math.min(previous.length, text.length);
+      while (length && !previous.endsWith(text.slice(0, length))) length--;
+      return { length, before: previous.at(-length - 1) ?? " " };
+    };
+    const later = passages.map((passage, i) => passage.chunk_index ? { text: passage.text, ...shared(passage, i) } : null).filter((passage) => passage !== null);
+    expect(later.filter(({ length }) => length > 0).length).toBeGreaterThan(200);
+    expect(later.filter(({ length, before }) => length > 0 && /\S/.test(before)).map(({ text }) => text.slice(0, 40))).toEqual([]);
+  });
+
+  it("keeps the last word of a long passage, whatever it ends in", () => {
+    const table = `${"Room | Rent | Deposit | ".repeat(20)}Attic | 640 | included`;
+    for (const text of [table, `${table},`, "Whole words here. ".repeat(25) + "and then more"]) {
+      expect(readable({ text, chunk_index: 0 })).toEqual({ text, before: false });
+    }
+  });
+
+  const PDF = "How memory works\nRereading makes a text feel familiar, and it is easy to take that for knowing it. A test shows\nwhat is missing while there is still time to learn it. It does not have to be a formal test.";
+
+  it("leaves out the line breaks that the width of a page made, by the kind of the file, and keeps the others", () => {
+    expect(readable({ text: PDF, chunk_index: 0, document_name: "How memory works.pdf" }).text).toBe(PDF.replace("shows\nwhat", "shows what"));
+    const rows = "Apollo 11 | 16 July 1969 | Saturn V | United States | Moon | First landing on the Moon by people\nLuna 16 | 12 September 1970 | Proton";
+    expect(readable({ text: rows, chunk_index: 0, document_name: "missions.csv" }).text).toBe(rows);
+  });
+
+  it("joins a first line of which only the end is here, however short that is", () => {
+    const text = "far more.\nrereading makes a text feel familiar, and it is easy to take that for knowing it, as everyone\nhas seen.";
+    expect(readable({ text, chunk_index: 4, document_name: "a.pdf" })).toEqual({ text: text.replaceAll("\n", " "), before: true });
+    expect(readable({ text: text.replace("far", "Far"), chunk_index: 4, document_name: "a.pdf" }).text).toMatch(/^Far more\.\n/); // a line of its own, as far as anyone can tell
+  });
+
+  it("is cut into sentences after that, so that what is marked is a whole one", () => {
+    const { text, found } = withMark({ text: PDF, chunk_index: 0, document_name: "How memory works.pdf" }, "what is missing while there is still time to learn it?");
+    expect(found?.marked).toBe("A test shows what is missing while there is still time to learn it.");
+    expect(found && found.before + found.marked + found.after).toBe(text);
+    expect(withMark({ text: PDF, chunk_index: 0 }, undefined).found).toBeNull();
   });
 
   it("leaves complete passages alone", () => {
-    for (const p of [{ text: "Whole sentence.", chunk_index: 2 }, { text: "lower case title", chunk_index: 0 }, { text: "oneword", chunk_index: 2 }]) {
-      expect(readable(p)).toEqual({ text: p.text, before: false, after: false });
+    for (const p of [
+      { text: "Whole sentence.", chunk_index: 2 }, { text: "lower case title", chunk_index: 0 }, { text: "oneword", chunk_index: 2 }, { text: ".NET runs here.", chunk_index: 2 },
+      { text: "- Guests may stay", chunk_index: 2 }, { text: "‘Guests may stay,’ he said.", chunk_index: 2 }, { text: "| Room | Rent", chunk_index: 0 },
+    ]) {
+      expect(readable(p)).toEqual({ text: p.text, before: false });
     }
   });
 });
@@ -78,6 +166,13 @@ describe("safeNext", () => {
     for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)"]) {
       expect(safeNext(bad)).toBe("/ask");
     }
+  });
+
+  it("does not lead to a page that signs someone in, where a link can bring a token of its writer's", () => {
+    for (const bad of ["/auth/callback#access_token=x", "/files/../auth/callback#access_token=x", "/auth", "/login?next=/files", "/signup", "/reset?token=x", "/reset/"]) {
+      expect(safeNext(bad)).toBe("/ask");
+    }
+    expect(safeNext("/authors")).toBe("/authors");
   });
 });
 

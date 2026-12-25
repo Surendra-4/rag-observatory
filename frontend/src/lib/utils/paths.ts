@@ -4,6 +4,9 @@ export const APP_HOME = "/ask";
 /** Any site: `next` is read against it, and must still be on it afterwards. */
 const THIS_SITE = "https://this.site";
 
+/** The pages that sign someone in. Nobody is on the way to one: a link that says so may bring a token of its writer's. */
+const SIGNS_IN = /^\/(login|signup|reset|auth)(\/|$)/;
+
 /**
  * Only follow a `next` parameter that stays on this site. How it begins does not settle that: a browser takes tabs and
  * line breaks out of an address and reads a backslash as a slash, so "/<tab>/other.example" leads to another site. It is
@@ -18,6 +21,6 @@ export function safeNext(next: string | null): string {
   } catch {
     return APP_HOME;
   }
-  if (url.origin !== THIS_SITE || url.pathname.startsWith("//")) return APP_HOME;
+  if (url.origin !== THIS_SITE || url.pathname.startsWith("//") || SIGNS_IN.test(url.pathname)) return APP_HOME;
   return url.pathname + url.search + url.hash;
 }

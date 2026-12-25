@@ -9,7 +9,7 @@ import { useUploads } from "@/lib/uploads/UploadsContext";
 // The queue belongs to whoever is signed in, on every page of the site, and
 // does not stop or vanish without a word.
 
-const auth = vi.hoisted(() => ({ id: "ann", status: "authenticated", path: "/library", logout: () => {} }));
+const auth = vi.hoisted(() => ({ id: "ann", status: "authenticated", path: "/files", logout: () => {} }));
 
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -34,7 +34,7 @@ let people = 0;
 beforeEach(() => {
   auth.id = `ann-${++people}`; // a person's queue lasts as long as the tab, so each test is someone new
   auth.status = "authenticated";
-  auth.path = "/library";
+  auth.path = "/files";
   cutOff = false;
   vi.spyOn(statusApi, "getStatus").mockResolvedValue({ hosted: true, max_upload_bytes: 32 * 1024 * 1024 } as StatusResponse);
   vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
@@ -78,7 +78,7 @@ describe("the queue", () => {
     expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
 
     await act(async () => finish());
-    await go(view, () => { auth.path = "/library"; });
+    await go(view, () => { auth.path = "/files"; });
     expect(cutOff).toBe(false);
     expect(uploadInParts).toHaveBeenCalledTimes(1);
     expect(dock().getByText("Added 1 file, 3 passages.")).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("the queue", () => {
     await go(view, () => { auth.status = "anonymous"; auth.path = "/login"; });
     expect(cutOff).toBe(true);
 
-    await go(view, () => { auth.status = "authenticated"; auth.path = "/library"; });
+    await go(view, () => { auth.status = "authenticated"; auth.path = "/files"; });
     expect(dock().getByText(SIGNED_OUT)).toBeInTheDocument();
     uploadInParts.mockResolvedValueOnce(added(["Lease.pdf"]));
     fireEvent.click(dock().getByRole("button", { name: "Try again" }));
@@ -115,7 +115,7 @@ describe("signing out", () => {
     expect(cutOff).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Sign out" }));
+    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Stop and sign out" }));
     await waitFor(() => expect(auth.logout).toHaveBeenCalledTimes(1));
     expect(cutOffBeforeSignOut).toBe(true);
   });

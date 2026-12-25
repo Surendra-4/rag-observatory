@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   path: "/privacy",
@@ -31,11 +33,26 @@ import LoginPage from "@/app/login/page";
 import Privacy from "@/app/privacy/page";
 import SignupPage from "@/app/signup/page";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { setToken } from "@/lib/auth/token";
+import { PUBLIC_PAGES, SENT_BY_PAGES } from "@/lib/usage";
+import { COUNTED } from "@/lib/usageWords";
+import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 const PARTS = [
-  "Your account", "Your files", "Your questions", "Your conversations", "The server’s log", "Limits", "In your browser",
+  "Your account", "Your files", "Your indexes", "Your questions", "Your conversations", "Counting how you use the site",
+  "The server’s log", "Limits", "In your browser",
   "Other services", "What you can do yourself", "If you delete your account", "Servers without sign-in", "Contact",
 ];
+
+/** The app's code without this page's own words. */
+const appCode = () => codeIn("src", "PrivacyPage");
+
+/** What the code keeps in a browser: names such as "rag_theme" and `rag_steps_…`, but for those it only removes, and the server's cookies. */
+function keptByTheCode(): string[] {
+  const names = [...appCode().matchAll(/(removeItem\()?["'`](rag_[a-z_]+:?)/g)].filter(([, removed]) => !removed).map(([, , name]) => name);
+  const cookies = [...codeIn("../src").matchAll(/COOKIE = "(\w+)"/g)].map(([, name]) => name);
+  return [...new Set([...names, ...cookies])].sort();
+}
 const ADDRESS = "privacy@example.org";
 
 function providers(auth_required: boolean) {
@@ -47,6 +64,9 @@ beforeEach(() => {
   mocks.replace.mockReset();
   mocks.getProviders.mockReset();
   mocks.getProviders.mockResolvedValue(providers(true));
+  // What the server said of counting goes with the sign-in.
+  setToken("someone else");
+  setToken(null);
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -55,18 +75,132 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 23 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 25 December 2026.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
-  it("lists the cookie and everything kept in the browser", () => {
+  it("lists what the code keeps in the browser: all of it, and nothing else", () => {
     render(<Privacy />);
-    for (const name of [
-      "vfr_access_token", "vf_conversations_…", "vf_writing_…", "vf_open_conversation_…", "vf_pending_question", "vf_waiting_signup",
-      "vfr_theme", "vfr_uploads_seen:…", "vfr_api_base_url", "vfr_oauth_state",
-    ]) {
-      expect(screen.getByText(name)).toBeInTheDocument();
-    }
+    const listed = Array.from(document.querySelectorAll("#browser code"), (name) => name.textContent!.replace("…", ""));
+    expect(listed.sort()).toEqual(keptByTheCode());
+    expect(listed).toHaveLength(18);
+    expect(screen.getByText(/^Which steps you opened or closed on a page/)).toHaveTextContent(/It holds only the names of the steps, and stays after you sign out/);
+  });
+
+  it("is right that there is one cookie, and no other place in the browser", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The app sets no other cookies\./)).toBeInTheDocument();
+    expect(codeIn("../src").match(/\.set_cookie\(\s*\w+/g)).toEqual([expect.stringMatching(/_OAUTH_STATE_COOKIE$/)]);
+    expect(appCode()).not.toMatch(/document\.cookie|indexedDB|caches\.open/);
+  });
+
+  it("says that the ticks beside the experiments are kept for each account, and until when", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^Which experiments in How it works you ticked as done/)).toHaveTextContent(
+      "whether the next one is shown in Ask and Indexes, apart for each account. Stays after you sign out, until you delete your account in this browser.",
+    );
+  });
+
+  it("names every button and label as the app does", () => {
+    render(<Privacy />);
+    const controls = namedIn([document.body.textContent!]).filter((name) => !["Whoever runs this site", "The admin"].includes(name)); // words the page explains
+    expect(controls.sort()).toEqual([
+      "Clear my activity", "Count how I use the site", "Delete", "Delete file", "Delete my account", "Everyone on this server can search it", "Look in", "Only you can search it",
+      "Passages only", "Sign out everywhere", "Your conversations",
+    ]);
+    expect(calledNowhere(controls, appCode())).toEqual([]);
+  });
+
+  it("says how a file is marked as private or shared, and how to delete one", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The admin can instead add a file for everyone/)).toHaveTextContent(
+      "The page of a file says which kind it is: “Only you can search it” or “Everyone on this server can search it”.",
+    );
+    expect(screen.getByText("Delete a file: open it on the Files page and press “Delete”, then “Delete file”.")).toBeInTheDocument();
+  });
+
+  it("says what is kept of the passages behind an answer: of each, and not only of the last", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^It keeps your questions, the answers/)).toHaveTextContent(
+      "Of the passages behind each answer it keeps which ones they were and how they were found, not their words.",
+    );
+  });
+
+  it("sends people to Settings to see which chat model gets their questions", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^It then sends your question and those passages to the chat model/)).toHaveTextContent("once you are signed in, Settings says which.");
+  });
+
+  it("says that the steps of an answer go to the person who asked, with the exact text for the chat model, and are not kept", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^With each answer and each search, the server sends you the steps it took/)).toHaveTextContent(
+      "what it searched for, your question as numbers, the passages each search found with their scores, and the exact text it sent to the chat model. Only you get them. The server does not keep them, and they are gone once you ask the next question or reload the page.",
+    );
+  });
+
+  it("says who is told how long the steps took, and why nobody else is", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^Only the admin is told how long each step took/)).toHaveTextContent(
+      "exact times could hint at how much other people have added. For the same reason, the times of your answers are rounded up to the next 0.05 seconds.",
+    );
+  });
+
+  it("says what building an index sends to the browser, and that the server gets and keeps nothing of it", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^To build an index, or to draw your passages on a map, your browser needs the passages themselves/)).toHaveTextContent(
+      "the numbers made from each passage, the name of its file, its page and place in the file, how long it is, and up to 160 characters of its start.",
+    );
+    expect(screen.getByText(/^Your browser builds, searches and measures the indexes itself/)).toHaveTextContent("They are not sent to the server or stored on it.");
+  });
+
+  it("says which questions of an index go to the server, and what becomes of them there", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^A question you try on an index goes to the server, which sends it back as numbers\./)).toHaveTextContent(
+      "So do your past questions when you benchmark with them. Passages used as questions do not: their numbers are in your browser already.",
+    );
+    expect(screen.getByText(/^The server does not store those questions/)).toHaveTextContent(
+      "send them to the chat model, keep them with the recent searches or count them on your Dashboard. If it has a cache, their numbers stay in it for a while.",
+    );
+  });
+
+  it("says that the recent searches hold the words of a reworded one too", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^Each running server keeps the last 100 searches/)).toHaveTextContent(
+      "those words include the other wordings and the start of any answer the chat model imagined. They are gone when the server restarts.",
+    );
+  });
+
+  it("says which indexes do stay on a server, whose files they hold, and when they go", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The admin of a server with its own disk can also make indexes/)).toHaveTextContent(
+      "kept there, from every file on it, yours included. Deleting a file deletes the indexes it is in.",
+    );
+  });
+
+  it("says that a text tried in another cut is neither stored nor logged, and that such tries are limited", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^When you try another way to cut a text/)).toHaveTextContent("It does not store the text or the passages, and is written not to log them.");
+    expect(screen.getByText(/^To stop abuse, the server can limit how often people/)).toHaveTextContent("search, load passages to read or to build an index from, try other ways to cut a text, add files");
+    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("Questions tried on an index count as searches.");
+  });
+
+  it("says what the server remembers of adding files, of clearing the counts, and what it logs of an account", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^A server that adds files in the background remembers/)).toHaveTextContent("Only you are shown them, and they are gone when the server restarts or you delete your account.");
+    expect(screen.getByText(/^For your Dashboard, the server counts/)).toHaveTextContent("when you were last active and when you last cleared the counts.");
+    expect(screen.getByText(/^When a password is changed or an account is deleted/)).toHaveTextContent("it logs the account’s reference number, not whose it is.");
+    expect(screen.getByText(/^A copy of the RAG Observatory can be run without requiring sign-in/)).toHaveTextContent("a link for a new password is written to its log, without the email address it is for.");
+  });
+
+  it("says that the home page shows only an example", () => {
+    render(<Privacy />);
+    expect(screen.getByText("The home page, which anyone can open, shows an example made for it. Nothing there comes from what people add.")).toBeInTheDocument();
+  });
+
+  it("says that a cache keeps the numbers made from passages and questions too", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^Whoever runs the site can turn on a cache/)).toHaveTextContent("reworded searches and the numbers made from passages and questions for a while");
+    expect(screen.getByText(/^A cache server, if one is set up/)).toHaveTextContent("the numbers made from passages and questions.");
   });
 
   it("names none of the services a copy may use: whoever runs it chooses them", () => {
@@ -74,16 +208,44 @@ describe("the privacy page", () => {
     expect(document.body.textContent).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis/i);
   });
 
-  it("gives no contact address unless one was set when the site was built", () => {
+  const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is open source, so what this page says can be checked there.";
+
+  it("gives no contact address unless one was set when the site was built, and says so", () => {
     render(<Privacy />);
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
-    expect(screen.getByText("Questions about this page: ask whoever runs this site.")).toBeInTheDocument();
+    expect(document.querySelector("#contact p")).toHaveTextContent(NO_ADDRESS);
   });
 
   it("says what is kept of a sign-up that waits for its code", () => {
     render(<Privacy />);
     expect(screen.getByText(/it first emails a code to that address, and makes the account when you type the code/)).toBeInTheDocument();
     expect(screen.getByText(/A sign-up that is never finished is deleted once it is an hour old/)).toBeInTheDocument();
+    expect(screen.getByText(/^If the site has a mail server/)).toHaveTextContent("If the address has an account already, it emails that instead.");
+    expect(codeIn("../src")).toMatch(/sent = send_account_exists\(/);
+  });
+
+  it("says when parts of a file that was never finished go", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The file itself is not kept/)).toHaveTextContent(
+      "Parts of a file that was never finished are deleted once nothing more of it has come for an hour, the next time anyone sends a large file, or after two minutes if somebody needs the room.",
+    );
+    expect(codeIn("../src")).toMatch(/^KEEP_SECONDS = 60 \* 60$/m);
+    expect(codeIn("../src")).toMatch(/^SILENT_SECONDS = 2 \* 60$/m);
+  });
+
+  it("says that the log holds no address, and an unexpected error without its text", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^It also logs when an account is made/)).toHaveTextContent("It logs an account’s reference number, never its email address. When it sends an email, it logs that without the address.");
+    expect(screen.getByText(/^It is written not to log questions/)).toHaveTextContent("An unexpected error is logged by its kind and place in the code, without its text.");
+    // No line of the log is given an address.
+    expect(codeIn("../src").match(/logger\.\w+\([^\n]*,\s*(\w+\.)*email\b/g)).toBeNull();
+    expect(codeIn("../src")).toMatch(/_request_id\(request\), where_it_failed\(exc\)/);
+  });
+
+  it("says that whom a limit counted is not written down of people who are not signed in", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^Each count is stored under a keyed hash/)).toHaveTextContent("For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.");
+    expect(codeIn("../src")).toMatch(/ratelimit\.fits_here\(request, "usage_by_visitors"/);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
@@ -97,7 +259,7 @@ describe("the privacy page", () => {
 
   it("says that people can delete their own account, and what that does not reach", () => {
     render(<Privacy />);
-    expect(screen.getByText("Delete your account: “Delete my account” on the Account page.")).toBeInTheDocument();
+    expect(screen.getByText(/^Delete your account:/)).toHaveTextContent("Delete your account: “Delete my account” on the Account page.");
     expect(screen.getByText(/It does not reach the server’s log, or backups/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/no way to do this/);
   });
@@ -106,14 +268,15 @@ describe("the privacy page", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", ADDRESS);
     render(<Privacy />);
     expect(screen.getByRole("link", { name: ADDRESS })).toHaveAttribute("href", `mailto:${ADDRESS}`);
-    expect(screen.queryByText(/ask whoever runs this site/)).toBeNull();
+    expect(screen.getByText(/^If you have a question about this page, write to/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(NO_ADDRESS);
   });
 
   it("takes a blank address for none", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "  ");
     render(<Privacy />);
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
-    expect(screen.getByText("Questions about this page: ask whoever runs this site.")).toBeInTheDocument();
+    expect(document.querySelector("#contact p")).toHaveTextContent(NO_ADDRESS);
   });
 
   it.each([
@@ -125,11 +288,152 @@ describe("the privacy page", () => {
     expect(await screen.findByText(said)).toBeInTheDocument();
   });
 
-  it("says nothing about sign-in when the server cannot be reached", async () => {
+  it("says so when the server cannot be asked about sign-in, and asks it again", async () => {
     mocks.getProviders.mockRejectedValue(new Error("offline"));
     render(<Privacy />);
-    await waitFor(() => expect(mocks.getProviders).toHaveBeenCalled());
-    expect(screen.queryByText(/This server (does not )?require/)).toBeNull();
+    expect(await screen.findByText(/^This page could not ask the server whether it requires sign-in\./)).toBeInTheDocument();
+    expect(screen.queryByText(/^This server (does not )?require/)).toBeNull();
+    mocks.getProviders.mockResolvedValue(providers(true));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("This server requires sign-in.")).toBeInTheDocument();
+    expect(screen.queryByText(/could not ask/)).toBeNull();
+  });
+
+  it("lists its parts beside the text, each leading to its place", () => {
+    render(<Privacy />);
+    const links = within(screen.getByRole("navigation", { name: "Contents" })).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(PARTS);
+    for (const link of links) expect(document.querySelector(link.getAttribute("href")!)).toHaveAccessibleName(link.textContent!);
+  });
+});
+
+describe("what it says of counting how the site is used", () => {
+  /** The section, open to read. */
+  const section = () => { render(<Privacy />); return within(screen.getByRole("region", { name: "Counting how you use the site" })); };
+  /** Each thing that is counted, by its name on the server, with what is said to be kept beside it. */
+  const listed = () => new Map([...document.querySelectorAll("#usage dt")].map((dt) => [dt.querySelector("code")!.textContent!, dt.parentElement!.querySelector("dd")!.textContent!]));
+  /** EVENTS of the server's src/usage.py: the name, who sends it, and its words. */
+  const onTheServer = [...codeIn("../src").matchAll(/^ {4}"(\w+)": Event\(\s*"(server|page)"(?:,\s*\(([^)]*)\))?/gm)]
+    .map(([, name, sentBy, words = ""]) => ({ name, sentBy, words: Array.from(words.matchAll(/"(\w+)"/g), ([, word]) => word) }));
+
+  it("lists everything that a page can send, and beyond that only what the server counts itself", () => {
+    section();
+    const names = [...listed().keys()];
+    expect(names).toEqual(Object.keys(COUNTED));
+    expect(names.filter((name) => Object.hasOwn(SENT_BY_PAGES, name)).sort()).toEqual(Object.keys(SENT_BY_PAGES).sort());
+    expect(names.filter((name) => !Object.hasOwn(SENT_BY_PAGES, name)).sort()).toEqual(["asked", "cut_tried", "file_added", "file_deleted", "setting_changed", "signed_in"]);
+  });
+
+  it("lists what the server's own list has: all of it, sent by the same side, with every word", () => {
+    section();
+    expect([...listed().keys()].sort()).toEqual(onTheServer.map(({ name }) => name).sort());
+    expect(onTheServer.filter(({ sentBy }) => sentBy === "page").map(({ name }) => name).sort()).toEqual(Object.keys(SENT_BY_PAGES).sort());
+    for (const { name, words } of onTheServer.filter(({ name }) => name !== "file_added")) {
+      for (const word of words) expect(listed().get(name)!.toLowerCase()).toContain(word.replaceAll("_", " "));
+    }
+  });
+
+  it("sends the server only words and numbers that it takes, or an event would be dropped without a sign", () => {
+    const server = codeIn("../src");
+    const wordsIn = (text: string | undefined) => Array.from((text ?? "").matchAll(/"(\w+)"/g), ([, word]) => word);
+    const listOf = (name: string) => wordsIn(server.match(new RegExp(`^${name} = \\(([^)]*)\\)`, "m"))?.[1]);
+    expect(PUBLIC_PAGES).toEqual(listOf("PUBLIC_PAGES"));
+    expect(SENT_BY_PAGES.page_read.kinds).toEqual([...listOf("PUBLIC_PAGES"), ...listOf("PAGES")]);
+    expect(SENT_BY_PAGES.index_built.kinds).toEqual(listOf("INDEX_KINDS"));
+    expect(SENT_BY_PAGES.question_tried.kinds).toEqual(listOf("INDEX_KINDS"));
+    for (const [name, { numbers }] of Object.entries(SENT_BY_PAGES)) {
+      expect([name, wordsIn(server.match(new RegExp(`"${name}": Event\\(.*frozenset\\(\\{(.*)\\}\\)`))?.[1])]).toEqual([name, numbers]);
+    }
+  });
+
+  it("says of a question and of a file what the server really writes down", () => {
+    section();
+    expect(listed().get("asked")).toBe(
+      "How it ended (answered, passages only, nothing to read, failed, stopped or cut short), how many passages were found for it, and how long it took. A search with “Passages only” counts as one.",
+    );
+    expect(listed().get("file_added")).toBe(
+      "The type of the file, such as PDF, or text for what you pasted in. If it was sent to the server on its own, also how many passages it added and how long that took. Not its name.",
+    );
+  });
+
+  it("has a word for every fact that a page sends beside an event", () => {
+    section();
+    const said = { answer: "an answer", file: "a file", learn: "How it works", post: "a post" } as Record<string, string>;
+    const word = (kind: string) => said[kind] ?? kind;
+    for (const kind of [...SENT_BY_PAGES.steps_opened.kinds, ...SENT_BY_PAGES.page_read.kinds]) {
+      const name = kind === "answer" ? "steps_opened" : "page_read";
+      expect(listed().get(name)!.toLowerCase()).toContain(word(kind).toLowerCase());
+    }
+    for (const [name, { numbers }] of Object.entries(SENT_BY_PAGES)) {
+      expect(/how many/i.test(listed().get(name)!)).toBe((numbers as readonly string[]).includes("n"));
+      expect(/how long/i.test(listed().get(name)!)).toBe((numbers as readonly string[]).includes("ms"));
+    }
+  });
+
+  it("says that it is on from the start, what a line holds, and what is never in one", () => {
+    const { getByText } = section();
+    expect(getByText(/^To see which parts of it people use, and to improve it, the site counts how it is used\./)).toHaveTextContent("This is on from the start for every account. You can turn it off for yours.");
+    expect(getByText(/^Each time you do one of the things below/)).toHaveTextContent("in the site’s own database: a random reference of its own, your account, what was done, the day and the hour (not the minute), and the few facts named here.");
+    expect(getByText("Never counted").closest("li")).toHaveTextContent(
+      "Never counted: anything you type or add. No question, answer, passage, file name, conversation title or search words are part of it, and not your name or email address. Your network address, the browser you use and cookies are not kept with it either.",
+    );
+  });
+
+  it("says what is never counted and how to turn it off before anything else, with the way to the switch", () => {
+    const { getByText, getByRole, getAllByRole } = section();
+    expect(getAllByRole("listitem").slice(0, 2).map((item) => item.querySelector("b")!.textContent)).toEqual(["Never counted", "To turn it off"]);
+    expect(getByText("To turn it off").compareDocumentPosition(document.querySelector("#usage dl")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(getByRole("link", { name: "Account page" })).toHaveAttribute("href", "/account#usage");
+    // The switch is there, under that name.
+    expect(codeIn("src", "PrivacyPage")).toMatch(/id="usage" title="Counting how you use the site"/);
+  });
+
+  it("says who sees it, that no other company gets it, how long it is kept and how to turn it off", () => {
+    const { getByText } = section();
+    expect(getByText(/^The admin sees it on the Dashboard as totals over all accounts/)).toHaveTextContent(
+      "The admin sees it on the Dashboard as totals over all accounts but the admin’s own, for days that are over, and never whose they are. Where fewer than 3 accounts are behind a number, the Dashboard says that instead of the number. " +
+      "A day’s totals are worked out once and then stay as they are, also when someone turns counting off or deletes their account: if they fell, they would tell what that person did. " +
+      "The Dashboard also shows how many accounts were made, how many of those have added a file, asked a question or built an index, and how many have turned counting off. An admin who knows what the others behind a small number did can still work out the rest.",
+    );
+    expect(getByText(/^Whoever runs the server can read the lines in its database/)).toHaveTextContent("with the account each belongs to");
+    expect(getByText(/^It is not sent to an analytics company or any other/)).toHaveTextContent("The database itself may be one that a company runs for this site");
+    expect(getByText(/^Each line is kept for 12 months\./)).toBeInTheDocument();
+    expect(getByText("To turn it off").closest("li")).toHaveTextContent("To turn it off, use “Count how I use the site” on the Account page. The server then deletes what it had counted for you, and counts nothing more for your account while it is off.");
+    expect(getByText(/“Clear my activity” clears those, and not these\.$/)).toBeInTheDocument();
+  });
+
+  it("is right that no code of another company is loaded", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The app sets no other cookies\./)).toHaveTextContent("It has no advertising or tracking code, and no analytics code of another company. It does count how it is used, and keeps none of the counts in your browser.");
+    expect(appCode()).not.toMatch(/next\/script|<script[^>]+src=|sendBeacon|gtag|googletagmanager|plausible|posthog|segment\.com|@vercel\/(analytics|speed-insights)/);
+    expect(Object.keys(JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")).dependencies).sort()).toEqual(["next", "react", "react-dom"]);
+  });
+
+  it("names the pages that are counted for someone who is not signed in", () => {
+    const { getByText } = section();
+    expect(PUBLIC_PAGES).toEqual(["home", "learn", "findings", "post", "privacy"]);
+    expect(getByText(/^For someone who is not signed in/)).toHaveTextContent(
+      "only how often its public pages are opened: home, How it works, Findings, a post and this page. It keeps one number for each page and day, for 12 months too, and nothing that tells one visitor from another. These numbers are rough: they wait in the server’s memory before they are written down, and are lost if it stops without warning.",
+    );
+  });
+
+  it("goes through the rest of the page: what is stored, what limits count, and what goes with the switch and with the account", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^It also stores when the account was made/)).toHaveTextContent("and whether you have turned off counting how you use the site.");
+    expect(screen.getByText(/^Your browser builds, searches and measures the indexes itself/)).toHaveTextContent("That you built, measured or tried one is counted.");
+    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("and how often pages send what they count.");
+    expect(screen.getByText(/^The database holds the accounts/)).toHaveTextContent("what is counted of how you use the site");
+    expect(screen.getByText(/^Turn off counting how you use the site/)).toHaveTextContent("“Count how I use the site” on the Account page.");
+    expect(screen.getByText(/^The server deletes your account/)).toHaveTextContent("what was counted of how you use the site");
+  });
+
+  it.each([
+    [{ usage_counted: true }, "This server counts how it is used."],
+    [{ usage_counted: false }, "This server does not count how it is used."],
+    [{}, "This server does not count how it is used."],
+  ])("ends with what this server says (%j)", async (says, said) => {
+    mocks.getProviders.mockResolvedValue({ ...providers(true), ...says });
+    expect(await section().findByText(said)).toBeInTheDocument();
   });
 });
 
@@ -141,10 +445,10 @@ describe("getting to it", () => {
   });
 
   it("while app pages still send them to sign in", () => {
-    mocks.path = "/library";
+    mocks.path = "/files";
     render(<AppFrame>files</AppFrame>);
     expect(screen.queryByText("files")).toBeNull();
-    expect(mocks.replace).toHaveBeenCalledWith("/login?next=%2Flibrary");
+    expect(mocks.replace).toHaveBeenCalledWith("/login?next=%2Ffiles");
   });
 
   it.each([

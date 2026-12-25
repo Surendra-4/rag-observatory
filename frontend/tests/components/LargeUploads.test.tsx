@@ -10,7 +10,7 @@ import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsCon
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u", email: "admin@example.com", is_admin: true } }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/library" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/files" }));
 
 const MB = 1024 * 1024;
 
@@ -249,6 +249,23 @@ describe("before the server has said what it is", () => {
   });
 });
 
+describe("a size limit that did not come", () => {
+  it("is said once there are files it could be about, and holds after another try", async () => {
+    getStatus.mockRejectedValue(new ApiError({ status: 503, code: "http_503", message: "The server is starting." }));
+    await choose();
+    expect(screen.queryByRole("alert")).toBeNull();
+    chooseMore(file("Boiler manual.pdf", 40 * MB));
+    expect(screen.getByRole("alert")).toHaveTextContent("The size limit could not be loaded, so a file that is too large is refused only after it was sent");
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is starting.");
+
+    getStatus.mockResolvedValue({ hosted: true, max_upload_bytes: 32 * MB } as StatusResponse);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
+    expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf is 40 MB. This site takes files up to 32 MB.");
+    expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add files" })).toHaveFocus();
+  });
+});
+
 describe("when sending fails", () => {
   it("names the file and says what to do when the connection drops", async () => {
     uploadInParts.mockRejectedValueOnce(offline());
@@ -318,6 +335,6 @@ describe("long names", () => {
 it("keeps the checkboxes their full size however their labels wrap", async () => {
   await choose(file("a.txt", 1024));
   for (const box of [screen.getByLabelText("Share with everyone on this server"), replaceBox()]) {
-    expect(box).toHaveClass("h-4", "w-4", "shrink-0");
+    expect(box).toHaveClass("checkbox"); // which sets the size, and that it does not shrink
   }
 });

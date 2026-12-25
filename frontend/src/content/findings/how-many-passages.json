@@ -1,0 +1,2238 @@
+{
+ "made": {
+  "script": "scripts/findings/how_many_passages.py",
+  "on": "2026-12-24",
+  "commit": "uncommitted, 2026-12-24",
+  "seconds": 3181,
+  "data": [
+   {
+    "name": "SQuAD 1.1, development set",
+    "what": "48 Wikipedia articles, each joined into one file, and all 10,570 questions about them. People wrote the questions while looking at the paragraph with the answer, and marked the answer.",
+    "license": "CC BY-SA 4.0",
+    "source": "https://rajpurkar.github.io/SQuAD-explorer/",
+    "version": "1.1, sha256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
+   },
+   {
+    "name": "Qasper 0.3, development set",
+    "what": "253 research papers on language processing, and the 645 questions about them that are answered by words of the paper. People asked after seeing its title and abstract; others answered, and marked where the answer stands. Each question is asked of its own paper alone.",
+    "license": "CC BY 4.0",
+    "source": "https://allenai.org/data/qasper",
+    "version": "0.3, sha256 a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"
+   }
+  ],
+  "models": {
+   "embedding": "sentence-transformers/all-MiniLM-L6-v2 on ONNX Runtime (reads the first 256 tokens of a passage)"
+  },
+  "settings": {
+   "vector search": "exact scan",
+   "word search": "BM25 (lucene, k1 1.5, b 0.75), English stemmer and stop words",
+   "overlap": 50,
+   "candidates from each search": 10,
+   "merge constant": 60,
+   "second reading": "off",
+   "draws for an interval": 10000,
+   "seed": 20261224
+  },
+  "machine": "16 virtual processors (Intel Core Processor (Skylake, IBRS, no TSX)), 57 GB of memory, no graphics card"
+ },
+ "facts": {
+  "what_was_measured": "whether the answer reached the prompt, not what a chat model made of it",
+  "passages_sent_by_default": 3,
+  "most_passages": 20,
+  "default_size": 500,
+  "default_overlap": 50,
+  "candidates": 10,
+  "merge_constant": 60,
+  "wikipedia_files": 48,
+  "wikipedia_questions": 10570,
+  "wikipedia_characters": 1604569,
+  "wikipedia_chars_in_a_file": 33429,
+  "wikipedia_answered_with_1_size_200": 0.5798,
+  "wikipedia_chars_with_1_size_200": 188,
+  "wikipedia_answered_with_2_size_200": 0.7231,
+  "wikipedia_chars_with_2_size_200": 369,
+  "wikipedia_answered_with_3_size_200": 0.7825,
+  "wikipedia_chars_with_3_size_200": 549,
+  "wikipedia_answered_with_4_size_200": 0.8237,
+  "wikipedia_chars_with_4_size_200": 727,
+  "wikipedia_answered_with_5_size_200": 0.8468,
+  "wikipedia_chars_with_5_size_200": 905,
+  "wikipedia_answered_with_6_size_200": 0.866,
+  "wikipedia_chars_with_6_size_200": 1084,
+  "wikipedia_answered_with_7_size_200": 0.8763,
+  "wikipedia_chars_with_7_size_200": 1262,
+  "wikipedia_answered_with_8_size_200": 0.8847,
+  "wikipedia_chars_with_8_size_200": 1440,
+  "wikipedia_answered_with_9_size_200": 0.8927,
+  "wikipedia_chars_with_9_size_200": 1620,
+  "wikipedia_answered_with_10_size_200": 0.8993,
+  "wikipedia_chars_with_10_size_200": 1798,
+  "wikipedia_answered_with_11_size_200": 0.9052,
+  "wikipedia_chars_with_11_size_200": 1977,
+  "wikipedia_answered_with_12_size_200": 0.91,
+  "wikipedia_chars_with_12_size_200": 2155,
+  "wikipedia_answered_with_13_size_200": 0.9149,
+  "wikipedia_chars_with_13_size_200": 2334,
+  "wikipedia_answered_with_14_size_200": 0.9188,
+  "wikipedia_chars_with_14_size_200": 2513,
+  "wikipedia_answered_with_15_size_200": 0.9224,
+  "wikipedia_chars_with_15_size_200": 2693,
+  "wikipedia_answered_with_16_size_200": 0.9261,
+  "wikipedia_chars_with_16_size_200": 2872,
+  "wikipedia_answered_with_17_size_200": 0.9285,
+  "wikipedia_chars_with_17_size_200": 3051,
+  "wikipedia_answered_with_18_size_200": 0.931,
+  "wikipedia_chars_with_18_size_200": 3231,
+  "wikipedia_answered_with_19_size_200": 0.9324,
+  "wikipedia_chars_with_19_size_200": 3410,
+  "wikipedia_answered_with_20_size_200": 0.9342,
+  "wikipedia_chars_with_20_size_200": 3590,
+  "wikipedia_passages_for_80_percent_size_200": 4,
+  "wikipedia_passages_for_90_percent_size_200": 11,
+  "wikipedia_answered_with_3_vs_1_size_200_points": 20.3,
+  "wikipedia_answered_with_3_vs_1_size_200_low": 19.5,
+  "wikipedia_answered_with_3_vs_1_size_200_high": 21.0,
+  "wikipedia_answered_with_5_vs_3_size_200_points": 6.4,
+  "wikipedia_answered_with_5_vs_3_size_200_low": 5.7,
+  "wikipedia_answered_with_5_vs_3_size_200_high": 7.1,
+  "wikipedia_answered_with_10_vs_3_size_200_points": 11.7,
+  "wikipedia_answered_with_10_vs_3_size_200_low": 10.3,
+  "wikipedia_answered_with_10_vs_3_size_200_high": 13.0,
+  "wikipedia_answered_with_10_vs_5_size_200_points": 5.3,
+  "wikipedia_answered_with_10_vs_5_size_200_low": 4.4,
+  "wikipedia_answered_with_10_vs_5_size_200_high": 6.0,
+  "wikipedia_answered_with_20_vs_10_size_200_points": 3.5,
+  "wikipedia_answered_with_20_vs_10_size_200_low": 2.9,
+  "wikipedia_answered_with_20_vs_10_size_200_high": 4.1,
+  "wikipedia_first_five_change_when_20_are_asked_size_200": 0.6319,
+  "wikipedia_passages_in_a_file_size_200": 247.4,
+  "wikipedia_answered_with_1_size_500": 0.6477,
+  "wikipedia_chars_with_1_size_500": 417,
+  "wikipedia_answered_with_2_size_500": 0.7899,
+  "wikipedia_chars_with_2_size_500": 830,
+  "wikipedia_answered_with_3_size_500": 0.8478,
+  "wikipedia_chars_with_3_size_500": 1240,
+  "wikipedia_answered_with_4_size_500": 0.8809,
+  "wikipedia_chars_with_4_size_500": 1650,
+  "wikipedia_answered_with_5_size_500": 0.9026,
+  "wikipedia_chars_with_5_size_500": 2058,
+  "wikipedia_answered_with_6_size_500": 0.9202,
+  "wikipedia_chars_with_6_size_500": 2464,
+  "wikipedia_answered_with_7_size_500": 0.9292,
+  "wikipedia_chars_with_7_size_500": 2874,
+  "wikipedia_answered_with_8_size_500": 0.936,
+  "wikipedia_chars_with_8_size_500": 3283,
+  "wikipedia_answered_with_9_size_500": 0.9413,
+  "wikipedia_chars_with_9_size_500": 3692,
+  "wikipedia_answered_with_10_size_500": 0.9451,
+  "wikipedia_chars_with_10_size_500": 4101,
+  "wikipedia_answered_with_11_size_500": 0.9481,
+  "wikipedia_chars_with_11_size_500": 4510,
+  "wikipedia_answered_with_12_size_500": 0.9506,
+  "wikipedia_chars_with_12_size_500": 4919,
+  "wikipedia_answered_with_13_size_500": 0.9536,
+  "wikipedia_chars_with_13_size_500": 5329,
+  "wikipedia_answered_with_14_size_500": 0.9559,
+  "wikipedia_chars_with_14_size_500": 5739,
+  "wikipedia_answered_with_15_size_500": 0.959,
+  "wikipedia_chars_with_15_size_500": 6149,
+  "wikipedia_answered_with_16_size_500": 0.9616,
+  "wikipedia_chars_with_16_size_500": 6558,
+  "wikipedia_answered_with_17_size_500": 0.9649,
+  "wikipedia_chars_with_17_size_500": 6966,
+  "wikipedia_answered_with_18_size_500": 0.9666,
+  "wikipedia_chars_with_18_size_500": 7376,
+  "wikipedia_answered_with_19_size_500": 0.9684,
+  "wikipedia_chars_with_19_size_500": 7785,
+  "wikipedia_answered_with_20_size_500": 0.9702,
+  "wikipedia_chars_with_20_size_500": 8194,
+  "wikipedia_passages_for_80_percent_size_500": 3,
+  "wikipedia_passages_for_90_percent_size_500": 5,
+  "wikipedia_answered_with_3_vs_1_size_500_points": 20.0,
+  "wikipedia_answered_with_3_vs_1_size_500_low": 18.8,
+  "wikipedia_answered_with_3_vs_1_size_500_high": 21.2,
+  "wikipedia_answered_with_5_vs_3_size_500_points": 5.5,
+  "wikipedia_answered_with_5_vs_3_size_500_low": 4.7,
+  "wikipedia_answered_with_5_vs_3_size_500_high": 6.2,
+  "wikipedia_answered_with_10_vs_3_size_500_points": 9.7,
+  "wikipedia_answered_with_10_vs_3_size_500_low": 8.6,
+  "wikipedia_answered_with_10_vs_3_size_500_high": 10.8,
+  "wikipedia_answered_with_10_vs_5_size_500_points": 4.3,
+  "wikipedia_answered_with_10_vs_5_size_500_low": 3.6,
+  "wikipedia_answered_with_10_vs_5_size_500_high": 4.9,
+  "wikipedia_answered_with_20_vs_10_size_500_points": 2.5,
+  "wikipedia_answered_with_20_vs_10_size_500_low": 1.9,
+  "wikipedia_answered_with_20_vs_10_size_500_high": 3.2,
+  "wikipedia_first_five_change_when_20_are_asked_size_500": 0.6275,
+  "wikipedia_passages_in_a_file_size_500": 91.9,
+  "wikipedia_answered_with_1_size_1000": 0.6461,
+  "wikipedia_chars_with_1_size_1000": 900,
+  "wikipedia_answered_with_2_size_1000": 0.7965,
+  "wikipedia_chars_with_2_size_1000": 1799,
+  "wikipedia_answered_with_3_size_1000": 0.8564,
+  "wikipedia_chars_with_3_size_1000": 2696,
+  "wikipedia_answered_with_4_size_1000": 0.8961,
+  "wikipedia_chars_with_4_size_1000": 3593,
+  "wikipedia_answered_with_5_size_1000": 0.9179,
+  "wikipedia_chars_with_5_size_1000": 4489,
+  "wikipedia_answered_with_6_size_1000": 0.9352,
+  "wikipedia_chars_with_6_size_1000": 5384,
+  "wikipedia_answered_with_7_size_1000": 0.9456,
+  "wikipedia_chars_with_7_size_1000": 6277,
+  "wikipedia_answered_with_8_size_1000": 0.9526,
+  "wikipedia_chars_with_8_size_1000": 7170,
+  "wikipedia_answered_with_9_size_1000": 0.9587,
+  "wikipedia_chars_with_9_size_1000": 8065,
+  "wikipedia_answered_with_10_size_1000": 0.9622,
+  "wikipedia_chars_with_10_size_1000": 8962,
+  "wikipedia_answered_with_11_size_1000": 0.9657,
+  "wikipedia_chars_with_11_size_1000": 9858,
+  "wikipedia_answered_with_12_size_1000": 0.9693,
+  "wikipedia_chars_with_12_size_1000": 10753,
+  "wikipedia_answered_with_13_size_1000": 0.9721,
+  "wikipedia_chars_with_13_size_1000": 11648,
+  "wikipedia_answered_with_14_size_1000": 0.9744,
+  "wikipedia_chars_with_14_size_1000": 12544,
+  "wikipedia_answered_with_15_size_1000": 0.9758,
+  "wikipedia_chars_with_15_size_1000": 13440,
+  "wikipedia_answered_with_16_size_1000": 0.977,
+  "wikipedia_chars_with_16_size_1000": 14337,
+  "wikipedia_answered_with_17_size_1000": 0.9784,
+  "wikipedia_chars_with_17_size_1000": 15231,
+  "wikipedia_answered_with_18_size_1000": 0.9804,
+  "wikipedia_chars_with_18_size_1000": 16126,
+  "wikipedia_answered_with_19_size_1000": 0.9814,
+  "wikipedia_chars_with_19_size_1000": 17019,
+  "wikipedia_answered_with_20_size_1000": 0.9826,
+  "wikipedia_chars_with_20_size_1000": 17912,
+  "wikipedia_passages_for_80_percent_size_1000": 3,
+  "wikipedia_passages_for_90_percent_size_1000": 5,
+  "wikipedia_answered_with_3_vs_1_size_1000_points": 21.0,
+  "wikipedia_answered_with_3_vs_1_size_1000_low": 19.6,
+  "wikipedia_answered_with_3_vs_1_size_1000_high": 22.3,
+  "wikipedia_answered_with_5_vs_3_size_1000_points": 6.1,
+  "wikipedia_answered_with_5_vs_3_size_1000_low": 5.6,
+  "wikipedia_answered_with_5_vs_3_size_1000_high": 6.7,
+  "wikipedia_answered_with_10_vs_3_size_1000_points": 10.6,
+  "wikipedia_answered_with_10_vs_3_size_1000_low": 9.6,
+  "wikipedia_answered_with_10_vs_3_size_1000_high": 11.5,
+  "wikipedia_answered_with_10_vs_5_size_1000_points": 4.4,
+  "wikipedia_answered_with_10_vs_5_size_1000_low": 3.8,
+  "wikipedia_answered_with_10_vs_5_size_1000_high": 5.0,
+  "wikipedia_answered_with_20_vs_10_size_1000_points": 2.0,
+  "wikipedia_answered_with_20_vs_10_size_1000_low": 1.5,
+  "wikipedia_answered_with_20_vs_10_size_1000_high": 2.7,
+  "wikipedia_first_five_change_when_20_are_asked_size_1000": 0.5671,
+  "wikipedia_passages_in_a_file_size_1000": 39.5,
+  "wikipedia_answered_with_1_size_2000": 0.5733,
+  "wikipedia_chars_with_1_size_2000": 1867,
+  "wikipedia_answered_with_2_size_2000": 0.7419,
+  "wikipedia_chars_with_2_size_2000": 3737,
+  "wikipedia_answered_with_3_size_2000": 0.8165,
+  "wikipedia_chars_with_3_size_2000": 5609,
+  "wikipedia_answered_with_4_size_2000": 0.8667,
+  "wikipedia_chars_with_4_size_2000": 7478,
+  "wikipedia_answered_with_5_size_2000": 0.9022,
+  "wikipedia_chars_with_5_size_2000": 9343,
+  "wikipedia_answered_with_6_size_2000": 0.9281,
+  "wikipedia_chars_with_6_size_2000": 11207,
+  "wikipedia_answered_with_7_size_2000": 0.9474,
+  "wikipedia_chars_with_7_size_2000": 13071,
+  "wikipedia_answered_with_8_size_2000": 0.962,
+  "wikipedia_chars_with_8_size_2000": 14932,
+  "wikipedia_answered_with_9_size_2000": 0.9705,
+  "wikipedia_chars_with_9_size_2000": 16787,
+  "wikipedia_answered_with_10_size_2000": 0.9752,
+  "wikipedia_chars_with_10_size_2000": 18647,
+  "wikipedia_answered_with_11_size_2000": 0.9778,
+  "wikipedia_chars_with_11_size_2000": 20507,
+  "wikipedia_answered_with_12_size_2000": 0.9807,
+  "wikipedia_chars_with_12_size_2000": 22360,
+  "wikipedia_answered_with_13_size_2000": 0.9824,
+  "wikipedia_chars_with_13_size_2000": 24211,
+  "wikipedia_answered_with_14_size_2000": 0.9844,
+  "wikipedia_chars_with_14_size_2000": 26063,
+  "wikipedia_answered_with_15_size_2000": 0.9861,
+  "wikipedia_chars_with_15_size_2000": 27918,
+  "wikipedia_answered_with_16_size_2000": 0.9872,
+  "wikipedia_chars_with_16_size_2000": 29771,
+  "wikipedia_answered_with_17_size_2000": 0.9886,
+  "wikipedia_chars_with_17_size_2000": 31624,
+  "wikipedia_answered_with_18_size_2000": 0.9891,
+  "wikipedia_chars_with_18_size_2000": 33480,
+  "wikipedia_answered_with_19_size_2000": 0.99,
+  "wikipedia_chars_with_19_size_2000": 35336,
+  "wikipedia_answered_with_20_size_2000": 0.9906,
+  "wikipedia_chars_with_20_size_2000": 37194,
+  "wikipedia_passages_for_80_percent_size_2000": 3,
+  "wikipedia_passages_for_90_percent_size_2000": 5,
+  "wikipedia_answered_with_3_vs_1_size_2000_points": 24.3,
+  "wikipedia_answered_with_3_vs_1_size_2000_low": 22.7,
+  "wikipedia_answered_with_3_vs_1_size_2000_high": 26.0,
+  "wikipedia_answered_with_5_vs_3_size_2000_points": 8.6,
+  "wikipedia_answered_with_5_vs_3_size_2000_low": 7.7,
+  "wikipedia_answered_with_5_vs_3_size_2000_high": 9.5,
+  "wikipedia_answered_with_10_vs_3_size_2000_points": 15.9,
+  "wikipedia_answered_with_10_vs_3_size_2000_low": 14.4,
+  "wikipedia_answered_with_10_vs_3_size_2000_high": 17.3,
+  "wikipedia_answered_with_10_vs_5_size_2000_points": 7.3,
+  "wikipedia_answered_with_10_vs_5_size_2000_low": 6.4,
+  "wikipedia_answered_with_10_vs_5_size_2000_high": 8.1,
+  "wikipedia_answered_with_20_vs_10_size_2000_points": 1.5,
+  "wikipedia_answered_with_20_vs_10_size_2000_low": 1.0,
+  "wikipedia_answered_with_20_vs_10_size_2000_high": 2.1,
+  "wikipedia_first_five_change_when_20_are_asked_size_2000": 0.516,
+  "wikipedia_passages_in_a_file_size_2000": 18.5,
+  "papers_files": 253,
+  "papers_questions": 645,
+  "papers_characters": 6125678,
+  "papers_chars_in_a_file": 24212,
+  "papers_answered_with_1_size_200": 0.1008,
+  "papers_chars_with_1_size_200": 171,
+  "papers_answered_with_2_size_200": 0.169,
+  "papers_chars_with_2_size_200": 346,
+  "papers_answered_with_3_size_200": 0.2372,
+  "papers_chars_with_3_size_200": 522,
+  "papers_answered_with_4_size_200": 0.2961,
+  "papers_chars_with_4_size_200": 699,
+  "papers_answered_with_5_size_200": 0.3411,
+  "papers_chars_with_5_size_200": 876,
+  "papers_answered_with_6_size_200": 0.3721,
+  "papers_chars_with_6_size_200": 1055,
+  "papers_answered_with_7_size_200": 0.4031,
+  "papers_chars_with_7_size_200": 1234,
+  "papers_answered_with_8_size_200": 0.4341,
+  "papers_chars_with_8_size_200": 1412,
+  "papers_answered_with_9_size_200": 0.4496,
+  "papers_chars_with_9_size_200": 1592,
+  "papers_answered_with_10_size_200": 0.4822,
+  "papers_chars_with_10_size_200": 1772,
+  "papers_answered_with_11_size_200": 0.5039,
+  "papers_chars_with_11_size_200": 1952,
+  "papers_answered_with_12_size_200": 0.524,
+  "papers_chars_with_12_size_200": 2134,
+  "papers_answered_with_13_size_200": 0.5426,
+  "papers_chars_with_13_size_200": 2314,
+  "papers_answered_with_14_size_200": 0.5581,
+  "papers_chars_with_14_size_200": 2492,
+  "papers_answered_with_15_size_200": 0.5752,
+  "papers_chars_with_15_size_200": 2672,
+  "papers_answered_with_16_size_200": 0.5829,
+  "papers_chars_with_16_size_200": 2854,
+  "papers_answered_with_17_size_200": 0.6016,
+  "papers_chars_with_17_size_200": 3035,
+  "papers_answered_with_18_size_200": 0.6233,
+  "papers_chars_with_18_size_200": 3217,
+  "papers_answered_with_19_size_200": 0.6295,
+  "papers_chars_with_19_size_200": 3399,
+  "papers_answered_with_20_size_200": 0.6388,
+  "papers_chars_with_20_size_200": 3577,
+  "papers_passages_for_80_percent_size_200": "more than 20",
+  "papers_passages_for_90_percent_size_200": "more than 20",
+  "papers_answered_with_3_vs_1_size_200_points": 13.6,
+  "papers_answered_with_3_vs_1_size_200_low": 11.0,
+  "papers_answered_with_3_vs_1_size_200_high": 16.5,
+  "papers_answered_with_5_vs_3_size_200_points": 10.4,
+  "papers_answered_with_5_vs_3_size_200_low": 8.1,
+  "papers_answered_with_5_vs_3_size_200_high": 12.7,
+  "papers_answered_with_10_vs_3_size_200_points": 24.5,
+  "papers_answered_with_10_vs_3_size_200_low": 21.1,
+  "papers_answered_with_10_vs_3_size_200_high": 28.0,
+  "papers_answered_with_10_vs_5_size_200_points": 14.1,
+  "papers_answered_with_10_vs_5_size_200_low": 11.6,
+  "papers_answered_with_10_vs_5_size_200_high": 16.7,
+  "papers_answered_with_20_vs_10_size_200_points": 15.7,
+  "papers_answered_with_20_vs_10_size_200_low": 12.9,
+  "papers_answered_with_20_vs_10_size_200_high": 18.4,
+  "papers_first_five_change_when_20_are_asked_size_200": 0.7132,
+  "papers_passages_in_a_file_size_200": 183.3,
+  "papers_answered_with_1_size_500": 0.1953,
+  "papers_chars_with_1_size_500": 418,
+  "papers_answered_with_2_size_500": 0.2977,
+  "papers_chars_with_2_size_500": 835,
+  "papers_answered_with_3_size_500": 0.3767,
+  "papers_chars_with_3_size_500": 1250,
+  "papers_answered_with_4_size_500": 0.4388,
+  "papers_chars_with_4_size_500": 1670,
+  "papers_answered_with_5_size_500": 0.4915,
+  "papers_chars_with_5_size_500": 2089,
+  "papers_answered_with_6_size_500": 0.5504,
+  "papers_chars_with_6_size_500": 2505,
+  "papers_answered_with_7_size_500": 0.6047,
+  "papers_chars_with_7_size_500": 2922,
+  "papers_answered_with_8_size_500": 0.6465,
+  "papers_chars_with_8_size_500": 3339,
+  "papers_answered_with_9_size_500": 0.6791,
+  "papers_chars_with_9_size_500": 3757,
+  "papers_answered_with_10_size_500": 0.7008,
+  "papers_chars_with_10_size_500": 4172,
+  "papers_answered_with_11_size_500": 0.7116,
+  "papers_chars_with_11_size_500": 4589,
+  "papers_answered_with_12_size_500": 0.7287,
+  "papers_chars_with_12_size_500": 5008,
+  "papers_answered_with_13_size_500": 0.7566,
+  "papers_chars_with_13_size_500": 5426,
+  "papers_answered_with_14_size_500": 0.7798,
+  "papers_chars_with_14_size_500": 5843,
+  "papers_answered_with_15_size_500": 0.7891,
+  "papers_chars_with_15_size_500": 6260,
+  "papers_answered_with_16_size_500": 0.8078,
+  "papers_chars_with_16_size_500": 6682,
+  "papers_answered_with_17_size_500": 0.8279,
+  "papers_chars_with_17_size_500": 7100,
+  "papers_answered_with_18_size_500": 0.8434,
+  "papers_chars_with_18_size_500": 7517,
+  "papers_answered_with_19_size_500": 0.8589,
+  "papers_chars_with_19_size_500": 7930,
+  "papers_answered_with_20_size_500": 0.8667,
+  "papers_chars_with_20_size_500": 8347,
+  "papers_passages_for_80_percent_size_500": 16,
+  "papers_passages_for_90_percent_size_500": "more than 20",
+  "papers_answered_with_3_vs_1_size_500_points": 18.1,
+  "papers_answered_with_3_vs_1_size_500_low": 15.3,
+  "papers_answered_with_3_vs_1_size_500_high": 21.1,
+  "papers_answered_with_5_vs_3_size_500_points": 11.5,
+  "papers_answered_with_5_vs_3_size_500_low": 9.2,
+  "papers_answered_with_5_vs_3_size_500_high": 13.8,
+  "papers_answered_with_10_vs_3_size_500_points": 32.4,
+  "papers_answered_with_10_vs_3_size_500_low": 28.9,
+  "papers_answered_with_10_vs_3_size_500_high": 35.9,
+  "papers_answered_with_10_vs_5_size_500_points": 20.9,
+  "papers_answered_with_10_vs_5_size_500_low": 17.6,
+  "papers_answered_with_10_vs_5_size_500_high": 24.4,
+  "papers_answered_with_20_vs_10_size_500_points": 16.6,
+  "papers_answered_with_20_vs_10_size_500_low": 13.8,
+  "papers_answered_with_20_vs_10_size_500_high": 19.6,
+  "papers_first_five_change_when_20_are_asked_size_500": 0.5953,
+  "papers_passages_in_a_file_size_500": 65.9,
+  "papers_answered_with_1_size_1000": 0.2465,
+  "papers_chars_with_1_size_1000": 905,
+  "papers_answered_with_2_size_1000": 0.4124,
+  "papers_chars_with_2_size_1000": 1811,
+  "papers_answered_with_3_size_1000": 0.5271,
+  "papers_chars_with_3_size_1000": 2715,
+  "papers_answered_with_4_size_1000": 0.5969,
+  "papers_chars_with_4_size_1000": 3617,
+  "papers_answered_with_5_size_1000": 0.6543,
+  "papers_chars_with_5_size_1000": 4522,
+  "papers_answered_with_6_size_1000": 0.6977,
+  "papers_chars_with_6_size_1000": 5430,
+  "papers_answered_with_7_size_1000": 0.7442,
+  "papers_chars_with_7_size_1000": 6341,
+  "papers_answered_with_8_size_1000": 0.7829,
+  "papers_chars_with_8_size_1000": 7242,
+  "papers_answered_with_9_size_1000": 0.8186,
+  "papers_chars_with_9_size_1000": 8139,
+  "papers_answered_with_10_size_1000": 0.8512,
+  "papers_chars_with_10_size_1000": 9036,
+  "papers_answered_with_11_size_1000": 0.8682,
+  "papers_chars_with_11_size_1000": 9926,
+  "papers_answered_with_12_size_1000": 0.8806,
+  "papers_chars_with_12_size_1000": 10814,
+  "papers_answered_with_13_size_1000": 0.9023,
+  "papers_chars_with_13_size_1000": 11689,
+  "papers_answered_with_14_size_1000": 0.9178,
+  "papers_chars_with_14_size_1000": 12548,
+  "papers_answered_with_15_size_1000": 0.9256,
+  "papers_chars_with_15_size_1000": 13388,
+  "papers_answered_with_16_size_1000": 0.9395,
+  "papers_chars_with_16_size_1000": 14197,
+  "papers_answered_with_17_size_1000": 0.9519,
+  "papers_chars_with_17_size_1000": 14978,
+  "papers_answered_with_18_size_1000": 0.9612,
+  "papers_chars_with_18_size_1000": 15739,
+  "papers_answered_with_19_size_1000": 0.9628,
+  "papers_chars_with_19_size_1000": 16440,
+  "papers_answered_with_20_size_1000": 0.9721,
+  "papers_chars_with_20_size_1000": 17074,
+  "papers_passages_for_80_percent_size_1000": 9,
+  "papers_passages_for_90_percent_size_1000": 13,
+  "papers_answered_with_3_vs_1_size_1000_points": 28.1,
+  "papers_answered_with_3_vs_1_size_1000_low": 24.6,
+  "papers_answered_with_3_vs_1_size_1000_high": 31.6,
+  "papers_answered_with_5_vs_3_size_1000_points": 12.7,
+  "papers_answered_with_5_vs_3_size_1000_low": 10.3,
+  "papers_answered_with_5_vs_3_size_1000_high": 15.2,
+  "papers_answered_with_10_vs_3_size_1000_points": 32.4,
+  "papers_answered_with_10_vs_3_size_1000_low": 28.8,
+  "papers_answered_with_10_vs_3_size_1000_high": 36.0,
+  "papers_answered_with_10_vs_5_size_1000_points": 19.7,
+  "papers_answered_with_10_vs_5_size_1000_low": 16.6,
+  "papers_answered_with_10_vs_5_size_1000_high": 22.8,
+  "papers_answered_with_20_vs_10_size_1000_points": 12.1,
+  "papers_answered_with_20_vs_10_size_1000_low": 9.6,
+  "papers_answered_with_20_vs_10_size_1000_high": 14.6,
+  "papers_first_five_change_when_20_are_asked_size_1000": 0.4124,
+  "papers_passages_in_a_file_size_1000": 28.3,
+  "papers_answered_with_1_size_2000": 0.3147,
+  "papers_chars_with_1_size_2000": 1861,
+  "papers_answered_with_2_size_2000": 0.4868,
+  "papers_chars_with_2_size_2000": 3725,
+  "papers_answered_with_3_size_2000": 0.6279,
+  "papers_chars_with_3_size_2000": 5586,
+  "papers_answered_with_4_size_2000": 0.7209,
+  "papers_chars_with_4_size_2000": 7430,
+  "papers_answered_with_5_size_2000": 0.7891,
+  "papers_chars_with_5_size_2000": 9285,
+  "papers_answered_with_6_size_2000": 0.8326,
+  "papers_chars_with_6_size_2000": 11103,
+  "papers_answered_with_7_size_2000": 0.8806,
+  "papers_chars_with_7_size_2000": 12859,
+  "papers_answered_with_8_size_2000": 0.9302,
+  "papers_chars_with_8_size_2000": 14502,
+  "papers_answered_with_9_size_2000": 0.955,
+  "papers_chars_with_9_size_2000": 16026,
+  "papers_answered_with_10_size_2000": 0.9705,
+  "papers_chars_with_10_size_2000": 17305,
+  "papers_answered_with_11_size_2000": 0.9814,
+  "papers_chars_with_11_size_2000": 18496,
+  "papers_answered_with_12_size_2000": 0.9876,
+  "papers_chars_with_12_size_2000": 19534,
+  "papers_answered_with_13_size_2000": 0.9891,
+  "papers_chars_with_13_size_2000": 20457,
+  "papers_answered_with_14_size_2000": 0.9891,
+  "papers_chars_with_14_size_2000": 21292,
+  "papers_answered_with_15_size_2000": 0.9907,
+  "papers_chars_with_15_size_2000": 21949,
+  "papers_answered_with_16_size_2000": 0.9922,
+  "papers_chars_with_16_size_2000": 22454,
+  "papers_answered_with_17_size_2000": 0.9938,
+  "papers_chars_with_17_size_2000": 22788,
+  "papers_answered_with_18_size_2000": 0.9984,
+  "papers_chars_with_18_size_2000": 22990,
+  "papers_answered_with_19_size_2000": 0.9984,
+  "papers_chars_with_19_size_2000": 23118,
+  "papers_answered_with_20_size_2000": 0.9984,
+  "papers_chars_with_20_size_2000": 23217,
+  "papers_passages_for_80_percent_size_2000": 6,
+  "papers_passages_for_90_percent_size_2000": 8,
+  "papers_answered_with_3_vs_1_size_2000_points": 31.3,
+  "papers_answered_with_3_vs_1_size_2000_low": 27.6,
+  "papers_answered_with_3_vs_1_size_2000_high": 35.1,
+  "papers_answered_with_5_vs_3_size_2000_points": 16.1,
+  "papers_answered_with_5_vs_3_size_2000_low": 13.3,
+  "papers_answered_with_5_vs_3_size_2000_high": 19.1,
+  "papers_answered_with_10_vs_3_size_2000_points": 34.3,
+  "papers_answered_with_10_vs_3_size_2000_low": 30.4,
+  "papers_answered_with_10_vs_3_size_2000_high": 38.3,
+  "papers_answered_with_10_vs_5_size_2000_points": 18.1,
+  "papers_answered_with_10_vs_5_size_2000_low": 15.2,
+  "papers_answered_with_10_vs_5_size_2000_high": 21.2,
+  "papers_answered_with_20_vs_10_size_2000_points": 2.8,
+  "papers_answered_with_20_vs_10_size_2000_low": 1.5,
+  "papers_answered_with_20_vs_10_size_2000_high": 4.3,
+  "papers_first_five_change_when_20_are_asked_size_2000": 0.1333,
+  "papers_passages_in_a_file_size_2000": 13.4
+ },
+ "sweeps": {
+  "wikipedia_by_passages": {
+   "title": "Wikipedia articles: more passages, more answers in the prompt",
+   "x": {
+    "label": "Passages sent",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions with the answer in the prompt",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Passages of 200",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.5798
+      },
+      {
+       "x": 2,
+       "y": 0.7231
+      },
+      {
+       "x": 3,
+       "y": 0.7825
+      },
+      {
+       "x": 4,
+       "y": 0.8237
+      },
+      {
+       "x": 5,
+       "y": 0.8468
+      },
+      {
+       "x": 6,
+       "y": 0.866
+      },
+      {
+       "x": 7,
+       "y": 0.8763
+      },
+      {
+       "x": 8,
+       "y": 0.8847
+      },
+      {
+       "x": 9,
+       "y": 0.8927
+      },
+      {
+       "x": 10,
+       "y": 0.8993
+      },
+      {
+       "x": 11,
+       "y": 0.9052
+      },
+      {
+       "x": 12,
+       "y": 0.91
+      },
+      {
+       "x": 13,
+       "y": 0.9149
+      },
+      {
+       "x": 14,
+       "y": 0.9188
+      },
+      {
+       "x": 15,
+       "y": 0.9224
+      },
+      {
+       "x": 16,
+       "y": 0.9261
+      },
+      {
+       "x": 17,
+       "y": 0.9285
+      },
+      {
+       "x": 18,
+       "y": 0.931
+      },
+      {
+       "x": 19,
+       "y": 0.9324
+      },
+      {
+       "x": 20,
+       "y": 0.9342
+      }
+     ]
+    },
+    {
+     "name": "Passages of 500",
+     "usual": true,
+     "points": [
+      {
+       "x": 1,
+       "y": 0.6477
+      },
+      {
+       "x": 2,
+       "y": 0.7899
+      },
+      {
+       "x": 3,
+       "y": 0.8478
+      },
+      {
+       "x": 4,
+       "y": 0.8809
+      },
+      {
+       "x": 5,
+       "y": 0.9026
+      },
+      {
+       "x": 6,
+       "y": 0.9202
+      },
+      {
+       "x": 7,
+       "y": 0.9292
+      },
+      {
+       "x": 8,
+       "y": 0.936
+      },
+      {
+       "x": 9,
+       "y": 0.9413
+      },
+      {
+       "x": 10,
+       "y": 0.9451
+      },
+      {
+       "x": 11,
+       "y": 0.9481
+      },
+      {
+       "x": 12,
+       "y": 0.9506
+      },
+      {
+       "x": 13,
+       "y": 0.9536
+      },
+      {
+       "x": 14,
+       "y": 0.9559
+      },
+      {
+       "x": 15,
+       "y": 0.959
+      },
+      {
+       "x": 16,
+       "y": 0.9616
+      },
+      {
+       "x": 17,
+       "y": 0.9649
+      },
+      {
+       "x": 18,
+       "y": 0.9666
+      },
+      {
+       "x": 19,
+       "y": 0.9684
+      },
+      {
+       "x": 20,
+       "y": 0.9702
+      }
+     ]
+    },
+    {
+     "name": "Passages of 1,000",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.6461
+      },
+      {
+       "x": 2,
+       "y": 0.7965
+      },
+      {
+       "x": 3,
+       "y": 0.8564
+      },
+      {
+       "x": 4,
+       "y": 0.8961
+      },
+      {
+       "x": 5,
+       "y": 0.9179
+      },
+      {
+       "x": 6,
+       "y": 0.9352
+      },
+      {
+       "x": 7,
+       "y": 0.9456
+      },
+      {
+       "x": 8,
+       "y": 0.9526
+      },
+      {
+       "x": 9,
+       "y": 0.9587
+      },
+      {
+       "x": 10,
+       "y": 0.9622
+      },
+      {
+       "x": 11,
+       "y": 0.9657
+      },
+      {
+       "x": 12,
+       "y": 0.9693
+      },
+      {
+       "x": 13,
+       "y": 0.9721
+      },
+      {
+       "x": 14,
+       "y": 0.9744
+      },
+      {
+       "x": 15,
+       "y": 0.9758
+      },
+      {
+       "x": 16,
+       "y": 0.977
+      },
+      {
+       "x": 17,
+       "y": 0.9784
+      },
+      {
+       "x": 18,
+       "y": 0.9804
+      },
+      {
+       "x": 19,
+       "y": 0.9814
+      },
+      {
+       "x": 20,
+       "y": 0.9826
+      }
+     ]
+    },
+    {
+     "name": "Passages of 2,000",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.5733
+      },
+      {
+       "x": 2,
+       "y": 0.7419
+      },
+      {
+       "x": 3,
+       "y": 0.8165
+      },
+      {
+       "x": 4,
+       "y": 0.8667
+      },
+      {
+       "x": 5,
+       "y": 0.9022
+      },
+      {
+       "x": 6,
+       "y": 0.9281
+      },
+      {
+       "x": 7,
+       "y": 0.9474
+      },
+      {
+       "x": 8,
+       "y": 0.962
+      },
+      {
+       "x": 9,
+       "y": 0.9705
+      },
+      {
+       "x": 10,
+       "y": 0.9752
+      },
+      {
+       "x": 11,
+       "y": 0.9778
+      },
+      {
+       "x": 12,
+       "y": 0.9807
+      },
+      {
+       "x": 13,
+       "y": 0.9824
+      },
+      {
+       "x": 14,
+       "y": 0.9844
+      },
+      {
+       "x": 15,
+       "y": 0.9861
+      },
+      {
+       "x": 16,
+       "y": 0.9872
+      },
+      {
+       "x": 17,
+       "y": 0.9886
+      },
+      {
+       "x": 18,
+       "y": 0.9891
+      },
+      {
+       "x": 19,
+       "y": 0.99
+      },
+      {
+       "x": 20,
+       "y": 0.9906
+      }
+     ]
+    }
+   ],
+   "usual": 3
+  },
+  "wikipedia_by_characters": {
+   "title": "Wikipedia articles: the same, by how much text is sent",
+   "x": {
+    "label": "Characters sent",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions with the answer in the prompt",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Passages of 200",
+     "points": [
+      {
+       "x": 188,
+       "y": 0.5798
+      },
+      {
+       "x": 369,
+       "y": 0.7231
+      },
+      {
+       "x": 549,
+       "y": 0.7825
+      },
+      {
+       "x": 727,
+       "y": 0.8237
+      },
+      {
+       "x": 905,
+       "y": 0.8468
+      },
+      {
+       "x": 1084,
+       "y": 0.866
+      },
+      {
+       "x": 1262,
+       "y": 0.8763
+      },
+      {
+       "x": 1440,
+       "y": 0.8847
+      },
+      {
+       "x": 1620,
+       "y": 0.8927
+      },
+      {
+       "x": 1798,
+       "y": 0.8993
+      },
+      {
+       "x": 1977,
+       "y": 0.9052
+      },
+      {
+       "x": 2155,
+       "y": 0.91
+      },
+      {
+       "x": 2334,
+       "y": 0.9149
+      },
+      {
+       "x": 2513,
+       "y": 0.9188
+      },
+      {
+       "x": 2693,
+       "y": 0.9224
+      },
+      {
+       "x": 2872,
+       "y": 0.9261
+      },
+      {
+       "x": 3051,
+       "y": 0.9285
+      },
+      {
+       "x": 3231,
+       "y": 0.931
+      },
+      {
+       "x": 3410,
+       "y": 0.9324
+      },
+      {
+       "x": 3590,
+       "y": 0.9342
+      }
+     ]
+    },
+    {
+     "name": "Passages of 500",
+     "usual": true,
+     "points": [
+      {
+       "x": 417,
+       "y": 0.6477
+      },
+      {
+       "x": 830,
+       "y": 0.7899
+      },
+      {
+       "x": 1240,
+       "y": 0.8478
+      },
+      {
+       "x": 1650,
+       "y": 0.8809
+      },
+      {
+       "x": 2058,
+       "y": 0.9026
+      },
+      {
+       "x": 2464,
+       "y": 0.9202
+      },
+      {
+       "x": 2874,
+       "y": 0.9292
+      },
+      {
+       "x": 3283,
+       "y": 0.936
+      },
+      {
+       "x": 3692,
+       "y": 0.9413
+      },
+      {
+       "x": 4101,
+       "y": 0.9451
+      },
+      {
+       "x": 4510,
+       "y": 0.9481
+      },
+      {
+       "x": 4919,
+       "y": 0.9506
+      },
+      {
+       "x": 5329,
+       "y": 0.9536
+      },
+      {
+       "x": 5739,
+       "y": 0.9559
+      },
+      {
+       "x": 6149,
+       "y": 0.959
+      },
+      {
+       "x": 6558,
+       "y": 0.9616
+      },
+      {
+       "x": 6966,
+       "y": 0.9649
+      },
+      {
+       "x": 7376,
+       "y": 0.9666
+      },
+      {
+       "x": 7785,
+       "y": 0.9684
+      },
+      {
+       "x": 8194,
+       "y": 0.9702
+      }
+     ]
+    },
+    {
+     "name": "Passages of 1,000",
+     "points": [
+      {
+       "x": 900,
+       "y": 0.6461
+      },
+      {
+       "x": 1799,
+       "y": 0.7965
+      },
+      {
+       "x": 2696,
+       "y": 0.8564
+      },
+      {
+       "x": 3593,
+       "y": 0.8961
+      },
+      {
+       "x": 4489,
+       "y": 0.9179
+      },
+      {
+       "x": 5384,
+       "y": 0.9352
+      },
+      {
+       "x": 6277,
+       "y": 0.9456
+      },
+      {
+       "x": 7170,
+       "y": 0.9526
+      },
+      {
+       "x": 8065,
+       "y": 0.9587
+      },
+      {
+       "x": 8962,
+       "y": 0.9622
+      },
+      {
+       "x": 9858,
+       "y": 0.9657
+      },
+      {
+       "x": 10753,
+       "y": 0.9693
+      },
+      {
+       "x": 11648,
+       "y": 0.9721
+      },
+      {
+       "x": 12544,
+       "y": 0.9744
+      },
+      {
+       "x": 13440,
+       "y": 0.9758
+      },
+      {
+       "x": 14337,
+       "y": 0.977
+      },
+      {
+       "x": 15231,
+       "y": 0.9784
+      },
+      {
+       "x": 16126,
+       "y": 0.9804
+      },
+      {
+       "x": 17019,
+       "y": 0.9814
+      },
+      {
+       "x": 17912,
+       "y": 0.9826
+      }
+     ]
+    },
+    {
+     "name": "Passages of 2,000",
+     "points": [
+      {
+       "x": 1867,
+       "y": 0.5733
+      },
+      {
+       "x": 3737,
+       "y": 0.7419
+      },
+      {
+       "x": 5609,
+       "y": 0.8165
+      },
+      {
+       "x": 7478,
+       "y": 0.8667
+      },
+      {
+       "x": 9343,
+       "y": 0.9022
+      },
+      {
+       "x": 11207,
+       "y": 0.9281
+      },
+      {
+       "x": 13071,
+       "y": 0.9474
+      },
+      {
+       "x": 14932,
+       "y": 0.962
+      },
+      {
+       "x": 16787,
+       "y": 0.9705
+      },
+      {
+       "x": 18647,
+       "y": 0.9752
+      },
+      {
+       "x": 20507,
+       "y": 0.9778
+      },
+      {
+       "x": 22360,
+       "y": 0.9807
+      },
+      {
+       "x": 24211,
+       "y": 0.9824
+      },
+      {
+       "x": 26063,
+       "y": 0.9844
+      },
+      {
+       "x": 27918,
+       "y": 0.9861
+      },
+      {
+       "x": 29771,
+       "y": 0.9872
+      },
+      {
+       "x": 31624,
+       "y": 0.9886
+      },
+      {
+       "x": 33480,
+       "y": 0.9891
+      },
+      {
+       "x": 35336,
+       "y": 0.99
+      },
+      {
+       "x": 37194,
+       "y": 0.9906
+      }
+     ]
+    }
+   ],
+   "usual": 1240
+  },
+  "papers_by_passages": {
+   "title": "Research papers: more passages, more answers in the prompt",
+   "x": {
+    "label": "Passages sent",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions with the answer in the prompt",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Passages of 200",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.1008
+      },
+      {
+       "x": 2,
+       "y": 0.169
+      },
+      {
+       "x": 3,
+       "y": 0.2372
+      },
+      {
+       "x": 4,
+       "y": 0.2961
+      },
+      {
+       "x": 5,
+       "y": 0.3411
+      },
+      {
+       "x": 6,
+       "y": 0.3721
+      },
+      {
+       "x": 7,
+       "y": 0.4031
+      },
+      {
+       "x": 8,
+       "y": 0.4341
+      },
+      {
+       "x": 9,
+       "y": 0.4496
+      },
+      {
+       "x": 10,
+       "y": 0.4822
+      },
+      {
+       "x": 11,
+       "y": 0.5039
+      },
+      {
+       "x": 12,
+       "y": 0.524
+      },
+      {
+       "x": 13,
+       "y": 0.5426
+      },
+      {
+       "x": 14,
+       "y": 0.5581
+      },
+      {
+       "x": 15,
+       "y": 0.5752
+      },
+      {
+       "x": 16,
+       "y": 0.5829
+      },
+      {
+       "x": 17,
+       "y": 0.6016
+      },
+      {
+       "x": 18,
+       "y": 0.6233
+      },
+      {
+       "x": 19,
+       "y": 0.6295
+      },
+      {
+       "x": 20,
+       "y": 0.6388
+      }
+     ]
+    },
+    {
+     "name": "Passages of 500",
+     "usual": true,
+     "points": [
+      {
+       "x": 1,
+       "y": 0.1953
+      },
+      {
+       "x": 2,
+       "y": 0.2977
+      },
+      {
+       "x": 3,
+       "y": 0.3767
+      },
+      {
+       "x": 4,
+       "y": 0.4388
+      },
+      {
+       "x": 5,
+       "y": 0.4915
+      },
+      {
+       "x": 6,
+       "y": 0.5504
+      },
+      {
+       "x": 7,
+       "y": 0.6047
+      },
+      {
+       "x": 8,
+       "y": 0.6465
+      },
+      {
+       "x": 9,
+       "y": 0.6791
+      },
+      {
+       "x": 10,
+       "y": 0.7008
+      },
+      {
+       "x": 11,
+       "y": 0.7116
+      },
+      {
+       "x": 12,
+       "y": 0.7287
+      },
+      {
+       "x": 13,
+       "y": 0.7566
+      },
+      {
+       "x": 14,
+       "y": 0.7798
+      },
+      {
+       "x": 15,
+       "y": 0.7891
+      },
+      {
+       "x": 16,
+       "y": 0.8078
+      },
+      {
+       "x": 17,
+       "y": 0.8279
+      },
+      {
+       "x": 18,
+       "y": 0.8434
+      },
+      {
+       "x": 19,
+       "y": 0.8589
+      },
+      {
+       "x": 20,
+       "y": 0.8667
+      }
+     ]
+    },
+    {
+     "name": "Passages of 1,000",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.2465
+      },
+      {
+       "x": 2,
+       "y": 0.4124
+      },
+      {
+       "x": 3,
+       "y": 0.5271
+      },
+      {
+       "x": 4,
+       "y": 0.5969
+      },
+      {
+       "x": 5,
+       "y": 0.6543
+      },
+      {
+       "x": 6,
+       "y": 0.6977
+      },
+      {
+       "x": 7,
+       "y": 0.7442
+      },
+      {
+       "x": 8,
+       "y": 0.7829
+      },
+      {
+       "x": 9,
+       "y": 0.8186
+      },
+      {
+       "x": 10,
+       "y": 0.8512
+      },
+      {
+       "x": 11,
+       "y": 0.8682
+      },
+      {
+       "x": 12,
+       "y": 0.8806
+      },
+      {
+       "x": 13,
+       "y": 0.9023
+      },
+      {
+       "x": 14,
+       "y": 0.9178
+      },
+      {
+       "x": 15,
+       "y": 0.9256
+      },
+      {
+       "x": 16,
+       "y": 0.9395
+      },
+      {
+       "x": 17,
+       "y": 0.9519
+      },
+      {
+       "x": 18,
+       "y": 0.9612
+      },
+      {
+       "x": 19,
+       "y": 0.9628
+      },
+      {
+       "x": 20,
+       "y": 0.9721
+      }
+     ]
+    },
+    {
+     "name": "Passages of 2,000",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.3147
+      },
+      {
+       "x": 2,
+       "y": 0.4868
+      },
+      {
+       "x": 3,
+       "y": 0.6279
+      },
+      {
+       "x": 4,
+       "y": 0.7209
+      },
+      {
+       "x": 5,
+       "y": 0.7891
+      },
+      {
+       "x": 6,
+       "y": 0.8326
+      },
+      {
+       "x": 7,
+       "y": 0.8806
+      },
+      {
+       "x": 8,
+       "y": 0.9302
+      },
+      {
+       "x": 9,
+       "y": 0.955
+      },
+      {
+       "x": 10,
+       "y": 0.9705
+      },
+      {
+       "x": 11,
+       "y": 0.9814
+      },
+      {
+       "x": 12,
+       "y": 0.9876
+      },
+      {
+       "x": 13,
+       "y": 0.9891
+      },
+      {
+       "x": 14,
+       "y": 0.9891
+      },
+      {
+       "x": 15,
+       "y": 0.9907
+      },
+      {
+       "x": 16,
+       "y": 0.9922
+      },
+      {
+       "x": 17,
+       "y": 0.9938
+      },
+      {
+       "x": 18,
+       "y": 0.9984
+      },
+      {
+       "x": 19,
+       "y": 0.9984
+      },
+      {
+       "x": 20,
+       "y": 0.9984
+      }
+     ]
+    }
+   ],
+   "usual": 3
+  },
+  "papers_by_characters": {
+   "title": "Research papers: the same, by how much text is sent",
+   "x": {
+    "label": "Characters sent",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions with the answer in the prompt",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Passages of 200",
+     "points": [
+      {
+       "x": 171,
+       "y": 0.1008
+      },
+      {
+       "x": 346,
+       "y": 0.169
+      },
+      {
+       "x": 522,
+       "y": 0.2372
+      },
+      {
+       "x": 699,
+       "y": 0.2961
+      },
+      {
+       "x": 876,
+       "y": 0.3411
+      },
+      {
+       "x": 1055,
+       "y": 0.3721
+      },
+      {
+       "x": 1234,
+       "y": 0.4031
+      },
+      {
+       "x": 1412,
+       "y": 0.4341
+      },
+      {
+       "x": 1592,
+       "y": 0.4496
+      },
+      {
+       "x": 1772,
+       "y": 0.4822
+      },
+      {
+       "x": 1952,
+       "y": 0.5039
+      },
+      {
+       "x": 2134,
+       "y": 0.524
+      },
+      {
+       "x": 2314,
+       "y": 0.5426
+      },
+      {
+       "x": 2492,
+       "y": 0.5581
+      },
+      {
+       "x": 2672,
+       "y": 0.5752
+      },
+      {
+       "x": 2854,
+       "y": 0.5829
+      },
+      {
+       "x": 3035,
+       "y": 0.6016
+      },
+      {
+       "x": 3217,
+       "y": 0.6233
+      },
+      {
+       "x": 3399,
+       "y": 0.6295
+      },
+      {
+       "x": 3577,
+       "y": 0.6388
+      }
+     ]
+    },
+    {
+     "name": "Passages of 500",
+     "usual": true,
+     "points": [
+      {
+       "x": 418,
+       "y": 0.1953
+      },
+      {
+       "x": 835,
+       "y": 0.2977
+      },
+      {
+       "x": 1250,
+       "y": 0.3767
+      },
+      {
+       "x": 1670,
+       "y": 0.4388
+      },
+      {
+       "x": 2089,
+       "y": 0.4915
+      },
+      {
+       "x": 2505,
+       "y": 0.5504
+      },
+      {
+       "x": 2922,
+       "y": 0.6047
+      },
+      {
+       "x": 3339,
+       "y": 0.6465
+      },
+      {
+       "x": 3757,
+       "y": 0.6791
+      },
+      {
+       "x": 4172,
+       "y": 0.7008
+      },
+      {
+       "x": 4589,
+       "y": 0.7116
+      },
+      {
+       "x": 5008,
+       "y": 0.7287
+      },
+      {
+       "x": 5426,
+       "y": 0.7566
+      },
+      {
+       "x": 5843,
+       "y": 0.7798
+      },
+      {
+       "x": 6260,
+       "y": 0.7891
+      },
+      {
+       "x": 6682,
+       "y": 0.8078
+      },
+      {
+       "x": 7100,
+       "y": 0.8279
+      },
+      {
+       "x": 7517,
+       "y": 0.8434
+      },
+      {
+       "x": 7930,
+       "y": 0.8589
+      },
+      {
+       "x": 8347,
+       "y": 0.8667
+      }
+     ]
+    },
+    {
+     "name": "Passages of 1,000",
+     "points": [
+      {
+       "x": 905,
+       "y": 0.2465
+      },
+      {
+       "x": 1811,
+       "y": 0.4124
+      },
+      {
+       "x": 2715,
+       "y": 0.5271
+      },
+      {
+       "x": 3617,
+       "y": 0.5969
+      },
+      {
+       "x": 4522,
+       "y": 0.6543
+      },
+      {
+       "x": 5430,
+       "y": 0.6977
+      },
+      {
+       "x": 6341,
+       "y": 0.7442
+      },
+      {
+       "x": 7242,
+       "y": 0.7829
+      },
+      {
+       "x": 8139,
+       "y": 0.8186
+      },
+      {
+       "x": 9036,
+       "y": 0.8512
+      },
+      {
+       "x": 9926,
+       "y": 0.8682
+      },
+      {
+       "x": 10814,
+       "y": 0.8806
+      },
+      {
+       "x": 11689,
+       "y": 0.9023
+      },
+      {
+       "x": 12548,
+       "y": 0.9178
+      },
+      {
+       "x": 13388,
+       "y": 0.9256
+      },
+      {
+       "x": 14197,
+       "y": 0.9395
+      },
+      {
+       "x": 14978,
+       "y": 0.9519
+      },
+      {
+       "x": 15739,
+       "y": 0.9612
+      },
+      {
+       "x": 16440,
+       "y": 0.9628
+      },
+      {
+       "x": 17074,
+       "y": 0.9721
+      }
+     ]
+    },
+    {
+     "name": "Passages of 2,000",
+     "points": [
+      {
+       "x": 1861,
+       "y": 0.3147
+      },
+      {
+       "x": 3725,
+       "y": 0.4868
+      },
+      {
+       "x": 5586,
+       "y": 0.6279
+      },
+      {
+       "x": 7430,
+       "y": 0.7209
+      },
+      {
+       "x": 9285,
+       "y": 0.7891
+      },
+      {
+       "x": 11103,
+       "y": 0.8326
+      },
+      {
+       "x": 12859,
+       "y": 0.8806
+      },
+      {
+       "x": 14502,
+       "y": 0.9302
+      },
+      {
+       "x": 16026,
+       "y": 0.955
+      },
+      {
+       "x": 17305,
+       "y": 0.9705
+      },
+      {
+       "x": 18496,
+       "y": 0.9814
+      },
+      {
+       "x": 19534,
+       "y": 0.9876
+      },
+      {
+       "x": 20457,
+       "y": 0.9891
+      },
+      {
+       "x": 21292,
+       "y": 0.9891
+      },
+      {
+       "x": 21949,
+       "y": 0.9907
+      },
+      {
+       "x": 22454,
+       "y": 0.9922
+      },
+      {
+       "x": 22788,
+       "y": 0.9938
+      },
+      {
+       "x": 22990,
+       "y": 0.9984
+      },
+      {
+       "x": 23118,
+       "y": 0.9984
+      },
+      {
+       "x": 23217,
+       "y": 0.9984
+      }
+     ]
+    }
+   ],
+   "usual": 1250
+  }
+ },
+ "bars": {},
+ "tables": {
+  "wikipedia": {
+   "title": "The answer is in the prompt, by passage size and by passages sent",
+   "columns": [
+    {
+     "key": "sent",
+     "label": "Passages sent",
+     "unit": "count"
+    },
+    {
+     "key": "answered_500",
+     "label": "Passages of 500",
+     "unit": "share"
+    },
+    {
+     "key": "chars_500",
+     "label": "Sent, at 500",
+     "unit": "chars"
+    },
+    {
+     "key": "answered_2000",
+     "label": "Passages of 2,000",
+     "unit": "share"
+    },
+    {
+     "key": "chars_2000",
+     "label": "Sent, at 2,000",
+     "unit": "chars"
+    }
+   ],
+   "rows": [
+    {
+     "sent": 1,
+     "answered_200": 0.5798,
+     "answered_500": 0.6477,
+     "answered_1000": 0.6461,
+     "answered_2000": 0.5733,
+     "chars_200": 188,
+     "chars_500": 417,
+     "chars_1000": 900,
+     "chars_2000": 1867
+    },
+    {
+     "sent": 2,
+     "answered_200": 0.7231,
+     "answered_500": 0.7899,
+     "answered_1000": 0.7965,
+     "answered_2000": 0.7419,
+     "chars_200": 369,
+     "chars_500": 830,
+     "chars_1000": 1799,
+     "chars_2000": 3737
+    },
+    {
+     "sent": 3,
+     "answered_200": 0.7825,
+     "answered_500": 0.8478,
+     "answered_1000": 0.8564,
+     "answered_2000": 0.8165,
+     "chars_200": 549,
+     "chars_500": 1240,
+     "chars_1000": 2696,
+     "chars_2000": 5609
+    },
+    {
+     "sent": 4,
+     "answered_200": 0.8237,
+     "answered_500": 0.8809,
+     "answered_1000": 0.8961,
+     "answered_2000": 0.8667,
+     "chars_200": 727,
+     "chars_500": 1650,
+     "chars_1000": 3593,
+     "chars_2000": 7478
+    },
+    {
+     "sent": 5,
+     "answered_200": 0.8468,
+     "answered_500": 0.9026,
+     "answered_1000": 0.9179,
+     "answered_2000": 0.9022,
+     "chars_200": 905,
+     "chars_500": 2058,
+     "chars_1000": 4489,
+     "chars_2000": 9343
+    },
+    {
+     "sent": 6,
+     "answered_200": 0.866,
+     "answered_500": 0.9202,
+     "answered_1000": 0.9352,
+     "answered_2000": 0.9281,
+     "chars_200": 1084,
+     "chars_500": 2464,
+     "chars_1000": 5384,
+     "chars_2000": 11207
+    },
+    {
+     "sent": 8,
+     "answered_200": 0.8847,
+     "answered_500": 0.936,
+     "answered_1000": 0.9526,
+     "answered_2000": 0.962,
+     "chars_200": 1440,
+     "chars_500": 3283,
+     "chars_1000": 7170,
+     "chars_2000": 14932
+    },
+    {
+     "sent": 10,
+     "answered_200": 0.8993,
+     "answered_500": 0.9451,
+     "answered_1000": 0.9622,
+     "answered_2000": 0.9752,
+     "chars_200": 1798,
+     "chars_500": 4101,
+     "chars_1000": 8962,
+     "chars_2000": 18647
+    },
+    {
+     "sent": 15,
+     "answered_200": 0.9224,
+     "answered_500": 0.959,
+     "answered_1000": 0.9758,
+     "answered_2000": 0.9861,
+     "chars_200": 2693,
+     "chars_500": 6149,
+     "chars_1000": 13440,
+     "chars_2000": 27918
+    },
+    {
+     "sent": 20,
+     "answered_200": 0.9342,
+     "answered_500": 0.9702,
+     "answered_1000": 0.9826,
+     "answered_2000": 0.9906,
+     "chars_200": 3590,
+     "chars_500": 8194,
+     "chars_1000": 17912,
+     "chars_2000": 37194
+    }
+   ]
+  },
+  "papers": {
+   "title": "The answer is in the prompt, by passage size and by passages sent",
+   "columns": [
+    {
+     "key": "sent",
+     "label": "Passages sent",
+     "unit": "count"
+    },
+    {
+     "key": "answered_500",
+     "label": "Passages of 500",
+     "unit": "share"
+    },
+    {
+     "key": "chars_500",
+     "label": "Sent, at 500",
+     "unit": "chars"
+    },
+    {
+     "key": "answered_2000",
+     "label": "Passages of 2,000",
+     "unit": "share"
+    },
+    {
+     "key": "chars_2000",
+     "label": "Sent, at 2,000",
+     "unit": "chars"
+    }
+   ],
+   "rows": [
+    {
+     "sent": 1,
+     "answered_200": 0.1008,
+     "answered_500": 0.1953,
+     "answered_1000": 0.2465,
+     "answered_2000": 0.3147,
+     "chars_200": 171,
+     "chars_500": 418,
+     "chars_1000": 905,
+     "chars_2000": 1861
+    },
+    {
+     "sent": 2,
+     "answered_200": 0.169,
+     "answered_500": 0.2977,
+     "answered_1000": 0.4124,
+     "answered_2000": 0.4868,
+     "chars_200": 346,
+     "chars_500": 835,
+     "chars_1000": 1811,
+     "chars_2000": 3725
+    },
+    {
+     "sent": 3,
+     "answered_200": 0.2372,
+     "answered_500": 0.3767,
+     "answered_1000": 0.5271,
+     "answered_2000": 0.6279,
+     "chars_200": 522,
+     "chars_500": 1250,
+     "chars_1000": 2715,
+     "chars_2000": 5586
+    },
+    {
+     "sent": 4,
+     "answered_200": 0.2961,
+     "answered_500": 0.4388,
+     "answered_1000": 0.5969,
+     "answered_2000": 0.7209,
+     "chars_200": 699,
+     "chars_500": 1670,
+     "chars_1000": 3617,
+     "chars_2000": 7430
+    },
+    {
+     "sent": 5,
+     "answered_200": 0.3411,
+     "answered_500": 0.4915,
+     "answered_1000": 0.6543,
+     "answered_2000": 0.7891,
+     "chars_200": 876,
+     "chars_500": 2089,
+     "chars_1000": 4522,
+     "chars_2000": 9285
+    },
+    {
+     "sent": 6,
+     "answered_200": 0.3721,
+     "answered_500": 0.5504,
+     "answered_1000": 0.6977,
+     "answered_2000": 0.8326,
+     "chars_200": 1055,
+     "chars_500": 2505,
+     "chars_1000": 5430,
+     "chars_2000": 11103
+    },
+    {
+     "sent": 8,
+     "answered_200": 0.4341,
+     "answered_500": 0.6465,
+     "answered_1000": 0.7829,
+     "answered_2000": 0.9302,
+     "chars_200": 1412,
+     "chars_500": 3339,
+     "chars_1000": 7242,
+     "chars_2000": 14502
+    },
+    {
+     "sent": 10,
+     "answered_200": 0.4822,
+     "answered_500": 0.7008,
+     "answered_1000": 0.8512,
+     "answered_2000": 0.9705,
+     "chars_200": 1772,
+     "chars_500": 4172,
+     "chars_1000": 9036,
+     "chars_2000": 17305
+    },
+    {
+     "sent": 15,
+     "answered_200": 0.5752,
+     "answered_500": 0.7891,
+     "answered_1000": 0.9256,
+     "answered_2000": 0.9907,
+     "chars_200": 2672,
+     "chars_500": 6260,
+     "chars_1000": 13388,
+     "chars_2000": 21949
+    },
+    {
+     "sent": 20,
+     "answered_200": 0.6388,
+     "answered_500": 0.8667,
+     "answered_1000": 0.9721,
+     "answered_2000": 0.9984,
+     "chars_200": 3577,
+     "chars_500": 8347,
+     "chars_1000": 17074,
+     "chars_2000": 23217
+    }
+   ]
+  }
+ }
+}

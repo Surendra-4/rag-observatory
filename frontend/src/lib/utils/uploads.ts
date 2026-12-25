@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/errors";
 import type { IngestionResponse } from "@/lib/api/types";
+import { asError } from "./asError";
 import { plural } from "./format";
 
 /**
@@ -15,7 +16,7 @@ export type PlannedRequest =
   /** One big file, sent a few megabytes at a time. */
   | { kind: "parts"; file: File };
 
-export interface UploadPlan {
+interface UploadPlan {
   /** Over the server's limit, so not sent at all. */
   tooBig: File[];
   /** To send one after another, in this order. */
@@ -25,7 +26,7 @@ export interface UploadPlan {
 /**
  * Split the chosen files into requests the server will accept.
  *
- * Not hosted: everything goes in one request, as it always has. Hosted: a file
+ * Not hosted: everything goes in one request. Hosted: a file
  * over `REQUEST_BYTES` goes in parts, and small files are packed in the order
  * chosen into requests of at most `REQUEST_BYTES`. A request sits where its
  * first file was chosen. `maxUploadBytes` is unknown (null) until the server
@@ -65,8 +66,19 @@ export function combineResults(results: IngestionResponse[]): IngestionResponse 
     ...results[results.length - 1],
     successes: results.flatMap((r) => r.successes),
     failures: results.flatMap((r) => r.failures),
+    technical: results.flatMap((r) => r.technical ?? []),
+    already_here: results.flatMap((r) => r.already_here ?? []),
+    incomplete: results.flatMap((r) => r.incomplete ?? []),
     chunks: results.reduce((sum, r) => sum + r.chunks, 0),
+    chunks_replaced: results.reduce((sum, r) => sum + (r.chunks_replaced ?? 0), 0),
+    // Only the first of them can empty the library, so the last knows nothing of it.
+    not_cleaned: results.reduce((sum, r) => sum + (r.not_cleaned ?? 0), 0),
   };
+}
+
+/** The answer to one file that the server refused for its size before it was sent: that file was not added, and those behind it can go on. */
+export function refusedFile(name: string, { message, requestId }: ApiError): IngestionResponse {
+  return { successes: [], failures: [{ path: name, reason: message }], chunks: 0, documents_ingested: 0, request_id: requestId ?? "" };
 }
 
 /**
@@ -77,7 +89,7 @@ export function combineResults(results: IngestionResponse[]): IngestionResponse 
  * reference is still shown.
  */
 export function explainFailure(error: unknown, names: string[]): Error {
-  const e = error instanceof Error ? error : new Error(String(error));
+  const e = asError(error);
   const one = names.length === 1 ? names[0] : null;
   let message: string;
   if (e instanceof ApiError && e.status === 0) {
@@ -88,5 +100,5 @@ export function explainFailure(error: unknown, names: string[]): Error {
   }
   return e instanceof ApiError
     ? new ApiError({ status: e.status, code: e.code, message, requestId: e.requestId, details: e.details })
-    : new Error(message);
+    : new Error(message, { cause: e });
 }

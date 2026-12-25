@@ -3,30 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 
-export interface PollingResult<T> {
+interface PollingResult<T> {
   data: T | null;
   error: ApiError | null;
-  lastFetchedAt: number | null;
 }
+
+const NOTHING = { data: null, error: null };
 
 /**
  * Periodically re-runs `fetcher` at `intervalMs`.
+ *
+ * `key` is what the request depends on, such as how many rows are asked for. When
+ * it changes, `fetcher` runs at once, and nothing of the request before is returned.
  *
  * Behavior:
  *   - immediate fetch on mount
  *   - subsequent fetches every `intervalMs` ms
  *   - skips while `document.visibilityState === "hidden"` (saves backend load)
  *   - aborts in-flight on unmount or interval restart
- *   - swallows AbortError; surfaces ApiError
+ *   - surfaces every failure as an ApiError
  */
 export function usePolling<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   intervalMs: number,
-  enabled = true
+  enabled = true,
+  key?: string | number
 ): PollingResult<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  const [got, setGot] = useState<PollingResult<T> & { key?: string | number }>({ ...NOTHING, key });
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
@@ -41,16 +44,12 @@ export function usePolling<T>(
       }
       ctrl = new AbortController();
       try {
-        const result = await fetcherRef.current(ctrl.signal);
-        if (!cancelled) {
-          setData(result);
-          setError(null);
-          setLastFetchedAt(Date.now());
-        }
+        const data = await fetcherRef.current(ctrl.signal);
+        if (!cancelled) setGot({ data, error: null, key });
       } catch (e) {
-        if (cancelled || (e as Error)?.name === "AbortError") return;
-        if (e instanceof ApiError) setError(e);
-        else setError(new ApiError({ status: 0, code: "unknown", message: String(e) }));
+        if (cancelled) return;
+        const error = e instanceof ApiError ? e : new ApiError({ status: 0, code: "unknown", message: String(e) });
+        setGot((was) => ({ ...(was.key === key ? was : NOTHING), error, key }));
       }
     };
 
@@ -61,7 +60,8 @@ export function usePolling<T>(
       ctrl.abort();
       clearInterval(timer);
     };
-  }, [intervalMs, enabled]);
+  }, [intervalMs, enabled, key]);
 
-  return { data, error, lastFetchedAt };
+  const { data, error } = got.key === key ? got : NOTHING;
+  return { data, error };
 }

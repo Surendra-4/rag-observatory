@@ -2,109 +2,216 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { DataTable, Panel } from "@/components/ui/Page";
+import { Note } from "@/components/ui/Note";
+import { DataTable, useSorted } from "@/components/ui/DataTable";
+import { Popover } from "@/components/ui/Popover";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { indexesApi } from "@/lib/api";
-import type { BenchmarkResultRow, RecipeSpec } from "@/lib/api/types";
-import { useJobProgress } from "@/lib/hooks/useJobProgress";
+import type { BenchmarkResultRow } from "@/lib/api/types";
+import { GLOSSARY } from "@/lib/learn/glossary";
+import { MEASURES } from "@/lib/learn/indexes";
+import { asError } from "@/lib/utils/asError";
 import { cn } from "@/lib/utils/cn";
-import { formatBytes, formatLatencyMs, formatNumber } from "@/lib/utils/format";
-import { explainSkip } from "./friendly";
+import { formatBytes, formatNumber, formatShare, formatTime, formatWhole, plural } from "@/lib/utils/format";
+import { useRest } from "./lab/measure/Rest";
+import { RecipeTag } from "./RecipeTag";
+import { recipeName, startingParams, type ServerRecipe } from "./serverRecipes";
+import { isOver, useServerJob } from "./useServerJob";
 
+/** How many of the nearest passages each recipe is asked for. */
 const K = 10;
 
-/** Measure recipes against an exact search on this library, side by side. */
-export function CompareRecipes({ recipes, passages }: { recipes: RecipeSpec[]; passages: number }) {
-  const [chosen, setChosen] = React.useState<Set<string>>(new Set(["flat", "hnsw", "ivf_pq"]));
+type Comparison = {
+  k: number;
+  num_vectors: number;
+  results: BenchmarkResultRow[];
+  skipped: { recipe: string; reason: string }[];
+  /** The file on the server that holds these results. */
+  artifact: string | null;
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/** The numbers of a row that the table shows. */
+const SHOWN = [
+  "recall_at_k", "ndcg_at_k", "mrr", "latency_ms_p50", "latency_ms_p95", "queries_per_sec", "build_seconds", "index_size_bytes",
+] as const satisfies readonly (keyof BenchmarkResultRow)[];
+
+/** Whether what a job came to is a comparison as this page can show it. The server says of a result only that it is an object. */
+function isComparison(result: unknown): result is Comparison {
+  if (!isObject(result)) return false;
+  const { k, num_vectors, results, skipped, artifact } = result;
+  return typeof k === "number" && typeof num_vectors === "number" && (artifact === null || typeof artifact === "string")
+    && Array.isArray(results) && results.every((row) => isObject(row) && typeof row.recipe === "string" && typeof row.factory_string === "string" && SHOWN.every((key) => typeof row[key] === "number"))
+    && Array.isArray(skipped) && skipped.every((one) => isObject(one) && typeof one.recipe === "string" && typeof one.reason === "string");
+}
+
+/** Builds recipes over the passages on this server and measures each against an exact scan. The last comparison stays until the server restarts. */
+export function CompareRecipes({ recipes, passages, dim }: {
+  recipes: readonly ServerRecipe[];
+  passages: number;
+  /** The numbers in each vector. */
+  dim: number;
+}) {
+  const { job, lost, refused, again, follow } = useServerJob("index_benchmark", ({ status }) => status === "succeeded");
+  const [chosen, setChosen] = React.useState<ReadonlySet<string>>(new Set(["flat", "hnsw", "ivf_pq"]));
+  const [starting, setStarting] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
-  const job = useJobProgress();
-  const running = job.streaming && !job.done;
-  const rows = ((job.progress?.result?.results as BenchmarkResultRow[] | undefined) ?? []).slice().sort((a, b) => b.recall_at_k - a.recall_at_k);
-  const skipped = (job.progress?.result?.skipped as { recipe: string; reason: string }[] | undefined) ?? [];
-  const label = (id: string) => recipes.find((r) => r.id === id)?.label ?? id;
+  const running = job !== null && !isOver(job);
+  const asked = recipes.filter(({ id, unavailable }) => chosen.has(id) && !unavailable);
 
   const run = async () => {
+    setStarting(true);
     setError(null);
     try {
-      job.start((await indexesApi.benchmarkRecipes({ recipes: [...chosen], k: K, persist: true })).job_id);
+      const params = Object.fromEntries(asked.map((recipe) => [recipe.id, startingParams(recipe, passages, dim)]));
+      const { job_id } = await indexesApi.benchmarkRecipes({ recipes: asked.map(({ id }) => id), k: K, params, persist: true });
+      follow(job_id, "Comparison");
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setError(asError(e));
+    } finally {
+      setStarting(false);
     }
   };
-  const toggle = (id: string) => setChosen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-
-  type Row = (typeof rows)[number];
-  // Compare what is shown: when every recipe reads "<1 ms", none of them won.
-  const showRecall = (r: Row) => r.recall_at_k.toFixed(3);
-  const showSpeed = (r: Row) => formatLatencyMs(r.latency_ms_p50);
-  const showSize = (r: Row) => formatBytes(r.index_size_bytes);
-  const bestOf = (value: (r: Row) => number, show: (r: Row) => string, higher: boolean) => {
-    if (rows.length < 2) return null;
-    const top = rows.reduce((a, b) => ((higher ? value(b) > value(a) : value(b) < value(a)) ? b : a));
-    return rows.every((r) => show(r) === show(top)) ? null : show(top);
-  };
-  const best = {
-    recall: bestOf((r) => r.recall_at_k, showRecall, true),
-    speed: bestOf((r) => r.latency_ms_p50, showSpeed, false),
-    size: bestOf((r) => r.index_size_bytes, showSize, false),
-  };
-  const Best = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
-    <span className={cn(on && "font-extrabold")}>{children}{on && <span className="ml-1.5 rounded-full bg-[#1E9E6A]/15 px-1.5 py-0.5 text-xs font-bold text-[#167A52] dark:text-[#6FD3A8]">best</span>}</span>
-  );
 
   return (
-    <Panel
-      id="compare" className="mt-10 scroll-mt-28" title="Compare recipes"
-      description={`Each recipe is built on the ${formatNumber(passages)} passages in the library and measured against an exact search, at the top ${K} results.`}
-    >
-      <fieldset disabled={running}>
+    <section aria-labelledby="compare-recipes" className="mt-12 border-t border-border pt-8">
+      <h3 id="compare-recipes" className="font-display text-[1.375rem] font-normal leading-tight tracking-[-0.01em]">Compare recipes</h3>
+      <p className="mt-0.5 max-w-[50ch] text-fg-muted">
+        Each recipe is built over the {plural(passages, "passage")} on this server, asked for the {K} nearest, and measured against an exact scan. None of them is kept.
+      </p>
+      <fieldset disabled={running} className="mt-4 min-w-0">
         <legend className="sr-only">Recipes to compare</legend>
-        <div className="flex flex-wrap gap-2">
-          {recipes.map((r) => (
-            <button key={r.id} type="button" className="chip" aria-pressed={chosen.has(r.id)} onClick={() => toggle(r.id)}>{r.label}</button>
+        <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2 sm:gap-y-3 lg:grid-cols-3">
+          {recipes.map(({ id, unavailable, training_cost }) => (
+            <Checkbox
+              key={id} checked={chosen.has(id) && !unavailable} disabled={!!unavailable || running} label={<RecipeTag id={id} recipes={recipes} />}
+              description={unavailable || (training_cost === "heavy" && "Takes far longer to build than the others.")}
+              onChange={(on) => setChosen((all) => new Set(on ? [...all, id] : [...all].filter((one) => one !== id)))}
+            />
           ))}
         </div>
       </fieldset>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button onClick={run} loading={running} disabled={chosen.size === 0}>Run benchmark</Button>
-        <span className="text-sm text-fg-muted">{chosen.size} chosen. Runs in the background.</span>
-      </div>
-      <ErrorBox error={error} className="mt-4" />
-      {job.progress && running && <ProgressBar className="mt-5" value={job.progress.progress} label={job.progress.message || "Starting"} />}
-      {job.done && job.progress?.status === "failed" && <ErrorBox className="mt-4" error={new Error(`The comparison failed: ${job.progress.error || "unknown error"}`)} />}
+      <Button variant="secondary" className="mt-5" onClick={run} loading={starting || running} disabled={asked.length === 0 || passages === 0}>
+        {asked.length === 0 ? "Compare" : `Compare ${formatNumber(asked.length)}`}
+      </Button>
+      {running && (
+        <div className="mt-5 max-w-3xl">
+          <ProgressBar value={job.progress} label={job.message || "Waiting for its turn"} name="Comparing recipes" />
+          <p className="mt-2 text-sm text-fg-muted">{lost ? "The server does not answer. It is asked again until it does." : "The server goes on with it when you leave this page."}</p>
+        </div>
+      )}
+      {!job && lost && <p className="mt-4 text-sm text-fg-muted">The server did not say whether a comparison is running. It is asked again until it does.</p>}
+      <ErrorBox className="mt-4" title={job ? "The server does not say how far the comparison is" : "The server did not say whether a comparison is running"} error={refused} onRetry={again} />
+      <ErrorBox className="mt-4" title="The comparison did not start" error={error} />
+      {job?.status === "failed" && <ErrorBox className="mt-4" title="The comparison failed" error={new Error(job.error || "The server did not say why.")} />}
+      {job?.status === "succeeded" && (isComparison(job.result)
+        ? <Compared comparison={job.result} recipes={recipes} />
+        : <ErrorBox className="mt-4" title="The results cannot be shown" error={new Error("This page does not know the form they came in. Reload it: the server may have a newer one.")} />)}
+    </section>
+  );
+}
 
-      {rows.length > 0 && (
-        <div className="mt-6 space-y-3">
-          <DataTable head={["Recipe", { label: "Recall", right: true }, { label: "NDCG", right: true }, { label: "MRR", right: true }, { label: "Typical", right: true }, { label: "Slow", right: true }, { label: "Per second", right: true }, { label: "Size", right: true }]} minWidth="48rem">
-            {rows.map((r) => (
-              <tr key={r.recipe}>
-                <td className="font-bold">{label(r.recipe)}</td>
-                <td className="text-right">
-                  <Best on={showRecall(r) === best.recall}>{showRecall(r)}</Best>
-                  <span aria-hidden="true" className="ml-auto mt-1.5 block h-1.5 rounded-full bg-sunken"><span className="block h-full rounded-full bg-ink" style={{ width: `${r.recall_at_k * 100}%` }} /></span>
-                </td>
-                <td className="text-right">{(r.ndcg_at_k ?? 0).toFixed(3)}</td>
-                <td className="text-right">{r.mrr.toFixed(3)}</td>
-                <td className="text-right"><Best on={showSpeed(r) === best.speed}>{showSpeed(r)}</Best></td>
-                <td className="text-right">{formatLatencyMs(r.latency_ms_p95)}</td>
-                <td className="text-right">{formatNumber(Math.round(r.queries_per_sec))}</td>
-                <td className="text-right"><Best on={showSize(r) === best.size}>{showSize(r)}</Best></td>
-              </tr>
-            ))}
-          </DataTable>
-          <p className="text-sm text-fg-muted">Recall is the share of the exact top {K} that the recipe also finds. Typical and slow are the median and the 95th percentile search time.</p>
-          {typeof job.progress?.result?.artifact === "string" && <p className="break-all text-sm text-fg-muted">Saved to {job.progress.result.artifact}</p>}
-        </div>
-      )}
+const right = "whitespace-nowrap text-end tabular-nums";
+
+function Compared({ comparison: { k, num_vectors, results, skipped, artifact }, recipes }: { comparison: Comparison; recipes: readonly ServerRecipe[] }) {
+  const { rows, sort, onSort } = useSorted(results, {
+    recipe: (row) => recipeName(row.recipe, recipes),
+    recall: (row) => row.recall_at_k,
+    ndcg: (row) => row.ndcg_at_k,
+    mrr: (row) => row.mrr,
+    time: (row) => row.latency_ms_p50,
+    slow: (row) => row.latency_ms_p95,
+    perSecond: (row) => row.queries_per_sec,
+    build: (row) => row.build_seconds,
+    size: (row) => row.index_size_bytes,
+  }, { by: "recall", down: true });
+  // A phone has room for how much each finds and how long it takes.
+  const { rest, toggle } = useRest(6);
+  const [left, wideOnly] = [cn(right, rest), !!rest];
+  const found = (row: BenchmarkResultRow) => formatShare(row.recall_at_k);
+  const time = (row: BenchmarkResultRow) => formatTime(row.latency_ms_p50);
+  const size = (row: BenchmarkResultRow) => formatBytes(row.index_size_bytes);
+  const best = {
+    found: bestOf(results, (row) => -row.recall_at_k, found),
+    time: bestOf(results, (row) => row.latency_ms_p50, time),
+    size: bestOf(results, (row) => row.index_size_bytes, size),
+  };
+  return (
+    <div className="mt-6">
+      <p className="mb-3">Measured over {plural(num_vectors, "passage")}, asking for the {k} nearest.</p>
+      <DataTable
+        caption="The recipes compared" compact pinFirst sort={sort} onSort={onSort}
+        head={[
+          { label: "Recipe", sort: "recipe" },
+          { label: MEASURES.recall.label, right: true, sort: "recall" },
+          { label: "NDCG", right: true, sort: "ndcg", wideOnly },
+          { label: "MRR", right: true, sort: "mrr", wideOnly },
+          { label: "Typical time", right: true, sort: "time" },
+          { label: "Slow time", right: true, sort: "slow", wideOnly },
+          { label: "Per second", right: true, sort: "perSecond", wideOnly },
+          { label: MEASURES.build.label, right: true, sort: "build", wideOnly },
+          { label: "Size of the index", right: true, sort: "size", wideOnly },
+        ]}
+      >
+        {rows.map((row) => (
+          <tr key={row.recipe}>
+            <td>
+              <RecipeTag id={row.recipe} recipes={recipes} short />
+              <code className="block font-mono text-[0.8125rem] text-fg-muted">{row.factory_string}</code>
+            </td>
+            <td className={right}><Marked best={found(row) === best.found}>{found(row)}</Marked></td>
+            <td className={left}>{row.ndcg_at_k.toFixed(3)}</td>
+            <td className={left}>{row.mrr.toFixed(3)}</td>
+            <td className={cn(right, rest && "max-sm:!pe-1")}><Marked best={time(row) === best.time}>{time(row)}</Marked></td>
+            <td className={left}>{formatTime(row.latency_ms_p95)}</td>
+            <td className={left}>{formatWhole(row.queries_per_sec)}</td>
+            <td className={left}>{formatTime(row.build_seconds * 1000)}</td>
+            <td className={left}><Marked best={size(row) === best.size}>{size(row)}</Marked></td>
+          </tr>
+        ))}
+      </DataTable>
+      {toggle}
+      <Popover title="What is measured" trigger={<button type="button" className="link mt-3 min-h-6 text-sm">What these numbers mean</button>}>
+        <dl className="space-y-3">
+          {[
+            [MEASURES.recall.label, MEASURES.recall.what],
+            ["Slow time", GLOSSARY.p95.definition],
+            ["Under each name", GLOSSARY["factory-string"].definition],
+          ].map(([label, what]) => (
+            <div key={label}>
+              <dt className="font-semibold">{label}</dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </Popover>
       {skipped.length > 0 && (
-        <div className="mt-5 rounded-card bg-warning/10 p-4">
-          <p className="font-bold">Skipped {skipped.length === 1 ? "1 recipe" : `${skipped.length} recipes`}</p>
-          <ul className="mt-1 space-y-1">
-            {skipped.map((s) => <li key={s.recipe}><span className="font-semibold">{label(s.recipe)}:</span> {explainSkip(s.reason)}</li>)}
+        <Note tone="warning" className="mt-4" title={`${plural(skipped.length, "recipe")} could not be measured`}>
+          <ul className="space-y-1">
+            {skipped.map(({ recipe, reason }) => <li key={recipe}><span className="font-semibold">{recipeName(recipe, recipes)}:</span> {reason}</li>)}
           </ul>
-        </div>
+        </Note>
       )}
-    </Panel>
+      {artifact && <p className="mt-3 break-all text-sm text-fg-muted">The server keeps these results in <code className="font-mono">{artifact}</code></p>}
+    </div>
+  );
+}
+
+/** What the best one reads, by the lowest `value`. Compared as shown: where all read the same, none of them won. */
+function bestOf(rows: readonly BenchmarkResultRow[], value: (row: BenchmarkResultRow) => number, show: (row: BenchmarkResultRow) => string): string | null {
+  const [first] = [...rows].sort((a, b) => value(a) - value(b));
+  return first && rows.some((row) => show(row) !== show(first)) ? show(first) : null;
+}
+
+function Marked({ best, children }: { best: boolean; children: string }) {
+  if (!best) return children;
+  return (
+    <span className="font-semibold text-accent-text">
+      <span className="me-1.5 text-xs font-semibold">best</span>
+      {children}
+    </span>
   );
 }

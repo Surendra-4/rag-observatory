@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
+import * as React from "react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "@/lib/auth/AuthContext";
 import { newId, newTurn, readConversations, saveTurn } from "@/lib/ask/conversations";
@@ -15,6 +16,7 @@ function reply(status: number, body: unknown): Response {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   calls = [];
   routes = { "/api/v1/auth/me": () => reply(200, { user: USER, request_id: "r" }) };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -27,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup(); // first, or a page still open would hear the token go
   vi.unstubAllGlobals();
   setToken(null);
 });
@@ -39,9 +42,9 @@ function tokenFor(sub: string, seconds = 3600, mark = "a"): string {
 
 /** What this tab hears when another tab of the same site stores or removes the token. */
 function anotherTab(token: string | null) {
-  if (token === null) window.localStorage.removeItem("vfr_access_token");
-  else window.localStorage.setItem("vfr_access_token", token);
-  window.dispatchEvent(new StorageEvent("storage", { key: "vfr_access_token", newValue: token }));
+  if (token === null) window.localStorage.removeItem("rag_access_token");
+  else window.localStorage.setItem("rag_access_token", token);
+  window.dispatchEvent(new StorageEvent("storage", { key: "rag_access_token", newValue: token }));
 }
 
 /** One saved conversation for `userId`, as the Ask page would have left it. */
@@ -57,10 +60,13 @@ function Probe() {
   return <p>{auth.status}</p>;
 }
 
-async function signedIn() {
-  render(<AuthProvider><Probe /></AuthProvider>);
-  await screen.findByText("authenticated");
+/** The page, once the server has said whose it is. */
+async function open(status: typeof auth.status) {
+  await act(async () => { render(<AuthProvider><Probe /></AuthProvider>); });
+  expect(screen.getByText(status)).toBeInTheDocument();
 }
+
+const signedIn = () => open("authenticated");
 
 describe("signing out", () => {
   it("tells the server which session to end before forgetting it", async () => {
@@ -70,6 +76,26 @@ describe("signing out", () => {
     expect(calls.at(-1)).toMatchObject({ path: "/api/v1/auth/logout", method: "POST", auth: "Bearer old-token" });
     expect(getToken()).toBeNull();
     expect(screen.getByText("anonymous")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["it cannot be reached", () => { throw new TypeError("Failed to fetch"); }, /could not be reached/],
+    ["it fails", () => reply(500, { code: "internal_error", message: "Something went wrong on the server." }), /^Something went wrong on the server\.$/],
+  ])("says that the server still has the session when %s, and can end it afterwards", async (_, answer, why) => {
+    routes["/api/v1/auth/logout"] = answer as () => Response;
+    await signedIn();
+    expect(auth.stillOpen).toBeNull();
+    await act(async () => auth.logout());
+    // Gone from here all the same: they may be leaving a computer that is not theirs.
+    expect(getToken()).toBeNull();
+    expect(screen.getByText("anonymous")).toBeInTheDocument();
+    expect(auth.stillOpen?.why.message).toMatch(why);
+    await act(async () => auth.stillOpen?.end());
+    expect(auth.stillOpen?.why.message).toMatch(why);
+    routes["/api/v1/auth/logout"] = () => reply(200, { message: "Signed out." });
+    await act(async () => auth.stillOpen?.end());
+    expect(calls.at(-1)).toMatchObject({ path: "/api/v1/auth/logout", method: "POST", auth: "Bearer old-token" });
+    expect(auth.stillOpen).toBeNull();
   });
 
   it("signs out everywhere, then forgets this session too", async () => {
@@ -131,7 +157,7 @@ describe("signing out", () => {
     keep("u");
     await signedIn();
     routes["/api/v1/auth/me"] = refused;
-    await act(() => auth.refresh());
+    await act(() => auth.adoptToken(getToken()!));
     expect(screen.getByText("anonymous")).toBeInTheDocument();
     expect(readConversations("u")).toEqual([]);
   });
@@ -140,23 +166,23 @@ describe("signing out", () => {
     setToken(tokenFor("u", -60));
     keep("u");
     routes["/api/v1/auth/me"] = () => reply(401, { code: "unauthorized", message: "Authentication required" });
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await screen.findByText("anonymous");
+    await open("anonymous");
     expect(getToken()).toBeNull();
     expect(readConversations("u")).toHaveLength(1);
   });
 
   it("does not sign anyone out because the server stumbled", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       routes["/api/v1/auth/me"] = () => reply(503, { code: "service_unavailable", message: "Try again." });
-      render(<AuthProvider><Probe /></AuthProvider>);
-      await screen.findByText("loading");
-      await vi.waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/auth/me").length).toBe(1));
+      await open("loading");
+      expect(calls.map((c) => c.path)).toEqual(["/api/v1/auth/me"]);
       expect(getToken()).toBe("old-token"); // still signed in, as far as anyone knows
+      expect(auth.noAnswer?.message).toBe("Try again."); // for the page that waits to say
       routes["/api/v1/auth/me"] = () => reply(200, { user: USER, request_id: "r" });
-      await act(() => vi.advanceTimersByTimeAsync(3100));
-      await screen.findByText("authenticated");
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByText("authenticated")).toBeInTheDocument();
+      expect(auth.noAnswer).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -166,15 +192,15 @@ describe("signing out", () => {
     await signedIn();
     routes["/api/v1/auth/me"] = () => reply(200, { user: { ...USER, id: "v", name: "Robin" }, request_id: "r" });
     await act(async () => {
-      window.localStorage.setItem("vfr_access_token", "robins-token");
-      window.dispatchEvent(new StorageEvent("storage", { key: "vfr_access_token", newValue: "robins-token" }));
+      window.localStorage.setItem("rag_access_token", "robins-token");
+      window.dispatchEvent(new StorageEvent("storage", { key: "rag_access_token", newValue: "robins-token" }));
     });
     expect(calls.at(-1)).toMatchObject({ path: "/api/v1/auth/me", auth: "Bearer robins-token" });
-    await vi.waitFor(() => expect(auth.user?.name).toBe("Robin"));
+    expect(auth.user?.name).toBe("Robin");
 
     act(() => {
-      window.localStorage.removeItem("vfr_access_token");
-      window.dispatchEvent(new StorageEvent("storage", { key: "vfr_access_token", newValue: null }));
+      window.localStorage.removeItem("rag_access_token");
+      window.dispatchEvent(new StorageEvent("storage", { key: "rag_access_token", newValue: null }));
     });
     expect(screen.getByText("anonymous")).toBeInTheDocument();
   });
@@ -208,6 +234,14 @@ describe("deleting the account", () => {
     expect(readConversations("a-housemate")).toHaveLength(1);
   });
 
+  it("keeps how many stored indexes may still hold some of its text", async () => {
+    routes[DELETE] = () => reply(200, { message: "Your account was deleted.", not_cleaned: 2, request_id: "r" });
+    await signedIn();
+    expect(auth.notCleaned).toBe(0);
+    await act(() => auth.deleteAccount({ password: typed }));
+    expect([auth.accountDeleted, auth.notCleaned]).toEqual([true, 2]);
+  });
+
   it("keeps everything when the password is wrong", async () => {
     routes[DELETE] = () => reply(401, { code: "invalid_credentials", message: "That is not your current password." });
     keep("u");
@@ -227,7 +261,7 @@ describe("deleting the account", () => {
     act(() => { done = auth.deleteAccount({ password: typed }); });
     // The account is gone on the server, which now refuses everything else this page asks.
     routes["/api/v1/auth/me"] = () => reply(401, { code: "unauthorized", message: "Authentication required" });
-    await act(() => auth.refresh());
+    await act(() => auth.adoptToken(getToken()!));
     expect(screen.getByText("authenticated")).toBeInTheDocument(); // or the page would be off to the sign-in form
     await act(async () => { answer(deleted()); await done; });
     expect(screen.getByText("anonymous")).toBeInTheDocument();
@@ -258,12 +292,12 @@ describe("deleting the account", () => {
     await act(async () => anotherTab(theirs));
     await act(async () => { answer(deleted()); await done; });
     expect(getToken()).toBe(theirs);
-    await vi.waitFor(() => expect(auth.user?.name).toBe("Robin"));
+    expect(auth.user?.name).toBe("Robin");
     expect(auth.status).toBe("authenticated");
     expect(auth.accountDeleted).toBe(false); // it was not theirs
   });
 
-  const lost = { "the connection dropped": () => { throw new TypeError("Failed to fetch"); }, "the host gave up waiting": () => new Response("", { status: 504 }) };
+  const lost = { "the connection dropped": () => { throw new TypeError("Failed to fetch"); }, "the host gave up waiting": () => new Response("", { status: 504 }), "its answer broke off": () => new Response('{"messa') };
 
   it.each(Object.entries(lost))("finds out for itself that the account is gone when %s", async (_, answer) => {
     routes[DELETE] = answer as () => Response;
@@ -292,6 +326,20 @@ describe("deleting the account", () => {
     calls = [];
     await act(() => expect(auth.deleteAccount({ password: typed })).rejects.toMatchObject({ unanswered: false }));
     expect(calls.map((c) => c.path)).toEqual([DELETE]);
+  });
+
+  it("says so however soon after signing in it was", async () => {
+    routes[DELETE] = deleted;
+    /** Deletes the account as soon as it is on screen, before React has run the effects of putting it there. */
+    function Hasty() {
+      const { user, deleteAccount } = useAuth();
+      React.useLayoutEffect(() => { if (user) void deleteAccount({ password: typed }); }, [user, deleteAccount]);
+      return <Probe />;
+    }
+    render(<AuthProvider><Hasty /></AuthProvider>);
+    // Not in `act`, which would run them first. It ends when the page says so, however long that takes.
+    await screen.findByText("anonymous", {}, { timeout: 60_000 });
+    expect(auth.accountDeleted).toBe(true);
   });
 
   it("stops saying so once someone signs in", async () => {
@@ -337,10 +385,7 @@ describe("signing up", () => {
 
   beforeEach(() => setToken(null));
 
-  async function signedOut() {
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await screen.findByText("anonymous");
-  }
+  const signedOut = () => open("anonymous");
 
   it("signs in at once where the server asks for no code", async () => {
     routes["/api/v1/auth/signup"] = () => reply(201, session);

@@ -1,182 +1,101 @@
 "use client";
 
+import "./ask.css";
 import * as React from "react";
-import Link from "next/link";
-import { SourcePanel, type PassageFocus } from "@/components/citations/SourcePanel";
-import { FileCard } from "@/components/files/FileCard";
-import { FileCover, fileKind, fileTitle } from "@/components/files/FileCover";
-import { IngestForm } from "@/components/ingest/IngestForm";
-import { AppSearch } from "@/components/search/AppSearch";
-import { AnswerCard, STOPS_EARLY } from "./AnswerCard";
-import { ConversationList } from "./ConversationList";
-import { HEADING_ID } from "./heading";
-import { InterruptedCard } from "./InterruptedCard";
-import { ChevronIcon } from "@/components/ui/icons";
-import { COUNTS, useAsk, type EarlierTurn, type Mode } from "@/lib/ask/AskContext";
-import { citedPassages, withoutCitations } from "@/lib/utils/citations";
-import { cn } from "@/lib/utils/cn";
-import { referenceFor } from "@/lib/utils/evidence";
+import { icon } from "@/components/ui/icon";
+import { useMedia } from "@/components/ui/useMedia";
+import { useAsk } from "@/lib/ask/AskContext";
+import { useStepsOpened } from "@/lib/hooks/useStepsOpened";
+import { Composer } from "./Composer";
+import { Conversation, NoFiles, Start, type Showing } from "./Conversation";
+import { Drawer } from "./Drawer";
+import { Evidence } from "./Evidence";
+import type { Exchange } from "./exchange";
+import { NewQuestion, Side } from "./Side";
 
-const MODES: Array<[Mode, string]> = [["answer", "Answer"], ["passages", "Passages only"]];
+const ListIcon = icon(<path d="M4 6h16M4 12h16M4 18h10" />);
 
-/** Before a question: one big search bar and your files. After: the answer, and where it says so. */
+/** Browser storage: whether the steps are "open" or "closed". */
+const KEY = "rag_answer_steps";
+
+/** The sources, until someone opens the steps, and then the steps beside every answer after that. */
+function useTab(): [tab: Showing["tab"], choose: (tab: Showing["tab"], now?: boolean) => void] {
+  const [tab, setTab] = React.useState<Showing["tab"]>(() => {
+    try { return window.localStorage.getItem(KEY) === "open" ? "steps" : "sources"; } catch { return "sources"; }
+  });
+  /** `now`: only for the answer on screen. Going to one of its passages says nothing of the next. */
+  const choose = (next: Showing["tab"], now = false) => {
+    setTab(next);
+    if (!now) try { window.localStorage.setItem(KEY, next === "steps" ? "open" : "closed"); } catch { /* It lasts as long as the page, then. */ }
+  };
+  return [tab, choose];
+}
+
+/** The conversation on screen, question by question. Those before the last are as they were saved. */
+function useExchanges(): Exchange[] {
+  const { asked, thread, conversation, answer, passages, busy } = useAsk();
+  if (!asked) return [];
+  const searched = asked.mode === "passages";
+  return [
+    ...thread.map(({ question, mode, answer: written }, i) => ({ question, mode, written, sources: conversation?.turns[i]?.sources ?? [] })),
+    // An answer that failed partway is not shown, so it must not choose what gets marked either.
+    { question: asked.question, mode: asked.mode, written: searched || answer.state === "error" ? "" : answer.answer, sources: searched ? passages.results ?? [] : answer.sources, busy },
+  ];
+}
+
+/**
+ * The room as an app that fills the window: your conversations at the left, the one on screen in the middle with the box to
+ * ask in at its foot, and at the right where its answer comes from and how it was made. In a narrower window the right
+ * column, and on a phone the left one too, slides in over the conversation.
+ */
 export function AskPage() {
-  const ctx = useAsk();
-  const { asked, library } = ctx;
-  const [focus, setFocus] = React.useState<PassageFocus | null>(null);
-  React.useEffect(() => setFocus(null), [asked?.question]);
+  const { asked, library, libraryError, conversation, conversations, syncProblem, thread } = useAsk();
+  const exchanges = useExchanges();
+  const sideAway = useMedia("(max-width: 859px)");
+  const panelAway = useMedia("(max-width: 1179px)");
+  const [drawer, setDrawer] = React.useState<"side" | "panel" | null>(null);
+  const close = () => setDrawer(null);
+  const [tab, setTab] = useTab();
+  const opened = useStepsOpened("answer", `${thread.length} ${asked?.question}`);
 
-  if (!asked) {
-    const listed = ctx.conversations.length > 0 || ctx.syncProblem;
-    if (library?.length === 0) {
-      return (
-        <div className="mx-auto max-w-[40rem] py-16 sm:py-24">
-          <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl">Add your first file.</h1>
-          <p className="mb-8 mt-3 text-xl text-fg-muted">Then ask it anything.</p>
-          <IngestForm onAdded={ctx.refreshLibrary} />
-          {listed && <div className="mt-16"><ConversationList /></div>}
-        </div>
-      );
-    }
-    return (
-      <div className="pb-8">
-        <div className="mx-auto max-w-[52rem] pb-14 pt-12 text-center sm:pt-20">
-          <h1 id={HEADING_ID} tabIndex={-1} className="text-[2.5rem] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[3.5rem]">What would you like to know?</h1>
-          <div className="mt-8 text-left"><AppSearch size="hero" autoFocus id="start-question" /></div>
-          <ModeSwitch className="mt-5 justify-center" />
-        </div>
-        {listed && <div className="mx-auto mb-16 max-w-[52rem]"><ConversationList /></div>}
-        {library && <FilesRow />}
-      </div>
-    );
-  }
+  // What was pressed goes with the answer it was pressed in: the next one starts with its own.
+  const turn = conversation?.turns.at(-1)?.id;
+  const [pressed, setPressed] = React.useState<{ in: string | undefined; turn: number; passage: number | null; at: number } | null>(null);
+  const last = exchanges.length - 1;
+  const own = pressed && pressed.in === turn && pressed.turn <= last ? pressed : null;
+  const showing: Showing = { turn: own?.turn ?? last, tab, passage: own?.passage ?? null };
+  const show = (next: Showing["tab"], at: number, passage: number | null) => {
+    setTab(next, passage !== null);
+    setPressed({ in: turn, turn: at, passage, at: Date.now() });
+    if (panelAway) setDrawer("panel");
+  };
+  const onPassage = (at: number, passage: number) => show("sources", at, passage);
+  const onSteps = (at: number) => { show("steps", at, null); if (at === last) opened(true); };
 
-  const passagesMode = asked.mode === "passages";
-  const sources = passagesMode ? ctx.passages.results ?? [] : ctx.answer.sources;
-  const busy = ctx.busy;
-  // An answer that failed partway is not shown, so it must not choose what gets marked either.
-  const written = ctx.answer.state === "error" ? "" : ctx.answer.answer;
-  const reference = passagesMode ? asked.question : referenceFor(asked.question, withoutCitations(written), sources);
-  const used = new Set(sources.map((s) => s.doc_id));
+  // Only the server can say that there are no files. A list that could not be read says nothing.
+  const nothing = !asked && library?.length === 0 && !libraryError;
+  // Without files there is a left column only for the conversations about those there were.
+  const side = !nothing || conversations.length > 0 || !!syncProblem;
+  const panel = !nothing;
+  const evidence = <Evidence exchanges={exchanges} showing={showing} at={own?.at ?? 0} onTab={(next) => { setTab(next); if (next === "steps" && showing.turn === last && asked) opened(true); }} onPassage={onPassage} onOpened={opened} onClose={panelAway ? close : undefined} />;
   return (
-    <div className="grid grid-cols-1 gap-x-12 gap-y-10 pt-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-8">
-        <ModeSwitch />
-        {ctx.thread.length > 0 && (
-          <section aria-label="Earlier in this conversation" className="space-y-2">
-            {ctx.thread.map((turn, i) => <Earlier key={i} turn={turn} />)}
-          </section>
+    <div className="ask-room" data-side={(side && !sideAway) || undefined} data-panel={(panel && !panelAway) || undefined}>
+      {side && (sideAway
+        ? <Drawer open={drawer === "side"} onClose={close} from="start" label="Your conversations" className="max-w-[min(19rem,86vw)] !bg-surface-raised"><Side onDone={close} /></Drawer>
+        : <aside aria-label="Your questions" className="flex min-h-0 flex-col border-e border-border bg-surface-raised"><Side /></aside>)}
+      <div className="flex min-h-0 min-w-0 flex-col">
+        {side && sideAway && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5 max-[349px]:gap-2">
+            <button type="button" aria-haspopup="dialog" onClick={() => setDrawer("side")} className="flex min-h-11 items-center gap-2 rounded px-2 text-start text-[0.96875rem] font-semibold hover:bg-surface-raised"><ListIcon className="text-lg" />Your conversations</button>
+            {asked && <NewQuestion className="max-[349px]:px-2" />}
+          </div>
         )}
-        {ctx.unfinished ? <InterruptedCard /> : <AnswerCard files={used.size} onCite={(passage) => setFocus({ passage, at: Date.now() })} />}
-        {(sources.length > 0 || busy) && (
-          <section aria-labelledby="sources">
-            <h2 id="sources" className="mb-4 text-xl font-extrabold tracking-[-0.01em]">{passagesMode ? "Passages" : "Where it says so"}</h2>
-            {busy ? (
-              <div className="grid gap-4 sm:grid-cols-2"><div className="waiting h-64 rounded-card" /><div className="waiting h-64 rounded-card" /></div>
-            ) : (
-              <SourcePanel
-                key={asked.question} sources={sources} showAll={passagesMode} reference={reference} focus={focus}
-                cited={passagesMode ? undefined : citedPassages(written, sources.length)}
-              />
-            )}
-          </section>
-        )}
+        {asked ? <Conversation exchanges={exchanges} showing={panelAway && drawer !== "panel" ? null : showing} onPassage={onPassage} onSteps={onSteps} /> : nothing ? <NoFiles /> : <Start />}
+        {!nothing && <Composer lookIn={sideAway} />}
       </div>
-      <aside className="space-y-10">
-        {library && library.length > 0 && (
-          <section aria-labelledby="looked">
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 id="looked" className="text-lg font-extrabold">Files it looked in</h2>
-              <Link href="/library" className="text-sm font-semibold text-fg-muted underline-offset-4 hover:underline">See all {library.length}</Link>
-            </div>
-            <ul className="space-y-1">
-              {ctx.fileGone && <GoneFile name={ctx.conversation?.lookIn?.name} />}
-              {(asked.lookIn ? library.filter((d) => d.doc_id === asked.lookIn) : [...library].sort((a, b) => Number(used.has(b.doc_id)) - Number(used.has(a.doc_id))).slice(0, 6)).map((d) => (
-                <li key={d.doc_id} className={cn("flex items-center gap-3 rounded-card p-2", used.has(d.doc_id) && "bg-surface-raised")}>
-                  <span className="w-14 shrink-0 overflow-hidden rounded-lg"><FileCover name={d.document_name} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold"><bdi dir="auto">{fileTitle(d.document_name)}</bdi></span>
-                    <span className="text-sm text-fg-muted">{fileKind(d.document_name).label}</span>
-                  </span>
-                  {used.has(d.doc_id) && <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-sm font-bold text-accent-text">Used</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <ConversationList beside />
-      </aside>
+      {panel && (panelAway
+        ? <Drawer open={drawer === "panel"} onClose={close} from="end" label="Sources and steps of the answer" className="max-w-[26.5rem]">{evidence}</Drawer>
+        : <aside aria-label="Sources and steps of the answer" className="flex min-h-0 min-w-0 flex-col border-s border-border">{evidence}</aside>)}
     </div>
   );
 }
-
-/** The file a saved conversation looked in, after it was deleted. */
-function GoneFile({ name }: { name: string | null | undefined }) {
-  return (
-    <li className="flex items-center gap-3 rounded-card p-2">
-      <span className="w-14 shrink-0 overflow-hidden rounded-lg"><FileCover name={name} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold"><bdi dir="auto">{fileTitle(name)}</bdi></span>
-        <span className="text-sm text-fg-muted">No longer in your files</span>
-      </span>
-    </li>
-  );
-}
-
-/** A question already answered in this conversation: there to glance back at, out of the way otherwise. */
-function Earlier({ turn }: { turn: EarlierTurn }) {
-  const [open, setOpen] = React.useState(false);
-  return (
-    <div className="rounded-card bg-surface-raised px-5 py-4">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-start justify-between gap-4 rounded text-left">
-        <span dir="auto" className="font-bold">{turn.question}</span>
-        <ChevronIcon className={cn("mt-1 text-fg-muted transition-transform", open && "rotate-180")} />
-      </button>
-      <p dir="auto" className={cn("mt-1 whitespace-pre-wrap break-words text-fg-muted", !open && "line-clamp-2")}>{withoutCitations(turn.answer)}</p>
-      {turn.cutShort && <p className="mt-1 text-sm text-fg-muted">{STOPS_EARLY[turn.cutShort]}</p>}
-    </div>
-  );
-}
-
-/** Answer or passages only, and how many passages. */
-function ModeSwitch({ className }: { className?: string }) {
-  const { mode, setMode, counts, setCount, busy } = useAsk();
-  return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <div role="radiogroup" aria-label="What to show" className="flex gap-2">
-        {MODES.map(([id, label]) => (
-          <button key={id} type="button" role="radio" aria-checked={mode === id} aria-pressed={mode === id} disabled={busy} onClick={() => setMode(id)} className="chip">{label}</button>
-        ))}
-      </div>
-      <label className="chip cursor-pointer pr-2 font-semibold">
-        {mode === "answer" ? "Passages to read" : "Passages to show"}
-        <select
-          value={counts[mode]} disabled={busy} onChange={(e) => setCount(mode, Number(e.target.value))}
-          className="cursor-pointer rounded-full bg-sunken px-2.5 py-1 font-bold focus:outline-none"
-        >
-          {COUNTS[mode].map((n) => <option key={n}>{n}</option>)}
-        </select>
-      </label>
-    </div>
-  );
-}
-
-function FilesRow() {
-  const { library, setLookIn } = useAsk();
-  const files = library ?? [];
-  return (
-    <section aria-labelledby="your-files">
-      <div className="mb-5 flex items-baseline justify-between">
-        <h2 id="your-files" className="text-2xl font-extrabold tracking-[-0.02em]">Your files</h2>
-        <Link href="/library" className="font-semibold underline-offset-4 hover:underline">See all {files.length}</Link>
-      </div>
-      <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-        {files.slice(0, 4).map((d) => (
-          <FileCard key={d.doc_id} name={d.document_name} onAsk={() => { setLookIn(d.doc_id); document.getElementById("start-question")?.focus(); }} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-

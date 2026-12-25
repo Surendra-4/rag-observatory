@@ -1,0 +1,64 @@
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/ui/Button";
+import type { StepsSoFar } from "@/lib/api/steps";
+import { useAsk } from "@/lib/ask/AskContext";
+import { useAskAgain } from "./askAgain";
+import { countsOf, summaryOf, type Making, type Standing } from "./steps/making";
+import { StepsThread, TITLE } from "./steps/StepsThread";
+
+/** Why an earlier answer can come without its sources. */
+const LET_GO = "Its sources are gone too. When a conversation gets long, those of its first answers go first, and earlier versions of this site kept only those of the last answer.";
+/** Why an answer on the page can come without its steps. */
+const NOT_KEPT = "The steps are not saved with an answer. They are here once it is written in this tab, until you ask the next question, open another conversation or reload the page.";
+
+/** How the last answer was made, and what may be said of it. Null where there is nothing to tell. */
+export function useMaking(): { title: string; making: Making; kept: boolean; searchOnly: boolean; /** The whole of it in a line. */ line: (cited: number) => string } | null {
+  const { asked, answer, passages, busy, library } = useAsk();
+  const searchOnly = asked?.mode === "passages";
+  const steps: StepsSoFar | null = searchOnly ? passages.steps : answer.steps;
+  const sought = asked?.lookIn;
+  // As many as there were when it was searched: files may come and go while the answer is read.
+  const among = React.useMemo(
+    () => (steps && library ? library.filter((d) => !sought || d.doc_id === sought).reduce((sum, d) => sum + d.chunk_count, 0) : null),
+    [steps, sought],
+  );
+  if (!asked) return null;
+  const written = answer.state === "done" && answer.answer !== "";
+  const there = searchOnly ? passages.results !== null : written;
+  if (!steps && !busy && !there) return null;
+
+  const failed = !searchOnly && answer.state === "error";
+  const standing: Standing = busy ? "running" : answer.cutOff || answer.state === "error" ? "broken" : answer.cutShort === "stopped" ? "stopped" : "over";
+  const making: Making = { question: asked.question, steps, standing };
+  const kept = steps !== null || busy;
+  // The counts are for work that got somewhere. Where it did not, the sentence says why.
+  const wentWell = steps?.merge.ran && !failed && (searchOnly || !steps.prompt || steps.prompt.ran);
+  return {
+    title: searchOnly ? "How these passages were found" : busy || written ? "How this answer was made" : "What happened to this question",
+    making, kept, searchOnly,
+    line: (cited) => (!kept ? "Its steps were not kept." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
+  };
+}
+
+/** The last answer step by step, live while it is being made. Where none came of it, what happened to the question. */
+export function HowItWasMade({ onShow, onOpened, onAsked }: { onShow: (passage: number) => void; onOpened: (open: boolean) => void; onAsked: () => void }) {
+  const { asked, answer, busy, thread } = useAsk();
+  const made = useMaking();
+  if (!made) return <p className="text-balance text-[0.9375rem] text-fg-muted">{asked ? "Nothing was done for this question yet." : "Ask a question, and the steps that made its answer appear here."}</p>;
+  if (!made.kept) return <><h2 className={TITLE}>{made.title}</h2><NotKept turn={thread.length} onAsked={onAsked} /></>;
+  return <StepsThread title={made.title} {...made.making} searchOnly={made.searchOnly} metrics={answer.metrics} onShow={busy ? undefined : onShow} onOpen={onOpened} />;
+}
+
+/** For an answer from before: why there are no steps, and the way to have them, which is to ask again. */
+export function NotKept({ turn, letGo, onAsked }: { turn: number; /** Its sources are gone as well. */ letGo?: boolean; onAsked: () => void }) {
+  const askAgain = useAskAgain(onAsked);
+  return (
+    <div className="mt-3 max-w-[50ch]">
+      <p className="text-[0.9375rem] leading-[1.4375rem] text-fg-muted">{NOT_KEPT}</p>
+      {letGo && <p className="mt-3 text-[0.9375rem] leading-[1.4375rem] text-fg-muted">{LET_GO}</p>}
+      {askAgain && <Button variant="secondary" size="sm" className="mt-4" onClick={() => askAgain(turn)}>Ask again</Button>}
+    </div>
+  );
+}

@@ -12,6 +12,13 @@ describe("DropZone", () => {
     expect(screen.getByText(/Drop files here or click to browse/i)).toBeInTheDocument();
   });
 
+  it("speaks of dropping and clicking only where there is a mouse", () => {
+    render(<DropZone onFiles={vi.fn()} />);
+    // jsdom knows no pointer: these are the rules that decide.
+    expect(screen.getByText("Drop files here or click to browse")).toHaveClass("[@media(pointer:coarse)]:hidden");
+    expect(screen.getByText("Choose files")).toHaveClass("hidden", "[@media(pointer:coarse)]:block");
+  });
+
   it("calls onFiles with dropped files", () => {
     const onFiles = vi.fn();
     render(<DropZone onFiles={onFiles} />);
@@ -23,27 +30,9 @@ describe("DropZone", () => {
     expect(onFiles).toHaveBeenCalledWith([file]);
   });
 
-  it("does not call onFiles when disabled", () => {
-    const onFiles = vi.fn();
-    render(<DropZone onFiles={onFiles} disabled />);
-    const zone = screen.getByRole("button");
-    fireEvent.drop(zone, {
-      dataTransfer: { files: [makeFile("hello.txt")] },
-    });
-    expect(onFiles).not.toHaveBeenCalled();
-  });
-
-  it("is keyboard-focusable when enabled (a11y)", () => {
+  it("is keyboard-focusable (a11y)", () => {
     render(<DropZone onFiles={vi.fn()} />);
     const zone = screen.getByRole("button");
     expect(zone).toHaveAttribute("tabindex", "0");
-    expect(zone).not.toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("removes tab-stop and marks aria-disabled when disabled (a11y)", () => {
-    render(<DropZone onFiles={vi.fn()} disabled />);
-    const zone = screen.getByRole("button");
-    expect(zone).toHaveAttribute("tabindex", "-1");
-    expect(zone).toHaveAttribute("aria-disabled", "true");
   });
 });

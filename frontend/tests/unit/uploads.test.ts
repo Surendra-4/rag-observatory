@@ -74,18 +74,35 @@ describe("planUpload", () => {
 });
 
 describe("combineResults", () => {
-  const result = (successes: string[], chunks: number, documents_ingested: number) => ({
-    successes, failures: successes.length ? [] : [{ path: "bad.pdf", reason: "No text" }], chunks, documents_ingested, request_id: `r${chunks}`,
+  const result = (successes: string[], chunks: number, documents_ingested: number, chunks_replaced?: number) => ({
+    successes, failures: successes.length ? [] : [{ path: "bad.pdf", reason: "No text" }],
+    // A server older than this page does not send the list.
+    ...(successes.includes("c.pdf") && { incomplete: [{ path: "c.pdf", reason: "Page 2 of 3 could not be read, so it is missing." }] }), chunks, chunks_replaced, documents_ingested, request_id: `r${chunks}`,
   });
 
   it("adds up the passages and lists every file, keeping the library totals from the last", () => {
-    expect(combineResults([result(["a.txt", "b.txt"], 4, 2), result([], 0, 2), result(["c.pdf"], 9, 3)])).toEqual({
+    expect(combineResults([result(["a.txt", "b.txt"], 4, 2, 2), result([], 0, 2), result(["c.pdf"], 9, 3, 5)])).toEqual({
       successes: ["a.txt", "b.txt", "c.pdf"],
       failures: [{ path: "bad.pdf", reason: "No text" }],
+      technical: [],
+      already_here: [],
+      incomplete: [{ path: "c.pdf", reason: "Page 2 of 3 could not be read, so it is missing." }],
       chunks: 13,
+      chunks_replaced: 7,
+      not_cleaned: 0,
       documents_ingested: 3,
       request_id: "r9",
     });
+  });
+
+  it("keeps which files were there already, and what the programs said of those that were not read", () => {
+    const copy = { path: "a.txt", doc_id: "doc_1", document_name: "Tides.txt" };
+    const said = { path: "bad.pdf", reason: "Stream has ended unexpectedly" };
+    expect(combineResults([{ ...result(["a.txt"], 0, 2), already_here: [copy] }, { ...result([], 0, 2), technical: [said] }])).toMatchObject({ already_here: [copy], technical: [said] });
+  });
+
+  it("keeps what the first one, which emptied the library, could not clean", () => {
+    expect(combineResults([{ ...result(["a.txt"], 4, 1), not_cleaned: 2 }, { ...result(["b.txt"], 3, 2), not_cleaned: 0 }])).toMatchObject({ not_cleaned: 2 });
   });
 
   it("is nothing when nothing was added", () => {

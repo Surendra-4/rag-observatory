@@ -4,57 +4,72 @@ import * as React from "react";
 import { authApi, type UserStats } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { Panel, Stat } from "@/components/ui/Page";
+import { TrashIcon } from "@/components/ui/icons";
+import { Waiting } from "@/components/ui/Section";
 import { useToast } from "@/components/ui/Toast";
-import { formatNumber } from "@/lib/utils/format";
+import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
+import { asError } from "@/lib/utils/asError";
+import { Counts, Part } from "./Part";
 
 /** What the signed-in person has done. Clearing it affects nobody else. */
 export function UserStatsPanel() {
   const toast = useToast();
   const [stats, setStats] = React.useState<UserStats | null>(null);
-  const [error, setError] = React.useState<Error | null>(null);
+  /** What went wrong, and what trying again does: load the counts, or clear them. */
+  const [problem, setProblem] = React.useState<{ error: Error; again: () => void } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
+  const start = React.useRef<HTMLButtonElement>(null);
+  const keep = React.useRef<HTMLButtonElement>(null);
+  useFocusFollows(confirming, keep, start);
 
-  const fetchInto = React.useCallback(async (request: () => Promise<{ stats: UserStats }>) => {
-    setError(null);
+  const load = React.useCallback(async () => {
+    setProblem(null);
     try {
-      setStats((await request()).stats);
-      return true;
+      setStats((await authApi.getMyStats()).stats);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
-      return false;
+      setProblem({ error: asError(e), again: load });
     }
   }, []);
-  const load = React.useCallback(() => fetchInto(authApi.getMyStats), [fetchInto]);
   React.useEffect(() => { void load(); }, [load]);
 
   const clear = async () => {
     setBusy(true);
-    if (await fetchInto(authApi.resetMyStats)) toast("Your activity was cleared");
-    setBusy(false);
-    setConfirming(false);
+    setProblem(null);
+    try {
+      setStats((await authApi.resetMyStats()).stats);
+      toast("Your activity was cleared");
+    } catch (e) {
+      setProblem({ error: asError(e), again: () => void clear() });
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
   };
-
   const since = stats?.reset_at ? `Since ${new Date(stats.reset_at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` : "Since you joined";
   return (
-    <Panel
+    <Part
       title="Your activity" description={since}
       actions={confirming ? (
         <>
-          <span className="font-semibold">Set your counts back to zero?</span>
-          <Button size="sm" variant="danger" loading={busy} onClick={clear}>Clear</Button>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep</Button>
+          <span className="w-full font-semibold">Set your counts back to zero?</span>
+          <Button size="sm" variant="danger" loading={busy} onClick={clear}><TrashIcon />Clear my activity</Button>
+          <Button ref={keep} size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep them</Button>
         </>
-      ) : <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>Clear my activity</Button>}
+      ) : <Button ref={start} size="sm" variant="warn" onClick={() => setConfirming(true)}>Clear my activity</Button>}
     >
-      <ErrorBox error={error} onRetry={load} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Questions asked" value={stats ? formatNumber(stats.asks) : "–"} />
-        <Stat label="Searches" value={stats ? formatNumber(stats.searches) : "–"} />
-        <Stat label="Files added" value={stats ? formatNumber(stats.documents_ingested) : "–"} />
-        <Stat label="Passages added" value={stats ? formatNumber(stats.chunks_ingested) : "–"} />
-      </div>
-    </Panel>
+      <ErrorBox error={problem?.error ?? null} onRetry={problem?.again} className="mb-5" />
+      {stats ? (
+        <Counts
+          rows={[
+            { name: "Questions asked", count: stats.asks },
+            // As the server counts its own: a question is searched for too.
+            { name: "Searches", count: stats.retrievals },
+            { name: "Files added", count: stats.documents_ingested },
+            { name: "Passages added", count: stats.chunks_ingested },
+          ]}
+        />
+      ) : !problem && <Waiting label="Loading your activity" />}
+    </Part>
   );
 }

@@ -1,0 +1,3793 @@
+{
+ "made": {
+  "script": "scripts/findings/rank_fusion.py",
+  "on": "2026-12-24",
+  "commit": "uncommitted, 2026-12-24",
+  "seconds": 1432,
+  "data": [
+   {
+    "name": "SQuAD 1.1, development set",
+    "what": "48 Wikipedia articles, each joined into one file, and all 10,570 questions about them. People wrote the questions while looking at the paragraph with the answer, and marked the answer.",
+    "license": "CC BY-SA 4.0",
+    "source": "https://rajpurkar.github.io/SQuAD-explorer/",
+    "version": "1.1, sha256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
+   },
+   {
+    "name": "Qasper 0.3, development set",
+    "what": "253 research papers on language processing, and the 645 questions about them that are answered by words of the paper. People asked after seeing its title and abstract; others answered, and marked where the answer stands. Each question is asked of its own paper alone.",
+    "license": "CC BY 4.0",
+    "source": "https://allenai.org/data/qasper",
+    "version": "0.3, sha256 a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"
+   },
+   {
+    "name": "SciFact, training and development sets",
+    "what": "5,183 abstracts of research papers, each a small file, and the 693 scientific claims for which experts marked the sentences that support or contradict them. The claims were written from other papers that cite the abstract.",
+    "license": "CC BY 4.0 (claims and marks), ODC-By 1.0 (abstracts)",
+    "source": "https://github.com/allenai/scifact",
+    "version": "release of January 2021, sha256 11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be"
+   }
+  ],
+  "models": {
+   "embedding": "sentence-transformers/all-MiniLM-L6-v2 on ONNX Runtime (reads the first 256 tokens of a passage)"
+  },
+  "settings": {
+   "vector search": "exact scan",
+   "word search": "BM25 (lucene, k1 1.5, b 0.75), English stemmer and stop words",
+   "passage size": 500,
+   "overlap": 50,
+   "candidates from each search": 10,
+   "merge constant": 60,
+   "second reading": "off",
+   "draws for an interval": 10000,
+   "seed": 20261224
+  },
+  "machine": "16 virtual processors (Intel Core Processor (Skylake, IBRS, no TSX)), 57 GB of memory, no graphics card"
+ },
+ "facts": {
+  "default_size": 500,
+  "default_overlap": 50,
+  "passages_sent_by_default": 3,
+  "candidates": 10,
+  "merge_constant": 60,
+  "rarest_words": 3,
+  "smallest_constant": 1,
+  "largest_constant": 1000,
+  "most_candidates": 100,
+  "both_beats_first_from_constant_10_candidates": 9,
+  "both_beats_first_from_constant_20_candidates": 19,
+  "both_beats_first_from_constant_50_candidates": 49,
+  "both_beats_first_from_constant_100_candidates": 99,
+  "wikipedia_files": 48,
+  "wikipedia_questions": 10570,
+  "wikipedia_characters": 1604569,
+  "wikipedia_passages": 4411,
+  "wikipedia_answer_whole": 1.0,
+  "wikipedia_on_both_lists": 3.4,
+  "wikipedia_recall_at_1_merged": 0.6477,
+  "wikipedia_recall_at_1_meaning": 0.5424,
+  "wikipedia_recall_at_1_words": 0.6939,
+  "wikipedia_recall_at_1_turns": 0.5424,
+  "wikipedia_recall_at_1_better_alone": "Word search",
+  "wikipedia_recall_at_1_merged_vs_words_points": -4.6,
+  "wikipedia_recall_at_1_merged_vs_words_low": -6.1,
+  "wikipedia_recall_at_1_merged_vs_words_high": -3.3,
+  "wikipedia_recall_at_1_merged_vs_meaning_points": 10.5,
+  "wikipedia_recall_at_1_merged_vs_meaning_low": 9.8,
+  "wikipedia_recall_at_1_merged_vs_meaning_high": 11.3,
+  "wikipedia_recall_at_1_merged_vs_better_alone_points": -4.6,
+  "wikipedia_recall_at_1_merged_vs_better_alone_low": -6.1,
+  "wikipedia_recall_at_1_merged_vs_better_alone_high": -3.3,
+  "wikipedia_recall_at_1_merged_vs_turns_points": 10.5,
+  "wikipedia_recall_at_1_merged_vs_turns_low": 9.8,
+  "wikipedia_recall_at_1_merged_vs_turns_high": 11.3,
+  "wikipedia_recall_at_1_meaning_vs_words_points": -15.2,
+  "wikipedia_recall_at_1_meaning_vs_words_low": -17.1,
+  "wikipedia_recall_at_1_meaning_vs_words_high": -13.4,
+  "wikipedia_recall_at_3_merged": 0.8478,
+  "wikipedia_recall_at_3_meaning": 0.736,
+  "wikipedia_recall_at_3_words": 0.8457,
+  "wikipedia_recall_at_3_turns": 0.8509,
+  "wikipedia_recall_at_3_better_alone": "Word search",
+  "wikipedia_recall_at_3_merged_vs_words_points": 0.2,
+  "wikipedia_recall_at_3_merged_vs_words_low": -0.7,
+  "wikipedia_recall_at_3_merged_vs_words_high": 1.1,
+  "wikipedia_recall_at_3_merged_vs_meaning_points": 11.2,
+  "wikipedia_recall_at_3_merged_vs_meaning_low": 10.1,
+  "wikipedia_recall_at_3_merged_vs_meaning_high": 12.3,
+  "wikipedia_recall_at_3_merged_vs_better_alone_points": 0.2,
+  "wikipedia_recall_at_3_merged_vs_better_alone_low": -0.7,
+  "wikipedia_recall_at_3_merged_vs_better_alone_high": 1.1,
+  "wikipedia_recall_at_3_merged_vs_turns_points": -0.3,
+  "wikipedia_recall_at_3_merged_vs_turns_low": -1.0,
+  "wikipedia_recall_at_3_merged_vs_turns_high": 0.4,
+  "wikipedia_recall_at_3_meaning_vs_words_points": -11.0,
+  "wikipedia_recall_at_3_meaning_vs_words_low": -12.5,
+  "wikipedia_recall_at_3_meaning_vs_words_high": -9.5,
+  "wikipedia_recall_at_5_merged": 0.9026,
+  "wikipedia_recall_at_5_meaning": 0.8018,
+  "wikipedia_recall_at_5_words": 0.8819,
+  "wikipedia_recall_at_5_turns": 0.904,
+  "wikipedia_recall_at_5_better_alone": "Word search",
+  "wikipedia_recall_at_5_merged_vs_words_points": 2.1,
+  "wikipedia_recall_at_5_merged_vs_words_low": 1.1,
+  "wikipedia_recall_at_5_merged_vs_words_high": 3.0,
+  "wikipedia_recall_at_5_merged_vs_meaning_points": 10.1,
+  "wikipedia_recall_at_5_merged_vs_meaning_low": 8.9,
+  "wikipedia_recall_at_5_merged_vs_meaning_high": 11.2,
+  "wikipedia_recall_at_5_merged_vs_better_alone_points": 2.1,
+  "wikipedia_recall_at_5_merged_vs_better_alone_low": 1.1,
+  "wikipedia_recall_at_5_merged_vs_better_alone_high": 3.0,
+  "wikipedia_recall_at_5_merged_vs_turns_points": -0.1,
+  "wikipedia_recall_at_5_merged_vs_turns_low": -0.6,
+  "wikipedia_recall_at_5_merged_vs_turns_high": 0.3,
+  "wikipedia_recall_at_5_meaning_vs_words_points": -8.0,
+  "wikipedia_recall_at_5_meaning_vs_words_low": -9.3,
+  "wikipedia_recall_at_5_meaning_vs_words_high": -6.7,
+  "wikipedia_recall_at_10_merged": 0.9451,
+  "wikipedia_recall_at_10_meaning": 0.8699,
+  "wikipedia_recall_at_10_words": 0.918,
+  "wikipedia_recall_at_10_turns": 0.9421,
+  "wikipedia_recall_at_10_better_alone": "Word search",
+  "wikipedia_recall_at_10_merged_vs_words_points": 2.7,
+  "wikipedia_recall_at_10_merged_vs_words_low": 2.0,
+  "wikipedia_recall_at_10_merged_vs_words_high": 3.4,
+  "wikipedia_recall_at_10_merged_vs_meaning_points": 7.5,
+  "wikipedia_recall_at_10_merged_vs_meaning_low": 6.5,
+  "wikipedia_recall_at_10_merged_vs_meaning_high": 8.6,
+  "wikipedia_recall_at_10_merged_vs_better_alone_points": 2.7,
+  "wikipedia_recall_at_10_merged_vs_better_alone_low": 2.0,
+  "wikipedia_recall_at_10_merged_vs_better_alone_high": 3.4,
+  "wikipedia_recall_at_10_merged_vs_turns_points": 0.3,
+  "wikipedia_recall_at_10_merged_vs_turns_low": 0.2,
+  "wikipedia_recall_at_10_merged_vs_turns_high": 0.4,
+  "wikipedia_recall_at_10_meaning_vs_words_points": -4.8,
+  "wikipedia_recall_at_10_meaning_vs_words_low": -6.1,
+  "wikipedia_recall_at_10_meaning_vs_words_high": -3.6,
+  "wikipedia_mrr_merged": 0.7567,
+  "wikipedia_mrr_meaning": 0.6532,
+  "wikipedia_mrr_words": 0.776,
+  "wikipedia_mrr_turns": 0.7061,
+  "wikipedia_mrr_better_alone": "Word search",
+  "wikipedia_mrr_merged_vs_words_points": -1.9,
+  "wikipedia_mrr_merged_vs_words_low": -3.0,
+  "wikipedia_mrr_merged_vs_words_high": -0.9,
+  "wikipedia_mrr_merged_vs_meaning_points": 10.4,
+  "wikipedia_mrr_merged_vs_meaning_low": 9.6,
+  "wikipedia_mrr_merged_vs_meaning_high": 11.1,
+  "wikipedia_mrr_merged_vs_better_alone_points": -1.9,
+  "wikipedia_mrr_merged_vs_better_alone_low": -3.0,
+  "wikipedia_mrr_merged_vs_better_alone_high": -0.9,
+  "wikipedia_mrr_merged_vs_turns_points": 5.1,
+  "wikipedia_mrr_merged_vs_turns_low": 4.7,
+  "wikipedia_mrr_merged_vs_turns_high": 5.5,
+  "wikipedia_mrr_meaning_vs_words_points": -12.3,
+  "wikipedia_mrr_meaning_vs_words_low": -13.9,
+  "wikipedia_mrr_meaning_vs_words_high": -10.8,
+  "wikipedia_recall_at_1_constant_1_candidates_10": 0.6487,
+  "wikipedia_recall_at_1_constant_1_candidates_10_vs_default_points": 0.1,
+  "wikipedia_recall_at_1_constant_1_candidates_10_vs_default_low": -0.3,
+  "wikipedia_recall_at_1_constant_1_candidates_10_vs_default_high": 0.4,
+  "wikipedia_recall_at_3_constant_1_candidates_10": 0.8663,
+  "wikipedia_recall_at_3_constant_1_candidates_10_vs_default_points": 1.9,
+  "wikipedia_recall_at_3_constant_1_candidates_10_vs_default_low": 1.4,
+  "wikipedia_recall_at_3_constant_1_candidates_10_vs_default_high": 2.3,
+  "wikipedia_recall_at_5_constant_1_candidates_10": 0.911,
+  "wikipedia_recall_at_5_constant_1_candidates_10_vs_default_points": 0.8,
+  "wikipedia_recall_at_5_constant_1_candidates_10_vs_default_low": 0.5,
+  "wikipedia_recall_at_5_constant_1_candidates_10_vs_default_high": 1.2,
+  "wikipedia_recall_at_10_constant_1_candidates_10": 0.9452,
+  "wikipedia_recall_at_10_constant_1_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_1_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_1_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_1_candidates_10": 0.7632,
+  "wikipedia_mrr_constant_1_candidates_10_vs_default_points": 0.6,
+  "wikipedia_mrr_constant_1_candidates_10_vs_default_low": 0.4,
+  "wikipedia_mrr_constant_1_candidates_10_vs_default_high": 0.8,
+  "wikipedia_recall_at_1_constant_2_candidates_10": 0.6499,
+  "wikipedia_recall_at_1_constant_2_candidates_10_vs_default_points": 0.2,
+  "wikipedia_recall_at_1_constant_2_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_2_candidates_10_vs_default_high": 0.4,
+  "wikipedia_recall_at_3_constant_2_candidates_10": 0.8647,
+  "wikipedia_recall_at_3_constant_2_candidates_10_vs_default_points": 1.7,
+  "wikipedia_recall_at_3_constant_2_candidates_10_vs_default_low": 1.3,
+  "wikipedia_recall_at_3_constant_2_candidates_10_vs_default_high": 2.1,
+  "wikipedia_recall_at_5_constant_2_candidates_10": 0.9106,
+  "wikipedia_recall_at_5_constant_2_candidates_10_vs_default_points": 0.8,
+  "wikipedia_recall_at_5_constant_2_candidates_10_vs_default_low": 0.5,
+  "wikipedia_recall_at_5_constant_2_candidates_10_vs_default_high": 1.1,
+  "wikipedia_recall_at_10_constant_2_candidates_10": 0.9452,
+  "wikipedia_recall_at_10_constant_2_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_2_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_2_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_2_candidates_10": 0.7629,
+  "wikipedia_mrr_constant_2_candidates_10_vs_default_points": 0.6,
+  "wikipedia_mrr_constant_2_candidates_10_vs_default_low": 0.4,
+  "wikipedia_mrr_constant_2_candidates_10_vs_default_high": 0.8,
+  "wikipedia_recall_at_1_constant_5_candidates_10": 0.6492,
+  "wikipedia_recall_at_1_constant_5_candidates_10_vs_default_points": 0.2,
+  "wikipedia_recall_at_1_constant_5_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_5_candidates_10_vs_default_high": 0.3,
+  "wikipedia_recall_at_3_constant_5_candidates_10": 0.8527,
+  "wikipedia_recall_at_3_constant_5_candidates_10_vs_default_points": 0.5,
+  "wikipedia_recall_at_3_constant_5_candidates_10_vs_default_low": 0.3,
+  "wikipedia_recall_at_3_constant_5_candidates_10_vs_default_high": 0.7,
+  "wikipedia_recall_at_5_constant_5_candidates_10": 0.906,
+  "wikipedia_recall_at_5_constant_5_candidates_10_vs_default_points": 0.3,
+  "wikipedia_recall_at_5_constant_5_candidates_10_vs_default_low": 0.2,
+  "wikipedia_recall_at_5_constant_5_candidates_10_vs_default_high": 0.5,
+  "wikipedia_recall_at_10_constant_5_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_5_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_5_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_5_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_5_candidates_10": 0.7591,
+  "wikipedia_mrr_constant_5_candidates_10_vs_default_points": 0.2,
+  "wikipedia_mrr_constant_5_candidates_10_vs_default_low": 0.1,
+  "wikipedia_mrr_constant_5_candidates_10_vs_default_high": 0.3,
+  "wikipedia_recall_at_1_constant_10_candidates_10": 0.6478,
+  "wikipedia_recall_at_1_constant_10_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_constant_10_candidates_10_vs_default_low": -0.1,
+  "wikipedia_recall_at_1_constant_10_candidates_10_vs_default_high": 0.1,
+  "wikipedia_recall_at_3_constant_10_candidates_10": 0.8487,
+  "wikipedia_recall_at_3_constant_10_candidates_10_vs_default_points": 0.1,
+  "wikipedia_recall_at_3_constant_10_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_constant_10_candidates_10_vs_default_high": 0.2,
+  "wikipedia_recall_at_5_constant_10_candidates_10": 0.9025,
+  "wikipedia_recall_at_5_constant_10_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_constant_10_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_constant_10_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_10_constant_10_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_10_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_10_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_10_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_10_candidates_10": 0.7571,
+  "wikipedia_mrr_constant_10_candidates_10_vs_default_points": 0.0,
+  "wikipedia_mrr_constant_10_candidates_10_vs_default_low": 0.0,
+  "wikipedia_mrr_constant_10_candidates_10_vs_default_high": 0.1,
+  "wikipedia_recall_at_1_constant_20_candidates_10": 0.648,
+  "wikipedia_recall_at_1_constant_20_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_constant_20_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_20_candidates_10_vs_default_high": 0.1,
+  "wikipedia_recall_at_3_constant_20_candidates_10": 0.8482,
+  "wikipedia_recall_at_3_constant_20_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_3_constant_20_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_constant_20_candidates_10_vs_default_high": 0.1,
+  "wikipedia_recall_at_5_constant_20_candidates_10": 0.9026,
+  "wikipedia_recall_at_5_constant_20_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_constant_20_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_constant_20_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_10_constant_20_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_20_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_20_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_20_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_20_candidates_10": 0.7569,
+  "wikipedia_mrr_constant_20_candidates_10_vs_default_points": 0.0,
+  "wikipedia_mrr_constant_20_candidates_10_vs_default_low": 0.0,
+  "wikipedia_mrr_constant_20_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_1_constant_60_candidates_10": 0.6477,
+  "wikipedia_recall_at_3_constant_60_candidates_10": 0.8478,
+  "wikipedia_recall_at_5_constant_60_candidates_10": 0.9026,
+  "wikipedia_recall_at_10_constant_60_candidates_10": 0.9451,
+  "wikipedia_mrr_constant_60_candidates_10": 0.7567,
+  "wikipedia_recall_at_1_constant_100_candidates_10": 0.6477,
+  "wikipedia_recall_at_1_constant_100_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_constant_100_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_100_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_3_constant_100_candidates_10": 0.8478,
+  "wikipedia_recall_at_3_constant_100_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_3_constant_100_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_constant_100_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_5_constant_100_candidates_10": 0.9026,
+  "wikipedia_recall_at_5_constant_100_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_constant_100_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_constant_100_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_10_constant_100_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_100_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_100_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_100_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_100_candidates_10": 0.7567,
+  "wikipedia_mrr_constant_100_candidates_10_vs_default_points": 0.0,
+  "wikipedia_mrr_constant_100_candidates_10_vs_default_low": 0.0,
+  "wikipedia_mrr_constant_100_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_1_constant_200_candidates_10": 0.6477,
+  "wikipedia_recall_at_1_constant_200_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_constant_200_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_200_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_3_constant_200_candidates_10": 0.8478,
+  "wikipedia_recall_at_3_constant_200_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_3_constant_200_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_constant_200_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_5_constant_200_candidates_10": 0.9026,
+  "wikipedia_recall_at_5_constant_200_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_constant_200_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_constant_200_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_10_constant_200_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_200_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_200_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_200_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_200_candidates_10": 0.7567,
+  "wikipedia_mrr_constant_200_candidates_10_vs_default_points": 0.0,
+  "wikipedia_mrr_constant_200_candidates_10_vs_default_low": 0.0,
+  "wikipedia_mrr_constant_200_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_1_constant_1000_candidates_10": 0.6477,
+  "wikipedia_recall_at_1_constant_1000_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_constant_1000_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_constant_1000_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_3_constant_1000_candidates_10": 0.8478,
+  "wikipedia_recall_at_3_constant_1000_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_3_constant_1000_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_constant_1000_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_5_constant_1000_candidates_10": 0.9026,
+  "wikipedia_recall_at_5_constant_1000_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_constant_1000_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_constant_1000_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_10_constant_1000_candidates_10": 0.9451,
+  "wikipedia_recall_at_10_constant_1000_candidates_10_vs_default_points": 0.0,
+  "wikipedia_recall_at_10_constant_1000_candidates_10_vs_default_low": 0.0,
+  "wikipedia_recall_at_10_constant_1000_candidates_10_vs_default_high": 0.0,
+  "wikipedia_mrr_constant_1000_candidates_10": 0.7567,
+  "wikipedia_mrr_constant_1000_candidates_10_vs_default_points": 0.0,
+  "wikipedia_mrr_constant_1000_candidates_10_vs_default_low": 0.0,
+  "wikipedia_mrr_constant_1000_candidates_10_vs_default_high": 0.0,
+  "wikipedia_recall_at_1_constant_1_candidates_20": 0.6579,
+  "wikipedia_recall_at_3_constant_1_candidates_20": 0.8688,
+  "wikipedia_recall_at_5_constant_1_candidates_20": 0.9148,
+  "wikipedia_recall_at_10_constant_1_candidates_20": 0.9482,
+  "wikipedia_mrr_constant_1_candidates_20": 0.7694,
+  "wikipedia_recall_at_1_constant_2_candidates_20": 0.6575,
+  "wikipedia_recall_at_3_constant_2_candidates_20": 0.8712,
+  "wikipedia_recall_at_5_constant_2_candidates_20": 0.9143,
+  "wikipedia_recall_at_10_constant_2_candidates_20": 0.9486,
+  "wikipedia_mrr_constant_2_candidates_20": 0.7695,
+  "wikipedia_recall_at_1_constant_5_candidates_20": 0.6572,
+  "wikipedia_recall_at_3_constant_5_candidates_20": 0.8642,
+  "wikipedia_recall_at_5_constant_5_candidates_20": 0.9122,
+  "wikipedia_recall_at_10_constant_5_candidates_20": 0.9511,
+  "wikipedia_mrr_constant_5_candidates_20": 0.7673,
+  "wikipedia_recall_at_1_constant_10_candidates_20": 0.6554,
+  "wikipedia_recall_at_3_constant_10_candidates_20": 0.8541,
+  "wikipedia_recall_at_5_constant_10_candidates_20": 0.9051,
+  "wikipedia_recall_at_10_constant_10_candidates_20": 0.9495,
+  "wikipedia_mrr_constant_10_candidates_20": 0.7633,
+  "wikipedia_recall_at_1_constant_20_candidates_20": 0.6542,
+  "wikipedia_recall_at_3_constant_20_candidates_20": 0.8481,
+  "wikipedia_recall_at_5_constant_20_candidates_20": 0.9013,
+  "wikipedia_recall_at_10_constant_20_candidates_20": 0.9465,
+  "wikipedia_mrr_constant_20_candidates_20": 0.7606,
+  "wikipedia_recall_at_1_constant_60_candidates_20": 0.6529,
+  "wikipedia_recall_at_1_constant_60_candidates_20_vs_default_points": 0.5,
+  "wikipedia_recall_at_1_constant_60_candidates_20_vs_default_low": 0.4,
+  "wikipedia_recall_at_1_constant_60_candidates_20_vs_default_high": 0.7,
+  "wikipedia_recall_at_3_constant_60_candidates_20": 0.8466,
+  "wikipedia_recall_at_3_constant_60_candidates_20_vs_default_points": -0.1,
+  "wikipedia_recall_at_3_constant_60_candidates_20_vs_default_low": -0.5,
+  "wikipedia_recall_at_3_constant_60_candidates_20_vs_default_high": 0.3,
+  "wikipedia_recall_at_5_constant_60_candidates_20": 0.8995,
+  "wikipedia_recall_at_5_constant_60_candidates_20_vs_default_points": -0.3,
+  "wikipedia_recall_at_5_constant_60_candidates_20_vs_default_low": -0.7,
+  "wikipedia_recall_at_5_constant_60_candidates_20_vs_default_high": 0.2,
+  "wikipedia_recall_at_10_constant_60_candidates_20": 0.9464,
+  "wikipedia_recall_at_10_constant_60_candidates_20_vs_default_points": 0.1,
+  "wikipedia_recall_at_10_constant_60_candidates_20_vs_default_low": -0.2,
+  "wikipedia_recall_at_10_constant_60_candidates_20_vs_default_high": 0.5,
+  "wikipedia_mrr_constant_60_candidates_20": 0.7592,
+  "wikipedia_mrr_constant_60_candidates_20_vs_default_points": 0.2,
+  "wikipedia_mrr_constant_60_candidates_20_vs_default_low": 0.1,
+  "wikipedia_mrr_constant_60_candidates_20_vs_default_high": 0.4,
+  "wikipedia_recall_at_1_constant_100_candidates_20": 0.6529,
+  "wikipedia_recall_at_3_constant_100_candidates_20": 0.8464,
+  "wikipedia_recall_at_5_constant_100_candidates_20": 0.8989,
+  "wikipedia_recall_at_10_constant_100_candidates_20": 0.9464,
+  "wikipedia_mrr_constant_100_candidates_20": 0.759,
+  "wikipedia_recall_at_1_constant_200_candidates_20": 0.6529,
+  "wikipedia_recall_at_3_constant_200_candidates_20": 0.8463,
+  "wikipedia_recall_at_5_constant_200_candidates_20": 0.8988,
+  "wikipedia_recall_at_10_constant_200_candidates_20": 0.9464,
+  "wikipedia_mrr_constant_200_candidates_20": 0.759,
+  "wikipedia_recall_at_1_constant_1000_candidates_20": 0.6529,
+  "wikipedia_recall_at_3_constant_1000_candidates_20": 0.8463,
+  "wikipedia_recall_at_5_constant_1000_candidates_20": 0.8988,
+  "wikipedia_recall_at_10_constant_1000_candidates_20": 0.9464,
+  "wikipedia_mrr_constant_1000_candidates_20": 0.759,
+  "wikipedia_recall_at_1_constant_1_candidates_50": 0.6658,
+  "wikipedia_recall_at_3_constant_1_candidates_50": 0.8701,
+  "wikipedia_recall_at_5_constant_1_candidates_50": 0.9153,
+  "wikipedia_recall_at_10_constant_1_candidates_50": 0.9477,
+  "wikipedia_mrr_constant_1_candidates_50": 0.7737,
+  "wikipedia_recall_at_1_constant_2_candidates_50": 0.664,
+  "wikipedia_recall_at_3_constant_2_candidates_50": 0.8728,
+  "wikipedia_recall_at_5_constant_2_candidates_50": 0.9159,
+  "wikipedia_recall_at_10_constant_2_candidates_50": 0.9485,
+  "wikipedia_mrr_constant_2_candidates_50": 0.7736,
+  "wikipedia_recall_at_1_constant_5_candidates_50": 0.6623,
+  "wikipedia_recall_at_3_constant_5_candidates_50": 0.8709,
+  "wikipedia_recall_at_5_constant_5_candidates_50": 0.9146,
+  "wikipedia_recall_at_10_constant_5_candidates_50": 0.9507,
+  "wikipedia_mrr_constant_5_candidates_50": 0.7719,
+  "wikipedia_recall_at_1_constant_10_candidates_50": 0.6589,
+  "wikipedia_recall_at_3_constant_10_candidates_50": 0.8599,
+  "wikipedia_recall_at_5_constant_10_candidates_50": 0.9099,
+  "wikipedia_recall_at_10_constant_10_candidates_50": 0.9516,
+  "wikipedia_mrr_constant_10_candidates_50": 0.7673,
+  "wikipedia_recall_at_1_constant_20_candidates_50": 0.657,
+  "wikipedia_recall_at_3_constant_20_candidates_50": 0.8527,
+  "wikipedia_recall_at_5_constant_20_candidates_50": 0.9027,
+  "wikipedia_recall_at_10_constant_20_candidates_50": 0.9457,
+  "wikipedia_mrr_constant_20_candidates_50": 0.7631,
+  "wikipedia_recall_at_1_constant_60_candidates_50": 0.6556,
+  "wikipedia_recall_at_1_constant_60_candidates_50_vs_default_points": 0.8,
+  "wikipedia_recall_at_1_constant_60_candidates_50_vs_default_low": 0.6,
+  "wikipedia_recall_at_1_constant_60_candidates_50_vs_default_high": 1.0,
+  "wikipedia_recall_at_3_constant_60_candidates_50": 0.8478,
+  "wikipedia_recall_at_3_constant_60_candidates_50_vs_default_points": 0.0,
+  "wikipedia_recall_at_3_constant_60_candidates_50_vs_default_low": -0.5,
+  "wikipedia_recall_at_3_constant_60_candidates_50_vs_default_high": 0.4,
+  "wikipedia_recall_at_5_constant_60_candidates_50": 0.8948,
+  "wikipedia_recall_at_5_constant_60_candidates_50_vs_default_points": -0.8,
+  "wikipedia_recall_at_5_constant_60_candidates_50_vs_default_low": -1.2,
+  "wikipedia_recall_at_5_constant_60_candidates_50_vs_default_high": -0.3,
+  "wikipedia_recall_at_10_constant_60_candidates_50": 0.9378,
+  "wikipedia_recall_at_10_constant_60_candidates_50_vs_default_points": -0.7,
+  "wikipedia_recall_at_10_constant_60_candidates_50_vs_default_low": -1.1,
+  "wikipedia_recall_at_10_constant_60_candidates_50_vs_default_high": -0.3,
+  "wikipedia_mrr_constant_60_candidates_50": 0.7595,
+  "wikipedia_mrr_constant_60_candidates_50_vs_default_points": 0.3,
+  "wikipedia_mrr_constant_60_candidates_50_vs_default_low": 0.1,
+  "wikipedia_mrr_constant_60_candidates_50_vs_default_high": 0.5,
+  "wikipedia_recall_at_1_constant_100_candidates_50": 0.6551,
+  "wikipedia_recall_at_3_constant_100_candidates_50": 0.8469,
+  "wikipedia_recall_at_5_constant_100_candidates_50": 0.8935,
+  "wikipedia_recall_at_10_constant_100_candidates_50": 0.9372,
+  "wikipedia_mrr_constant_100_candidates_50": 0.7587,
+  "wikipedia_recall_at_1_constant_200_candidates_50": 0.6551,
+  "wikipedia_recall_at_3_constant_200_candidates_50": 0.8465,
+  "wikipedia_recall_at_5_constant_200_candidates_50": 0.8926,
+  "wikipedia_recall_at_10_constant_200_candidates_50": 0.9361,
+  "wikipedia_mrr_constant_200_candidates_50": 0.7584,
+  "wikipedia_recall_at_1_constant_1000_candidates_50": 0.6551,
+  "wikipedia_recall_at_3_constant_1000_candidates_50": 0.8462,
+  "wikipedia_recall_at_5_constant_1000_candidates_50": 0.8921,
+  "wikipedia_recall_at_10_constant_1000_candidates_50": 0.9356,
+  "wikipedia_mrr_constant_1000_candidates_50": 0.7582,
+  "wikipedia_recall_at_1_constant_1_candidates_100": 0.6686,
+  "wikipedia_recall_at_3_constant_1_candidates_100": 0.8708,
+  "wikipedia_recall_at_5_constant_1_candidates_100": 0.9158,
+  "wikipedia_recall_at_10_constant_1_candidates_100": 0.9472,
+  "wikipedia_mrr_constant_1_candidates_100": 0.7753,
+  "wikipedia_recall_at_1_constant_2_candidates_100": 0.6661,
+  "wikipedia_recall_at_3_constant_2_candidates_100": 0.8734,
+  "wikipedia_recall_at_5_constant_2_candidates_100": 0.9159,
+  "wikipedia_recall_at_10_constant_2_candidates_100": 0.9485,
+  "wikipedia_mrr_constant_2_candidates_100": 0.7748,
+  "wikipedia_recall_at_1_constant_5_candidates_100": 0.664,
+  "wikipedia_recall_at_3_constant_5_candidates_100": 0.8717,
+  "wikipedia_recall_at_5_constant_5_candidates_100": 0.9166,
+  "wikipedia_recall_at_10_constant_5_candidates_100": 0.9509,
+  "wikipedia_mrr_constant_5_candidates_100": 0.7731,
+  "wikipedia_recall_at_1_constant_10_candidates_100": 0.6603,
+  "wikipedia_recall_at_3_constant_10_candidates_100": 0.8621,
+  "wikipedia_recall_at_5_constant_10_candidates_100": 0.9116,
+  "wikipedia_recall_at_10_constant_10_candidates_100": 0.9519,
+  "wikipedia_mrr_constant_10_candidates_100": 0.7688,
+  "wikipedia_recall_at_1_constant_20_candidates_100": 0.6582,
+  "wikipedia_recall_at_3_constant_20_candidates_100": 0.8541,
+  "wikipedia_recall_at_5_constant_20_candidates_100": 0.9047,
+  "wikipedia_recall_at_10_constant_20_candidates_100": 0.9479,
+  "wikipedia_mrr_constant_20_candidates_100": 0.7645,
+  "wikipedia_recall_at_1_constant_60_candidates_100": 0.6564,
+  "wikipedia_recall_at_1_constant_60_candidates_100_vs_default_points": 0.9,
+  "wikipedia_recall_at_1_constant_60_candidates_100_vs_default_low": 0.7,
+  "wikipedia_recall_at_1_constant_60_candidates_100_vs_default_high": 1.1,
+  "wikipedia_recall_at_3_constant_60_candidates_100": 0.8483,
+  "wikipedia_recall_at_3_constant_60_candidates_100_vs_default_points": 0.1,
+  "wikipedia_recall_at_3_constant_60_candidates_100_vs_default_low": -0.5,
+  "wikipedia_recall_at_3_constant_60_candidates_100_vs_default_high": 0.5,
+  "wikipedia_recall_at_5_constant_60_candidates_100": 0.8956,
+  "wikipedia_recall_at_5_constant_60_candidates_100_vs_default_points": -0.7,
+  "wikipedia_recall_at_5_constant_60_candidates_100_vs_default_low": -1.2,
+  "wikipedia_recall_at_5_constant_60_candidates_100_vs_default_high": -0.1,
+  "wikipedia_recall_at_10_constant_60_candidates_100": 0.939,
+  "wikipedia_recall_at_10_constant_60_candidates_100_vs_default_points": -0.6,
+  "wikipedia_recall_at_10_constant_60_candidates_100_vs_default_low": -1.0,
+  "wikipedia_recall_at_10_constant_60_candidates_100_vs_default_high": -0.2,
+  "wikipedia_mrr_constant_60_candidates_100": 0.7602,
+  "wikipedia_mrr_constant_60_candidates_100_vs_default_points": 0.3,
+  "wikipedia_mrr_constant_60_candidates_100_vs_default_low": 0.1,
+  "wikipedia_mrr_constant_60_candidates_100_vs_default_high": 0.6,
+  "wikipedia_recall_at_1_constant_100_candidates_100": 0.6556,
+  "wikipedia_recall_at_3_constant_100_candidates_100": 0.8468,
+  "wikipedia_recall_at_5_constant_100_candidates_100": 0.8936,
+  "wikipedia_recall_at_10_constant_100_candidates_100": 0.937,
+  "wikipedia_mrr_constant_100_candidates_100": 0.7589,
+  "wikipedia_recall_at_1_constant_200_candidates_100": 0.6554,
+  "wikipedia_recall_at_3_constant_200_candidates_100": 0.8465,
+  "wikipedia_recall_at_5_constant_200_candidates_100": 0.8921,
+  "wikipedia_recall_at_10_constant_200_candidates_100": 0.9353,
+  "wikipedia_mrr_constant_200_candidates_100": 0.7584,
+  "wikipedia_recall_at_1_constant_1000_candidates_100": 0.6554,
+  "wikipedia_recall_at_3_constant_1000_candidates_100": 0.8459,
+  "wikipedia_recall_at_5_constant_1000_candidates_100": 0.8915,
+  "wikipedia_recall_at_10_constant_1000_candidates_100": 0.9334,
+  "wikipedia_mrr_constant_1000_candidates_100": 0.758,
+  "wikipedia_either_at_1": 0.7829,
+  "wikipedia_both_at_1": 0.4535,
+  "wikipedia_both_at_1_questions": 4793,
+  "wikipedia_both_at_1_in_the_merge": 0.9985,
+  "wikipedia_only_words_at_1": 0.2405,
+  "wikipedia_only_words_at_1_questions": 2542,
+  "wikipedia_only_words_at_1_in_the_merge": 0.452,
+  "wikipedia_only_meaning_at_1": 0.0889,
+  "wikipedia_only_meaning_at_1_questions": 940,
+  "wikipedia_only_meaning_at_1_in_the_merge": 0.7138,
+  "wikipedia_neither_at_1": 0.2171,
+  "wikipedia_neither_at_1_questions": 2295,
+  "wikipedia_neither_at_1_in_the_merge": 0.1046,
+  "wikipedia_either_at_3": 0.9089,
+  "wikipedia_both_at_3": 0.6728,
+  "wikipedia_both_at_3_questions": 7112,
+  "wikipedia_both_at_3_in_the_merge": 0.9996,
+  "wikipedia_only_words_at_3": 0.1728,
+  "wikipedia_only_words_at_3_questions": 1827,
+  "wikipedia_only_words_at_3_in_the_merge": 0.7022,
+  "wikipedia_only_meaning_at_3": 0.0632,
+  "wikipedia_only_meaning_at_3_questions": 668,
+  "wikipedia_only_meaning_at_3_in_the_merge": 0.6871,
+  "wikipedia_neither_at_3": 0.0911,
+  "wikipedia_neither_at_3_questions": 963,
+  "wikipedia_neither_at_3_in_the_merge": 0.1142,
+  "wikipedia_either_at_5": 0.936,
+  "wikipedia_both_at_5": 0.7478,
+  "wikipedia_both_at_5_questions": 7904,
+  "wikipedia_both_at_5_in_the_merge": 0.9996,
+  "wikipedia_only_words_at_5": 0.1342,
+  "wikipedia_only_words_at_5_questions": 1418,
+  "wikipedia_only_words_at_5_in_the_merge": 0.8223,
+  "wikipedia_only_meaning_at_5": 0.054,
+  "wikipedia_only_meaning_at_5_questions": 571,
+  "wikipedia_only_meaning_at_5_in_the_merge": 0.7426,
+  "wikipedia_neither_at_5": 0.064,
+  "wikipedia_neither_at_5_questions": 677,
+  "wikipedia_neither_at_5_in_the_merge": 0.0724,
+  "wikipedia_either_at_10": 0.9632,
+  "wikipedia_both_at_10": 0.8247,
+  "wikipedia_both_at_10_questions": 8717,
+  "wikipedia_both_at_10_in_the_merge": 0.9998,
+  "wikipedia_only_words_at_10": 0.0933,
+  "wikipedia_only_words_at_10_questions": 986,
+  "wikipedia_only_words_at_10_in_the_merge": 0.9047,
+  "wikipedia_only_meaning_at_10": 0.0452,
+  "wikipedia_only_meaning_at_10_questions": 478,
+  "wikipedia_only_meaning_at_10_in_the_merge": 0.8013,
+  "wikipedia_neither_at_10": 0.0368,
+  "wikipedia_neither_at_10_questions": 389,
+  "wikipedia_neither_at_10_in_the_merge": 0.0,
+  "wikipedia_questions_with_rare_words": 10519,
+  "wikipedia_sharing_0_questions": 379,
+  "wikipedia_sharing_0_of_all": 0.036,
+  "wikipedia_sharing_0_recall_at_3_merged": 0.3799,
+  "wikipedia_sharing_0_recall_at_3_meaning": 0.4142,
+  "wikipedia_sharing_0_recall_at_3_words": 0.2137,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_words_points": 16.6,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_words_low": 10.8,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_words_high": 21.9,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_meaning_points": -3.4,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_meaning_low": -7.8,
+  "wikipedia_sharing_0_recall_at_3_merged_vs_meaning_high": 1.3,
+  "wikipedia_sharing_0_recall_at_5_merged": 0.4723,
+  "wikipedia_sharing_0_recall_at_5_meaning": 0.4934,
+  "wikipedia_sharing_0_recall_at_5_words": 0.2797,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_words_points": 19.3,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_words_low": 13.2,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_words_high": 25.0,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_meaning_points": -2.1,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_meaning_low": -5.6,
+  "wikipedia_sharing_0_recall_at_5_merged_vs_meaning_high": 1.5,
+  "wikipedia_sharing_1_questions": 2008,
+  "wikipedia_sharing_1_of_all": 0.1909,
+  "wikipedia_sharing_1_recall_at_3_merged": 0.6624,
+  "wikipedia_sharing_1_recall_at_3_meaning": 0.5852,
+  "wikipedia_sharing_1_recall_at_3_words": 0.5812,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_words_points": 8.1,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_words_low": 5.9,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_words_high": 10.1,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_meaning_points": 7.7,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_meaning_low": 5.7,
+  "wikipedia_sharing_1_recall_at_3_merged_vs_meaning_high": 9.8,
+  "wikipedia_sharing_1_recall_at_5_merged": 0.758,
+  "wikipedia_sharing_1_recall_at_5_meaning": 0.6733,
+  "wikipedia_sharing_1_recall_at_5_words": 0.6614,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_words_points": 9.7,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_words_low": 7.5,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_words_high": 11.7,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_meaning_points": 8.5,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_meaning_low": 6.5,
+  "wikipedia_sharing_1_recall_at_5_merged_vs_meaning_high": 10.4,
+  "wikipedia_sharing_2_questions": 4443,
+  "wikipedia_sharing_2_of_all": 0.4224,
+  "wikipedia_sharing_2_recall_at_3_merged": 0.889,
+  "wikipedia_sharing_2_recall_at_3_meaning": 0.7421,
+  "wikipedia_sharing_2_recall_at_3_words": 0.9039,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_words_points": -1.5,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_words_low": -2.6,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_words_high": -0.3,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_meaning_points": 14.7,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_meaning_low": 13.1,
+  "wikipedia_sharing_2_recall_at_3_merged_vs_meaning_high": 16.5,
+  "wikipedia_sharing_2_recall_at_5_merged": 0.9401,
+  "wikipedia_sharing_2_recall_at_5_meaning": 0.8148,
+  "wikipedia_sharing_2_recall_at_5_words": 0.9404,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_words_points": 0.0,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_words_low": -0.9,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_words_high": 0.8,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_meaning_points": 12.5,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_meaning_low": 10.9,
+  "wikipedia_sharing_2_recall_at_5_merged_vs_meaning_high": 14.3,
+  "wikipedia_sharing_3_questions": 3689,
+  "wikipedia_sharing_3_of_all": 0.3507,
+  "wikipedia_sharing_3_recall_at_3_merged": 0.9482,
+  "wikipedia_sharing_3_recall_at_3_meaning": 0.8463,
+  "wikipedia_sharing_3_recall_at_3_words": 0.9856,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_words_points": -3.7,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_words_low": -5.0,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_words_high": -2.6,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_meaning_points": 10.2,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_meaning_low": 9.0,
+  "wikipedia_sharing_3_recall_at_3_merged_vs_meaning_high": 11.4,
+  "wikipedia_sharing_3_recall_at_5_merged": 0.981,
+  "wikipedia_sharing_3_recall_at_5_meaning": 0.8899,
+  "wikipedia_sharing_3_recall_at_5_words": 0.9951,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_words_points": -1.4,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_words_low": -2.3,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_words_high": -0.6,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_meaning_points": 9.1,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_meaning_low": 7.6,
+  "wikipedia_sharing_3_recall_at_5_merged_vs_meaning_high": 10.6,
+  "papers_files": 253,
+  "papers_questions": 645,
+  "papers_characters": 6125678,
+  "papers_passages": 16662,
+  "papers_answer_whole": 0.9922,
+  "papers_on_both_lists": 4.3,
+  "papers_recall_at_1_merged": 0.1953,
+  "papers_recall_at_1_meaning": 0.1488,
+  "papers_recall_at_1_words": 0.1659,
+  "papers_recall_at_1_turns": 0.1488,
+  "papers_recall_at_1_better_alone": "Word search",
+  "papers_recall_at_1_merged_vs_words_points": 2.9,
+  "papers_recall_at_1_merged_vs_words_low": -0.1,
+  "papers_recall_at_1_merged_vs_words_high": 6.0,
+  "papers_recall_at_1_merged_vs_meaning_points": 4.7,
+  "papers_recall_at_1_merged_vs_meaning_low": 1.8,
+  "papers_recall_at_1_merged_vs_meaning_high": 7.5,
+  "papers_recall_at_1_merged_vs_better_alone_points": 2.9,
+  "papers_recall_at_1_merged_vs_better_alone_low": -0.1,
+  "papers_recall_at_1_merged_vs_better_alone_high": 6.0,
+  "papers_recall_at_1_merged_vs_turns_points": 4.7,
+  "papers_recall_at_1_merged_vs_turns_low": 1.8,
+  "papers_recall_at_1_merged_vs_turns_high": 7.5,
+  "papers_recall_at_1_meaning_vs_words_points": -1.7,
+  "papers_recall_at_1_meaning_vs_words_low": -5.4,
+  "papers_recall_at_1_meaning_vs_words_high": 1.9,
+  "papers_recall_at_3_merged": 0.3767,
+  "papers_recall_at_3_meaning": 0.3597,
+  "papers_recall_at_3_words": 0.3318,
+  "papers_recall_at_3_turns": 0.3767,
+  "papers_recall_at_3_better_alone": "Meaning search",
+  "papers_recall_at_3_merged_vs_words_points": 4.5,
+  "papers_recall_at_3_merged_vs_words_low": 1.3,
+  "papers_recall_at_3_merged_vs_words_high": 7.8,
+  "papers_recall_at_3_merged_vs_meaning_points": 1.7,
+  "papers_recall_at_3_merged_vs_meaning_low": -1.7,
+  "papers_recall_at_3_merged_vs_meaning_high": 5.3,
+  "papers_recall_at_3_merged_vs_better_alone_points": 1.7,
+  "papers_recall_at_3_merged_vs_better_alone_low": -1.7,
+  "papers_recall_at_3_merged_vs_better_alone_high": 5.3,
+  "papers_recall_at_3_merged_vs_turns_points": 0.0,
+  "papers_recall_at_3_merged_vs_turns_low": -3.0,
+  "papers_recall_at_3_merged_vs_turns_high": 3.1,
+  "papers_recall_at_3_meaning_vs_words_points": 2.8,
+  "papers_recall_at_3_meaning_vs_words_low": -1.7,
+  "papers_recall_at_3_meaning_vs_words_high": 7.3,
+  "papers_recall_at_5_merged": 0.4915,
+  "papers_recall_at_5_meaning": 0.4806,
+  "papers_recall_at_5_words": 0.4403,
+  "papers_recall_at_5_turns": 0.4961,
+  "papers_recall_at_5_better_alone": "Meaning search",
+  "papers_recall_at_5_merged_vs_words_points": 5.1,
+  "papers_recall_at_5_merged_vs_words_low": 1.4,
+  "papers_recall_at_5_merged_vs_words_high": 8.8,
+  "papers_recall_at_5_merged_vs_meaning_points": 1.1,
+  "papers_recall_at_5_merged_vs_meaning_low": -2.4,
+  "papers_recall_at_5_merged_vs_meaning_high": 4.7,
+  "papers_recall_at_5_merged_vs_better_alone_points": 1.1,
+  "papers_recall_at_5_merged_vs_better_alone_low": -2.4,
+  "papers_recall_at_5_merged_vs_better_alone_high": 4.7,
+  "papers_recall_at_5_merged_vs_turns_points": -0.5,
+  "papers_recall_at_5_merged_vs_turns_low": -3.6,
+  "papers_recall_at_5_merged_vs_turns_high": 2.7,
+  "papers_recall_at_5_meaning_vs_words_points": 4.0,
+  "papers_recall_at_5_meaning_vs_words_low": -0.9,
+  "papers_recall_at_5_meaning_vs_words_high": 8.8,
+  "papers_recall_at_10_merged": 0.7008,
+  "papers_recall_at_10_meaning": 0.6574,
+  "papers_recall_at_10_words": 0.6388,
+  "papers_recall_at_10_turns": 0.6822,
+  "papers_recall_at_10_better_alone": "Meaning search",
+  "papers_recall_at_10_merged_vs_words_points": 6.2,
+  "papers_recall_at_10_merged_vs_words_low": 2.6,
+  "papers_recall_at_10_merged_vs_words_high": 9.6,
+  "papers_recall_at_10_merged_vs_meaning_points": 4.3,
+  "papers_recall_at_10_merged_vs_meaning_low": 1.5,
+  "papers_recall_at_10_merged_vs_meaning_high": 7.2,
+  "papers_recall_at_10_merged_vs_better_alone_points": 4.3,
+  "papers_recall_at_10_merged_vs_better_alone_low": 1.5,
+  "papers_recall_at_10_merged_vs_better_alone_high": 7.2,
+  "papers_recall_at_10_merged_vs_turns_points": 1.9,
+  "papers_recall_at_10_merged_vs_turns_low": 0.6,
+  "papers_recall_at_10_merged_vs_turns_high": 3.2,
+  "papers_recall_at_10_meaning_vs_words_points": 1.9,
+  "papers_recall_at_10_meaning_vs_words_low": -2.5,
+  "papers_recall_at_10_meaning_vs_words_high": 6.2,
+  "papers_mrr_merged": 0.3275,
+  "papers_mrr_meaning": 0.2901,
+  "papers_mrr_words": 0.2865,
+  "papers_mrr_turns": 0.299,
+  "papers_mrr_better_alone": "Meaning search",
+  "papers_mrr_merged_vs_words_points": 4.1,
+  "papers_mrr_merged_vs_words_low": 1.9,
+  "papers_mrr_merged_vs_words_high": 6.3,
+  "papers_mrr_merged_vs_meaning_points": 3.7,
+  "papers_mrr_merged_vs_meaning_low": 1.6,
+  "papers_mrr_merged_vs_meaning_high": 5.9,
+  "papers_mrr_merged_vs_better_alone_points": 3.7,
+  "papers_mrr_merged_vs_better_alone_low": 1.6,
+  "papers_mrr_merged_vs_better_alone_high": 5.9,
+  "papers_mrr_merged_vs_turns_points": 2.8,
+  "papers_mrr_merged_vs_turns_low": 0.9,
+  "papers_mrr_merged_vs_turns_high": 4.8,
+  "papers_mrr_meaning_vs_words_points": 0.4,
+  "papers_mrr_meaning_vs_words_low": -2.9,
+  "papers_mrr_meaning_vs_words_high": 3.5,
+  "papers_recall_at_1_constant_1_candidates_10": 0.1907,
+  "papers_recall_at_1_constant_1_candidates_10_vs_default_points": -0.5,
+  "papers_recall_at_1_constant_1_candidates_10_vs_default_low": -2.3,
+  "papers_recall_at_1_constant_1_candidates_10_vs_default_high": 1.3,
+  "papers_recall_at_3_constant_1_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_1_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_1_candidates_10_vs_default_low": -2.4,
+  "papers_recall_at_3_constant_1_candidates_10_vs_default_high": 2.4,
+  "papers_recall_at_5_constant_1_candidates_10": 0.4915,
+  "papers_recall_at_5_constant_1_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_5_constant_1_candidates_10_vs_default_low": -2.1,
+  "papers_recall_at_5_constant_1_candidates_10_vs_default_high": 2.1,
+  "papers_recall_at_10_constant_1_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_1_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_1_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_1_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_1_candidates_10": 0.3236,
+  "papers_mrr_constant_1_candidates_10_vs_default_points": -0.4,
+  "papers_mrr_constant_1_candidates_10_vs_default_low": -1.6,
+  "papers_mrr_constant_1_candidates_10_vs_default_high": 0.8,
+  "papers_recall_at_1_constant_2_candidates_10": 0.186,
+  "papers_recall_at_1_constant_2_candidates_10_vs_default_points": -0.9,
+  "papers_recall_at_1_constant_2_candidates_10_vs_default_low": -2.4,
+  "papers_recall_at_1_constant_2_candidates_10_vs_default_high": 0.5,
+  "papers_recall_at_3_constant_2_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_2_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_2_candidates_10_vs_default_low": -2.0,
+  "papers_recall_at_3_constant_2_candidates_10_vs_default_high": 2.0,
+  "papers_recall_at_5_constant_2_candidates_10": 0.4837,
+  "papers_recall_at_5_constant_2_candidates_10_vs_default_points": -0.8,
+  "papers_recall_at_5_constant_2_candidates_10_vs_default_low": -2.6,
+  "papers_recall_at_5_constant_2_candidates_10_vs_default_high": 1.1,
+  "papers_recall_at_10_constant_2_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_2_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_2_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_2_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_2_candidates_10": 0.3209,
+  "papers_mrr_constant_2_candidates_10_vs_default_points": -0.7,
+  "papers_mrr_constant_2_candidates_10_vs_default_low": -1.6,
+  "papers_mrr_constant_2_candidates_10_vs_default_high": 0.2,
+  "papers_recall_at_1_constant_5_candidates_10": 0.1953,
+  "papers_recall_at_1_constant_5_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_1_constant_5_candidates_10_vs_default_low": -0.9,
+  "papers_recall_at_1_constant_5_candidates_10_vs_default_high": 0.9,
+  "papers_recall_at_3_constant_5_candidates_10": 0.3814,
+  "papers_recall_at_3_constant_5_candidates_10_vs_default_points": 0.5,
+  "papers_recall_at_3_constant_5_candidates_10_vs_default_low": -0.7,
+  "papers_recall_at_3_constant_5_candidates_10_vs_default_high": 1.6,
+  "papers_recall_at_5_constant_5_candidates_10": 0.4899,
+  "papers_recall_at_5_constant_5_candidates_10_vs_default_points": -0.2,
+  "papers_recall_at_5_constant_5_candidates_10_vs_default_low": -1.0,
+  "papers_recall_at_5_constant_5_candidates_10_vs_default_high": 0.6,
+  "papers_recall_at_10_constant_5_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_5_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_5_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_5_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_5_candidates_10": 0.3278,
+  "papers_mrr_constant_5_candidates_10_vs_default_points": 0.0,
+  "papers_mrr_constant_5_candidates_10_vs_default_low": -0.5,
+  "papers_mrr_constant_5_candidates_10_vs_default_high": 0.5,
+  "papers_recall_at_1_constant_10_candidates_10": 0.1938,
+  "papers_recall_at_1_constant_10_candidates_10_vs_default_points": -0.2,
+  "papers_recall_at_1_constant_10_candidates_10_vs_default_low": -0.5,
+  "papers_recall_at_1_constant_10_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_3_constant_10_candidates_10": 0.3783,
+  "papers_recall_at_3_constant_10_candidates_10_vs_default_points": 0.2,
+  "papers_recall_at_3_constant_10_candidates_10_vs_default_low": -0.3,
+  "papers_recall_at_3_constant_10_candidates_10_vs_default_high": 0.7,
+  "papers_recall_at_5_constant_10_candidates_10": 0.4899,
+  "papers_recall_at_5_constant_10_candidates_10_vs_default_points": -0.2,
+  "papers_recall_at_5_constant_10_candidates_10_vs_default_low": -0.5,
+  "papers_recall_at_5_constant_10_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_10_constant_10_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_10_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_10_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_10_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_10_candidates_10": 0.3266,
+  "papers_mrr_constant_10_candidates_10_vs_default_points": -0.1,
+  "papers_mrr_constant_10_candidates_10_vs_default_low": -0.3,
+  "papers_mrr_constant_10_candidates_10_vs_default_high": 0.1,
+  "papers_recall_at_1_constant_20_candidates_10": 0.1953,
+  "papers_recall_at_1_constant_20_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_1_constant_20_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_20_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_3_constant_20_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_20_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_20_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_3_constant_20_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_5_constant_20_candidates_10": 0.4915,
+  "papers_recall_at_5_constant_20_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_5_constant_20_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_5_constant_20_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_10_constant_20_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_20_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_20_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_20_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_20_candidates_10": 0.3278,
+  "papers_mrr_constant_20_candidates_10_vs_default_points": 0.0,
+  "papers_mrr_constant_20_candidates_10_vs_default_low": 0.0,
+  "papers_mrr_constant_20_candidates_10_vs_default_high": 0.1,
+  "papers_recall_at_1_constant_60_candidates_10": 0.1953,
+  "papers_recall_at_3_constant_60_candidates_10": 0.3767,
+  "papers_recall_at_5_constant_60_candidates_10": 0.4915,
+  "papers_recall_at_10_constant_60_candidates_10": 0.7008,
+  "papers_mrr_constant_60_candidates_10": 0.3275,
+  "papers_recall_at_1_constant_100_candidates_10": 0.1953,
+  "papers_recall_at_1_constant_100_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_1_constant_100_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_100_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_3_constant_100_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_100_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_100_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_3_constant_100_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_5_constant_100_candidates_10": 0.4915,
+  "papers_recall_at_5_constant_100_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_5_constant_100_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_5_constant_100_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_10_constant_100_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_100_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_100_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_100_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_100_candidates_10": 0.3275,
+  "papers_mrr_constant_100_candidates_10_vs_default_points": 0.0,
+  "papers_mrr_constant_100_candidates_10_vs_default_low": 0.0,
+  "papers_mrr_constant_100_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_1_constant_200_candidates_10": 0.1953,
+  "papers_recall_at_1_constant_200_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_1_constant_200_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_200_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_3_constant_200_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_200_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_200_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_3_constant_200_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_5_constant_200_candidates_10": 0.4915,
+  "papers_recall_at_5_constant_200_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_5_constant_200_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_5_constant_200_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_10_constant_200_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_200_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_200_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_200_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_200_candidates_10": 0.3275,
+  "papers_mrr_constant_200_candidates_10_vs_default_points": 0.0,
+  "papers_mrr_constant_200_candidates_10_vs_default_low": 0.0,
+  "papers_mrr_constant_200_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_1_constant_1000_candidates_10": 0.1953,
+  "papers_recall_at_1_constant_1000_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_1_constant_1000_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_1000_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_3_constant_1000_candidates_10": 0.3767,
+  "papers_recall_at_3_constant_1000_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_3_constant_1000_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_3_constant_1000_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_5_constant_1000_candidates_10": 0.4915,
+  "papers_recall_at_5_constant_1000_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_5_constant_1000_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_5_constant_1000_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_10_constant_1000_candidates_10": 0.7008,
+  "papers_recall_at_10_constant_1000_candidates_10_vs_default_points": 0.0,
+  "papers_recall_at_10_constant_1000_candidates_10_vs_default_low": 0.0,
+  "papers_recall_at_10_constant_1000_candidates_10_vs_default_high": 0.0,
+  "papers_mrr_constant_1000_candidates_10": 0.3275,
+  "papers_mrr_constant_1000_candidates_10_vs_default_points": 0.0,
+  "papers_mrr_constant_1000_candidates_10_vs_default_low": 0.0,
+  "papers_mrr_constant_1000_candidates_10_vs_default_high": 0.0,
+  "papers_recall_at_1_constant_1_candidates_20": 0.1907,
+  "papers_recall_at_3_constant_1_candidates_20": 0.3767,
+  "papers_recall_at_5_constant_1_candidates_20": 0.5085,
+  "papers_recall_at_10_constant_1_candidates_20": 0.7008,
+  "papers_mrr_constant_1_candidates_20": 0.3242,
+  "papers_recall_at_1_constant_2_candidates_20": 0.186,
+  "papers_recall_at_3_constant_2_candidates_20": 0.3736,
+  "papers_recall_at_5_constant_2_candidates_20": 0.5039,
+  "papers_recall_at_10_constant_2_candidates_20": 0.6977,
+  "papers_mrr_constant_2_candidates_20": 0.322,
+  "papers_recall_at_1_constant_5_candidates_20": 0.1922,
+  "papers_recall_at_3_constant_5_candidates_20": 0.3922,
+  "papers_recall_at_5_constant_5_candidates_20": 0.507,
+  "papers_recall_at_10_constant_5_candidates_20": 0.7008,
+  "papers_mrr_constant_5_candidates_20": 0.33,
+  "papers_recall_at_1_constant_10_candidates_20": 0.1969,
+  "papers_recall_at_3_constant_10_candidates_20": 0.3845,
+  "papers_recall_at_5_constant_10_candidates_20": 0.5039,
+  "papers_recall_at_10_constant_10_candidates_20": 0.6946,
+  "papers_mrr_constant_10_candidates_20": 0.33,
+  "papers_recall_at_1_constant_20_candidates_20": 0.2016,
+  "papers_recall_at_3_constant_20_candidates_20": 0.3876,
+  "papers_recall_at_5_constant_20_candidates_20": 0.5039,
+  "papers_recall_at_10_constant_20_candidates_20": 0.6853,
+  "papers_mrr_constant_20_candidates_20": 0.3316,
+  "papers_recall_at_1_constant_60_candidates_20": 0.2,
+  "papers_recall_at_1_constant_60_candidates_20_vs_default_points": 0.5,
+  "papers_recall_at_1_constant_60_candidates_20_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_60_candidates_20_vs_default_high": 1.1,
+  "papers_recall_at_3_constant_60_candidates_20": 0.3891,
+  "papers_recall_at_3_constant_60_candidates_20_vs_default_points": 1.2,
+  "papers_recall_at_3_constant_60_candidates_20_vs_default_low": -0.2,
+  "papers_recall_at_3_constant_60_candidates_20_vs_default_high": 2.7,
+  "papers_recall_at_5_constant_60_candidates_20": 0.5008,
+  "papers_recall_at_5_constant_60_candidates_20_vs_default_points": 0.9,
+  "papers_recall_at_5_constant_60_candidates_20_vs_default_low": -1.5,
+  "papers_recall_at_5_constant_60_candidates_20_vs_default_high": 3.3,
+  "papers_recall_at_10_constant_60_candidates_20": 0.6822,
+  "papers_recall_at_10_constant_60_candidates_20_vs_default_points": -1.9,
+  "papers_recall_at_10_constant_60_candidates_20_vs_default_low": -4.6,
+  "papers_recall_at_10_constant_60_candidates_20_vs_default_high": 0.9,
+  "papers_mrr_constant_60_candidates_20": 0.3302,
+  "papers_mrr_constant_60_candidates_20_vs_default_points": 0.3,
+  "papers_mrr_constant_60_candidates_20_vs_default_low": -0.4,
+  "papers_mrr_constant_60_candidates_20_vs_default_high": 1.1,
+  "papers_recall_at_1_constant_100_candidates_20": 0.2,
+  "papers_recall_at_3_constant_100_candidates_20": 0.386,
+  "papers_recall_at_5_constant_100_candidates_20": 0.4977,
+  "papers_recall_at_10_constant_100_candidates_20": 0.6822,
+  "papers_mrr_constant_100_candidates_20": 0.3296,
+  "papers_recall_at_1_constant_200_candidates_20": 0.2,
+  "papers_recall_at_3_constant_200_candidates_20": 0.386,
+  "papers_recall_at_5_constant_200_candidates_20": 0.4977,
+  "papers_recall_at_10_constant_200_candidates_20": 0.6822,
+  "papers_mrr_constant_200_candidates_20": 0.3293,
+  "papers_recall_at_1_constant_1000_candidates_20": 0.2,
+  "papers_recall_at_3_constant_1000_candidates_20": 0.386,
+  "papers_recall_at_5_constant_1000_candidates_20": 0.4977,
+  "papers_recall_at_10_constant_1000_candidates_20": 0.6822,
+  "papers_mrr_constant_1000_candidates_20": 0.3293,
+  "papers_recall_at_1_constant_1_candidates_50": 0.1922,
+  "papers_recall_at_3_constant_1_candidates_50": 0.3767,
+  "papers_recall_at_5_constant_1_candidates_50": 0.4977,
+  "papers_recall_at_10_constant_1_candidates_50": 0.6946,
+  "papers_mrr_constant_1_candidates_50": 0.3237,
+  "papers_recall_at_1_constant_2_candidates_50": 0.1845,
+  "papers_recall_at_3_constant_2_candidates_50": 0.3783,
+  "papers_recall_at_5_constant_2_candidates_50": 0.4946,
+  "papers_recall_at_10_constant_2_candidates_50": 0.6977,
+  "papers_mrr_constant_2_candidates_50": 0.3201,
+  "papers_recall_at_1_constant_5_candidates_50": 0.1891,
+  "papers_recall_at_3_constant_5_candidates_50": 0.3938,
+  "papers_recall_at_5_constant_5_candidates_50": 0.5039,
+  "papers_recall_at_10_constant_5_candidates_50": 0.7054,
+  "papers_mrr_constant_5_candidates_50": 0.3278,
+  "papers_recall_at_1_constant_10_candidates_50": 0.1922,
+  "papers_recall_at_3_constant_10_candidates_50": 0.3829,
+  "papers_recall_at_5_constant_10_candidates_50": 0.5132,
+  "papers_recall_at_10_constant_10_candidates_50": 0.7101,
+  "papers_mrr_constant_10_candidates_50": 0.3296,
+  "papers_recall_at_1_constant_20_candidates_50": 0.2016,
+  "papers_recall_at_3_constant_20_candidates_50": 0.3876,
+  "papers_recall_at_5_constant_20_candidates_50": 0.5163,
+  "papers_recall_at_10_constant_20_candidates_50": 0.7132,
+  "papers_mrr_constant_20_candidates_50": 0.3353,
+  "papers_recall_at_1_constant_60_candidates_50": 0.2,
+  "papers_recall_at_1_constant_60_candidates_50_vs_default_points": 0.5,
+  "papers_recall_at_1_constant_60_candidates_50_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_60_candidates_50_vs_default_high": 1.1,
+  "papers_recall_at_3_constant_60_candidates_50": 0.3891,
+  "papers_recall_at_3_constant_60_candidates_50_vs_default_points": 1.2,
+  "papers_recall_at_3_constant_60_candidates_50_vs_default_low": -0.2,
+  "papers_recall_at_3_constant_60_candidates_50_vs_default_high": 2.7,
+  "papers_recall_at_5_constant_60_candidates_50": 0.5023,
+  "papers_recall_at_5_constant_60_candidates_50_vs_default_points": 1.1,
+  "papers_recall_at_5_constant_60_candidates_50_vs_default_low": -1.4,
+  "papers_recall_at_5_constant_60_candidates_50_vs_default_high": 3.6,
+  "papers_recall_at_10_constant_60_candidates_50": 0.6946,
+  "papers_recall_at_10_constant_60_candidates_50_vs_default_points": -0.6,
+  "papers_recall_at_10_constant_60_candidates_50_vs_default_low": -3.2,
+  "papers_recall_at_10_constant_60_candidates_50_vs_default_high": 2.1,
+  "papers_mrr_constant_60_candidates_50": 0.3312,
+  "papers_mrr_constant_60_candidates_50_vs_default_points": 0.4,
+  "papers_mrr_constant_60_candidates_50_vs_default_low": -0.3,
+  "papers_mrr_constant_60_candidates_50_vs_default_high": 1.1,
+  "papers_recall_at_1_constant_100_candidates_50": 0.2,
+  "papers_recall_at_3_constant_100_candidates_50": 0.386,
+  "papers_recall_at_5_constant_100_candidates_50": 0.4992,
+  "papers_recall_at_10_constant_100_candidates_50": 0.6946,
+  "papers_mrr_constant_100_candidates_50": 0.3306,
+  "papers_recall_at_1_constant_200_candidates_50": 0.2,
+  "papers_recall_at_3_constant_200_candidates_50": 0.386,
+  "papers_recall_at_5_constant_200_candidates_50": 0.4977,
+  "papers_recall_at_10_constant_200_candidates_50": 0.6977,
+  "papers_mrr_constant_200_candidates_50": 0.3305,
+  "papers_recall_at_1_constant_1000_candidates_50": 0.2,
+  "papers_recall_at_3_constant_1000_candidates_50": 0.386,
+  "papers_recall_at_5_constant_1000_candidates_50": 0.4961,
+  "papers_recall_at_10_constant_1000_candidates_50": 0.7008,
+  "papers_mrr_constant_1000_candidates_50": 0.3308,
+  "papers_recall_at_1_constant_1_candidates_100": 0.1922,
+  "papers_recall_at_3_constant_1_candidates_100": 0.3783,
+  "papers_recall_at_5_constant_1_candidates_100": 0.4961,
+  "papers_recall_at_10_constant_1_candidates_100": 0.6946,
+  "papers_mrr_constant_1_candidates_100": 0.3236,
+  "papers_recall_at_1_constant_2_candidates_100": 0.1845,
+  "papers_recall_at_3_constant_2_candidates_100": 0.3798,
+  "papers_recall_at_5_constant_2_candidates_100": 0.4961,
+  "papers_recall_at_10_constant_2_candidates_100": 0.6961,
+  "papers_mrr_constant_2_candidates_100": 0.3197,
+  "papers_recall_at_1_constant_5_candidates_100": 0.1891,
+  "papers_recall_at_3_constant_5_candidates_100": 0.3938,
+  "papers_recall_at_5_constant_5_candidates_100": 0.5054,
+  "papers_recall_at_10_constant_5_candidates_100": 0.7023,
+  "papers_mrr_constant_5_candidates_100": 0.327,
+  "papers_recall_at_1_constant_10_candidates_100": 0.1922,
+  "papers_recall_at_3_constant_10_candidates_100": 0.3829,
+  "papers_recall_at_5_constant_10_candidates_100": 0.5147,
+  "papers_recall_at_10_constant_10_candidates_100": 0.7132,
+  "papers_mrr_constant_10_candidates_100": 0.33,
+  "papers_recall_at_1_constant_20_candidates_100": 0.2016,
+  "papers_recall_at_3_constant_20_candidates_100": 0.3876,
+  "papers_recall_at_5_constant_20_candidates_100": 0.5147,
+  "papers_recall_at_10_constant_20_candidates_100": 0.7147,
+  "papers_mrr_constant_20_candidates_100": 0.3356,
+  "papers_recall_at_1_constant_60_candidates_100": 0.2,
+  "papers_recall_at_1_constant_60_candidates_100_vs_default_points": 0.5,
+  "papers_recall_at_1_constant_60_candidates_100_vs_default_low": 0.0,
+  "papers_recall_at_1_constant_60_candidates_100_vs_default_high": 1.1,
+  "papers_recall_at_3_constant_60_candidates_100": 0.3876,
+  "papers_recall_at_3_constant_60_candidates_100_vs_default_points": 1.1,
+  "papers_recall_at_3_constant_60_candidates_100_vs_default_low": -0.3,
+  "papers_recall_at_3_constant_60_candidates_100_vs_default_high": 2.6,
+  "papers_recall_at_5_constant_60_candidates_100": 0.5039,
+  "papers_recall_at_5_constant_60_candidates_100_vs_default_points": 1.2,
+  "papers_recall_at_5_constant_60_candidates_100_vs_default_low": -1.2,
+  "papers_recall_at_5_constant_60_candidates_100_vs_default_high": 3.7,
+  "papers_recall_at_10_constant_60_candidates_100": 0.6961,
+  "papers_recall_at_10_constant_60_candidates_100_vs_default_points": -0.5,
+  "papers_recall_at_10_constant_60_candidates_100_vs_default_low": -3.0,
+  "papers_recall_at_10_constant_60_candidates_100_vs_default_high": 2.2,
+  "papers_mrr_constant_60_candidates_100": 0.3313,
+  "papers_mrr_constant_60_candidates_100_vs_default_points": 0.4,
+  "papers_mrr_constant_60_candidates_100_vs_default_low": -0.3,
+  "papers_mrr_constant_60_candidates_100_vs_default_high": 1.2,
+  "papers_recall_at_1_constant_100_candidates_100": 0.2,
+  "papers_recall_at_3_constant_100_candidates_100": 0.3845,
+  "papers_recall_at_5_constant_100_candidates_100": 0.5008,
+  "papers_recall_at_10_constant_100_candidates_100": 0.6961,
+  "papers_mrr_constant_100_candidates_100": 0.3306,
+  "papers_recall_at_1_constant_200_candidates_100": 0.2,
+  "papers_recall_at_3_constant_200_candidates_100": 0.3845,
+  "papers_recall_at_5_constant_200_candidates_100": 0.4992,
+  "papers_recall_at_10_constant_200_candidates_100": 0.6992,
+  "papers_mrr_constant_200_candidates_100": 0.3306,
+  "papers_recall_at_1_constant_1000_candidates_100": 0.2,
+  "papers_recall_at_3_constant_1000_candidates_100": 0.3845,
+  "papers_recall_at_5_constant_1000_candidates_100": 0.4977,
+  "papers_recall_at_10_constant_1000_candidates_100": 0.7023,
+  "papers_mrr_constant_1000_candidates_100": 0.3308,
+  "papers_either_at_1": 0.262,
+  "papers_both_at_1": 0.0527,
+  "papers_both_at_1_questions": 34,
+  "papers_both_at_1_in_the_merge": 1.0,
+  "papers_only_words_at_1": 0.1132,
+  "papers_only_words_at_1_questions": 73,
+  "papers_only_words_at_1_in_the_merge": 0.4658,
+  "papers_only_meaning_at_1": 0.0961,
+  "papers_only_meaning_at_1_questions": 62,
+  "papers_only_meaning_at_1_in_the_merge": 0.4839,
+  "papers_neither_at_1": 0.738,
+  "papers_neither_at_1_questions": 476,
+  "papers_neither_at_1_in_the_merge": 0.0588,
+  "papers_either_at_3": 0.5085,
+  "papers_both_at_3": 0.1829,
+  "papers_both_at_3_questions": 118,
+  "papers_both_at_3_in_the_merge": 0.9915,
+  "papers_only_words_at_3": 0.1488,
+  "papers_only_words_at_3_questions": 96,
+  "papers_only_words_at_3_in_the_merge": 0.5104,
+  "papers_only_meaning_at_3": 0.1767,
+  "papers_only_meaning_at_3_questions": 114,
+  "papers_only_meaning_at_3_in_the_merge": 0.5088,
+  "papers_neither_at_3": 0.4915,
+  "papers_neither_at_3_questions": 317,
+  "papers_neither_at_3_in_the_merge": 0.0599,
+  "papers_either_at_5": 0.6403,
+  "papers_both_at_5": 0.2806,
+  "papers_both_at_5_questions": 181,
+  "papers_both_at_5_in_the_merge": 0.9779,
+  "papers_only_words_at_5": 0.1597,
+  "papers_only_words_at_5_questions": 103,
+  "papers_only_words_at_5_in_the_merge": 0.4854,
+  "papers_only_meaning_at_5": 0.2,
+  "papers_only_meaning_at_5_questions": 129,
+  "papers_only_meaning_at_5_in_the_merge": 0.5659,
+  "papers_neither_at_5": 0.3597,
+  "papers_neither_at_5_questions": 232,
+  "papers_neither_at_5_in_the_merge": 0.0733,
+  "papers_either_at_10": 0.8124,
+  "papers_both_at_10": 0.4837,
+  "papers_both_at_10_questions": 312,
+  "papers_both_at_10_in_the_merge": 0.9968,
+  "papers_only_words_at_10": 0.155,
+  "papers_only_words_at_10_questions": 100,
+  "papers_only_words_at_10_in_the_merge": 0.58,
+  "papers_only_meaning_at_10": 0.1736,
+  "papers_only_meaning_at_10_questions": 112,
+  "papers_only_meaning_at_10_in_the_merge": 0.7411,
+  "papers_neither_at_10": 0.1876,
+  "papers_neither_at_10_questions": 121,
+  "papers_neither_at_10_in_the_merge": 0.0,
+  "papers_questions_with_rare_words": 623,
+  "papers_sharing_0_questions": 284,
+  "papers_sharing_0_of_all": 0.4559,
+  "papers_sharing_0_recall_at_3_merged": 0.2042,
+  "papers_sharing_0_recall_at_3_meaning": 0.2852,
+  "papers_sharing_0_recall_at_3_words": 0.1056,
+  "papers_sharing_0_recall_at_3_merged_vs_words_points": 9.9,
+  "papers_sharing_0_recall_at_3_merged_vs_words_low": 5.6,
+  "papers_sharing_0_recall_at_3_merged_vs_words_high": 14.3,
+  "papers_sharing_0_recall_at_3_merged_vs_meaning_points": -8.1,
+  "papers_sharing_0_recall_at_3_merged_vs_meaning_low": -12.7,
+  "papers_sharing_0_recall_at_3_merged_vs_meaning_high": -3.5,
+  "papers_sharing_0_recall_at_5_merged": 0.3169,
+  "papers_sharing_0_recall_at_5_meaning": 0.412,
+  "papers_sharing_0_recall_at_5_words": 0.1901,
+  "papers_sharing_0_recall_at_5_merged_vs_words_points": 12.7,
+  "papers_sharing_0_recall_at_5_merged_vs_words_low": 7.2,
+  "papers_sharing_0_recall_at_5_merged_vs_words_high": 18.1,
+  "papers_sharing_0_recall_at_5_merged_vs_meaning_points": -9.5,
+  "papers_sharing_0_recall_at_5_merged_vs_meaning_low": -14.8,
+  "papers_sharing_0_recall_at_5_merged_vs_meaning_high": -4.4,
+  "papers_sharing_1_questions": 230,
+  "papers_sharing_1_of_all": 0.3692,
+  "papers_sharing_1_recall_at_3_merged": 0.4304,
+  "papers_sharing_1_recall_at_3_meaning": 0.3913,
+  "papers_sharing_1_recall_at_3_words": 0.3739,
+  "papers_sharing_1_recall_at_3_merged_vs_words_points": 5.7,
+  "papers_sharing_1_recall_at_3_merged_vs_words_low": -0.4,
+  "papers_sharing_1_recall_at_3_merged_vs_words_high": 11.6,
+  "papers_sharing_1_recall_at_3_merged_vs_meaning_points": 3.9,
+  "papers_sharing_1_recall_at_3_merged_vs_meaning_low": -1.7,
+  "papers_sharing_1_recall_at_3_merged_vs_meaning_high": 9.7,
+  "papers_sharing_1_recall_at_5_merged": 0.5522,
+  "papers_sharing_1_recall_at_5_meaning": 0.4957,
+  "papers_sharing_1_recall_at_5_words": 0.5261,
+  "papers_sharing_1_recall_at_5_merged_vs_words_points": 2.6,
+  "papers_sharing_1_recall_at_5_merged_vs_words_low": -4.0,
+  "papers_sharing_1_recall_at_5_merged_vs_words_high": 9.2,
+  "papers_sharing_1_recall_at_5_merged_vs_meaning_points": 5.7,
+  "papers_sharing_1_recall_at_5_merged_vs_meaning_low": -0.4,
+  "papers_sharing_1_recall_at_5_merged_vs_meaning_high": 11.9,
+  "papers_sharing_2_questions": 103,
+  "papers_sharing_2_of_all": 0.1653,
+  "papers_sharing_2_recall_at_3_merged": 0.7184,
+  "papers_sharing_2_recall_at_3_meaning": 0.5243,
+  "papers_sharing_2_recall_at_3_words": 0.8252,
+  "papers_sharing_2_recall_at_3_merged_vs_words_points": -10.7,
+  "papers_sharing_2_recall_at_3_merged_vs_words_low": -20.4,
+  "papers_sharing_2_recall_at_3_merged_vs_words_high": -1.9,
+  "papers_sharing_2_recall_at_3_merged_vs_meaning_points": 19.4,
+  "papers_sharing_2_recall_at_3_merged_vs_meaning_low": 11.2,
+  "papers_sharing_2_recall_at_3_merged_vs_meaning_high": 28.2,
+  "papers_sharing_2_recall_at_5_merged": 0.8155,
+  "papers_sharing_2_recall_at_5_meaning": 0.6602,
+  "papers_sharing_2_recall_at_5_words": 0.9223,
+  "papers_sharing_2_recall_at_5_merged_vs_words_points": -10.7,
+  "papers_sharing_2_recall_at_5_merged_vs_words_low": -18.8,
+  "papers_sharing_2_recall_at_5_merged_vs_words_high": -3.0,
+  "papers_sharing_2_recall_at_5_merged_vs_meaning_points": 15.5,
+  "papers_sharing_2_recall_at_5_merged_vs_meaning_low": 7.8,
+  "papers_sharing_2_recall_at_5_merged_vs_meaning_high": 23.8,
+  "papers_sharing_3_questions": 6,
+  "papers_sharing_3_of_all": 0.0096,
+  "papers_sharing_3_recall_at_3_merged": 0.8333,
+  "papers_sharing_3_recall_at_3_meaning": 0.3333,
+  "papers_sharing_3_recall_at_3_words": 0.8333,
+  "papers_sharing_3_recall_at_3_merged_vs_words_points": 0.0,
+  "papers_sharing_3_recall_at_3_merged_vs_words_low": 0.0,
+  "papers_sharing_3_recall_at_3_merged_vs_words_high": 0.0,
+  "papers_sharing_3_recall_at_3_merged_vs_meaning_points": 50.0,
+  "papers_sharing_3_recall_at_3_merged_vs_meaning_low": 0.0,
+  "papers_sharing_3_recall_at_3_merged_vs_meaning_high": 87.5,
+  "papers_sharing_3_recall_at_5_merged": 1.0,
+  "papers_sharing_3_recall_at_5_meaning": 0.6667,
+  "papers_sharing_3_recall_at_5_words": 0.8333,
+  "papers_sharing_3_recall_at_5_merged_vs_words_points": 16.7,
+  "papers_sharing_3_recall_at_5_merged_vs_words_low": 0.0,
+  "papers_sharing_3_recall_at_5_merged_vs_words_high": 60.0,
+  "papers_sharing_3_recall_at_5_merged_vs_meaning_points": 33.3,
+  "papers_sharing_3_recall_at_5_merged_vs_meaning_low": 0.0,
+  "papers_sharing_3_recall_at_5_merged_vs_meaning_high": 80.0,
+  "claims_files": 5183,
+  "claims_questions": 693,
+  "claims_characters": 7791131,
+  "claims_passages": 22201,
+  "claims_answer_whole": 0.9899,
+  "claims_on_both_lists": 3.9,
+  "claims_recall_at_1_merged": 0.3752,
+  "claims_recall_at_1_meaning": 0.355,
+  "claims_recall_at_1_words": 0.3838,
+  "claims_recall_at_1_turns": 0.355,
+  "claims_recall_at_1_better_alone": "Word search",
+  "claims_recall_at_1_merged_vs_words_points": -0.9,
+  "claims_recall_at_1_merged_vs_words_low": -4.5,
+  "claims_recall_at_1_merged_vs_words_high": 2.7,
+  "claims_recall_at_1_merged_vs_meaning_points": 2.0,
+  "claims_recall_at_1_merged_vs_meaning_low": -0.9,
+  "claims_recall_at_1_merged_vs_meaning_high": 4.9,
+  "claims_recall_at_1_merged_vs_better_alone_points": -0.9,
+  "claims_recall_at_1_merged_vs_better_alone_low": -4.5,
+  "claims_recall_at_1_merged_vs_better_alone_high": 2.7,
+  "claims_recall_at_1_merged_vs_turns_points": 2.0,
+  "claims_recall_at_1_merged_vs_turns_low": -0.9,
+  "claims_recall_at_1_merged_vs_turns_high": 4.9,
+  "claims_recall_at_1_meaning_vs_words_points": -2.9,
+  "claims_recall_at_1_meaning_vs_words_low": -7.3,
+  "claims_recall_at_1_meaning_vs_words_high": 1.6,
+  "claims_recall_at_3_merged": 0.6696,
+  "claims_recall_at_3_meaning": 0.6494,
+  "claims_recall_at_3_words": 0.6118,
+  "claims_recall_at_3_turns": 0.6595,
+  "claims_recall_at_3_better_alone": "Meaning search",
+  "claims_recall_at_3_merged_vs_words_points": 5.8,
+  "claims_recall_at_3_merged_vs_words_low": 2.9,
+  "claims_recall_at_3_merged_vs_words_high": 8.7,
+  "claims_recall_at_3_merged_vs_meaning_points": 2.0,
+  "claims_recall_at_3_merged_vs_meaning_low": -1.3,
+  "claims_recall_at_3_merged_vs_meaning_high": 5.2,
+  "claims_recall_at_3_merged_vs_better_alone_points": 2.0,
+  "claims_recall_at_3_merged_vs_better_alone_low": -1.3,
+  "claims_recall_at_3_merged_vs_better_alone_high": 5.2,
+  "claims_recall_at_3_merged_vs_turns_points": 1.0,
+  "claims_recall_at_3_merged_vs_turns_low": -1.4,
+  "claims_recall_at_3_merged_vs_turns_high": 3.3,
+  "claims_recall_at_3_meaning_vs_words_points": 3.8,
+  "claims_recall_at_3_meaning_vs_words_low": -0.7,
+  "claims_recall_at_3_meaning_vs_words_high": 8.4,
+  "claims_recall_at_5_merged": 0.7489,
+  "claims_recall_at_5_meaning": 0.7388,
+  "claims_recall_at_5_words": 0.6999,
+  "claims_recall_at_5_turns": 0.7532,
+  "claims_recall_at_5_better_alone": "Meaning search",
+  "claims_recall_at_5_merged_vs_words_points": 4.9,
+  "claims_recall_at_5_merged_vs_words_low": 1.6,
+  "claims_recall_at_5_merged_vs_words_high": 8.4,
+  "claims_recall_at_5_merged_vs_meaning_points": 1.0,
+  "claims_recall_at_5_merged_vs_meaning_low": -1.5,
+  "claims_recall_at_5_merged_vs_meaning_high": 3.5,
+  "claims_recall_at_5_merged_vs_better_alone_points": 1.0,
+  "claims_recall_at_5_merged_vs_better_alone_low": -1.5,
+  "claims_recall_at_5_merged_vs_better_alone_high": 3.5,
+  "claims_recall_at_5_merged_vs_turns_points": -0.4,
+  "claims_recall_at_5_merged_vs_turns_low": -2.2,
+  "claims_recall_at_5_merged_vs_turns_high": 1.3,
+  "claims_recall_at_5_meaning_vs_words_points": 3.9,
+  "claims_recall_at_5_meaning_vs_words_low": -0.4,
+  "claims_recall_at_5_meaning_vs_words_high": 8.3,
+  "claims_recall_at_10_merged": 0.8384,
+  "claims_recall_at_10_meaning": 0.8124,
+  "claims_recall_at_10_words": 0.7605,
+  "claims_recall_at_10_turns": 0.8369,
+  "claims_recall_at_10_better_alone": "Meaning search",
+  "claims_recall_at_10_merged_vs_words_points": 7.8,
+  "claims_recall_at_10_merged_vs_words_low": 5.0,
+  "claims_recall_at_10_merged_vs_words_high": 10.7,
+  "claims_recall_at_10_merged_vs_meaning_points": 2.6,
+  "claims_recall_at_10_merged_vs_meaning_low": 0.3,
+  "claims_recall_at_10_merged_vs_meaning_high": 5.0,
+  "claims_recall_at_10_merged_vs_better_alone_points": 2.6,
+  "claims_recall_at_10_merged_vs_better_alone_low": 0.3,
+  "claims_recall_at_10_merged_vs_better_alone_high": 5.0,
+  "claims_recall_at_10_merged_vs_turns_points": 0.1,
+  "claims_recall_at_10_merged_vs_turns_low": -0.3,
+  "claims_recall_at_10_merged_vs_turns_high": 0.7,
+  "claims_recall_at_10_meaning_vs_words_points": 5.2,
+  "claims_recall_at_10_meaning_vs_words_low": 1.5,
+  "claims_recall_at_10_meaning_vs_words_high": 9.0,
+  "claims_mrr_merged": 0.5349,
+  "claims_mrr_meaning": 0.5138,
+  "claims_mrr_words": 0.512,
+  "claims_mrr_turns": 0.5236,
+  "claims_mrr_better_alone": "Meaning search",
+  "claims_mrr_merged_vs_words_points": 2.3,
+  "claims_mrr_merged_vs_words_low": -0.1,
+  "claims_mrr_merged_vs_words_high": 4.7,
+  "claims_mrr_merged_vs_meaning_points": 2.1,
+  "claims_mrr_merged_vs_meaning_low": 0.1,
+  "claims_mrr_merged_vs_meaning_high": 4.1,
+  "claims_mrr_merged_vs_better_alone_points": 2.1,
+  "claims_mrr_merged_vs_better_alone_low": 0.1,
+  "claims_mrr_merged_vs_better_alone_high": 4.1,
+  "claims_mrr_merged_vs_turns_points": 1.1,
+  "claims_mrr_merged_vs_turns_low": -0.6,
+  "claims_mrr_merged_vs_turns_high": 2.9,
+  "claims_mrr_meaning_vs_words_points": 0.2,
+  "claims_mrr_meaning_vs_words_low": -3.3,
+  "claims_mrr_meaning_vs_words_high": 3.8,
+  "claims_recall_at_1_constant_1_candidates_10": 0.3752,
+  "claims_recall_at_1_constant_1_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_1_constant_1_candidates_10_vs_default_low": -1.2,
+  "claims_recall_at_1_constant_1_candidates_10_vs_default_high": 1.3,
+  "claims_recall_at_3_constant_1_candidates_10": 0.6724,
+  "claims_recall_at_3_constant_1_candidates_10_vs_default_points": 0.3,
+  "claims_recall_at_3_constant_1_candidates_10_vs_default_low": -1.2,
+  "claims_recall_at_3_constant_1_candidates_10_vs_default_high": 1.7,
+  "claims_recall_at_5_constant_1_candidates_10": 0.7504,
+  "claims_recall_at_5_constant_1_candidates_10_vs_default_points": 0.1,
+  "claims_recall_at_5_constant_1_candidates_10_vs_default_low": -1.1,
+  "claims_recall_at_5_constant_1_candidates_10_vs_default_high": 1.4,
+  "claims_recall_at_10_constant_1_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_1_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_1_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_1_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_1_candidates_10": 0.5356,
+  "claims_mrr_constant_1_candidates_10_vs_default_points": 0.1,
+  "claims_mrr_constant_1_candidates_10_vs_default_low": -0.8,
+  "claims_mrr_constant_1_candidates_10_vs_default_high": 1.0,
+  "claims_recall_at_1_constant_2_candidates_10": 0.3795,
+  "claims_recall_at_1_constant_2_candidates_10_vs_default_points": 0.4,
+  "claims_recall_at_1_constant_2_candidates_10_vs_default_low": -0.4,
+  "claims_recall_at_1_constant_2_candidates_10_vs_default_high": 1.4,
+  "claims_recall_at_3_constant_2_candidates_10": 0.6768,
+  "claims_recall_at_3_constant_2_candidates_10_vs_default_points": 0.7,
+  "claims_recall_at_3_constant_2_candidates_10_vs_default_low": -0.4,
+  "claims_recall_at_3_constant_2_candidates_10_vs_default_high": 2.0,
+  "claims_recall_at_5_constant_2_candidates_10": 0.7475,
+  "claims_recall_at_5_constant_2_candidates_10_vs_default_points": -0.1,
+  "claims_recall_at_5_constant_2_candidates_10_vs_default_low": -1.3,
+  "claims_recall_at_5_constant_2_candidates_10_vs_default_high": 0.9,
+  "claims_recall_at_10_constant_2_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_2_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_2_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_2_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_2_candidates_10": 0.5384,
+  "claims_mrr_constant_2_candidates_10_vs_default_points": 0.4,
+  "claims_mrr_constant_2_candidates_10_vs_default_low": -0.3,
+  "claims_mrr_constant_2_candidates_10_vs_default_high": 1.0,
+  "claims_recall_at_1_constant_5_candidates_10": 0.3781,
+  "claims_recall_at_1_constant_5_candidates_10_vs_default_points": 0.3,
+  "claims_recall_at_1_constant_5_candidates_10_vs_default_low": -0.3,
+  "claims_recall_at_1_constant_5_candidates_10_vs_default_high": 1.1,
+  "claims_recall_at_3_constant_5_candidates_10": 0.6739,
+  "claims_recall_at_3_constant_5_candidates_10_vs_default_points": 0.4,
+  "claims_recall_at_3_constant_5_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_5_candidates_10_vs_default_high": 1.0,
+  "claims_recall_at_5_constant_5_candidates_10": 0.7475,
+  "claims_recall_at_5_constant_5_candidates_10_vs_default_points": -0.1,
+  "claims_recall_at_5_constant_5_candidates_10_vs_default_low": -0.7,
+  "claims_recall_at_5_constant_5_candidates_10_vs_default_high": 0.3,
+  "claims_recall_at_10_constant_5_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_5_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_5_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_5_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_5_candidates_10": 0.5384,
+  "claims_mrr_constant_5_candidates_10_vs_default_points": 0.4,
+  "claims_mrr_constant_5_candidates_10_vs_default_low": 0.0,
+  "claims_mrr_constant_5_candidates_10_vs_default_high": 0.8,
+  "claims_recall_at_1_constant_10_candidates_10": 0.3752,
+  "claims_recall_at_1_constant_10_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_1_constant_10_candidates_10_vs_default_low": -0.4,
+  "claims_recall_at_1_constant_10_candidates_10_vs_default_high": 0.4,
+  "claims_recall_at_3_constant_10_candidates_10": 0.671,
+  "claims_recall_at_3_constant_10_candidates_10_vs_default_points": 0.1,
+  "claims_recall_at_3_constant_10_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_10_candidates_10_vs_default_high": 0.5,
+  "claims_recall_at_5_constant_10_candidates_10": 0.7489,
+  "claims_recall_at_5_constant_10_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_5_constant_10_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_5_constant_10_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_10_constant_10_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_10_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_10_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_10_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_10_candidates_10": 0.5347,
+  "claims_mrr_constant_10_candidates_10_vs_default_points": 0.0,
+  "claims_mrr_constant_10_candidates_10_vs_default_low": -0.2,
+  "claims_mrr_constant_10_candidates_10_vs_default_high": 0.2,
+  "claims_recall_at_1_constant_20_candidates_10": 0.3766,
+  "claims_recall_at_1_constant_20_candidates_10_vs_default_points": 0.1,
+  "claims_recall_at_1_constant_20_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_1_constant_20_candidates_10_vs_default_high": 0.4,
+  "claims_recall_at_3_constant_20_candidates_10": 0.671,
+  "claims_recall_at_3_constant_20_candidates_10_vs_default_points": 0.1,
+  "claims_recall_at_3_constant_20_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_20_candidates_10_vs_default_high": 0.5,
+  "claims_recall_at_5_constant_20_candidates_10": 0.7489,
+  "claims_recall_at_5_constant_20_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_5_constant_20_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_5_constant_20_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_10_constant_20_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_20_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_20_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_20_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_20_candidates_10": 0.5355,
+  "claims_mrr_constant_20_candidates_10_vs_default_points": 0.1,
+  "claims_mrr_constant_20_candidates_10_vs_default_low": -0.1,
+  "claims_mrr_constant_20_candidates_10_vs_default_high": 0.2,
+  "claims_recall_at_1_constant_60_candidates_10": 0.3752,
+  "claims_recall_at_3_constant_60_candidates_10": 0.6696,
+  "claims_recall_at_5_constant_60_candidates_10": 0.7489,
+  "claims_recall_at_10_constant_60_candidates_10": 0.8384,
+  "claims_mrr_constant_60_candidates_10": 0.5349,
+  "claims_recall_at_1_constant_100_candidates_10": 0.3752,
+  "claims_recall_at_1_constant_100_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_1_constant_100_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_1_constant_100_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_3_constant_100_candidates_10": 0.6696,
+  "claims_recall_at_3_constant_100_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_3_constant_100_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_100_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_5_constant_100_candidates_10": 0.7489,
+  "claims_recall_at_5_constant_100_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_5_constant_100_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_5_constant_100_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_10_constant_100_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_100_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_100_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_100_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_100_candidates_10": 0.5349,
+  "claims_mrr_constant_100_candidates_10_vs_default_points": 0.0,
+  "claims_mrr_constant_100_candidates_10_vs_default_low": 0.0,
+  "claims_mrr_constant_100_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_1_constant_200_candidates_10": 0.3752,
+  "claims_recall_at_1_constant_200_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_1_constant_200_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_1_constant_200_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_3_constant_200_candidates_10": 0.6696,
+  "claims_recall_at_3_constant_200_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_3_constant_200_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_200_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_5_constant_200_candidates_10": 0.7489,
+  "claims_recall_at_5_constant_200_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_5_constant_200_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_5_constant_200_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_10_constant_200_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_200_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_200_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_200_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_200_candidates_10": 0.5349,
+  "claims_mrr_constant_200_candidates_10_vs_default_points": 0.0,
+  "claims_mrr_constant_200_candidates_10_vs_default_low": 0.0,
+  "claims_mrr_constant_200_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_1_constant_1000_candidates_10": 0.3752,
+  "claims_recall_at_1_constant_1000_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_1_constant_1000_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_1_constant_1000_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_3_constant_1000_candidates_10": 0.6696,
+  "claims_recall_at_3_constant_1000_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_3_constant_1000_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_3_constant_1000_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_5_constant_1000_candidates_10": 0.7489,
+  "claims_recall_at_5_constant_1000_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_5_constant_1000_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_5_constant_1000_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_10_constant_1000_candidates_10": 0.8384,
+  "claims_recall_at_10_constant_1000_candidates_10_vs_default_points": 0.0,
+  "claims_recall_at_10_constant_1000_candidates_10_vs_default_low": 0.0,
+  "claims_recall_at_10_constant_1000_candidates_10_vs_default_high": 0.0,
+  "claims_mrr_constant_1000_candidates_10": 0.5349,
+  "claims_mrr_constant_1000_candidates_10_vs_default_points": 0.0,
+  "claims_mrr_constant_1000_candidates_10_vs_default_low": 0.0,
+  "claims_mrr_constant_1000_candidates_10_vs_default_high": 0.0,
+  "claims_recall_at_1_constant_1_candidates_20": 0.3752,
+  "claims_recall_at_3_constant_1_candidates_20": 0.6753,
+  "claims_recall_at_5_constant_1_candidates_20": 0.7518,
+  "claims_recall_at_10_constant_1_candidates_20": 0.8369,
+  "claims_mrr_constant_1_candidates_20": 0.5354,
+  "claims_recall_at_1_constant_2_candidates_20": 0.381,
+  "claims_recall_at_3_constant_2_candidates_20": 0.6739,
+  "claims_recall_at_5_constant_2_candidates_20": 0.7547,
+  "claims_recall_at_10_constant_2_candidates_20": 0.8384,
+  "claims_mrr_constant_2_candidates_20": 0.5394,
+  "claims_recall_at_1_constant_5_candidates_20": 0.3795,
+  "claims_recall_at_3_constant_5_candidates_20": 0.6825,
+  "claims_recall_at_5_constant_5_candidates_20": 0.7489,
+  "claims_recall_at_10_constant_5_candidates_20": 0.8413,
+  "claims_mrr_constant_5_candidates_20": 0.539,
+  "claims_recall_at_1_constant_10_candidates_20": 0.3737,
+  "claims_recall_at_3_constant_10_candidates_20": 0.6739,
+  "claims_recall_at_5_constant_10_candidates_20": 0.746,
+  "claims_recall_at_10_constant_10_candidates_20": 0.8384,
+  "claims_mrr_constant_10_candidates_20": 0.5327,
+  "claims_recall_at_1_constant_20_candidates_20": 0.3752,
+  "claims_recall_at_3_constant_20_candidates_20": 0.6681,
+  "claims_recall_at_5_constant_20_candidates_20": 0.7417,
+  "claims_recall_at_10_constant_20_candidates_20": 0.8369,
+  "claims_mrr_constant_20_candidates_20": 0.533,
+  "claims_recall_at_1_constant_60_candidates_20": 0.3737,
+  "claims_recall_at_1_constant_60_candidates_20_vs_default_points": -0.1,
+  "claims_recall_at_1_constant_60_candidates_20_vs_default_low": -0.5,
+  "claims_recall_at_1_constant_60_candidates_20_vs_default_high": 0.0,
+  "claims_recall_at_3_constant_60_candidates_20": 0.6681,
+  "claims_recall_at_3_constant_60_candidates_20_vs_default_points": -0.1,
+  "claims_recall_at_3_constant_60_candidates_20_vs_default_low": -1.5,
+  "claims_recall_at_3_constant_60_candidates_20_vs_default_high": 1.2,
+  "claims_recall_at_5_constant_60_candidates_20": 0.7431,
+  "claims_recall_at_5_constant_60_candidates_20_vs_default_points": -0.6,
+  "claims_recall_at_5_constant_60_candidates_20_vs_default_low": -2.5,
+  "claims_recall_at_5_constant_60_candidates_20_vs_default_high": 1.2,
+  "claims_recall_at_10_constant_60_candidates_20": 0.8369,
+  "claims_recall_at_10_constant_60_candidates_20_vs_default_points": -0.1,
+  "claims_recall_at_10_constant_60_candidates_20_vs_default_low": -1.5,
+  "claims_recall_at_10_constant_60_candidates_20_vs_default_high": 1.3,
+  "claims_mrr_constant_60_candidates_20": 0.5323,
+  "claims_mrr_constant_60_candidates_20_vs_default_points": -0.3,
+  "claims_mrr_constant_60_candidates_20_vs_default_low": -0.7,
+  "claims_mrr_constant_60_candidates_20_vs_default_high": 0.2,
+  "claims_recall_at_1_constant_100_candidates_20": 0.3737,
+  "claims_recall_at_3_constant_100_candidates_20": 0.6667,
+  "claims_recall_at_5_constant_100_candidates_20": 0.7431,
+  "claims_recall_at_10_constant_100_candidates_20": 0.8369,
+  "claims_mrr_constant_100_candidates_20": 0.5323,
+  "claims_recall_at_1_constant_200_candidates_20": 0.3737,
+  "claims_recall_at_3_constant_200_candidates_20": 0.6652,
+  "claims_recall_at_5_constant_200_candidates_20": 0.7431,
+  "claims_recall_at_10_constant_200_candidates_20": 0.8369,
+  "claims_mrr_constant_200_candidates_20": 0.5321,
+  "claims_recall_at_1_constant_1000_candidates_20": 0.3737,
+  "claims_recall_at_3_constant_1000_candidates_20": 0.6652,
+  "claims_recall_at_5_constant_1000_candidates_20": 0.7431,
+  "claims_recall_at_10_constant_1000_candidates_20": 0.8369,
+  "claims_mrr_constant_1000_candidates_20": 0.5321,
+  "claims_recall_at_1_constant_1_candidates_50": 0.3737,
+  "claims_recall_at_3_constant_1_candidates_50": 0.6724,
+  "claims_recall_at_5_constant_1_candidates_50": 0.7532,
+  "claims_recall_at_10_constant_1_candidates_50": 0.8413,
+  "claims_mrr_constant_1_candidates_50": 0.5349,
+  "claims_recall_at_1_constant_2_candidates_50": 0.3795,
+  "claims_recall_at_3_constant_2_candidates_50": 0.6753,
+  "claims_recall_at_5_constant_2_candidates_50": 0.7504,
+  "claims_recall_at_10_constant_2_candidates_50": 0.8442,
+  "claims_mrr_constant_2_candidates_50": 0.5392,
+  "claims_recall_at_1_constant_5_candidates_50": 0.3795,
+  "claims_recall_at_3_constant_5_candidates_50": 0.6825,
+  "claims_recall_at_5_constant_5_candidates_50": 0.7475,
+  "claims_recall_at_10_constant_5_candidates_50": 0.8456,
+  "claims_mrr_constant_5_candidates_50": 0.5404,
+  "claims_recall_at_1_constant_10_candidates_50": 0.3737,
+  "claims_recall_at_3_constant_10_candidates_50": 0.6797,
+  "claims_recall_at_5_constant_10_candidates_50": 0.7489,
+  "claims_recall_at_10_constant_10_candidates_50": 0.8427,
+  "claims_mrr_constant_10_candidates_50": 0.5347,
+  "claims_recall_at_1_constant_20_candidates_50": 0.3752,
+  "claims_recall_at_3_constant_20_candidates_50": 0.6724,
+  "claims_recall_at_5_constant_20_candidates_50": 0.7446,
+  "claims_recall_at_10_constant_20_candidates_50": 0.8297,
+  "claims_mrr_constant_20_candidates_50": 0.5327,
+  "claims_recall_at_1_constant_60_candidates_50": 0.3737,
+  "claims_recall_at_1_constant_60_candidates_50_vs_default_points": -0.1,
+  "claims_recall_at_1_constant_60_candidates_50_vs_default_low": -0.7,
+  "claims_recall_at_1_constant_60_candidates_50_vs_default_high": 0.3,
+  "claims_recall_at_3_constant_60_candidates_50": 0.6652,
+  "claims_recall_at_3_constant_60_candidates_50_vs_default_points": -0.4,
+  "claims_recall_at_3_constant_60_candidates_50_vs_default_low": -1.8,
+  "claims_recall_at_3_constant_60_candidates_50_vs_default_high": 1.0,
+  "claims_recall_at_5_constant_60_candidates_50": 0.7446,
+  "claims_recall_at_5_constant_60_candidates_50_vs_default_points": -0.4,
+  "claims_recall_at_5_constant_60_candidates_50_vs_default_low": -2.6,
+  "claims_recall_at_5_constant_60_candidates_50_vs_default_high": 1.6,
+  "claims_recall_at_10_constant_60_candidates_50": 0.824,
+  "claims_recall_at_10_constant_60_candidates_50_vs_default_points": -1.4,
+  "claims_recall_at_10_constant_60_candidates_50_vs_default_low": -3.9,
+  "claims_recall_at_10_constant_60_candidates_50_vs_default_high": 0.9,
+  "claims_mrr_constant_60_candidates_50": 0.5303,
+  "claims_mrr_constant_60_candidates_50_vs_default_points": -0.5,
+  "claims_mrr_constant_60_candidates_50_vs_default_low": -1.2,
+  "claims_mrr_constant_60_candidates_50_vs_default_high": 0.2,
+  "claims_recall_at_1_constant_100_candidates_50": 0.3737,
+  "claims_recall_at_3_constant_100_candidates_50": 0.6638,
+  "claims_recall_at_5_constant_100_candidates_50": 0.7446,
+  "claims_recall_at_10_constant_100_candidates_50": 0.824,
+  "claims_mrr_constant_100_candidates_50": 0.5302,
+  "claims_recall_at_1_constant_200_candidates_50": 0.3737,
+  "claims_recall_at_3_constant_200_candidates_50": 0.6638,
+  "claims_recall_at_5_constant_200_candidates_50": 0.7446,
+  "claims_recall_at_10_constant_200_candidates_50": 0.824,
+  "claims_mrr_constant_200_candidates_50": 0.5301,
+  "claims_recall_at_1_constant_1000_candidates_50": 0.3737,
+  "claims_recall_at_3_constant_1000_candidates_50": 0.6638,
+  "claims_recall_at_5_constant_1000_candidates_50": 0.746,
+  "claims_recall_at_10_constant_1000_candidates_50": 0.8225,
+  "claims_mrr_constant_1000_candidates_50": 0.53,
+  "claims_recall_at_1_constant_1_candidates_100": 0.3737,
+  "claims_recall_at_3_constant_1_candidates_100": 0.671,
+  "claims_recall_at_5_constant_1_candidates_100": 0.7518,
+  "claims_recall_at_10_constant_1_candidates_100": 0.8413,
+  "claims_mrr_constant_1_candidates_100": 0.5347,
+  "claims_recall_at_1_constant_2_candidates_100": 0.3795,
+  "claims_recall_at_3_constant_2_candidates_100": 0.6768,
+  "claims_recall_at_5_constant_2_candidates_100": 0.7504,
+  "claims_recall_at_10_constant_2_candidates_100": 0.8427,
+  "claims_mrr_constant_2_candidates_100": 0.5394,
+  "claims_recall_at_1_constant_5_candidates_100": 0.3795,
+  "claims_recall_at_3_constant_5_candidates_100": 0.6825,
+  "claims_recall_at_5_constant_5_candidates_100": 0.7504,
+  "claims_recall_at_10_constant_5_candidates_100": 0.8456,
+  "claims_mrr_constant_5_candidates_100": 0.5405,
+  "claims_recall_at_1_constant_10_candidates_100": 0.3737,
+  "claims_recall_at_3_constant_10_candidates_100": 0.6797,
+  "claims_recall_at_5_constant_10_candidates_100": 0.7518,
+  "claims_recall_at_10_constant_10_candidates_100": 0.8427,
+  "claims_mrr_constant_10_candidates_100": 0.5347,
+  "claims_recall_at_1_constant_20_candidates_100": 0.3752,
+  "claims_recall_at_3_constant_20_candidates_100": 0.6724,
+  "claims_recall_at_5_constant_20_candidates_100": 0.7446,
+  "claims_recall_at_10_constant_20_candidates_100": 0.8254,
+  "claims_mrr_constant_20_candidates_100": 0.5326,
+  "claims_recall_at_1_constant_60_candidates_100": 0.3737,
+  "claims_recall_at_1_constant_60_candidates_100_vs_default_points": -0.1,
+  "claims_recall_at_1_constant_60_candidates_100_vs_default_low": -0.7,
+  "claims_recall_at_1_constant_60_candidates_100_vs_default_high": 0.3,
+  "claims_recall_at_3_constant_60_candidates_100": 0.6667,
+  "claims_recall_at_3_constant_60_candidates_100_vs_default_points": -0.3,
+  "claims_recall_at_3_constant_60_candidates_100_vs_default_low": -1.7,
+  "claims_recall_at_3_constant_60_candidates_100_vs_default_high": 1.2,
+  "claims_recall_at_5_constant_60_candidates_100": 0.7431,
+  "claims_recall_at_5_constant_60_candidates_100_vs_default_points": -0.6,
+  "claims_recall_at_5_constant_60_candidates_100_vs_default_low": -2.8,
+  "claims_recall_at_5_constant_60_candidates_100_vs_default_high": 1.5,
+  "claims_recall_at_10_constant_60_candidates_100": 0.824,
+  "claims_recall_at_10_constant_60_candidates_100_vs_default_points": -1.4,
+  "claims_recall_at_10_constant_60_candidates_100_vs_default_low": -4.0,
+  "claims_recall_at_10_constant_60_candidates_100_vs_default_high": 1.0,
+  "claims_mrr_constant_60_candidates_100": 0.5305,
+  "claims_mrr_constant_60_candidates_100_vs_default_points": -0.4,
+  "claims_mrr_constant_60_candidates_100_vs_default_low": -1.2,
+  "claims_mrr_constant_60_candidates_100_vs_default_high": 0.3,
+  "claims_recall_at_1_constant_100_candidates_100": 0.3737,
+  "claims_recall_at_3_constant_100_candidates_100": 0.6638,
+  "claims_recall_at_5_constant_100_candidates_100": 0.7431,
+  "claims_recall_at_10_constant_100_candidates_100": 0.824,
+  "claims_mrr_constant_100_candidates_100": 0.5301,
+  "claims_recall_at_1_constant_200_candidates_100": 0.3737,
+  "claims_recall_at_3_constant_200_candidates_100": 0.6638,
+  "claims_recall_at_5_constant_200_candidates_100": 0.7431,
+  "claims_recall_at_10_constant_200_candidates_100": 0.824,
+  "claims_mrr_constant_200_candidates_100": 0.5301,
+  "claims_recall_at_1_constant_1000_candidates_100": 0.3737,
+  "claims_recall_at_3_constant_1000_candidates_100": 0.6638,
+  "claims_recall_at_5_constant_1000_candidates_100": 0.7446,
+  "claims_recall_at_10_constant_1000_candidates_100": 0.8225,
+  "claims_mrr_constant_1000_candidates_100": 0.53,
+  "claims_either_at_1": 0.4848,
+  "claims_both_at_1": 0.254,
+  "claims_both_at_1_questions": 176,
+  "claims_both_at_1_in_the_merge": 0.9773,
+  "claims_only_words_at_1": 0.1299,
+  "claims_only_words_at_1_questions": 90,
+  "claims_only_words_at_1_in_the_merge": 0.4111,
+  "claims_only_meaning_at_1": 0.101,
+  "claims_only_meaning_at_1_questions": 70,
+  "claims_only_meaning_at_1_in_the_merge": 0.6,
+  "claims_neither_at_1": 0.5152,
+  "claims_neither_at_1_questions": 357,
+  "claims_neither_at_1_in_the_merge": 0.0252,
+  "claims_either_at_3": 0.7446,
+  "claims_both_at_3": 0.5166,
+  "claims_both_at_3_questions": 358,
+  "claims_both_at_3_in_the_merge": 1.0,
+  "claims_only_words_at_3": 0.0952,
+  "claims_only_words_at_3_questions": 66,
+  "claims_only_words_at_3_in_the_merge": 0.697,
+  "claims_only_meaning_at_3": 0.1328,
+  "claims_only_meaning_at_3_questions": 92,
+  "claims_only_meaning_at_3_in_the_merge": 0.587,
+  "claims_neither_at_3": 0.2554,
+  "claims_neither_at_3_questions": 177,
+  "claims_neither_at_3_in_the_merge": 0.0339,
+  "claims_either_at_5": 0.8211,
+  "claims_both_at_5": 0.6176,
+  "claims_both_at_5_questions": 428,
+  "claims_both_at_5_in_the_merge": 1.0,
+  "claims_only_words_at_5": 0.0823,
+  "claims_only_words_at_5_questions": 57,
+  "claims_only_words_at_5_in_the_merge": 0.5088,
+  "claims_only_meaning_at_5": 0.1212,
+  "claims_only_meaning_at_5_questions": 84,
+  "claims_only_meaning_at_5_in_the_merge": 0.7262,
+  "claims_neither_at_5": 0.1789,
+  "claims_neither_at_5_questions": 124,
+  "claims_neither_at_5_in_the_merge": 0.0081,
+  "claims_either_at_10": 0.8716,
+  "claims_both_at_10": 0.7013,
+  "claims_both_at_10_questions": 486,
+  "claims_both_at_10_in_the_merge": 1.0,
+  "claims_only_words_at_10": 0.0592,
+  "claims_only_words_at_10_questions": 41,
+  "claims_only_words_at_10_in_the_merge": 0.8049,
+  "claims_only_meaning_at_10": 0.1111,
+  "claims_only_meaning_at_10_questions": 77,
+  "claims_only_meaning_at_10_in_the_merge": 0.8052,
+  "claims_neither_at_10": 0.1284,
+  "claims_neither_at_10_questions": 89,
+  "claims_neither_at_10_in_the_merge": 0.0,
+  "claims_questions_with_rare_words": 686,
+  "claims_sharing_0_questions": 88,
+  "claims_sharing_0_of_all": 0.1283,
+  "claims_sharing_0_recall_at_3_merged": 0.125,
+  "claims_sharing_0_recall_at_3_meaning": 0.25,
+  "claims_sharing_0_recall_at_3_words": 0.0795,
+  "claims_sharing_0_recall_at_3_merged_vs_words_points": 4.5,
+  "claims_sharing_0_recall_at_3_merged_vs_words_low": -3.6,
+  "claims_sharing_0_recall_at_3_merged_vs_words_high": 13.0,
+  "claims_sharing_0_recall_at_3_merged_vs_meaning_points": -12.5,
+  "claims_sharing_0_recall_at_3_merged_vs_meaning_low": -22.1,
+  "claims_sharing_0_recall_at_3_merged_vs_meaning_high": -4.4,
+  "claims_sharing_0_recall_at_5_merged": 0.2614,
+  "claims_sharing_0_recall_at_5_meaning": 0.2955,
+  "claims_sharing_0_recall_at_5_words": 0.125,
+  "claims_sharing_0_recall_at_5_merged_vs_words_points": 13.6,
+  "claims_sharing_0_recall_at_5_merged_vs_words_low": 4.7,
+  "claims_sharing_0_recall_at_5_merged_vs_words_high": 24.1,
+  "claims_sharing_0_recall_at_5_merged_vs_meaning_points": -3.4,
+  "claims_sharing_0_recall_at_5_merged_vs_meaning_low": -10.8,
+  "claims_sharing_0_recall_at_5_merged_vs_meaning_high": 4.3,
+  "claims_sharing_1_questions": 185,
+  "claims_sharing_1_of_all": 0.2697,
+  "claims_sharing_1_recall_at_3_merged": 0.5351,
+  "claims_sharing_1_recall_at_3_meaning": 0.5189,
+  "claims_sharing_1_recall_at_3_words": 0.4486,
+  "claims_sharing_1_recall_at_3_merged_vs_words_points": 8.6,
+  "claims_sharing_1_recall_at_3_merged_vs_words_low": 2.8,
+  "claims_sharing_1_recall_at_3_merged_vs_words_high": 14.9,
+  "claims_sharing_1_recall_at_3_merged_vs_meaning_points": 1.6,
+  "claims_sharing_1_recall_at_3_merged_vs_meaning_low": -4.8,
+  "claims_sharing_1_recall_at_3_merged_vs_meaning_high": 7.9,
+  "claims_sharing_1_recall_at_5_merged": 0.6378,
+  "claims_sharing_1_recall_at_5_meaning": 0.6432,
+  "claims_sharing_1_recall_at_5_words": 0.5622,
+  "claims_sharing_1_recall_at_5_merged_vs_words_points": 7.6,
+  "claims_sharing_1_recall_at_5_merged_vs_words_low": 0.5,
+  "claims_sharing_1_recall_at_5_merged_vs_words_high": 15.1,
+  "claims_sharing_1_recall_at_5_merged_vs_meaning_points": -0.5,
+  "claims_sharing_1_recall_at_5_merged_vs_meaning_low": -5.8,
+  "claims_sharing_1_recall_at_5_merged_vs_meaning_high": 4.8,
+  "claims_sharing_2_questions": 282,
+  "claims_sharing_2_of_all": 0.4111,
+  "claims_sharing_2_recall_at_3_merged": 0.8227,
+  "claims_sharing_2_recall_at_3_meaning": 0.7553,
+  "claims_sharing_2_recall_at_3_words": 0.7518,
+  "claims_sharing_2_recall_at_3_merged_vs_words_points": 7.1,
+  "claims_sharing_2_recall_at_3_merged_vs_words_low": 2.0,
+  "claims_sharing_2_recall_at_3_merged_vs_words_high": 12.2,
+  "claims_sharing_2_recall_at_3_merged_vs_meaning_points": 6.7,
+  "claims_sharing_2_recall_at_3_merged_vs_meaning_low": 1.7,
+  "claims_sharing_2_recall_at_3_merged_vs_meaning_high": 12.1,
+  "claims_sharing_2_recall_at_5_merged": 0.8901,
+  "claims_sharing_2_recall_at_5_meaning": 0.8582,
+  "claims_sharing_2_recall_at_5_words": 0.8652,
+  "claims_sharing_2_recall_at_5_merged_vs_words_points": 2.5,
+  "claims_sharing_2_recall_at_5_merged_vs_words_low": -2.5,
+  "claims_sharing_2_recall_at_5_merged_vs_words_high": 7.5,
+  "claims_sharing_2_recall_at_5_merged_vs_meaning_points": 3.2,
+  "claims_sharing_2_recall_at_5_merged_vs_meaning_low": -0.7,
+  "claims_sharing_2_recall_at_5_merged_vs_meaning_high": 7.5,
+  "claims_sharing_3_questions": 131,
+  "claims_sharing_3_of_all": 0.191,
+  "claims_sharing_3_recall_at_3_merged": 0.9313,
+  "claims_sharing_3_recall_at_3_meaning": 0.9084,
+  "claims_sharing_3_recall_at_3_words": 0.9313,
+  "claims_sharing_3_recall_at_3_merged_vs_words_points": 0.0,
+  "claims_sharing_3_recall_at_3_merged_vs_words_low": -2.3,
+  "claims_sharing_3_recall_at_3_merged_vs_words_high": 2.3,
+  "claims_sharing_3_recall_at_3_merged_vs_meaning_points": 2.3,
+  "claims_sharing_3_recall_at_3_merged_vs_meaning_low": -3.5,
+  "claims_sharing_3_recall_at_3_merged_vs_meaning_high": 8.1,
+  "claims_sharing_3_recall_at_5_merged": 0.9695,
+  "claims_sharing_3_recall_at_5_meaning": 0.9542,
+  "claims_sharing_3_recall_at_5_words": 0.9618,
+  "claims_sharing_3_recall_at_5_merged_vs_words_points": 0.8,
+  "claims_sharing_3_recall_at_5_merged_vs_words_low": -4.2,
+  "claims_sharing_3_recall_at_5_merged_vs_words_high": 5.8,
+  "claims_sharing_3_recall_at_5_merged_vs_meaning_points": 1.5,
+  "claims_sharing_3_recall_at_5_merged_vs_meaning_low": -1.5,
+  "claims_sharing_3_recall_at_5_merged_vs_meaning_high": 4.7
+ },
+ "sweeps": {
+  "wikipedia_constant_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.8663
+      },
+      {
+       "x": 2,
+       "y": 0.8647
+      },
+      {
+       "x": 5,
+       "y": 0.8527
+      },
+      {
+       "x": 10,
+       "y": 0.8487
+      },
+      {
+       "x": 20,
+       "y": 0.8482
+      },
+      {
+       "x": 60,
+       "y": 0.8478
+      },
+      {
+       "x": 100,
+       "y": 0.8478
+      },
+      {
+       "x": 200,
+       "y": 0.8478
+      },
+      {
+       "x": 1000,
+       "y": 0.8478
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.8708
+      },
+      {
+       "x": 2,
+       "y": 0.8734
+      },
+      {
+       "x": 5,
+       "y": 0.8717
+      },
+      {
+       "x": 10,
+       "y": 0.8621
+      },
+      {
+       "x": 20,
+       "y": 0.8541
+      },
+      {
+       "x": 60,
+       "y": 0.8483
+      },
+      {
+       "x": 100,
+       "y": 0.8468
+      },
+      {
+       "x": 200,
+       "y": 0.8465
+      },
+      {
+       "x": 1000,
+       "y": 0.8459
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "wikipedia_constant_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.911
+      },
+      {
+       "x": 2,
+       "y": 0.9106
+      },
+      {
+       "x": 5,
+       "y": 0.906
+      },
+      {
+       "x": 10,
+       "y": 0.9025
+      },
+      {
+       "x": 20,
+       "y": 0.9026
+      },
+      {
+       "x": 60,
+       "y": 0.9026
+      },
+      {
+       "x": 100,
+       "y": 0.9026
+      },
+      {
+       "x": 200,
+       "y": 0.9026
+      },
+      {
+       "x": 1000,
+       "y": 0.9026
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.9158
+      },
+      {
+       "x": 2,
+       "y": 0.9159
+      },
+      {
+       "x": 5,
+       "y": 0.9166
+      },
+      {
+       "x": 10,
+       "y": 0.9116
+      },
+      {
+       "x": 20,
+       "y": 0.9047
+      },
+      {
+       "x": 60,
+       "y": 0.8956
+      },
+      {
+       "x": 100,
+       "y": 0.8936
+      },
+      {
+       "x": 200,
+       "y": 0.8921
+      },
+      {
+       "x": 1000,
+       "y": 0.8915
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "wikipedia_rare_words_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.3799
+      },
+      {
+       "x": 1,
+       "y": 0.6624
+      },
+      {
+       "x": 2,
+       "y": 0.889
+      },
+      {
+       "x": 3,
+       "y": 0.9482
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.4142
+      },
+      {
+       "x": 1,
+       "y": 0.5852
+      },
+      {
+       "x": 2,
+       "y": 0.7421
+      },
+      {
+       "x": 3,
+       "y": 0.8463
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2137
+      },
+      {
+       "x": 1,
+       "y": 0.5812
+      },
+      {
+       "x": 2,
+       "y": 0.9039
+      },
+      {
+       "x": 3,
+       "y": 0.9856
+      }
+     ]
+    }
+   ]
+  },
+  "wikipedia_rare_words_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.4723
+      },
+      {
+       "x": 1,
+       "y": 0.758
+      },
+      {
+       "x": 2,
+       "y": 0.9401
+      },
+      {
+       "x": 3,
+       "y": 0.981
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.4934
+      },
+      {
+       "x": 1,
+       "y": 0.6733
+      },
+      {
+       "x": 2,
+       "y": 0.8148
+      },
+      {
+       "x": 3,
+       "y": 0.8899
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2797
+      },
+      {
+       "x": 1,
+       "y": 0.6614
+      },
+      {
+       "x": 2,
+       "y": 0.9404
+      },
+      {
+       "x": 3,
+       "y": 0.9951
+      }
+     ]
+    }
+   ]
+  },
+  "papers_constant_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.3767
+      },
+      {
+       "x": 2,
+       "y": 0.3767
+      },
+      {
+       "x": 5,
+       "y": 0.3814
+      },
+      {
+       "x": 10,
+       "y": 0.3783
+      },
+      {
+       "x": 20,
+       "y": 0.3767
+      },
+      {
+       "x": 60,
+       "y": 0.3767
+      },
+      {
+       "x": 100,
+       "y": 0.3767
+      },
+      {
+       "x": 200,
+       "y": 0.3767
+      },
+      {
+       "x": 1000,
+       "y": 0.3767
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.3783
+      },
+      {
+       "x": 2,
+       "y": 0.3798
+      },
+      {
+       "x": 5,
+       "y": 0.3938
+      },
+      {
+       "x": 10,
+       "y": 0.3829
+      },
+      {
+       "x": 20,
+       "y": 0.3876
+      },
+      {
+       "x": 60,
+       "y": 0.3876
+      },
+      {
+       "x": 100,
+       "y": 0.3845
+      },
+      {
+       "x": 200,
+       "y": 0.3845
+      },
+      {
+       "x": 1000,
+       "y": 0.3845
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "papers_constant_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.4915
+      },
+      {
+       "x": 2,
+       "y": 0.4837
+      },
+      {
+       "x": 5,
+       "y": 0.4899
+      },
+      {
+       "x": 10,
+       "y": 0.4899
+      },
+      {
+       "x": 20,
+       "y": 0.4915
+      },
+      {
+       "x": 60,
+       "y": 0.4915
+      },
+      {
+       "x": 100,
+       "y": 0.4915
+      },
+      {
+       "x": 200,
+       "y": 0.4915
+      },
+      {
+       "x": 1000,
+       "y": 0.4915
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.4961
+      },
+      {
+       "x": 2,
+       "y": 0.4961
+      },
+      {
+       "x": 5,
+       "y": 0.5054
+      },
+      {
+       "x": 10,
+       "y": 0.5147
+      },
+      {
+       "x": 20,
+       "y": 0.5147
+      },
+      {
+       "x": 60,
+       "y": 0.5039
+      },
+      {
+       "x": 100,
+       "y": 0.5008
+      },
+      {
+       "x": 200,
+       "y": 0.4992
+      },
+      {
+       "x": 1000,
+       "y": 0.4977
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "papers_rare_words_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2042
+      },
+      {
+       "x": 1,
+       "y": 0.4304
+      },
+      {
+       "x": 2,
+       "y": 0.7184
+      },
+      {
+       "x": 3,
+       "y": 0.8333
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2852
+      },
+      {
+       "x": 1,
+       "y": 0.3913
+      },
+      {
+       "x": 2,
+       "y": 0.5243
+      },
+      {
+       "x": 3,
+       "y": 0.3333
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.1056
+      },
+      {
+       "x": 1,
+       "y": 0.3739
+      },
+      {
+       "x": 2,
+       "y": 0.8252
+      },
+      {
+       "x": 3,
+       "y": 0.8333
+      }
+     ]
+    }
+   ]
+  },
+  "papers_rare_words_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.3169
+      },
+      {
+       "x": 1,
+       "y": 0.5522
+      },
+      {
+       "x": 2,
+       "y": 0.8155
+      },
+      {
+       "x": 3,
+       "y": 1.0
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.412
+      },
+      {
+       "x": 1,
+       "y": 0.4957
+      },
+      {
+       "x": 2,
+       "y": 0.6602
+      },
+      {
+       "x": 3,
+       "y": 0.6667
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.1901
+      },
+      {
+       "x": 1,
+       "y": 0.5261
+      },
+      {
+       "x": 2,
+       "y": 0.9223
+      },
+      {
+       "x": 3,
+       "y": 0.8333
+      }
+     ]
+    }
+   ]
+  },
+  "claims_constant_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.6724
+      },
+      {
+       "x": 2,
+       "y": 0.6768
+      },
+      {
+       "x": 5,
+       "y": 0.6739
+      },
+      {
+       "x": 10,
+       "y": 0.671
+      },
+      {
+       "x": 20,
+       "y": 0.671
+      },
+      {
+       "x": 60,
+       "y": 0.6696
+      },
+      {
+       "x": 100,
+       "y": 0.6696
+      },
+      {
+       "x": 200,
+       "y": 0.6696
+      },
+      {
+       "x": 1000,
+       "y": 0.6696
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.671
+      },
+      {
+       "x": 2,
+       "y": 0.6768
+      },
+      {
+       "x": 5,
+       "y": 0.6825
+      },
+      {
+       "x": 10,
+       "y": 0.6797
+      },
+      {
+       "x": 20,
+       "y": 0.6724
+      },
+      {
+       "x": 60,
+       "y": 0.6667
+      },
+      {
+       "x": 100,
+       "y": 0.6638
+      },
+      {
+       "x": 200,
+       "y": 0.6638
+      },
+      {
+       "x": 1000,
+       "y": 0.6638
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "claims_constant_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the merge's constant",
+   "x": {
+    "label": "The merge's constant",
+    "unit": "plain",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "10 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.7504
+      },
+      {
+       "x": 2,
+       "y": 0.7475
+      },
+      {
+       "x": 5,
+       "y": 0.7475
+      },
+      {
+       "x": 10,
+       "y": 0.7489
+      },
+      {
+       "x": 20,
+       "y": 0.7489
+      },
+      {
+       "x": 60,
+       "y": 0.7489
+      },
+      {
+       "x": 100,
+       "y": 0.7489
+      },
+      {
+       "x": 200,
+       "y": 0.7489
+      },
+      {
+       "x": 1000,
+       "y": 0.7489
+      }
+     ]
+    },
+    {
+     "name": "100 from each search",
+     "points": [
+      {
+       "x": 1,
+       "y": 0.7518
+      },
+      {
+       "x": 2,
+       "y": 0.7504
+      },
+      {
+       "x": 5,
+       "y": 0.7504
+      },
+      {
+       "x": 10,
+       "y": 0.7518
+      },
+      {
+       "x": 20,
+       "y": 0.7446
+      },
+      {
+       "x": 60,
+       "y": 0.7431
+      },
+      {
+       "x": 100,
+       "y": 0.7431
+      },
+      {
+       "x": 200,
+       "y": 0.7431
+      },
+      {
+       "x": 1000,
+       "y": 0.7446
+      }
+     ]
+    }
+   ],
+   "usual": 60
+  },
+  "claims_rare_words_at_3": {
+   "title": "The answer is in one of the first 3 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.125
+      },
+      {
+       "x": 1,
+       "y": 0.5351
+      },
+      {
+       "x": 2,
+       "y": 0.8227
+      },
+      {
+       "x": 3,
+       "y": 0.9313
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.25
+      },
+      {
+       "x": 1,
+       "y": 0.5189
+      },
+      {
+       "x": 2,
+       "y": 0.7553
+      },
+      {
+       "x": 3,
+       "y": 0.9084
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.0795
+      },
+      {
+       "x": 1,
+       "y": 0.4486
+      },
+      {
+       "x": 2,
+       "y": 0.7518
+      },
+      {
+       "x": 3,
+       "y": 0.9313
+      }
+     ]
+    }
+   ]
+  },
+  "claims_rare_words_at_5": {
+   "title": "The answer is in one of the first 5 passages, by the words it shares with the question",
+   "x": {
+    "label": "Rare words in the right passage",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2614
+      },
+      {
+       "x": 1,
+       "y": 0.6378
+      },
+      {
+       "x": 2,
+       "y": 0.8901
+      },
+      {
+       "x": 3,
+       "y": 0.9695
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.2955
+      },
+      {
+       "x": 1,
+       "y": 0.6432
+      },
+      {
+       "x": 2,
+       "y": 0.8582
+      },
+      {
+       "x": 3,
+       "y": 0.9542
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.125
+      },
+      {
+       "x": 1,
+       "y": 0.5622
+      },
+      {
+       "x": 2,
+       "y": 0.8652
+      },
+      {
+       "x": 3,
+       "y": 0.9618
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "bars": {
+  "wikipedia_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.8457
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.736
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.8478
+    }
+   ]
+  },
+  "wikipedia_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.8819
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.8018
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.9026
+    }
+   ]
+  },
+  "papers_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.3318
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.3597
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.3767
+    }
+   ]
+  },
+  "papers_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.4403
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.4806
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.4915
+    }
+   ]
+  },
+  "claims_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.6118
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.6494
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.6696
+    }
+   ]
+  },
+  "claims_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "value": 0.6999
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "value": 0.7388
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "value": 0.7489
+    }
+   ]
+  }
+ },
+ "tables": {
+  "wikipedia_who_found": {
+   "title": "Which search had the answer, and whether the merge kept it",
+   "columns": [
+    {
+     "key": "k",
+     "label": "Among the first",
+     "unit": "count"
+    },
+    {
+     "key": "who",
+     "label": "Found by",
+     "unit": "text"
+    },
+    {
+     "key": "questions",
+     "label": "Questions",
+     "unit": "share"
+    },
+    {
+     "key": "kept",
+     "label": "Of these, in the merge",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "k": 3,
+     "who": "Both searches",
+     "questions": 0.6728,
+     "kept": 0.9996
+    },
+    {
+     "k": 3,
+     "who": "Word search only",
+     "questions": 0.1728,
+     "kept": 0.7022
+    },
+    {
+     "k": 3,
+     "who": "Meaning search only",
+     "questions": 0.0632,
+     "kept": 0.6871
+    },
+    {
+     "k": 3,
+     "who": "Neither",
+     "questions": 0.0911,
+     "kept": 0.1142
+    },
+    {
+     "k": 5,
+     "who": "Both searches",
+     "questions": 0.7478,
+     "kept": 0.9996
+    },
+    {
+     "k": 5,
+     "who": "Word search only",
+     "questions": 0.1342,
+     "kept": 0.8223
+    },
+    {
+     "k": 5,
+     "who": "Meaning search only",
+     "questions": 0.054,
+     "kept": 0.7426
+    },
+    {
+     "k": 5,
+     "who": "Neither",
+     "questions": 0.064,
+     "kept": 0.0724
+    }
+   ]
+  },
+  "papers_who_found": {
+   "title": "Which search had the answer, and whether the merge kept it",
+   "columns": [
+    {
+     "key": "k",
+     "label": "Among the first",
+     "unit": "count"
+    },
+    {
+     "key": "who",
+     "label": "Found by",
+     "unit": "text"
+    },
+    {
+     "key": "questions",
+     "label": "Questions",
+     "unit": "share"
+    },
+    {
+     "key": "kept",
+     "label": "Of these, in the merge",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "k": 3,
+     "who": "Both searches",
+     "questions": 0.1829,
+     "kept": 0.9915
+    },
+    {
+     "k": 3,
+     "who": "Word search only",
+     "questions": 0.1488,
+     "kept": 0.5104
+    },
+    {
+     "k": 3,
+     "who": "Meaning search only",
+     "questions": 0.1767,
+     "kept": 0.5088
+    },
+    {
+     "k": 3,
+     "who": "Neither",
+     "questions": 0.4915,
+     "kept": 0.0599
+    },
+    {
+     "k": 5,
+     "who": "Both searches",
+     "questions": 0.2806,
+     "kept": 0.9779
+    },
+    {
+     "k": 5,
+     "who": "Word search only",
+     "questions": 0.1597,
+     "kept": 0.4854
+    },
+    {
+     "k": 5,
+     "who": "Meaning search only",
+     "questions": 0.2,
+     "kept": 0.5659
+    },
+    {
+     "k": 5,
+     "who": "Neither",
+     "questions": 0.3597,
+     "kept": 0.0733
+    }
+   ]
+  },
+  "claims_who_found": {
+   "title": "Which search had the answer, and whether the merge kept it",
+   "columns": [
+    {
+     "key": "k",
+     "label": "Among the first",
+     "unit": "count"
+    },
+    {
+     "key": "who",
+     "label": "Found by",
+     "unit": "text"
+    },
+    {
+     "key": "questions",
+     "label": "Questions",
+     "unit": "share"
+    },
+    {
+     "key": "kept",
+     "label": "Of these, in the merge",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "k": 3,
+     "who": "Both searches",
+     "questions": 0.5166,
+     "kept": 1.0
+    },
+    {
+     "k": 3,
+     "who": "Word search only",
+     "questions": 0.0952,
+     "kept": 0.697
+    },
+    {
+     "k": 3,
+     "who": "Meaning search only",
+     "questions": 0.1328,
+     "kept": 0.587
+    },
+    {
+     "k": 3,
+     "who": "Neither",
+     "questions": 0.2554,
+     "kept": 0.0339
+    },
+    {
+     "k": 5,
+     "who": "Both searches",
+     "questions": 0.6176,
+     "kept": 1.0
+    },
+    {
+     "k": 5,
+     "who": "Word search only",
+     "questions": 0.0823,
+     "kept": 0.5088
+    },
+    {
+     "k": 5,
+     "who": "Meaning search only",
+     "questions": 0.1212,
+     "kept": 0.7262
+    },
+    {
+     "k": 5,
+     "who": "Neither",
+     "questions": 0.1789,
+     "kept": 0.0081
+    }
+   ]
+  },
+  "all": {
+   "title": "Each search alone, and both together",
+   "columns": [
+    {
+     "key": "data",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "search",
+     "label": "Search",
+     "unit": "text"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    }
+   ],
+   "rows": [
+    {
+     "data": "Wikipedia articles",
+     "search": "Merged",
+     "recall_at_1": 0.6477,
+     "recall_at_3": 0.8478,
+     "recall_at_5": 0.9026,
+     "recall_at_10": 0.9451,
+     "mrr": 0.7567
+    },
+    {
+     "data": "Wikipedia articles",
+     "search": "Meaning search",
+     "recall_at_1": 0.5424,
+     "recall_at_3": 0.736,
+     "recall_at_5": 0.8018,
+     "recall_at_10": 0.8699,
+     "mrr": 0.6532
+    },
+    {
+     "data": "Wikipedia articles",
+     "search": "Word search",
+     "recall_at_1": 0.6939,
+     "recall_at_3": 0.8457,
+     "recall_at_5": 0.8819,
+     "recall_at_10": 0.918,
+     "mrr": 0.776
+    },
+    {
+     "data": "Wikipedia articles",
+     "search": "In turns",
+     "recall_at_1": 0.5424,
+     "recall_at_3": 0.8509,
+     "recall_at_5": 0.904,
+     "recall_at_10": 0.9421,
+     "mrr": 0.7061
+    },
+    {
+     "data": "Research papers",
+     "search": "Merged",
+     "recall_at_1": 0.1953,
+     "recall_at_3": 0.3767,
+     "recall_at_5": 0.4915,
+     "recall_at_10": 0.7008,
+     "mrr": 0.3275
+    },
+    {
+     "data": "Research papers",
+     "search": "Meaning search",
+     "recall_at_1": 0.1488,
+     "recall_at_3": 0.3597,
+     "recall_at_5": 0.4806,
+     "recall_at_10": 0.6574,
+     "mrr": 0.2901
+    },
+    {
+     "data": "Research papers",
+     "search": "Word search",
+     "recall_at_1": 0.1659,
+     "recall_at_3": 0.3318,
+     "recall_at_5": 0.4403,
+     "recall_at_10": 0.6388,
+     "mrr": 0.2865
+    },
+    {
+     "data": "Research papers",
+     "search": "In turns",
+     "recall_at_1": 0.1488,
+     "recall_at_3": 0.3767,
+     "recall_at_5": 0.4961,
+     "recall_at_10": 0.6822,
+     "mrr": 0.299
+    },
+    {
+     "data": "Research abstracts",
+     "search": "Merged",
+     "recall_at_1": 0.3752,
+     "recall_at_3": 0.6696,
+     "recall_at_5": 0.7489,
+     "recall_at_10": 0.8384,
+     "mrr": 0.5349
+    },
+    {
+     "data": "Research abstracts",
+     "search": "Meaning search",
+     "recall_at_1": 0.355,
+     "recall_at_3": 0.6494,
+     "recall_at_5": 0.7388,
+     "recall_at_10": 0.8124,
+     "mrr": 0.5138
+    },
+    {
+     "data": "Research abstracts",
+     "search": "Word search",
+     "recall_at_1": 0.3838,
+     "recall_at_3": 0.6118,
+     "recall_at_5": 0.6999,
+     "recall_at_10": 0.7605,
+     "mrr": 0.512
+    },
+    {
+     "data": "Research abstracts",
+     "search": "In turns",
+     "recall_at_1": 0.355,
+     "recall_at_3": 0.6595,
+     "recall_at_5": 0.7532,
+     "recall_at_10": 0.8369,
+     "mrr": 0.5236
+    }
+   ]
+  },
+  "examples_only_words": {
+   "title": "Drawn at random: in the first 5 of word search, and not in those of meaning search",
+   "columns": [
+    {
+     "key": "from",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "question",
+     "label": "Question",
+     "unit": "text"
+    },
+    {
+     "key": "passage",
+     "label": "The passage with the answer",
+     "unit": "text"
+    },
+    {
+     "key": "words",
+     "label": "Place in word search",
+     "unit": "text"
+    },
+    {
+     "key": "meaning",
+     "label": "Place in meaning search",
+     "unit": "text"
+    },
+    {
+     "key": "merged",
+     "label": "Place in the merge",
+     "unit": "text"
+    }
+   ],
+   "rows": [
+    {
+     "from": "Wikipedia articles",
+     "question": "In which year did Benjamin Lamme achieve success making the motor more efficient?",
+     "passage": "waves can occur in force-free magnetic fields. At the beginning of 1893 Westinghouse engineer Benjamin Lamme had made great progress developing an efficient version of Tesla's induction …",
+     "merged": "2",
+     "meaning": "7",
+     "words": "1"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What country did ABC expand in to in the mid-1960s?",
+     "passage": "properties in Beirut in the mid-1960s. ABC currently holds the broadcast rights to the Academy Awards, Emmy Awards (which are rotated …",
+     "merged": "4",
+     "meaning": "not in the first 10",
+     "words": "1"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What can significantly contribute to the continuing inequality in a society over time?",
+     "passage": "thus are the beneficiaries of the new wealth. Over time, wealth condensation can significantly contribute to the persistence of inequality within society. Thomas Piketty in his book Capital …",
+     "merged": "3",
+     "meaning": "not in the first 10",
+     "words": "1"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "How many types of thylakoids are there?",
+     "passage": "… space to generate ATP energy as the hydrogen ions flow back out into the stroma—much like a dam turbine. There are two types of thylakoids—granal thylakoids, which are arranged in grana, and stromal thylakoids, which are in contact …",
+     "merged": "6",
+     "meaning": "not in the first 10",
+     "words": "1"
+    },
+    {
+     "from": "Research papers",
+     "question": "Which languages do they test on for the under-resourced scenario?",
+     "passage": "… Under-resourced Translation First, we consider the translation for an under-resourced pair of languages. Here a small portion of the large parallel corpus for English-German is used as a simulation for the scenario where we do not have much parallel data: Translating texts in English to German. We perform language-specific …",
+     "merged": "3",
+     "meaning": "6",
+     "words": "1"
+    },
+    {
+     "from": "Research papers",
+     "question": "What experiments are conducted?",
+     "passage": "… ironic styles better. Additional Experiments In this section, we describe some additional experiments on the transformation from ironic sentences to non-ironic sentences.",
+     "merged": "4",
+     "meaning": "9",
+     "words": "1"
+    },
+    {
+     "from": "Research papers",
+     "question": "What experiments do they use to quantify the extent of interpretability?",
+     "passage": "… since it requires evaluations from multiple human evaluators for each embedding dimension. In this study, we use a semantic category-based approach based on the method and category dataset (SEMCAT) introduced in BIBREF27 to quantify interpretability.",
+     "merged": "2",
+     "meaning": "7",
+     "words": "2"
+    },
+    {
+     "from": "Research papers",
+     "question": "What error types is their model more reliable for?",
+     "passage": "the meaning: \"siblings\" was changed to \"friends\". To conclude this section, our model reliable corrects grammatical, spelling and word order errors on , with more mixed performance on lexical choice errors and some unnecessary paraphrasing of the input. The …",
+     "merged": "5",
+     "meaning": "not in the first 10",
+     "words": "1"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Bariatric surgery reduces postmenopausal breast cancer.",
+     "passage": "… 6.84-12.62), and between bariatric surgery and the resolution of hypertension, with a HR of 5.64 (95% CI 2.65-11.99). No association was detected between bariatric surgery and fractures, cancer, or stroke. Effect estimates for mortality found no protective association with bariatric surgery overall, with a HR of 0.97 …",
+     "merged": "6",
+     "meaning": "not in the first 10",
+     "words": "3"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Lack of FGF21 in mice leads to reduced lifespan.",
+     "passage": "… evaluating the impact of FGF21 deficiency and replenishment with recombinant FGF21 in apolipoprotein E(-/-) mice. FGF21 deficiency causes a marked exacerbation of atherosclerotic plaque formation and premature death in apolipoprotein E(-/-) mice, which is accompanied by hypoadiponectinemia and severe hypercholesterolemia.",
+     "merged": "2",
+     "meaning": "6",
+     "words": "1"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Bariatric surgery has a positive impact on mental health.",
+     "passage": "… evidence regarding the association between preoperative mental health conditions and postoperative weight loss. Moderate-quality evidence supports an association between bariatric surgery and lower rates of depression postoperatively.",
+     "merged": "6",
+     "meaning": "6",
+     "words": "4"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Primary cervical cancer screening with HPV detection has higher longitudinal sensitivity than conventional cytology to detect cervical intraepithelial neoplasia grade 2.",
+     "passage": "… detection of invasive cervical cancers and cervical intraepithelial neoplasia: a randomised controlled trial. BACKGROUND Human papillomavirus (HPV) testing is known to be more sensitive, but less specific than cytology for detecting cervical intraepithelial neoplasia (CIN). We assessed the efficacy of cervical-cancer screening policies that are based on HPV testing.",
+     "merged": "3",
+     "meaning": "7",
+     "words": "2"
+    }
+   ]
+  },
+  "examples_only_meaning": {
+   "title": "Drawn at random: in the first 5 of meaning search, and not in those of word search",
+   "columns": [
+    {
+     "key": "from",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "question",
+     "label": "Question",
+     "unit": "text"
+    },
+    {
+     "key": "passage",
+     "label": "The passage with the answer",
+     "unit": "text"
+    },
+    {
+     "key": "words",
+     "label": "Place in word search",
+     "unit": "text"
+    },
+    {
+     "key": "meaning",
+     "label": "Place in meaning search",
+     "unit": "text"
+    },
+    {
+     "key": "merged",
+     "label": "Place in the merge",
+     "unit": "text"
+    }
+   ],
+   "rows": [
+    {
+     "from": "Wikipedia articles",
+     "question": "Prior to Super Bowl 50, what was the last Super Bowl in California?",
+     "passage": "… Super Bowl held in the San Francisco Bay Area since Super Bowl XIX in 1985, and the first in California since Super Bowl XXXVII took place in San Diego in 2003. For the third straight season, the number one seeds from both conferences met …",
+     "merged": "3",
+     "meaning": "4",
+     "words": "8"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "How long is one term for an elected president of the CJEU?",
+     "passage": "… Court, the \"ability required for appointment to high judicial office\"). A president is elected by the judges for three years. Under TEU article 19(3) is to be the ultimate court to interpret questions of EU law.",
+     "merged": "5",
+     "meaning": "1",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What did NSFNET eventually provide",
+     "passage": "… the nation's NSF-funded supercomputing centers, through further public funding and private industry partnerships it developed into a major part of the Internet backbone.",
+     "merged": "4",
+     "meaning": "3",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "When was the Rhine measurement corrected back to the original?",
+     "passage": "… generally accepted and found its way into numerous textbooks and official publications. The error was discovered in 2010, and the Dutch Rijkswaterstaat confirms the length at 1,232 kilometres (766 miles).[note 1]",
+     "merged": "5",
+     "meaning": "2",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research papers",
+     "question": "How much does this model improve state-of-the-art?",
+     "passage": "performance was improved by another 1.42 percents. Moreover, the basic model yields good performance for recognizing explicit discourse relations as well, which is comparable with previous best result (92.05% macro F1-score and 93.09% accuracy as reported in BIBREF11 ).",
+     "merged": "8",
+     "meaning": "3",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research papers",
+     "question": "What classifiers have been trained?",
+     "passage": "vectors that we prepared in Section SECREF8. The classifiers we use are K Nearest Neighbors (KNN), Random Forest (RF), Support Vector Machine (SVM), and Multi-layer Perceptron (MLP) BIBREF13. In order to evaluate …",
+     "merged": "9",
+     "meaning": "4",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research papers",
+     "question": "How do the authors examine whether a model is robust to noise or not?",
+     "passage": "… parts: a training set ( INLINEFORM1 ), a development set ( INLINEFORM2 ), and a test set ( INLINEFORM3 ). Besides, we also use two of its adversarial sets, namely AddSent and AddOneSent BIBREF6 , to evaluate the robustness to noise of MRC models.",
+     "merged": "8",
+     "meaning": "5",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research papers",
+     "question": "what dataset was used?",
+     "passage": "(i) editor tags, and (ii) Amazon search terms. For editor tags, we collect data of 48,705 e-books from 13 publishers, namely Kunstmann, Delius-Klasnig, VUR, HJR, Diogenes, Campus, Kiwi, Beltz, Chbeck, Rowohlt, Droemer, Fischer …",
+     "merged": "3",
+     "meaning": "2",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Mitochondria play a major role in apoptosis.",
+     "passage": "… Disease, Aging, and Development Mitochondria are the primary energy-generating system in most eukaryotic cells. Additionally, they participate in intermediary metabolism, calcium signaling, and apoptosis. Given these well-established functions, it might be expected that mitochondrial dysfunction would give rise to …",
+     "merged": "2",
+     "meaning": "1",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "High levels of CRP reduces the risk of exacerbations in chronic obstructive pulmonary disease (COPD).",
+     "passage": "(vs 15%) for those with GOLD grades 3-4 (n = 465). CONCLUSIONS AND RELEVANCE Simultaneously elevated levels of CRP and fibrinogen and leukocyte count in individuals with COPD were associated with increased risk of having exacerbations, even in those with milder COPD and in those without previous exacerbations. Further investigation is needed to determine the clinical value of these biomarkers for risk stratification.",
+     "merged": "4",
+     "meaning": "2",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Inositol lipid 3-phosphatase PTEN converts Ptdlns(3,4)P 2 into phosphatidylinositol 4-phosphate.",
+     "passage": "limiting activation of this pathway. Here we show that PTEN also functions as a PI(3,4)P2 3-phosphatase, both in vitro and in vivo. PTEN is a major PI(3,4)P2 phosphatase in Mcf10a cytosol, and loss of PTEN and INPP4B, a known PI(3,4)P2 4-phosphatase, …",
+     "merged": "6",
+     "meaning": "2",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "The repair of Cas9-induced double strand breaks in human DNA is error-prone.",
+     "passage": "… series after Cas9 activation reveals variable and often slow repair rates, with half-life times up to ∼10 hr. Furthermore, repair of the DSBs tends to be error prone. Both classical and microhomology-mediated end joining pathways contribute to the erroneous repair.",
+     "merged": "3",
+     "meaning": "2",
+     "words": "7"
+    }
+   ]
+  },
+  "examples_lost": {
+   "title": "Drawn at random: in the first 5 of one search, and not in those of the merge",
+   "columns": [
+    {
+     "key": "from",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "question",
+     "label": "Question",
+     "unit": "text"
+    },
+    {
+     "key": "passage",
+     "label": "The passage with the answer",
+     "unit": "text"
+    },
+    {
+     "key": "words",
+     "label": "Place in word search",
+     "unit": "text"
+    },
+    {
+     "key": "meaning",
+     "label": "Place in meaning search",
+     "unit": "text"
+    },
+    {
+     "key": "merged",
+     "label": "Place in the merge",
+     "unit": "text"
+    }
+   ],
+   "rows": [
+    {
+     "from": "Wikipedia articles",
+     "question": "What type of degree must a teacher have, at a minimum?",
+     "passage": "… responsibilities. Preschool teachers may earn £20,980 annually.[citation needed] Teachers in state schools must have at least a bachelor's degree, complete an approved teacher education program, and be licensed.",
+     "merged": "7",
+     "meaning": "not in the first 10",
+     "words": "2"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What is the most important item for civil disobedience to follow through?",
+     "passage": "part of a rule connected with civil disobedience. The key point is that the spirit of protest should be maintained all the way, whether it is done by remaining in jail, or by evading it.",
+     "merged": "10",
+     "meaning": "5",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What are the molecular inputs for photosynthesis?",
+     "passage": "… process by which light is transformed into chemical energy, to subsequently produce food in the form of sugars. Water (H2O) and carbon dioxide (CO2) are used in photosynthesis, and sugar and oxygen (O2) is made, using light energy.",
+     "merged": "7",
+     "meaning": "4",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "Who besides the british colonized Africa?",
+     "passage": "… Africa\". He states that maps \"contributed to empire by promoting, assisting, and legitimizing the extension of French and British power into West Africa\". During his analysis of nineteenth-century cartographic techniques, he highlights …",
+     "merged": "9",
+     "meaning": "not in the first 10",
+     "words": "4"
+    },
+    {
+     "from": "Research papers",
+     "question": "what are the pivot-based baselines?",
+     "passage": "… results on Europarl and Multi-UN evaluation sets, respectively. We compare our approaches with related approaches of pivoting, multilingual NMT (MNMT) BIBREF19, and cross-lingual transfer without pretraining BIBREF16.",
+     "merged": "7",
+     "meaning": "5",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research papers",
+     "question": "How are models evaluated in this human-machine communication game?",
+     "passage": "of rewards as a baseline to reduce variance. Experiments We evaluate our approach by training an autocomplete system on 500K randomly sampled sentences from Yelp reviews BIBREF6 (see Appendix for details). We quantify the efficiency of a communication scheme $(q_{\\alpha },p_{\\beta …",
+     "merged": "9",
+     "meaning": "not in the first 10",
+     "words": "4"
+    },
+    {
+     "from": "Research papers",
+     "question": "What is a second order co-ocurrence matrix?",
+     "passage": "… approach the similarity between two words is not strictly based on their co–occurrence frequencies, but rather on the frequencies of the other words which occur with both of them (i.e., second order co–occurrences). This approach has been shown to be successful in quantifying semantic relatedness BIBREF12 , BIBREF13 .",
+     "merged": "8",
+     "meaning": "not in the first 10",
+     "words": "4"
+    },
+    {
+     "from": "Research papers",
+     "question": "Which two news domains are country-independent?",
+     "passage": "… Conclusions In this work we tackled the problem of the automatic classification of news articles in two domains, namely mainstream and disinformation news, with a language-independent approach which is based solely on the diffusion of news items on Twitter social platform.",
+     "merged": "7",
+     "meaning": "not in the first 10",
+     "words": "4"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "A T helper 2 cell (Th2) environment impedes disease development in patients with systemic lupus erythematosus (SLE).",
+     "passage": "to functional failure and possible mortality. We report that activation of basophils by autoreactive IgE causes their homing to lymph nodes, promoting T helper type 2 (T(H)2) cell differentiation and enhancing the production of self-reactive antibodies that cause lupus-like nephritis in mice lacking the Src family protein tyrosine kinase Lyn (Lyn(-/-) mice).",
+     "merged": "6",
+     "meaning": "4",
+     "words": "not in the first 10"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Incidence of sepsis has fallen substantially from 2009 to 2014.",
+     "passage": "vs 75.2% [95% CI, 69.8% to 80.6%], P = .23). Conclusions and Relevance In clinical data from 409 hospitals, sepsis was present in 6% of adult hospitalizations, and in contrast to claims-based analyses, neither the incidence of sepsis nor the combined outcome of death or discharge to hospice changed significantly between 2009-2014. The findings also suggest that EHR-based clinical data provide more objective estimates than claims-based data …",
+     "merged": "7",
+     "meaning": "10",
+     "words": "4"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "All hematopoietic stem cells segregate their chromosomes randomly.",
+     "passage": "… haematopoietic cells were HSCs, revealing that BrdU has poor specificity and poor sensitivity as an HSC marker. Sequential administration of 5-chloro-2-deoxyuridine and 5-iodo-2-deoxyuridine indicated that all HSCs segregate their chromosomes randomly. Division of individual HSCs in culture revealed no asymmetric segregation of the label.",
+     "merged": "6",
+     "meaning": "not in the first 10",
+     "words": "3"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Insomnia can be effectively treated with cognitive behavioral therapy.",
+     "passage": "… months, patients receiving CBT had better sleep efficiency using polysomnography than those taking zopiclone. CONCLUSION These results suggest that interventions based on CBT are superior to zopiclone treatment both in short- and long-term management of insomnia in older adults. TRIAL REGISTRATION clinicaltrials.gov Identifier: NCT00295386.",
+     "merged": "7",
+     "meaning": "5",
+     "words": "not in the first 10"
+    }
+   ]
+  }
+ }
+}

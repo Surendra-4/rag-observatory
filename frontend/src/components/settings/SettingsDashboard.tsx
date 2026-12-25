@@ -1,46 +1,61 @@
 "use client";
 
-import * as React from "react";
-import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
 import { PageHeader } from "@/components/ui/Page";
-import { cn } from "@/lib/utils/cn";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { useSetup } from "@/lib/hooks/useSetup";
+import { ChatModelState } from "./ChatModelState";
 import { ModelsTab } from "./ModelsTab";
 import { RetrievalTab } from "./RetrievalTab";
+import { GROUPS, ServerSetup } from "./ServerSetup";
+import { PanelLinks, SettingsFrame } from "./SettingsFrame";
+import { SettingsPanel } from "./SettingsPanel";
+import { useTabInAddress } from "./useTabInAddress";
 
-const SECTIONS = [
-  { id: "models", label: "Chat model", hint: "Who writes the answers", Panel: ModelsTab },
-  { id: "retrieval", label: "Search", hint: "How files are searched", Panel: RetrievalTab },
-  { id: "status", label: "Server", hint: "Status, cache, backend", Panel: SettingsPanel },
+/** Everyone signed in reads how the server is set up. The admin also has what changes it. */
+export function SettingsDashboard() {
+  if (useAuth().user?.is_admin) return <AdminSettings />;
+  return (
+    <>
+      <PageHeader title="Settings" description="You can read every setting here, but not change them, because they apply to everyone." />
+      <SettingsFrame menu={<PanelLinks parts={GROUPS} />}>
+        <ChatModelState className="mb-6" />
+        <ServerSetup />
+      </SettingsFrame>
+    </>
+  );
+}
+
+const TABS = [
+  { id: "models", label: "Chat model" },
+  { id: "retrieval", label: "Search" },
+  { id: "status", label: "Server" },
+  { id: "setup", label: "How it is set up" },
 ];
 
-export function SettingsDashboard() {
-  const [active, setActive] = React.useState("models");
-  React.useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (SECTIONS.some((s) => s.id === wanted)) setActive(wanted!);
-  }, []);
-  const { Panel } = SECTIONS.find((s) => s.id === active)!;
+function AdminSettings() {
+  const [active, open] = useTabInAddress(TABS);
+  const { reload } = useSetup();
+  // The button that was pressed goes away with its tab, so the focus goes to the tab that opens.
+  const goTo = (tab: string) => {
+    open(tab);
+    document.getElementById(`tab-${tab}`)?.focus();
+  };
+  const now = active ?? "";
   return (
     <>
       <PageHeader title="Settings" description="Only you, as the admin, can change these. They apply to everyone." />
-      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <nav aria-label="Settings" className="lg:sticky lg:top-28 lg:self-start">
-          <ul role="tablist" aria-orientation="vertical" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1">
-            {SECTIONS.map((s) => (
-              <li key={s.id} className="shrink-0">
-                <button
-                  type="button" role="tab" id={`tab-${s.id}`} aria-selected={s.id === active} aria-controls={`panel-${s.id}`} onClick={() => setActive(s.id)}
-                  className={cn("w-full rounded-card px-4 py-3 text-left transition-colors", s.id === active ? "bg-sunken" : "hover:bg-surface-raised")}
-                >
-                  <span className="block font-bold">{s.label}</span>
-                  <span className="hidden text-sm text-fg-muted lg:block">{s.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} className="min-w-0 max-w-[52rem]"><Panel /></div>
-      </div>
+      <SettingsFrame menu={<Tabs tabs={TABS} active={now} onChange={open} label="Settings" upright />}>
+        {/* Every tab begins with how the chat model stands. The first says it from what it asked itself. */}
+        <TabPanel id="models" active={now}><ModelsTab onChanged={reload} /></TabPanel>
+        <TabPanel id="retrieval" active={now}><ChatModelState className="mb-6" /><RetrievalTab onChanged={reload} /></TabPanel>
+        <TabPanel id="status" active={now}><ChatModelState className="mb-6" /><SettingsPanel /></TabPanel>
+        <TabPanel id="setup" active={now}>
+          <ChatModelState className="mb-6" />
+          <p className="mb-6 text-fg-muted">Everyone who is signed in can read this.</p>
+          <ServerSetup onChange={goTo} />
+        </TabPanel>
+      </SettingsFrame>
     </>
   );
 }

@@ -1,12 +1,10 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
+import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { cacheApi, statusApi, type CacheStatsResponse, type StatusResponse } from "@/lib/api";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { id: "u", email: "admin@example.com", is_admin: true } }) }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
-
-const LINE = "Encrypted in the database";
 
 function status(passages_encrypted?: string): StatusResponse {
   return {
@@ -25,24 +23,19 @@ afterEach(() => {
 });
 
 it.each([
-  ["all", "All files", "A copy of the database cannot be read without this server's key (VFR_SECRET_KEY)."],
-  [
-    "some", "Some files",
-    "Files added while encryption was off can be read from a copy of the database until the server restarts with VFR_DATABASE__ENCRYPT_PASSAGES on.",
-  ],
-  ["none", "No files", "Anyone with a copy of the database can read the files; set VFR_DATABASE__ENCRYPT_PASSAGES to encrypt them."],
-])("tells the admin of a hosted server whether the stored files are encrypted (%s)", async (state, value, sentence) => {
+  ["all", "A copy of the database can’t be read without this server’s key.", "RAG_SECRET_KEY"],
+  ["some", "Anyone with a copy of the database can read some of the files.", "RAG_DATABASE__ENCRYPT_PASSAGES"],
+  ["none", "Anyone with a copy of the database can read the files.", "RAG_DATABASE__ENCRYPT_PASSAGES"],
+])("tells the admin of a hosted server what a copy of its database gives away, and then why (%s)", async (state, consequence, setting) => {
   vi.spyOn(statusApi, "getStatus").mockResolvedValue(status(state));
   await act(async () => { render(<SettingsPanel />); });
-  expect(screen.getByText(LINE).closest("div")).toHaveTextContent(`${LINE}${value}`);
-  expect(screen.getByText(sentence)).toBeInTheDocument();
+  expect(screen.getByText(consequence).nextSibling).toHaveTextContent(setting);
 });
 
 it("says nothing about it when the server does not: anyone but the admin, or a server with files on disk", async () => {
   const getStatus = vi.spyOn(statusApi, "getStatus").mockResolvedValue(status());
   await act(async () => { render(<SettingsPanel />); });
   expect(getStatus).toHaveBeenCalled();
-  expect(screen.getByText("Other wordings")).toBeInTheDocument();
-  expect(screen.queryByText(LINE)).toBeNull();
+  expect(screen.getByText("Reword the question")).toBeInTheDocument();
   expect(screen.queryByText(/copy of the database/)).toBeNull();
 });

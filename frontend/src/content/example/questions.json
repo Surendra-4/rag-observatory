@@ -1,0 +1,2902 @@
+[
+ {
+  "id": "food",
+  "question": "What food did they take to the Moon?",
+  "answer": "Barbicane supplied them with rations for a year: preserved meats and vegetables, pressed to the smallest possible size [1]. They also had brandy, and water enough for two months [2]. Another passage mentions a lunar module crew's first meal on the moon, but not what it was [3].",
+  "citations": [
+   {
+    "rank": 1,
+    "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+    "quote": "sufficient rations for a year. These consisted of preserved meats and vegetables, reduced by strong hydraulic pressure to the smallest possible dimensions"
+   },
+   {
+    "rank": 2,
+    "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+    "quote": "supplied with brandy, and took water enough for two months"
+   },
+   {
+    "rank": 3,
+    "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+    "quote": "they ate their first meal on the moon"
+   }
+  ],
+  "vector_b64": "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",
+  "steps": {
+   "timings": "withheld",
+   "question": {
+    "asked": "What food did they take to the Moon?",
+    "searched": "What food did they take to the Moon?",
+    "restated": {
+     "ran": false,
+     "reason": "first_question",
+     "method": null,
+     "problem": null,
+     "model": null,
+     "messages": [],
+     "reply": null
+    },
+    "reworded": {
+     "ran": false,
+     "reason": "switched_off",
+     "methods": [],
+     "model": null,
+     "phrasings": [],
+     "imagined_answers": [],
+     "errors": []
+    }
+   },
+   "word_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "lists": [
+     {
+      "label": "bm25:original",
+      "query": "What food did they take to the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_c8e09913a31811e7:76:4e2464da",
+        "rank": 1,
+        "score": 4.529641
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+        "rank": 2,
+        "score": 2.56071
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+        "rank": 3,
+        "score": 2.527115
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:38:9b9c94f6",
+        "rank": 4,
+        "score": 2.327477
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+        "rank": 5,
+        "score": 2.218633
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+        "rank": 6,
+        "score": 2.20608
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:58:fce4a384",
+        "rank": 7,
+        "score": 2.0581
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:60:05dcaa5d",
+        "rank": 8,
+        "score": 1.9411
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:6:4eb5dd40",
+        "rank": 9,
+        "score": 1.885895
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:19:311699d3",
+        "rank": 10,
+        "score": 1.818015
+       }
+      ]
+     }
+    ]
+   },
+   "meaning_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "model": "all-MiniLM-L6-v2",
+    "method": "scan",
+    "index_name": null,
+    "lists": [
+     {
+      "label": "vector:original",
+      "query": "What food did they take to the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+        "rank": 1,
+        "score": 0.63096
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+        "rank": 2,
+        "score": 0.617676
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:49:75d1677b",
+        "rank": 3,
+        "score": 0.497205
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:56:5c8c10a2",
+        "rank": 4,
+        "score": 0.487818
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+        "rank": 5,
+        "score": 0.470078
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+        "rank": 6,
+        "score": 0.446161
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:11:cdf8ae45",
+        "rank": 7,
+        "score": 0.42855
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:8:155fe63e",
+        "rank": 8,
+        "score": 0.421825
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:16:0ffc62ba",
+        "rank": 9,
+        "score": 0.419877
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:7:25692ddb",
+        "rank": 10,
+        "score": 0.417056
+       }
+      ]
+     }
+    ]
+   },
+   "merge": {
+    "ran": true,
+    "reason": null,
+    "rrf_k": 60,
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+      "rank": 1,
+      "score": 0.016393,
+      "ranks": {
+       "vector:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:76:4e2464da",
+      "rank": 2,
+      "score": 0.016393,
+      "ranks": {
+       "bm25:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 3,
+      "score": 0.016129,
+      "ranks": {
+       "vector:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+      "rank": 4,
+      "score": 0.016129,
+      "ranks": {
+       "bm25:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:49:75d1677b",
+      "rank": 5,
+      "score": 0.015873,
+      "ranks": {
+       "vector:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+      "rank": 6,
+      "score": 0.015873,
+      "ranks": {
+       "bm25:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:56:5c8c10a2",
+      "rank": 7,
+      "score": 0.015625,
+      "ranks": {
+       "vector:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:38:9b9c94f6",
+      "rank": 8,
+      "score": 0.015625,
+      "ranks": {
+       "bm25:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+      "rank": 9,
+      "score": 0.015385,
+      "ranks": {
+       "vector:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+      "rank": 10,
+      "score": 0.015385,
+      "ranks": {
+       "bm25:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+      "rank": 11,
+      "score": 0.015152,
+      "ranks": {
+       "vector:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+      "rank": 12,
+      "score": 0.015152,
+      "ranks": {
+       "bm25:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:11:cdf8ae45",
+      "rank": 13,
+      "score": 0.014925,
+      "ranks": {
+       "vector:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:58:fce4a384",
+      "rank": 14,
+      "score": 0.014925,
+      "ranks": {
+       "bm25:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:8:155fe63e",
+      "rank": 15,
+      "score": 0.014706,
+      "ranks": {
+       "vector:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:60:05dcaa5d",
+      "rank": 16,
+      "score": 0.014706,
+      "ranks": {
+       "bm25:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:16:0ffc62ba",
+      "rank": 17,
+      "score": 0.014493,
+      "ranks": {
+       "vector:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:6:4eb5dd40",
+      "rank": 18,
+      "score": 0.014493,
+      "ranks": {
+       "bm25:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:7:25692ddb",
+      "rank": 19,
+      "score": 0.014286,
+      "ranks": {
+       "vector:original": 10
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:19:311699d3",
+      "rank": 20,
+      "score": 0.014286,
+      "ranks": {
+       "bm25:original": 10
+      }
+     }
+    ],
+    "kept": 10
+   },
+   "second_reading": {
+    "ran": true,
+    "reason": null,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "query": "What food did they take to the Moon?",
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+      "rank": 1,
+      "score": 2.011265
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 2,
+      "score": -0.189993
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+      "rank": 3,
+      "score": -2.197675
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:56:5c8c10a2",
+      "rank": 4,
+      "score": -3.523992
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:76:4e2464da",
+      "rank": 5,
+      "score": -4.928769
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:49:75d1677b",
+      "rank": 6,
+      "score": -5.516679
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+      "rank": 7,
+      "score": -9.079327
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+      "rank": 8,
+      "score": -9.872941
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+      "rank": 9,
+      "score": -9.896512
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:38:9b9c94f6",
+      "rank": 10,
+      "score": -11.212992
+     }
+    ],
+    "kept": 3
+   },
+   "sent_on": {
+    "ran": true,
+    "reason": null,
+    "k": 3,
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+      "rank": 1
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 2
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+      "rank": 3
+     }
+    ]
+   },
+   "passages": {
+    "doc_b829f49a9ef53cf6:57:96170bf8": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 57,
+     "page_number": null,
+     "text": "wrapped up in straw to plant in the moon. The important question of provisions still remained; it being necessary to provide against the possibility of their finding the moon absolutely barren. Barbicane managed so successfully, that he supplied them with sufficient rations for a year. These consisted of preserved meats and vegetables, reduced by strong hydraulic pressure to the smallest possible dimensions.",
+     "chars": 411
+    },
+    "doc_b829f49a9ef53cf6:58:d8fc17f6": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 58,
+     "page_number": null,
+     "text": "pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey.",
+     "chars": 424
+    },
+    "doc_b829f49a9ef53cf6:49:75d1677b": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 49,
+     "page_number": null,
+     "text": "be carefully arranged in the projectile vehicle. These necessaries were numerous; and had Ardan been allowed to follow his own wishes, there would have been no space remaining for the travelers. It is impossible to conceive of half the things this charming Frenchman wished to convey to the moon. A veritable stock of useless trifles! But Barbicane interfered and refused admission to anything not absolutely needed. Several thermometers, barometers, and telescopes were packed in the instrument case.",
+     "chars": 501
+    },
+    "doc_b829f49a9ef53cf6:56:5c8c10a2": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 56,
+     "page_number": null,
+     "text": "which it differs both in dimensions and object. Let us confine ourselves to possibilities.”\n\nAfter a prolonged discussion, it was agreed that the travelers should restrict themselves to a sporting-dog belonging to Nicholl, and to a large Newfoundland. Several packets of seeds were also included among the necessaries. Michel Ardan, indeed, was anxious to add some sacks full of earth to sow them in; as it was, he took a dozen shrubs carefully wrapped up in straw to plant in the moon.",
+     "chars": 486
+    },
+    "doc_c8e09913a31811e7:5:3d24459f": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 5,
+     "page_number": null,
+     "text": "postlanding checkout of all lunar module systems. Afterward, they ate their first meal on the moon and elected to perform the surface operations earlier than planned. Considerable time was deliberately devoted to checkout and donning of the back-mounted portable life support and oxygen purge systems. The Commander egressed through the forward hatch and deployed an equipment module in the descent stage.",
+     "chars": 405
+    },
+    "doc_b829f49a9ef53cf6:50:2bab8b75": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 50,
+     "page_number": null,
+     "text": "and telescopes were packed in the instrument case. The travelers being desirous of examining the moon carefully during their voyage, in order to facilitate their studies, they took with them Boeer and Moeller’s excellent Mappa Selenographica, a masterpiece of patience and observation, which they hoped would enable them to identify those physical features in the moon, with which they were acquainted.",
+     "chars": 402
+    },
+    "doc_c8e09913a31811e7:11:cdf8ae45": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 11,
+     "page_number": null,
+     "text": "were latitude 13°19' N and longitude 169°09' W. After landing, the crew donned biological isolation garments. The crew was then retrieved by helicopter and taken to the primary recovery ship, U.S.S. Hornet. The crew and the lunar material samples were placed in the Mobile Quarantine Facility for transport to the Lunar Receiving Laboratory in Houston, Texas. The command module was taken aboard the U.S.S. Hornet approximately 3 hours after landing.",
+     "chars": 450
+    },
+    "doc_c8e09913a31811e7:8:155fe63e": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 8,
+     "page_number": null,
+     "text": "was able to translate rapidly and with confidence. Forty-seven pounds of lunar surface material were collected to be returned for analysis. The surface exploration was concluded in the allotted time of 2-1/2 hours, and the crew reentered the lunar module at 111-1/2 hours g.e.t. Ascent preparation was conducted efficiently, and the ascent stage lifted off the surface at 124-1/4 hours g.e.t. A nominal firing of the ascent engine placed the vehicle into a 48- by 9-mile orbit.",
+     "chars": 477
+    },
+    "doc_c8e09913a31811e7:16:0ffc62ba": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 16,
+     "page_number": null,
+     "text": "collected, and surface photographs were taken. Two of the experiments were a part of the early Apollo scientific experiment package that was developed for deployment on the lunar surface. The sequence of events and the flight plan of the Apollo 11 mission are shown in table 3-I and figure 3-1, respectively. The Apollo 11 space vehicle was launched on July 16, 1969, at 8:32 a.m. e.s.t., as planned. The spacecraft and the S-IVB were inserted into a 100.7- by 99.2-mile earth parking orbit.",
+     "chars": 491
+    },
+    "doc_c8e09913a31811e7:7:25692ddb": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 7,
+     "page_number": null,
+     "text": "reduced gravity and unfamiliar surface conditions. A contingency sample was taken from the surface, and the television camera was deployed so that most of the lunar module was included in its view field. The crew activated the scientific experiments, which included a solar wind detector, a passive seismometer, and a laser retroreflector. The Lunar Module Pilot evaluated his ability to operate and move about and was able to translate rapidly and with confidence.",
+     "chars": 465
+    },
+    "doc_c8e09913a31811e7:76:4e2464da": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 76,
+     "page_number": null,
+     "text": "4.8 ft/sec, was required during transearth coast. In general, the transearth coast period was characterized by a general relaxation on the part of the crew, with plenty of time available to sample the excellent variety of food packets and to take photographs of the shrinking moon and the growing earth.",
+     "chars": 303
+    },
+    "doc_b829f49a9ef53cf6:4:4bfbea16": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 4,
+     "page_number": null,
+     "text": "which have been proposed to it are these—\n\n“1. Is it possible to transmit a projectile up to the moon? “2. What is the exact distance which separates the earth from its satellite? “3. What will be the period of transit of the projectile when endowed with sufficient initial velocity? and, consequently, at what moment ought it to be discharged in order that it may touch the moon at a particular point? “4.",
+     "chars": 406
+    },
+    "doc_b829f49a9ef53cf6:5:54aa64d8": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 5,
+     "page_number": null,
+     "text": "it may touch the moon at a particular point? “4. At what precise moment will the moon present herself in the most favorable position to be reached by the projectile? “5. What point in the heavens ought the cannon to be aimed at which is intended to discharge the projectile? “6.",
+     "chars": 278
+    },
+    "doc_b829f49a9ef53cf6:38:9b9c94f6": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 38,
+     "page_number": null,
+     "text": "disposal, together with provisions for eight days. And having shaken hands with his friends, on the 12th of November, at six o’clock A.M., after strictly informing them not to open his prison before the 20th, at six o’clock P.M., he slid down the projectile, the plate of which was at once hermetically sealed. What did he do with himself during that week? They could get no information. The thickness of the walls of the projectile prevented any sound reaching from the inside to the outside.",
+     "chars": 493
+    },
+    "doc_b829f49a9ef53cf6:13:317b34d5": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 13,
+     "page_number": null,
+     "text": "the arrival of the moon at the point aimed at. Regarding question four, “At what precise moment will the moon present herself in the most favorable position, etc.?”\n\nAnswer.—After what has been said above, it will be necessary, first of all, to choose the period when the moon will be in perigee, and also the moment when she will be crossing the zenith, which latter event will further diminish the entire distance by a length equal to the radius of the earth, i. e.",
+     "chars": 467
+    },
+    "doc_b829f49a9ef53cf6:65:121b9d9e": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 65,
+     "page_number": null,
+     "text": "Barbicane the sum of three thousand dollars. Barbicane did not wish to accept the money from one of his fellow-travelers, but gave way at last before the determination of Nicholl, who wished before leaving the earth to fulfill all his engagements. “Now,” said Michel Ardan, “I have only one thing more to wish for you, my brave captain.”\n\n“What is that?” asked Nicholl. “It is that you may lose your two other bets! Then we shall be sure not to be stopped on our journey!”",
+     "chars": 472
+    },
+    "doc_8c6541b06fe97d11:58:fce4a384": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 58,
+     "page_number": null,
+     "text": "passed her first quarter it becomes quite dull. Since, therefore, this kind of secondary brightness is not inherent and the Moon’s own, nor borrowed from any of the stars, nor from the Sun, and since there now remains in the whole universe no other body whatever except the Earth, what, pray, must we conclude? What must we assert? Shall we assert that the body of the Moon, or some other dark and sunless orb, receives light from the Earth? Why should it not be the Moon? And most certainly it is.",
+     "chars": 498
+    },
+    "doc_b829f49a9ef53cf6:60:05dcaa5d": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 60,
+     "page_number": null,
+     "text": "Ardan; “the Columbiad will be always there. Well! whenever the moon is in a favorable condition as to the zenith, if not to the perigee, that is to say about once a year, could you not send us a shell packed with provisions, which we might expect on some appointed day?”\n\n“Hurrah! hurrah!” cried J. T. Maston; “what an ingenious fellow! what a splendid idea! Indeed, my good friends, we shall not forget you!”\n\n“I shall reckon upon you!",
+     "chars": 436
+    },
+    "doc_b829f49a9ef53cf6:6:4eb5dd40": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 6,
+     "page_number": null,
+     "text": "which is intended to discharge the projectile? “6. What place will the moon occupy in the heavens at the moment of the projectile’s departure?”\n\nRegarding the first question, “Is it possible to transmit a projectile up to the moon?”\n\nAnswer.—Yes; provided it possess an initial velocity of 12,000 yards per second; calculations prove that to be sufficient.",
+     "chars": 356
+    },
+    "doc_b829f49a9ef53cf6:19:311699d3": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 19,
+     "page_number": null,
+     "text": "during the entire journey of the projectile. But, inasmuch as it is equally necessary to take into account the deviation which the rotary motion of the earth will impart to the shot, and as the shot cannot reach the moon until after a deviation equal to 16 radii of the earth, which, calculated upon the moon’s orbit, are equal to about eleven degrees, it becomes necessary to add these eleven degrees to those which express the retardation of the moon just mentioned: that is to say, in round numbers, about sixty-four degrees.",
+     "chars": 528
+    }
+   },
+   "prompt": {
+    "ran": true,
+    "reason": null,
+    "provider": null,
+    "provider_label": null,
+    "model": null,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] wrapped up in straw to plant in the moon. The important question of provisions still remained; it being necessary to provide against the possibility of their finding the moon absolutely barren. Barbicane managed so successfully, that he supplied them with sufficient rations for a year. These consisted of preserved meats and vegetables, reduced by strong hydraulic pressure to the smallest possible dimensions.\n\n[2] pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey.\n\n[3] postlanding checkout of all lunar module systems. Afterward, they ate their first meal on the moon and elected to perform the surface operations earlier than planned. Considerable time was deliberately devoted to checkout and donning of the back-mounted portable life support and oxygen purge systems. The Commander egressed through the forward hatch and deployed an equipment module in the descent stage."
+     },
+     {
+      "role": "user",
+      "content": "What food did they take to the Moon?"
+     }
+    ],
+    "settings": {}
+   },
+   "answer": {
+    "ran": true,
+    "reason": null,
+    "ended": "complete",
+    "message": null,
+    "stop_reason": null,
+    "model": null,
+    "tokens": null
+   }
+  }
+ },
+ {
+  "id": "sleep",
+  "question": "How did the astronauts sleep on the Moon?",
+  "answer": "Mostly badly: the Lunar Module Pilot slept fitfully for perhaps 2 hours, and the Commander did not sleep at all [2]. Their positions were not the problem: in the reduced gravity, the floor and the engine cover were both quite comfortable [2]. The Command Module Pilot, whose sleep was timed to match the lunar module crew's, trusted the experts on duty in the Mission Control Center and slept soundly [1].",
+  "citations": [
+   {
+    "rank": 2,
+    "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+    "quote": "The Lunar Module Pilot estimated that he slept fitfully for perhaps 2 hours, and the Commander did not sleep at all"
+   },
+   {
+    "rank": 2,
+    "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+    "quote": "body positioning was not a problem. Because of the reduced gravity, the positions on the floor and on the engine cover were both quite comfortable"
+   },
+   {
+    "rank": 1,
+    "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+    "quote": "The sleep period was timed to coincide with that of the lunar module crew so that radio silence could be observed. The Command Module Pilot had complete trust in the various systems experts on duty in the Mission Control Center and therefore was able to sleep soundly"
+   }
+  ],
+  "vector_b64": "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",
+  "steps": {
+   "timings": "withheld",
+   "question": {
+    "asked": "How did the astronauts sleep on the Moon?",
+    "searched": "How did the astronauts sleep on the Moon?",
+    "restated": {
+     "ran": false,
+     "reason": "first_question",
+     "method": null,
+     "problem": null,
+     "model": null,
+     "messages": [],
+     "reply": null
+    },
+    "reworded": {
+     "ran": false,
+     "reason": "switched_off",
+     "methods": [],
+     "model": null,
+     "phrasings": [],
+     "imagined_answers": [],
+     "errors": []
+    }
+   },
+   "word_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "lists": [
+     {
+      "label": "bm25:original",
+      "query": "How did the astronauts sleep on the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+        "rank": 1,
+        "score": 3.018826
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:71:fc3186ea",
+        "rank": 2,
+        "score": 2.889784
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+        "rank": 3,
+        "score": 2.889784
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:36:1e267ea0",
+        "rank": 4,
+        "score": 2.124386
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+        "rank": 5,
+        "score": 2.100305
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:17:de01c8a9",
+        "rank": 6,
+        "score": 1.800777
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:80:3db5b69f",
+        "rank": 7,
+        "score": 1.630065
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+        "rank": 8,
+        "score": 1.575312
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:23:a278d725",
+        "rank": 9,
+        "score": 1.575312
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:52:b283288f",
+        "rank": 10,
+        "score": 1.415283
+       }
+      ]
+     }
+    ]
+   },
+   "meaning_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "model": "all-MiniLM-L6-v2",
+    "method": "scan",
+    "index_name": null,
+    "lists": [
+     {
+      "label": "vector:original",
+      "query": "How did the astronauts sleep on the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+        "rank": 1,
+        "score": 0.64248
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+        "rank": 2,
+        "score": 0.553104
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:70:2f5cd643",
+        "rank": 3,
+        "score": 0.529705
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+        "rank": 4,
+        "score": 0.521281
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+        "rank": 5,
+        "score": 0.512043
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+        "rank": 6,
+        "score": 0.469537
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:7:25692ddb",
+        "rank": 7,
+        "score": 0.463558
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:26:74cad892",
+        "rank": 8,
+        "score": 0.454033
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:47:e2014a9a",
+        "rank": 9,
+        "score": 0.448696
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:30:48262b2b",
+        "rank": 10,
+        "score": 0.448507
+       }
+      ]
+     }
+    ]
+   },
+   "merge": {
+    "ran": true,
+    "reason": null,
+    "rrf_k": 60,
+    "passages": [
+     {
+      "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+      "rank": 1,
+      "score": 0.032266,
+      "ranks": {
+       "vector:original": 1,
+       "bm25:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+      "rank": 2,
+      "score": 0.03101,
+      "ranks": {
+       "vector:original": 4,
+       "bm25:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+      "rank": 3,
+      "score": 0.030835,
+      "ranks": {
+       "vector:original": 2,
+       "bm25:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+      "rank": 4,
+      "score": 0.016393,
+      "ranks": {
+       "bm25:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:71:fc3186ea",
+      "rank": 5,
+      "score": 0.016129,
+      "ranks": {
+       "bm25:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:70:2f5cd643",
+      "rank": 6,
+      "score": 0.015873,
+      "ranks": {
+       "vector:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:36:1e267ea0",
+      "rank": 7,
+      "score": 0.015625,
+      "ranks": {
+       "bm25:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 8,
+      "score": 0.015385,
+      "ranks": {
+       "vector:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+      "rank": 9,
+      "score": 0.015152,
+      "ranks": {
+       "vector:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:17:de01c8a9",
+      "rank": 10,
+      "score": 0.015152,
+      "ranks": {
+       "bm25:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:7:25692ddb",
+      "rank": 11,
+      "score": 0.014925,
+      "ranks": {
+       "vector:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:80:3db5b69f",
+      "rank": 12,
+      "score": 0.014925,
+      "ranks": {
+       "bm25:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:26:74cad892",
+      "rank": 13,
+      "score": 0.014706,
+      "ranks": {
+       "vector:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:47:e2014a9a",
+      "rank": 14,
+      "score": 0.014493,
+      "ranks": {
+       "vector:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:23:a278d725",
+      "rank": 15,
+      "score": 0.014493,
+      "ranks": {
+       "bm25:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:30:48262b2b",
+      "rank": 16,
+      "score": 0.014286,
+      "ranks": {
+       "vector:original": 10
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:52:b283288f",
+      "rank": 17,
+      "score": 0.014286,
+      "ranks": {
+       "bm25:original": 10
+      }
+     }
+    ],
+    "kept": 10
+   },
+   "second_reading": {
+    "ran": true,
+    "reason": null,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "query": "How did the astronauts sleep on the Moon?",
+    "passages": [
+     {
+      "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+      "rank": 1,
+      "score": 4.216914
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+      "rank": 2,
+      "score": 3.726909
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+      "rank": 3,
+      "score": 2.68793
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:70:2f5cd643",
+      "rank": 4,
+      "score": -5.939826
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+      "rank": 5,
+      "score": -6.807147
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 6,
+      "score": -8.068475
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:71:fc3186ea",
+      "rank": 7,
+      "score": -8.110351
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+      "rank": 8,
+      "score": -9.963323
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:17:de01c8a9",
+      "rank": 9,
+      "score": -10.211405
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:36:1e267ea0",
+      "rank": 10,
+      "score": -11.281167
+     }
+    ],
+    "kept": 3
+   },
+   "sent_on": {
+    "ran": true,
+    "reason": null,
+    "k": 3,
+    "passages": [
+     {
+      "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+      "rank": 1
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+      "rank": 2
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+      "rank": 3
+     }
+    ]
+   },
+   "passages": {
+    "doc_c8e09913a31811e7:72:fa7c43dc": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 72,
+     "page_number": null,
+     "text": "by the light entering through the telescope. The Lunar Module Pilot estimated that he slept fitfully for perhaps 2 hours, and the Commander did not sleep at all, even though body positioning was not a problem. Because of the reduced gravity, the positions on the floor and on the engine cover were both quite comfortable. Transearth Coast\n\nDuring transearth coast, faint spots or scintillations of light were observed within the command module cabin.",
+     "chars": 450
+    },
+    "doc_c8e09913a31811e7:20:6dc5c1a8": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 20,
+     "page_number": null,
+     "text": "the spacecraft in a 65.7- by 53.8-mile orbit. The Lunar Module Pilot entered the lunar module at approximately 81 hours for the initial power-up and systems checks. After the planned sleep period was completed at 93-1/2 hours, the crew donned their suits, transferred to the lunar module, and made final preparations for descent to the lunar surface. The lunar module was undocked on time at approximately 100 hours.",
+     "chars": 416
+    },
+    "doc_c8e09913a31811e7:70:2f5cd643": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 70,
+     "page_number": null,
+     "text": "was well-planned and was followed precisely. Lunar rest period. The rest period was almost completely unsatisfactory. The helmets and gloves were worn to relieve subconscious anxiety about a loss of cabin pressure, and they presented no problem. But noise, lighting, and a lower-than-desired temperature were annoying. The suits were uncomfortably cool, even with the waterflow disconnected.",
+     "chars": 391
+    },
+    "doc_c8e09913a31811e7:40:f25a7065": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 40,
+     "page_number": null,
+     "text": "attached to the end of his helmet tie-down strap. The sleep period was timed to coincide with that of the lunar module crew so that radio silence could be observed. The Command Module Pilot had complete trust in the various systems experts on duty in the Mission Control Center and therefore was able to sleep soundly. The method used for target acquisition (program P22) while the lunar module was on the surface varied considerably from the method used when the spacecraft were docked.",
+     "chars": 487
+    },
+    "doc_b829f49a9ef53cf6:58:d8fc17f6": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 58,
+     "page_number": null,
+     "text": "pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey.",
+     "chars": 424
+    },
+    "doc_b829f49a9ef53cf6:57:96170bf8": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 57,
+     "page_number": null,
+     "text": "wrapped up in straw to plant in the moon. The important question of provisions still remained; it being necessary to provide against the possibility of their finding the moon absolutely barren. Barbicane managed so successfully, that he supplied them with sufficient rations for a year. These consisted of preserved meats and vegetables, reduced by strong hydraulic pressure to the smallest possible dimensions.",
+     "chars": 411
+    },
+    "doc_c8e09913a31811e7:7:25692ddb": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 7,
+     "page_number": null,
+     "text": "reduced gravity and unfamiliar surface conditions. A contingency sample was taken from the surface, and the television camera was deployed so that most of the lunar module was included in its view field. The crew activated the scientific experiments, which included a solar wind detector, a passive seismometer, and a laser retroreflector. The Lunar Module Pilot evaluated his ability to operate and move about and was able to translate rapidly and with confidence.",
+     "chars": 465
+    },
+    "doc_c8e09913a31811e7:26:74cad892": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 26,
+     "page_number": null,
+     "text": "experiment also was deployed for later retrieval. Both crewmen evaluated their mobility on the lunar surface, deployed the passive seismic and laser retroreflector experiments, collected approximately 47 pounds of lunar material, and obtained photographic documentation of their activities and the conditions around them. The crewmen reentered the lunar module after approximately 2 hours 14 minutes of exploration. After an 8-hour rest period, the crew began preparations for ascent.",
+     "chars": 484
+    },
+    "doc_c8e09913a31811e7:47:e2014a9a": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 47,
+     "page_number": null,
+     "text": "Lunar Surface Operations\n\nLunar module egress. Simulation work in both the water immersion facility and the 1/6-g environment in an airplane was reasonably accurate in preparing the crew for lunar module egress. Body positioning and arching-the-back techniques were performed in exiting the hatch, and no unexpected problems were experienced.",
+     "chars": 342
+    },
+    "doc_c8e09913a31811e7:30:48262b2b": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 30,
+     "page_number": null,
+     "text": "the crew and samples were placed in quarantine. After reaching the NASA Manned Spacecraft Center, the spacecraft, crew, and samples entered the Lunar Receiving Laboratory quarantine area for continuation of the postlanding observation and analyses. No evidence of abnormal medical reactions was observed, and the crew and spacecraft were released from quarantine on August 10, 1969. 4. PILOTS' REPORT\n\nLunar Module Descent\n\nPowered descent.",
+     "chars": 440
+    },
+    "doc_5da70d1c9e7ecc17:40:6fc10024": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 40,
+     "page_number": null,
+     "text": "lander, came down in Mare Crisium on 2 March 2025\nArtemis II | 1 April 2026 | Space Launch System | United States | Moon | Carried four astronauts around the far side of the Moon and back",
+     "chars": 187
+    },
+    "doc_c8e09913a31811e7:71:fc3186ea": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 71,
+     "page_number": null,
+     "text": "cool, even with the waterflow disconnected. Oxygen flow was finally cut off, and the helmets were removed, but the noise from the glycol pumps was then loud enough to interrupt sleep. The window shades did not completely block out light, and the cabin was illuminated by a combination of light passing through the shades, warning lights, and display lighting. The Commander rested on the ascent engine cover and was bothered by the light entering through the telescope.",
+     "chars": 469
+    },
+    "doc_b829f49a9ef53cf6:36:1e267ea0": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 36,
+     "page_number": null,
+     "text": "the vitiated air its life-supporting properties. It is necessary, however, to add that the experiments had hitherto been made in anima vili. Whatever its scientific accuracy was, they were at present ignorant how it would answer with human beings. The honor of putting it to the proof was energetically claimed by J. T. Maston.",
+     "chars": 327
+    },
+    "doc_5da70d1c9e7ecc17:17:de01c8a9": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 17,
+     "page_number": null,
+     "text": "the faint background radiation of the whole sky\nHubble Space Telescope | 24 April 1990 | Space Shuttle Discovery | United States and European Space Agency | Earth orbit | Sent blurred pictures until astronauts corrected its optics in December 1993\nUlysses | 6 October 1990 | Space Shuttle Discovery | European Space Agency and United States | Sun | First spacecraft to study the space above the poles of the Sun",
+     "chars": 411
+    },
+    "doc_8c6541b06fe97d11:80:3db5b69f": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 80,
+     "page_number": null,
+     "text": "as the accompanying illustration (Fig. 2) shows. At this point, although I had not turned my thoughts at all upon the approximation of the stars to one another, yet my surprise began to be excited, how Jupiter could one day be found to the east of all the aforesaid fixed stars when the day before it had been west of two of them; and forthwith I became afraid lest the planet might have moved differently from the calculation of astronomers, and so had passed those stars by its own proper motion.",
+     "chars": 498
+    },
+    "doc_c8e09913a31811e7:23:a278d725": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 23,
+     "page_number": null,
+     "text": "ORB-II-6(100), first edition, dated December 1967. A 2-hour postlanding checkout was completed, followed by a partial power-down of the spacecraft. A crew rest period was planned to precede the extravehicular activity for exploration of the lunar surface. However, the crew elected to perform the extravehicular portion of the mission prior to the sleep period because they were not overly tired and were adjusting easily to the 1/6-g environment.",
+     "chars": 447
+    },
+    "doc_c8e09913a31811e7:52:b283288f": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 52,
+     "page_number": null,
+     "text": "seemed to be the lope that evolved naturally. The fact that both feet were occasionally off the ground at the same time, plus the fact that the feet did not return to the surface as rapidly as on earth, required some anticipation before an attempt to stop. Noticeable resistance was provided by the suit, although movement was not difficult. On future flights, crewmembers may want to consider kneeling in order to work with their hands.",
+     "chars": 437
+    }
+   },
+   "prompt": {
+    "ran": true,
+    "reason": null,
+    "provider": null,
+    "provider_label": null,
+    "model": null,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] attached to the end of his helmet tie-down strap. The sleep period was timed to coincide with that of the lunar module crew so that radio silence could be observed. The Command Module Pilot had complete trust in the various systems experts on duty in the Mission Control Center and therefore was able to sleep soundly. The method used for target acquisition (program P22) while the lunar module was on the surface varied considerably from the method used when the spacecraft were docked.\n\n[2] by the light entering through the telescope. The Lunar Module Pilot estimated that he slept fitfully for perhaps 2 hours, and the Commander did not sleep at all, even though body positioning was not a problem. Because of the reduced gravity, the positions on the floor and on the engine cover were both quite comfortable. Transearth Coast\n\nDuring transearth coast, faint spots or scintillations of light were observed within the command module cabin.\n\n[3] the spacecraft in a 65.7- by 53.8-mile orbit. The Lunar Module Pilot entered the lunar module at approximately 81 hours for the initial power-up and systems checks. After the planned sleep period was completed at 93-1/2 hours, the crew donned their suits, transferred to the lunar module, and made final preparations for descent to the lunar surface. The lunar module was undocked on time at approximately 100 hours."
+     },
+     {
+      "role": "user",
+      "content": "How did the astronauts sleep on the Moon?"
+     }
+    ],
+    "settings": {}
+   },
+   "answer": {
+    "ran": true,
+    "reason": null,
+    "ended": "complete",
+    "message": null,
+    "stop_reason": null,
+    "model": null,
+    "tokens": null
+   }
+  }
+ },
+ {
+  "id": "voyager",
+  "question": "When was Voyager 1 launched, and on which rocket?",
+  "answer": "Voyager 1 was launched on 5 September 1977, on a Titan IIIE-Centaur [2]. It passed Jupiter in March 1979 and Saturn in November 1980 [2].",
+  "citations": [
+   {
+    "rank": 2,
+    "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+    "quote": "Voyager 1 | 5 September 1977 | Titan IIIE-Centaur"
+   },
+   {
+    "rank": 2,
+    "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+    "quote": "Passed Jupiter in March 1979 and Saturn in November 1980"
+   }
+  ],
+  "vector_b64": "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",
+  "steps": {
+   "timings": "withheld",
+   "question": {
+    "asked": "When was Voyager 1 launched, and on which rocket?",
+    "searched": "When was Voyager 1 launched, and on which rocket?",
+    "restated": {
+     "ran": false,
+     "reason": "first_question",
+     "method": null,
+     "problem": null,
+     "model": null,
+     "messages": [],
+     "reply": null
+    },
+    "reworded": {
+     "ran": false,
+     "reason": "switched_off",
+     "methods": [],
+     "model": null,
+     "phrasings": [],
+     "imagined_answers": [],
+     "errors": []
+    }
+   },
+   "word_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "lists": [
+     {
+      "label": "bm25:original",
+      "query": "When was Voyager 1 launched, and on which rocket?",
+      "passages": [
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+        "rank": 1,
+        "score": 3.598539
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+        "rank": 2,
+        "score": 2.521052
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+        "rank": 3,
+        "score": 2.265919
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:81:102ccd51",
+        "rank": 4,
+        "score": 2.141492
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+        "rank": 5,
+        "score": 1.968969
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+        "rank": 6,
+        "score": 1.590944
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+        "rank": 7,
+        "score": 1.56384
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:0:864f28c9",
+        "rank": 8,
+        "score": 1.544434
+       },
+       {
+        "chunk_id": "doc_c8e09913a31811e7:16:0ffc62ba",
+        "rank": 9,
+        "score": 1.514743
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:39:d95a0383",
+        "rank": 10,
+        "score": 1.489842
+       }
+      ]
+     }
+    ]
+   },
+   "meaning_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "model": "all-MiniLM-L6-v2",
+    "method": "scan",
+    "index_name": null,
+    "lists": [
+     {
+      "label": "vector:original",
+      "query": "When was Voyager 1 launched, and on which rocket?",
+      "passages": [
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:4:def071e7",
+        "rank": 1,
+        "score": 0.481565
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+        "rank": 2,
+        "score": 0.476562
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:10:8546df4b",
+        "rank": 3,
+        "score": 0.463949
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:15:61096589",
+        "rank": 4,
+        "score": 0.455885
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:12:129dffa3",
+        "rank": 5,
+        "score": 0.45301
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+        "rank": 6,
+        "score": 0.433646
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:27:94e52f45",
+        "rank": 7,
+        "score": 0.400752
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:11:58ff6bfe",
+        "rank": 8,
+        "score": 0.398529
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:20:a6e12c51",
+        "rank": 9,
+        "score": 0.393106
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:1:1ad25106",
+        "rank": 10,
+        "score": 0.375388
+       }
+      ]
+     }
+    ]
+   },
+   "merge": {
+    "ran": true,
+    "reason": null,
+    "rrf_k": 60,
+    "passages": [
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+      "rank": 1,
+      "score": 0.032002,
+      "ranks": {
+       "vector:original": 2,
+       "bm25:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+      "rank": 2,
+      "score": 0.031545,
+      "ranks": {
+       "vector:original": 6,
+       "bm25:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:4:def071e7",
+      "rank": 3,
+      "score": 0.016393,
+      "ranks": {
+       "vector:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+      "rank": 4,
+      "score": 0.016129,
+      "ranks": {
+       "bm25:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:10:8546df4b",
+      "rank": 5,
+      "score": 0.015873,
+      "ranks": {
+       "vector:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:15:61096589",
+      "rank": 6,
+      "score": 0.015625,
+      "ranks": {
+       "vector:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:81:102ccd51",
+      "rank": 7,
+      "score": 0.015625,
+      "ranks": {
+       "bm25:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:12:129dffa3",
+      "rank": 8,
+      "score": 0.015385,
+      "ranks": {
+       "vector:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+      "rank": 9,
+      "score": 0.015385,
+      "ranks": {
+       "bm25:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+      "rank": 10,
+      "score": 0.015152,
+      "ranks": {
+       "bm25:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:27:94e52f45",
+      "rank": 11,
+      "score": 0.014925,
+      "ranks": {
+       "vector:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+      "rank": 12,
+      "score": 0.014925,
+      "ranks": {
+       "bm25:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:11:58ff6bfe",
+      "rank": 13,
+      "score": 0.014706,
+      "ranks": {
+       "vector:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:0:864f28c9",
+      "rank": 14,
+      "score": 0.014706,
+      "ranks": {
+       "bm25:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:20:a6e12c51",
+      "rank": 15,
+      "score": 0.014493,
+      "ranks": {
+       "vector:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:16:0ffc62ba",
+      "rank": 16,
+      "score": 0.014493,
+      "ranks": {
+       "bm25:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:1:1ad25106",
+      "rank": 17,
+      "score": 0.014286,
+      "ranks": {
+       "vector:original": 10
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:39:d95a0383",
+      "rank": 18,
+      "score": 0.014286,
+      "ranks": {
+       "bm25:original": 10
+      }
+     }
+    ],
+    "kept": 10
+   },
+   "second_reading": {
+    "ran": true,
+    "reason": null,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "query": "When was Voyager 1 launched, and on which rocket?",
+    "passages": [
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+      "rank": 1,
+      "score": -0.053066
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+      "rank": 2,
+      "score": -0.140623
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:15:61096589",
+      "rank": 3,
+      "score": -3.001332
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+      "rank": 4,
+      "score": -4.866727
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:10:8546df4b",
+      "rank": 5,
+      "score": -4.91809
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:12:129dffa3",
+      "rank": 6,
+      "score": -5.650595
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:4:def071e7",
+      "rank": 7,
+      "score": -5.742736
+     },
+     {
+      "chunk_id": "doc_c8e09913a31811e7:81:102ccd51",
+      "rank": 8,
+      "score": -11.004932
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+      "rank": 9,
+      "score": -11.091564
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+      "rank": 10,
+      "score": -11.164619
+     }
+    ],
+    "kept": 3
+   },
+   "sent_on": {
+    "ran": true,
+    "reason": null,
+    "k": 3,
+    "passages": [
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+      "rank": 1
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+      "rank": 2
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:15:61096589",
+      "rank": 3
+     }
+    ]
+   },
+   "passages": {
+    "doc_5da70d1c9e7ecc17:4:def071e7": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 4,
+     "page_number": null,
+     "text": "photographs before it hit the Moon as planned\nMariner 4 | 28 November 1964 | Atlas-Agena D | United States | Mars | Passed Mars on 15 July 1965 and sent the first pictures of its surface\nGemini 4 | 3 June 1965 | Titan II | United States | Earth orbit | Ed White made the first American spacewalk\nGemini 8 | 16 March 1966 | Titan II | United States | Earth orbit | First docking in space, ended early when the spacecraft began to tumble",
+     "chars": 435
+    },
+    "doc_5da70d1c9e7ecc17:14:424e6d3a": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 14,
+     "page_number": null,
+     "text": "Mars | Landed at Chryse Planitia on 20 July 1976\nViking 2 | 9 September 1975 | Titan IIIE-Centaur | United States | Mars | Landed at Utopia Planitia on 3 September 1976\nVoyager 2 | 20 August 1977 | Titan IIIE-Centaur | United States | Jupiter, Saturn, Uranus and Neptune | Passed Jupiter in 1979, Saturn in 1981, Uranus in 1986 and Neptune in 1989\nVoyager 1 | 5 September 1977 | Titan IIIE-Centaur | United States | Jupiter and Saturn | Passed Jupiter in March 1979 and Saturn in November 1980",
+     "chars": 493
+    },
+    "doc_5da70d1c9e7ecc17:10:8546df4b": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 10,
+     "page_number": null,
+     "text": "Soviet Union | Earth orbit | First space station\nMariner 9 | 30 May 1971 | Atlas-Centaur | United States | Mars | First spacecraft to orbit another planet, from 14 November 1971\nApollo 15 | 26 July 1971 | Saturn V | United States | Moon | Fourth landing with a crew, the first with a lunar rover\nPioneer 10 | 3 March 1972 | Atlas-Centaur | United States | Jupiter | First spacecraft to reach Jupiter, on 4 December 1973",
+     "chars": 419
+    },
+    "doc_5da70d1c9e7ecc17:15:61096589": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 15,
+     "page_number": null,
+     "text": "Jupiter in March 1979 and Saturn in November 1980\nPioneer Venus Orbiter | 20 May 1978 | Atlas-Centaur | United States | Venus | Orbited Venus from December 1978 to October 1992\nSTS-1 | 12 April 1981 | Space Shuttle Columbia | United States | Earth orbit | First flight of the Space Shuttle, with John Young and Robert Crippen\nMir | 19 February 1986 | Proton | Soviet Union | Earth orbit | Space station with crews on board for 13 years, brought down in 2001",
+     "chars": 457
+    },
+    "doc_5da70d1c9e7ecc17:12:129dffa3": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 12,
+     "page_number": null,
+     "text": "Sixth and last Apollo landing, at Taurus-Littrow\nPioneer 11 | 6 April 1973 | Atlas-Centaur | United States | Jupiter and Saturn | First spacecraft to reach Saturn, on 1 September 1979\nSkylab | 14 May 1973 | Saturn V | United States | Earth orbit | First American space station, home to three crews until February 1974\nMariner 10 | 3 November 1973 | Atlas-Centaur | United States | Venus and Mercury | First spacecraft to reach Mercury, which it passed three times",
+     "chars": 463
+    },
+    "doc_5da70d1c9e7ecc17:0:eec0a273": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 0,
+     "page_number": null,
+     "text": "Mission | Launched | Rocket | Country or agency | Destination | Outcome\nSputnik 1 | 4 October 1957 | R-7 | Soviet Union | Earth orbit | First artificial satellite\nSputnik 2 | 3 November 1957 | R-7 | Soviet Union | Earth orbit | Carried the dog Laika, the first animal to orbit the Earth\nExplorer 1 | 1 February 1958 | Juno I | United States | Earth orbit | First American satellite, discovered the Van Allen radiation belts",
+     "chars": 423
+    },
+    "doc_5da70d1c9e7ecc17:27:94e52f45": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 27,
+     "page_number": null,
+     "text": "2011 until it hit the planet on 30 April 2015\nDeep Impact | 12 January 2005 | Delta II | United States | Comet Tempel 1 | Struck the comet with a projectile on 4 July 2005\nMars Reconnaissance Orbiter | 12 August 2005 | Atlas V | United States | Mars | Entered orbit on 10 March 2006 with a high-resolution camera\nVenus Express | 9 November 2005 | Soyuz | European Space Agency | Venus | First European spacecraft to orbit Venus, from April 2006 to November 2014",
+     "chars": 461
+    },
+    "doc_5da70d1c9e7ecc17:11:58ff6bfe": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 11,
+     "page_number": null,
+     "text": "spacecraft to reach Jupiter, on 4 December 1973\nApollo 16 | 16 April 1972 | Saturn V | United States | Moon | Fifth landing with a crew, in the Descartes highlands\nLandsat 1 | 23 July 1972 | Delta | United States | Earth orbit | First Landsat satellite, took pictures of the land\nApollo 17 | 7 December 1972 | Saturn V | United States | Moon | Sixth and last Apollo landing, at Taurus-Littrow",
+     "chars": 392
+    },
+    "doc_5da70d1c9e7ecc17:20:a6e12c51": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 20,
+     "page_number": null,
+     "text": "| Mars | Landed on 4 July 1997 with a small rover\nCassini-Huygens | 15 October 1997 | Titan IVB-Centaur | United States, European Space Agency and Italy | Saturn | Orbited Saturn from 2004 to 2017. The Huygens probe landed on the moon Titan in January 2005\nLunar Prospector | 7 January 1998 | Athena II | United States | Moon | Searched for ice from orbit.",
+     "chars": 356
+    },
+    "doc_5da70d1c9e7ecc17:1:1ad25106": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 1,
+     "page_number": null,
+     "text": "discovered the Van Allen radiation belts\nLuna 2 | 12 September 1959 | R-7 | Soviet Union | Moon | First spacecraft to reach the Moon, which it hit on 13 September 1959\nTIROS 1 | 1 April 1960 | Thor | United States | Earth orbit | First weather satellite, sent pictures of clouds until 15 June 1960\nVostok 1 | 12 April 1961 | Vostok | Soviet Union | Earth orbit | Carried Yuri Gagarin, the first person in space",
+     "chars": 410
+    },
+    "doc_b829f49a9ef53cf6:50:2bab8b75": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 50,
+     "page_number": null,
+     "text": "and telescopes were packed in the instrument case. The travelers being desirous of examining the moon carefully during their voyage, in order to facilitate their studies, they took with them Boeer and Moeller’s excellent Mappa Selenographica, a masterpiece of patience and observation, which they hoped would enable them to identify those physical features in the moon, with which they were acquainted.",
+     "chars": 402
+    },
+    "doc_c8e09913a31811e7:81:102ccd51": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 81,
+     "page_number": null,
+     "text": "on the biological isolation garment faceplate. The helicopter transfer to the aircraft carrier was performed as quickly as could be expected, but the temperature increase inside the suit was uncomfortable. Transfer from the helicopter into the mobile quarantine facility completed the voyage of Apollo 11.",
+     "chars": 305
+    },
+    "doc_5da70d1c9e7ecc17:40:6fc10024": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 40,
+     "page_number": null,
+     "text": "lander, came down in Mare Crisium on 2 March 2025\nArtemis II | 1 April 2026 | Space Launch System | United States | Moon | Carried four astronauts around the far side of the Moon and back",
+     "chars": 187
+    },
+    "doc_8c6541b06fe97d11:36:c90cdb22": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 36,
+     "page_number": null,
+     "text": "and that which is water as darker in comparison. Moreover, the great spots in the Moon are seen to be more depressed than the brighter tracts; for in the Moon, both when crescent and when waning, on the boundary between the light and shadow, which projects in some places round the great spots, the adjacent regions are always brighter, as I have noticed in drawing my illustrations, and the edges of the spots referred to are not only more depressed than the brighter parts, but are more even, and are not broken by ridges or ruggednesses.",
+     "chars": 540
+    },
+    "doc_8c6541b06fe97d11:35:9a698656": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 35,
+     "page_number": null,
+     "text": "of the land, and the darker the expanse of water. Indeed, I have never doubted that if the sphere of the Earth were seen from a distance, when flooded with the Sun’s rays, that part of the surface which is land would present itself to view as brighter, and that which is water as darker in comparison.",
+     "chars": 301
+    },
+    "doc_c8e09913a31811e7:0:864f28c9": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 0,
+     "page_number": null,
+     "text": "APOLLO 11 MISSION REPORT\n\n1. SUMMARY\n\nThe purpose of the Apollo 11 mission was to land men on the lunar surface and to return them safely to earth. The members of the crew were Neil A. Armstrong, Commander; Michael Collins, Command Module Pilot; and Edwin E. Aldrin, Jr., Lunar Module Pilot. The space vehicle was launched from Kennedy Space Center, Florida, at 8:32:00 a.m. e.s.t., July 16, 1969.",
+     "chars": 397
+    },
+    "doc_c8e09913a31811e7:16:0ffc62ba": {
+     "doc_id": "doc_c8e09913a31811e7",
+     "document_name": "apollo-11-report.txt",
+     "chunk_index": 16,
+     "page_number": null,
+     "text": "collected, and surface photographs were taken. Two of the experiments were a part of the early Apollo scientific experiment package that was developed for deployment on the lunar surface. The sequence of events and the flight plan of the Apollo 11 mission are shown in table 3-I and figure 3-1, respectively. The Apollo 11 space vehicle was launched on July 16, 1969, at 8:32 a.m. e.s.t., as planned. The spacecraft and the S-IVB were inserted into a 100.7- by 99.2-mile earth parking orbit.",
+     "chars": 491
+    },
+    "doc_8c6541b06fe97d11:39:d95a0383": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 39,
+     "page_number": null,
+     "text": "which lies nearer to the Sun dark and in shadow. After a time, when the enlightened portion of the Moon’s surface has diminished in size, as soon as the whole or nearly so of the spot already mentioned is covered with shadow, the brighter ridges of the mountains mount high above the shade. These two appearances are shown in the illustrations which are given. There is one other point which I must on no account forget, which I have noticed and rather wondered at.",
+     "chars": 465
+    }
+   },
+   "prompt": {
+    "ran": true,
+    "reason": null,
+    "provider": null,
+    "provider_label": null,
+    "model": null,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] Mission | Launched | Rocket | Country or agency | Destination | Outcome\nSputnik 1 | 4 October 1957 | R-7 | Soviet Union | Earth orbit | First artificial satellite\nSputnik 2 | 3 November 1957 | R-7 | Soviet Union | Earth orbit | Carried the dog Laika, the first animal to orbit the Earth\nExplorer 1 | 1 February 1958 | Juno I | United States | Earth orbit | First American satellite, discovered the Van Allen radiation belts\n\n[2] Mars | Landed at Chryse Planitia on 20 July 1976\nViking 2 | 9 September 1975 | Titan IIIE-Centaur | United States | Mars | Landed at Utopia Planitia on 3 September 1976\nVoyager 2 | 20 August 1977 | Titan IIIE-Centaur | United States | Jupiter, Saturn, Uranus and Neptune | Passed Jupiter in 1979, Saturn in 1981, Uranus in 1986 and Neptune in 1989\nVoyager 1 | 5 September 1977 | Titan IIIE-Centaur | United States | Jupiter and Saturn | Passed Jupiter in March 1979 and Saturn in November 1980\n\n[3] Jupiter in March 1979 and Saturn in November 1980\nPioneer Venus Orbiter | 20 May 1978 | Atlas-Centaur | United States | Venus | Orbited Venus from December 1978 to October 1992\nSTS-1 | 12 April 1981 | Space Shuttle Columbia | United States | Earth orbit | First flight of the Space Shuttle, with John Young and Robert Crippen\nMir | 19 February 1986 | Proton | Soviet Union | Earth orbit | Space station with crews on board for 13 years, brought down in 2001"
+     },
+     {
+      "role": "user",
+      "content": "When was Voyager 1 launched, and on which rocket?"
+     }
+    ],
+    "settings": {}
+   },
+   "answer": {
+    "ran": true,
+    "reason": null,
+    "ended": "complete",
+    "message": null,
+    "stop_reason": null,
+    "model": null,
+    "tokens": null
+   }
+  }
+ },
+ {
+  "id": "water",
+  "question": "Is there water on the Moon?",
+  "answer": "Yes, in small amounts: India's Chandrayaan-1, launched on 22 October 2008, found water on the surface of the Moon [3]. In another passage, travelers carry water for two months, confident from astronomical observations that the moon's surface has no lack of it [1].",
+  "citations": [
+   {
+    "rank": 3,
+    "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+    "quote": "Chandrayaan-1 | 22 October 2008 | PSLV | India | Moon | Found small amounts of water on the surface of the Moon"
+   },
+   {
+    "rank": 1,
+    "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+    "quote": "took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface"
+   }
+  ],
+  "vector_b64": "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",
+  "steps": {
+   "timings": "withheld",
+   "question": {
+    "asked": "Is there water on the Moon?",
+    "searched": "Is there water on the Moon?",
+    "restated": {
+     "ran": false,
+     "reason": "first_question",
+     "method": null,
+     "problem": null,
+     "model": null,
+     "messages": [],
+     "reply": null
+    },
+    "reworded": {
+     "ran": false,
+     "reason": "switched_off",
+     "methods": [],
+     "model": null,
+     "phrasings": [],
+     "imagined_answers": [],
+     "errors": []
+    }
+   },
+   "word_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "lists": [
+     {
+      "label": "bm25:original",
+      "query": "Is there water on the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+        "rank": 1,
+        "score": 2.258147
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+        "rank": 2,
+        "score": 1.884584
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:33:a5ce86f7",
+        "rank": 3,
+        "score": 1.765413
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:30:49cbb133",
+        "rank": 4,
+        "score": 1.727195
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+        "rank": 5,
+        "score": 1.662305
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:25:ebe1b5c1",
+        "rank": 6,
+        "score": 1.649109
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+        "rank": 7,
+        "score": 1.617439
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:34:3dda66c6",
+        "rank": 8,
+        "score": 1.604019
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:28:361a4d81",
+        "rank": 9,
+        "score": 1.502951
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:26:aa1dbc38",
+        "rank": 10,
+        "score": 1.502951
+       }
+      ]
+     }
+    ]
+   },
+   "meaning_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "model": "all-MiniLM-L6-v2",
+    "method": "scan",
+    "index_name": null,
+    "lists": [
+     {
+      "label": "vector:original",
+      "query": "Is there water on the Moon?",
+      "passages": [
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+        "rank": 1,
+        "score": 0.561475
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:3:565a689e",
+        "rank": 2,
+        "score": 0.465938
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+        "rank": 3,
+        "score": 0.458436
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:59:47d39bd3",
+        "rank": 4,
+        "score": 0.442091
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+        "rank": 5,
+        "score": 0.440412
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:8:febb6b73",
+        "rank": 6,
+        "score": 0.431318
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:18:2c2c88ed",
+        "rank": 7,
+        "score": 0.430839
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:13:5ca5417f",
+        "rank": 8,
+        "score": 0.429003
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:58:fce4a384",
+        "rank": 9,
+        "score": 0.423772
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:19:3ff3b78d",
+        "rank": 10,
+        "score": 0.419672
+       }
+      ]
+     }
+    ]
+   },
+   "merge": {
+    "ran": true,
+    "reason": null,
+    "rrf_k": 60,
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 1,
+      "score": 0.032787,
+      "ranks": {
+       "vector:original": 1,
+       "bm25:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+      "rank": 2,
+      "score": 0.03031,
+      "ranks": {
+       "vector:original": 5,
+       "bm25:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:3:565a689e",
+      "rank": 3,
+      "score": 0.016129,
+      "ranks": {
+       "vector:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+      "rank": 4,
+      "score": 0.016129,
+      "ranks": {
+       "bm25:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+      "rank": 5,
+      "score": 0.015873,
+      "ranks": {
+       "vector:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:33:a5ce86f7",
+      "rank": 6,
+      "score": 0.015873,
+      "ranks": {
+       "bm25:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:59:47d39bd3",
+      "rank": 7,
+      "score": 0.015625,
+      "ranks": {
+       "vector:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:30:49cbb133",
+      "rank": 8,
+      "score": 0.015625,
+      "ranks": {
+       "bm25:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+      "rank": 9,
+      "score": 0.015385,
+      "ranks": {
+       "bm25:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:8:febb6b73",
+      "rank": 10,
+      "score": 0.015152,
+      "ranks": {
+       "vector:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:25:ebe1b5c1",
+      "rank": 11,
+      "score": 0.015152,
+      "ranks": {
+       "bm25:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:18:2c2c88ed",
+      "rank": 12,
+      "score": 0.014925,
+      "ranks": {
+       "vector:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:13:5ca5417f",
+      "rank": 13,
+      "score": 0.014706,
+      "ranks": {
+       "vector:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:34:3dda66c6",
+      "rank": 14,
+      "score": 0.014706,
+      "ranks": {
+       "bm25:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:58:fce4a384",
+      "rank": 15,
+      "score": 0.014493,
+      "ranks": {
+       "vector:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:28:361a4d81",
+      "rank": 16,
+      "score": 0.014493,
+      "ranks": {
+       "bm25:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:19:3ff3b78d",
+      "rank": 17,
+      "score": 0.014286,
+      "ranks": {
+       "vector:original": 10
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:26:aa1dbc38",
+      "rank": 18,
+      "score": 0.014286,
+      "ranks": {
+       "bm25:original": 10
+      }
+     }
+    ],
+    "kept": 10
+   },
+   "second_reading": {
+    "ran": true,
+    "reason": null,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "query": "Is there water on the Moon?",
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 1,
+      "score": 5.914807
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+      "rank": 2,
+      "score": 1.577463
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+      "rank": 3,
+      "score": 0.902453
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:33:a5ce86f7",
+      "rank": 4,
+      "score": -0.214366
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:30:49cbb133",
+      "rank": 5,
+      "score": -1.051492
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:3:565a689e",
+      "rank": 6,
+      "score": -3.813353
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:59:47d39bd3",
+      "rank": 7,
+      "score": -5.252484
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:8:febb6b73",
+      "rank": 8,
+      "score": -6.613247
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+      "rank": 9,
+      "score": -6.859347
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+      "rank": 10,
+      "score": -7.579817
+     }
+    ],
+    "kept": 3
+   },
+   "sent_on": {
+    "ran": true,
+    "reason": null,
+    "k": 3,
+    "passages": [
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+      "rank": 1
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+      "rank": 2
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+      "rank": 3
+     }
+    ]
+   },
+   "passages": {
+    "doc_b829f49a9ef53cf6:58:d8fc17f6": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 58,
+     "page_number": null,
+     "text": "pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey.",
+     "chars": 424
+    },
+    "doc_8c6541b06fe97d11:3:565a689e": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 3,
+     "page_number": null,
+     "text": "know with the certainty that is due to the use of our senses, that the Moon certainly does not possess a smooth and polished surface, but one rough and uneven, and, just like the face of the Earth itself, is everywhere full of vast protuberances, deep chasms, and sinuosities.",
+     "chars": 276
+    },
+    "doc_8c6541b06fe97d11:51:88b3d8fb": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 51,
+     "page_number": null,
+     "text": "some another, as the cause to be alleged for it. Some have said that it is the inherent and natural brightness of the Moon; some that it is imparted to that body by the planet Venus; or, as others maintain, by all the stars; while some have said that it comes from the Sun, whose rays, they say, find a way through the solid mass of the Moon. But statements of this kind are disproved without much difficulty, and convincingly demonstrated to be false.",
+     "chars": 452
+    },
+    "doc_8c6541b06fe97d11:59:47d39bd3": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 59,
+     "page_number": null,
+     "text": "it not be the Moon? And most certainly it is. The Earth, with fair and grateful exchange, pays back to the Moon an illumination like that which it receives from the Moon nearly the whole time during the darkest gloom of night. Let me explain the matter more clearly.",
+     "chars": 266
+    },
+    "doc_8c6541b06fe97d11:36:c90cdb22": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 36,
+     "page_number": null,
+     "text": "and that which is water as darker in comparison. Moreover, the great spots in the Moon are seen to be more depressed than the brighter tracts; for in the Moon, both when crescent and when waning, on the boundary between the light and shadow, which projects in some places round the great spots, the adjacent regions are always brighter, as I have noticed in drawing my illustrations, and the edges of the spots referred to are not only more depressed than the brighter parts, but are more even, and are not broken by ridges or ruggednesses.",
+     "chars": 540
+    },
+    "doc_5da70d1c9e7ecc17:8:febb6b73": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 8,
+     "page_number": null,
+     "text": "to within 14 km of the Moon without landing\nLuna 15 | 13 July 1969 | Proton | Soviet Union | Moon | Crashed on the Moon on 21 July 1969, during the flight of Apollo 11\nApollo 11 | 16 July 1969 | Saturn V | United States | Moon | First people on the Moon, landed in the Sea of Tranquility on 20 July 1969\nApollo 12 | 14 November 1969 | Saturn V | United States | Moon | Second landing with a crew, in the Ocean of Storms",
+     "chars": 419
+    },
+    "doc_8c6541b06fe97d11:18:2c2c88ed": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 18,
+     "page_number": null,
+     "text": "surface and makes it appear covered with spots. Now these spots, as they are somewhat dark and of considerable size, are plain to every one, and every age has seen them, wherefore I shall call them great or ancient spots, to distinguish them from other spots, smaller in size, but so thickly scattered that they sprinkle the whole surface of the Moon, but especially the brighter portion of it.",
+     "chars": 394
+    },
+    "doc_8c6541b06fe97d11:13:5ca5417f": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 13,
+     "page_number": null,
+     "text": "be expected to confer, when used by land or sea. But without paying attention to its use for terrestrial objects, I betook myself to observations of the heavenly bodies; and first of all, I viewed the Moon as near as if it was scarcely two semi-diameters of the Earth distant.",
+     "chars": 276
+    },
+    "doc_8c6541b06fe97d11:58:fce4a384": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 58,
+     "page_number": null,
+     "text": "passed her first quarter it becomes quite dull. Since, therefore, this kind of secondary brightness is not inherent and the Moon’s own, nor borrowed from any of the stars, nor from the Sun, and since there now remains in the whole universe no other body whatever except the Earth, what, pray, must we conclude? What must we assert? Shall we assert that the body of the Moon, or some other dark and sunless orb, receives light from the Earth? Why should it not be the Moon? And most certainly it is.",
+     "chars": 498
+    },
+    "doc_8c6541b06fe97d11:19:3ff3b78d": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 19,
+     "page_number": null,
+     "text": "Moon, but especially the brighter portion of it. These spots have never been observed by any one before me; and from my observations of them, often repeated, I have been led to that opinion which I have expressed, namely, that I feel sure that the surface of the Moon is not perfectly smooth, free from inequalities and exactly spherical, as a large school of philosophers considers with regard to the Moon and the other heavenly bodies, but that, on the contrary, it is full of inequalities, uneven, full of hollows and protuberances, just like the",
+     "chars": 549
+    },
+    "doc_8c6541b06fe97d11:35:9a698656": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 35,
+     "page_number": null,
+     "text": "of the land, and the darker the expanse of water. Indeed, I have never doubted that if the sphere of the Earth were seen from a distance, when flooded with the Sun’s rays, that part of the surface which is land would present itself to view as brighter, and that which is water as darker in comparison.",
+     "chars": 301
+    },
+    "doc_8c6541b06fe97d11:33:a5ce86f7": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 33,
+     "page_number": null,
+     "text": "Sun, and towards the region of the Moon in shadow. This part of the surface of the Moon, where it is marked with spots like a peacock’s tail with its azure eyes, is rendered like those glass vases which, through being plunged while still hot from the kiln into cold water, acquire a crackled and wavy surface, from which circumstance they are commonly called frosted glasses.",
+     "chars": 375
+    },
+    "doc_5da70d1c9e7ecc17:30:49cbb133": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 30,
+     "page_number": null,
+     "text": "for planets of other stars for nine years\nLunar Reconnaissance Orbiter | 18 June 2009 | Atlas V | United States | Moon | Sent to map the Moon from orbit\nLCROSS | 18 June 2009 | Atlas V | United States | Moon | Hit a dark crater near the south pole on 9 October 2009 and uncovered water there\nAkatsuki | 20 May 2010 | H-IIA | Japan | Venus | Missed its orbit in December 2010 and entered it in December 2015",
+     "chars": 406
+    },
+    "doc_5da70d1c9e7ecc17:29:102e70f0": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 29,
+     "page_number": null,
+     "text": "| Orbited the Moon from October 2007 to June 2009\nDawn | 27 September 2007 | Delta II | United States | Asteroid Vesta and dwarf planet Ceres | Orbited Vesta from July 2011 and Ceres from March 2015\nChandrayaan-1 | 22 October 2008 | PSLV | India | Moon | Found small amounts of water on the surface of the Moon\nKepler | 7 March 2009 | Delta II | United States | Orbit around the Sun | Searched for planets of other stars for nine years",
+     "chars": 435
+    },
+    "doc_b829f49a9ef53cf6:25:ebe1b5c1": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 25,
+     "page_number": null,
+     "text": "with the request for their speedy execution. The projectile was consequently cast on the 2nd of November, and immediately forwarded by the Eastern Railway to Stones Hill, which it reached without accident on the 10th of that month, where Michel Ardan, Barbicane, and Nicholl were waiting impatiently for it. The projectile had now to be filled to the depth of three feet with a bed of water, intended to support a water-tight wooden disc, which worked easily within the walls of the projectile.",
+     "chars": 494
+    },
+    "doc_8c6541b06fe97d11:34:3dda66c6": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 34,
+     "page_number": null,
+     "text": "they are commonly called frosted glasses. Now the great spots of the Moon observed at the same time are not seen to be at all similarly broken, or full of depressions and prominences, but rather to be even and uniform; for only here and there some spaces, rather brighter than the rest, crop up; so that if any one wishes to revive the old opinion of the Pythagoreans, that the Moon is another Earth, so to say, the brighter portion may very fitly represent the surface of the land, and the darker the expanse of water.",
+     "chars": 519
+    },
+    "doc_b829f49a9ef53cf6:28:361a4d81": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 28,
+     "page_number": null,
+     "text": "breaking successively the different partitions. Undoubtedly the travelers would still have to encounter a violent recoil after the complete escapement of the water; but the first shock would be almost entirely destroyed by this powerful spring.",
+     "chars": 244
+    },
+    "doc_b829f49a9ef53cf6:26:aa1dbc38": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 26,
+     "page_number": null,
+     "text": "worked easily within the walls of the projectile. It was upon this kind of raft that the travelers were to take their place. This body of water was divided by horizontal partitions, which the shock of the departure would have to break in succession.",
+     "chars": 249
+    }
+   },
+   "prompt": {
+    "ran": true,
+    "reason": null,
+    "provider": null,
+    "provider_label": null,
+    "model": null,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey.\n\n[2] and that which is water as darker in comparison. Moreover, the great spots in the Moon are seen to be more depressed than the brighter tracts; for in the Moon, both when crescent and when waning, on the boundary between the light and shadow, which projects in some places round the great spots, the adjacent regions are always brighter, as I have noticed in drawing my illustrations, and the edges of the spots referred to are not only more depressed than the brighter parts, but are more even, and are not broken by ridges or ruggednesses.\n\n[3] | Orbited the Moon from October 2007 to June 2009\nDawn | 27 September 2007 | Delta II | United States | Asteroid Vesta and dwarf planet Ceres | Orbited Vesta from July 2011 and Ceres from March 2015\nChandrayaan-1 | 22 October 2008 | PSLV | India | Moon | Found small amounts of water on the surface of the Moon\nKepler | 7 March 2009 | Delta II | United States | Orbit around the Sun | Searched for planets of other stars for nine years"
+     },
+     {
+      "role": "user",
+      "content": "Is there water on the Moon?"
+     }
+    ],
+    "settings": {}
+   },
+   "answer": {
+    "ran": true,
+    "reason": null,
+    "ended": "complete",
+    "message": null,
+    "stop_reason": null,
+    "model": null,
+    "tokens": null
+   }
+  }
+ },
+ {
+  "id": "milky-way",
+  "question": "What is the Milky Way made of?",
+  "answer": "Stars: seen through a telescope, it is nothing else but a mass of innumerable stars planted together in clusters [1]. The writer says that this settles the old disputes about its nature [1][3].",
+  "citations": [
+   {
+    "rank": 1,
+    "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+    "quote": "the Galaxy is nothing else but a mass of innumerable stars planted together in clusters"
+   },
+   {
+    "rank": 1,
+    "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+    "quote": "all the disputes which have tormented philosophers through so many ages are exploded at once"
+   },
+   {
+    "rank": 3,
+    "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+    "quote": "to have got rid of disputes about the Galaxy or Milky Way"
+   }
+  ],
+  "vector_b64": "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",
+  "steps": {
+   "timings": "withheld",
+   "question": {
+    "asked": "What is the Milky Way made of?",
+    "searched": "What is the Milky Way made of?",
+    "restated": {
+     "ran": false,
+     "reason": "first_question",
+     "method": null,
+     "problem": null,
+     "model": null,
+     "messages": [],
+     "reply": null
+    },
+    "reworded": {
+     "ran": false,
+     "reason": "switched_off",
+     "methods": [],
+     "model": null,
+     "phrasings": [],
+     "imagined_answers": [],
+     "errors": []
+    }
+   },
+   "word_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "lists": [
+     {
+      "label": "bm25:original",
+      "query": "What is the Milky Way made of?",
+      "passages": [
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+        "rank": 1,
+        "score": 4.626785
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+        "rank": 2,
+        "score": 3.384352
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+        "rank": 3,
+        "score": 2.760265
+       },
+       {
+        "chunk_id": "doc_5da70d1c9e7ecc17:33:110f04a1",
+        "rank": 4,
+        "score": 2.516069
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+        "rank": 5,
+        "score": 2.020251
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+        "rank": 6,
+        "score": 1.969208
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+        "rank": 7,
+        "score": 1.87698
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:45:91a88c75",
+        "rank": 8,
+        "score": 1.793095
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:8:a04a9dbc",
+        "rank": 9,
+        "score": 1.614606
+       },
+       {
+        "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+        "rank": 10,
+        "score": 1.57731
+       }
+      ]
+     }
+    ]
+   },
+   "meaning_search": {
+    "ran": true,
+    "reason": null,
+    "candidates": 10,
+    "model": "all-MiniLM-L6-v2",
+    "method": "scan",
+    "index_name": null,
+    "lists": [
+     {
+      "label": "vector:original",
+      "query": "What is the Milky Way made of?",
+      "passages": [
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+        "rank": 1,
+        "score": 0.630622
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+        "rank": 2,
+        "score": 0.52258
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:72:df1833e2",
+        "rank": 3,
+        "score": 0.380143
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+        "rank": 4,
+        "score": 0.362121
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+        "rank": 5,
+        "score": 0.358229
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:38:2978c1aa",
+        "rank": 6,
+        "score": 0.344257
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:56:36b21b48",
+        "rank": 7,
+        "score": 0.335099
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:20:c7496448",
+        "rank": 8,
+        "score": 0.330703
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:82:7c0bc77c",
+        "rank": 9,
+        "score": 0.326338
+       },
+       {
+        "chunk_id": "doc_8c6541b06fe97d11:37:e2e5ca44",
+        "rank": 10,
+        "score": 0.323139
+       }
+      ]
+     }
+    ]
+   },
+   "merge": {
+    "ran": true,
+    "reason": null,
+    "rrf_k": 60,
+    "passages": [
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+      "rank": 1,
+      "score": 0.032266,
+      "ranks": {
+       "vector:original": 1,
+       "bm25:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+      "rank": 2,
+      "score": 0.032258,
+      "ranks": {
+       "vector:original": 2,
+       "bm25:original": 2
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+      "rank": 3,
+      "score": 0.031778,
+      "ranks": {
+       "vector:original": 5,
+       "bm25:original": 1
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:72:df1833e2",
+      "rank": 4,
+      "score": 0.015873,
+      "ranks": {
+       "vector:original": 3
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+      "rank": 5,
+      "score": 0.015625,
+      "ranks": {
+       "vector:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:33:110f04a1",
+      "rank": 6,
+      "score": 0.015625,
+      "ranks": {
+       "bm25:original": 4
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+      "rank": 7,
+      "score": 0.015385,
+      "ranks": {
+       "bm25:original": 5
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:38:2978c1aa",
+      "rank": 8,
+      "score": 0.015152,
+      "ranks": {
+       "vector:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+      "rank": 9,
+      "score": 0.015152,
+      "ranks": {
+       "bm25:original": 6
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:56:36b21b48",
+      "rank": 10,
+      "score": 0.014925,
+      "ranks": {
+       "vector:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+      "rank": 11,
+      "score": 0.014925,
+      "ranks": {
+       "bm25:original": 7
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:20:c7496448",
+      "rank": 12,
+      "score": 0.014706,
+      "ranks": {
+       "vector:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:45:91a88c75",
+      "rank": 13,
+      "score": 0.014706,
+      "ranks": {
+       "bm25:original": 8
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:82:7c0bc77c",
+      "rank": 14,
+      "score": 0.014493,
+      "ranks": {
+       "vector:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:8:a04a9dbc",
+      "rank": 15,
+      "score": 0.014493,
+      "ranks": {
+       "bm25:original": 9
+      }
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:37:e2e5ca44",
+      "rank": 16,
+      "score": 0.014286,
+      "ranks": {
+       "vector:original": 10
+      }
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+      "rank": 17,
+      "score": 0.014286,
+      "ranks": {
+       "bm25:original": 10
+      }
+     }
+    ],
+    "kept": 10
+   },
+   "second_reading": {
+    "ran": true,
+    "reason": null,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "query": "What is the Milky Way made of?",
+    "passages": [
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+      "rank": 1,
+      "score": 0.210194
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+      "rank": 2,
+      "score": -2.286766
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+      "rank": 3,
+      "score": -3.964342
+     },
+     {
+      "chunk_id": "doc_5da70d1c9e7ecc17:33:110f04a1",
+      "rank": 4,
+      "score": -8.305671
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:72:df1833e2",
+      "rank": 5,
+      "score": -9.072498
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+      "rank": 6,
+      "score": -9.844962
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:56:36b21b48",
+      "rank": 7,
+      "score": -10.600703
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+      "rank": 8,
+      "score": -11.21366
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:38:2978c1aa",
+      "rank": 9,
+      "score": -11.241031
+     },
+     {
+      "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+      "rank": 10,
+      "score": -11.28104
+     }
+    ],
+    "kept": 3
+   },
+   "sent_on": {
+    "ran": true,
+    "reason": null,
+    "k": 3,
+    "passages": [
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+      "rank": 1
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+      "rank": 2
+     },
+     {
+      "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+      "rank": 3
+     }
+    ]
+   },
+   "passages": {
+    "doc_8c6541b06fe97d11:71:63ebff0c": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 71,
+     "page_number": null,
+     "text": "is the essence or substance of the Milky Way. By the aid of a telescope any one may behold this in a manner which so distinctly appeals to the senses that all the disputes which have tormented philosophers through so many ages are exploded at once by the irrefragable evidence of our eyes, and we are freed from wordy disputes upon this subject, for the Galaxy is nothing else but a mass of innumerable stars planted together in clusters.",
+     "chars": 438
+    },
+    "doc_8c6541b06fe97d11:70:0deeec0a": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 70,
+     "page_number": null,
+     "text": "and surpasses the Moon in brightness, and is not the place where the dull refuse of the universe has settled down; and I will support my demonstration by a thousand arguments taken from natural phenomena. The next object which I have observed is the essence or substance of the Milky Way.",
+     "chars": 288
+    },
+    "doc_8c6541b06fe97d11:72:df1833e2": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 72,
+     "page_number": null,
+     "text": "of innumerable stars planted together in clusters. Upon whatever part of it you direct the telescope straightway a vast crowd of stars presents itself to view; many of them are tolerably large and extremely bright, but the number of small ones is quite beyond determination. I have now finished my brief account of the observations which I have thus far made with regard to the Moon, the Fixed Stars, and the Galaxy.",
+     "chars": 416
+    },
+    "doc_8c6541b06fe97d11:51:88b3d8fb": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 51,
+     "page_number": null,
+     "text": "some another, as the cause to be alleged for it. Some have said that it is the inherent and natural brightness of the Moon; some that it is imparted to that body by the planet Venus; or, as others maintain, by all the stars; while some have said that it comes from the Sun, whose rays, they say, find a way through the solid mass of the Moon. But statements of this kind are disproved without much difficulty, and convincingly demonstrated to be false.",
+     "chars": 452
+    },
+    "doc_8c6541b06fe97d11:4:01598d40": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 4,
+     "page_number": null,
+     "text": "vast protuberances, deep chasms, and sinuosities. Then to have got rid of disputes about the Galaxy or Milky Way, and to have made its nature clear to the very senses, not to say to the understanding, seems by no means a matter which ought to be considered of slight importance.",
+     "chars": 278
+    },
+    "doc_8c6541b06fe97d11:38:2978c1aa": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 38,
+     "page_number": null,
+     "text": "an enormous elevation, as the illustrations show. This same spot before the third quarter is seen to be walled round with boundaries of a deeper shade, which just like very lofty mountain summits appear darker on the side away from the Sun, and brighter on the side where they face the Sun; but in the case of the cavities the opposite happens, for the part of them away from the Sun appears brilliant, and that part which lies nearer to the Sun dark and in shadow.",
+     "chars": 465
+    },
+    "doc_8c6541b06fe97d11:56:36b21b48": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 56,
+     "page_number": null,
+     "text": "away from the Sun to be seen by the planet Venus? But that this light is derived from the Sun penetrating with its light the solid mass of the Moon, and rendering it luminous, is equally untenable.",
+     "chars": 197
+    },
+    "doc_8c6541b06fe97d11:20:c7496448": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 20,
+     "page_number": null,
+     "text": "full of hollows and protuberances, just like the surface of the Earth itself, which is varied everywhere by lofty mountains and deep valleys.",
+     "chars": 141
+    },
+    "doc_8c6541b06fe97d11:82:7c0bc77c": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 82,
+     "page_number": null,
+     "text": "as I thought, being hidden by the planet (Fig. 3). They were situated just as before, exactly in the same straight line with Jupiter, and along the Zodiac.",
+     "chars": 155
+    },
+    "doc_8c6541b06fe97d11:37:e2e5ca44": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 37,
+     "page_number": null,
+     "text": "and are not broken by ridges or ruggednesses. But the brighter part stands out most near the spots, so that both before the first quarter and about the third quarter also, around a certain spot in the upper part of the figure, that is, occupying the northern region of the Moon, some vast prominences on the upper and lower sides of it rise to an enormous elevation, as the illustrations show.",
+     "chars": 393
+    },
+    "doc_5da70d1c9e7ecc17:33:110f04a1": {
+     "doc_id": "doc_5da70d1c9e7ecc17",
+     "document_name": "space-missions.csv",
+     "chunk_index": 33,
+     "page_number": null,
+     "text": "22 September 2014 to study the upper atmosphere\nGaia | 19 December 2013 | Soyuz | European Space Agency | 1.5 million km from Earth | Measured the stars for a map of the Milky Way\nExoMars Trace Gas Orbiter | 14 March 2016 | Proton | European Space Agency and Russia | Mars | Entered orbit on 19 October 2016\nOSIRIS-REx | 8 September 2016 | Atlas V | United States | Asteroid Bennu | Brought a sample of the asteroid back to Earth on 24 September 2023",
+     "chars": 450
+    },
+    "doc_b829f49a9ef53cf6:65:121b9d9e": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 65,
+     "page_number": null,
+     "text": "Barbicane the sum of three thousand dollars. Barbicane did not wish to accept the money from one of his fellow-travelers, but gave way at last before the determination of Nicholl, who wished before leaving the earth to fulfill all his engagements. “Now,” said Michel Ardan, “I have only one thing more to wish for you, my brave captain.”\n\n“What is that?” asked Nicholl. “It is that you may lose your two other bets! Then we shall be sure not to be stopped on our journey!”",
+     "chars": 472
+    },
+    "doc_b829f49a9ef53cf6:4:4bfbea16": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 4,
+     "page_number": null,
+     "text": "which have been proposed to it are these—\n\n“1. Is it possible to transmit a projectile up to the moon? “2. What is the exact distance which separates the earth from its satellite? “3. What will be the period of transit of the projectile when endowed with sufficient initial velocity? and, consequently, at what moment ought it to be discharged in order that it may touch the moon at a particular point? “4.",
+     "chars": 406
+    },
+    "doc_b829f49a9ef53cf6:5:54aa64d8": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 5,
+     "page_number": null,
+     "text": "it may touch the moon at a particular point? “4. At what precise moment will the moon present herself in the most favorable position to be reached by the projectile? “5. What point in the heavens ought the cannon to be aimed at which is intended to discharge the projectile? “6.",
+     "chars": 278
+    },
+    "doc_b829f49a9ef53cf6:45:91a88c75": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 45,
+     "page_number": null,
+     "text": "mass of gun-cotton was eventually to be ignited. By the 28th of November eight hundred cartridges had been placed in the bottom of the Columbiad. So far the operation had been successful! But what confusion, what anxieties, what struggles were undergone by President Barbicane! In vain had he refused admission to Stones Hill; every day the inquisitive neighbors scaled the palisades, some even carrying their imprudence to the point of smoking while surrounded by bales of gun-cotton.",
+     "chars": 485
+    },
+    "doc_8c6541b06fe97d11:8:a04a9dbc": {
+     "doc_id": "doc_8c6541b06fe97d11",
+     "document_name": "galileo-notes.md",
+     "chunk_index": 8,
+     "page_number": null,
+     "text": "through God’s grace first enlightening my mind. Perchance other discoveries still more excellent will be made from time to time by me or by other observers, with the assistance of a similar instrument, so I will first briefly record its shape and preparation, as well as the occasion of its being devised, and then I will give an account of the observations made by me.",
+     "chars": 369
+    },
+    "doc_b829f49a9ef53cf6:13:317b34d5": {
+     "doc_id": "doc_b829f49a9ef53cf6",
+     "document_name": "verne-moon-novel.txt",
+     "chunk_index": 13,
+     "page_number": null,
+     "text": "the arrival of the moon at the point aimed at. Regarding question four, “At what precise moment will the moon present herself in the most favorable position, etc.?”\n\nAnswer.—After what has been said above, it will be necessary, first of all, to choose the period when the moon will be in perigee, and also the moment when she will be crossing the zenith, which latter event will further diminish the entire distance by a length equal to the radius of the earth, i. e.",
+     "chars": 467
+    }
+   },
+   "prompt": {
+    "ran": true,
+    "reason": null,
+    "provider": null,
+    "provider_label": null,
+    "model": null,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] is the essence or substance of the Milky Way. By the aid of a telescope any one may behold this in a manner which so distinctly appeals to the senses that all the disputes which have tormented philosophers through so many ages are exploded at once by the irrefragable evidence of our eyes, and we are freed from wordy disputes upon this subject, for the Galaxy is nothing else but a mass of innumerable stars planted together in clusters.\n\n[2] and surpasses the Moon in brightness, and is not the place where the dull refuse of the universe has settled down; and I will support my demonstration by a thousand arguments taken from natural phenomena. The next object which I have observed is the essence or substance of the Milky Way.\n\n[3] vast protuberances, deep chasms, and sinuosities. Then to have got rid of disputes about the Galaxy or Milky Way, and to have made its nature clear to the very senses, not to say to the understanding, seems by no means a matter which ought to be considered of slight importance."
+     },
+     {
+      "role": "user",
+      "content": "What is the Milky Way made of?"
+     }
+    ],
+    "settings": {}
+   },
+   "answer": {
+    "ran": true,
+    "reason": null,
+    "ended": "complete",
+    "message": null,
+    "stop_reason": null,
+    "model": null,
+    "tokens": null
+   }
+  }
+ }
+]
