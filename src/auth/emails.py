@@ -22,7 +22,7 @@ import ssl
 import time
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
-from typing import Optional
+from typing import Any, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
@@ -83,10 +83,25 @@ def _time_left(deadline: Optional[float]) -> float:
     return min(TIMEOUT_SECONDS, left)
 
 
-def _hurry(server: smtplib.SMTP, deadline: Optional[float]) -> None:
-    """Give the next step what is left of the time, not a fresh allowance."""
-    if deadline is not None and server.sock is not None:
-        server.sock.settimeout(_time_left(deadline))
+class _InTime(smtplib.SMTP):
+    """Gives each answer of the mail server what is left of the time, not a fresh allowance."""
+
+    def __init__(self, host: str, port: int, *, deadline: Optional[float], **how: Any) -> None:
+        self.deadline = deadline
+        super().__init__(host, port, timeout=_time_left(deadline), **how)
+
+    def getreply(self) -> tuple[int, bytes]:
+        if self.deadline is not None and self.sock is not None:
+            try:
+                self.sock.settimeout(_time_left(self.deadline))
+            except TimeoutError as exc:
+                self.close()
+                raise smtplib.SMTPServerDisconnected(str(exc)) from exc  # as for an answer that does not come
+        return super().getreply()
+
+
+class _InTimeTLS(_InTime, smtplib.SMTP_SSL):
+    """The same, encrypted from the first byte."""
 
 
 def _message(sender: str, to: str, subject: str, text: str) -> EmailMessage:
@@ -176,20 +191,15 @@ def _send(to: str, subject: str, text: str, *, what: str, deadline: Optional[flo
         msg = _message(sender, to, subject, text)
         context = _tls_context()
         if cfg.smtp_port == IMPLICIT_TLS_PORT:
-            server: smtplib.SMTP = smtplib.SMTP_SSL(
-                cfg.smtp_host, cfg.smtp_port, timeout=_time_left(deadline), context=context
-            )
+            server: _InTime = _InTimeTLS(cfg.smtp_host, cfg.smtp_port, deadline=deadline, context=context)
         else:
-            server = smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=_time_left(deadline))
+            server = _InTime(cfg.smtp_host, cfg.smtp_port, deadline=deadline)
         with server:
             if cfg.smtp_port != IMPLICIT_TLS_PORT:
-                _hurry(server, deadline)
                 # Raises where the server offers no STARTTLS: never in the clear.
                 server.starttls(context=context)
             if cfg.smtp_user and cfg.smtp_password:
-                _hurry(server, deadline)
                 server.login(cfg.smtp_user, cfg.smtp_password)
-            _hurry(server, deadline)
             # The envelope is given, not read back from the headers: parsing a
             # header can turn an oddly spelt address into another one.
             server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[to])

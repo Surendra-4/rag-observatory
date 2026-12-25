@@ -14,6 +14,7 @@ import base64
 import logging
 import re
 import selectors
+import smtplib
 import socket
 import ssl
 import threading
@@ -344,6 +345,28 @@ def allowed(monkeypatch) -> list[float]:
     return given
 
 
+@pytest.fixture
+def slow(monkeypatch, clock):
+    """``slow(5)``: each answer of the mail server takes that long on ``clock``.
+    Returns until when each was waited for. The server is a real one, and what is left
+    on the clock is what it gets of real time: leave it some seconds."""
+
+    def start(seconds: float) -> list[float]:
+        until: list[float] = []
+        getreply = smtplib.SMTP.getreply
+
+        def slowly(server):
+            until.append(clock.time() + server.sock.gettimeout())
+            answer = getreply(server)
+            clock.now += seconds
+            return answer
+
+        monkeypatch.setattr(smtplib.SMTP, "getreply", slowly)
+        return until
+
+    return start
+
+
 # --------------------------------------------------------------------------- #
 # The conversation with the mail server
 # --------------------------------------------------------------------------- #
@@ -450,6 +473,33 @@ def test_a_mail_server_that_takes_too_long_is_given_up_on(mail, clock, allowed, 
 
     assert emails.send_password_reset("r@example.com", TOKEN, deadline=clock.time() - 1) is False
     assert "could not be sent (TimeoutError)" in caplog.text
+
+
+def test_a_mail_server_that_greets_in_time_and_is_slow_afterwards_is_given_up_on(mail, clock, slow, caplog):
+    """No answer takes longer than there is time, but all of them together do."""
+    server = mail()
+    slow(5)
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=clock.time() + 12) is False
+    assert server.logins == [] and server.messages == []
+    assert "Password-reset email could not be sent" in caplog.text
+
+
+def test_no_answer_is_waited_for_past_the_deadline(mail, clock, slow):
+    """What one answer took is gone for the next."""
+    server = mail()
+    until = slow(0.1)
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=clock.time() + 14) is True
+    assert len(server.messages) == 1 and len(until) >= 9  # from the greeting to the goodbye
+    assert until == [pytest.approx(14)] * len(until)
+
+
+def test_a_mail_taken_at_the_last_moment_counts_as_sent(mail, clock, slow):
+    """Though no time is left for the goodbye."""
+    server = mail()
+    slow(11)
+    deadline = clock.time() + 9 * 11 - 1  # the ninth answer is the one to the mail itself
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=deadline) is True
+    assert len(server.messages) == 1 and clock.time() > deadline
 
 
 def test_a_refused_login_is_logged_by_kind_and_code_only(mail, monkeypatch, caplog):
