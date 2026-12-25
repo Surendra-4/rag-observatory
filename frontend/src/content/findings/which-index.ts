@@ -1,23 +1,33 @@
 import type { Post, Results } from "@/lib/findings/types";
+import { toFinding } from "@/lib/learn/findings";
 import file from "./which-index.json";
 
 export const post: Post = {
   slug: "which-index",
   title: "Which index should you build?",
   answer:
-    "Probably none, if you have fewer than about {passes_slow:count} passages. Up to there, my machine compared a question with every one of them within {slow_ms:ms}. " +
+    "Probably no vector index, if you have fewer than about {passes_slow:count} passages. Up to there, my machine compared a question with every one of them within {slow_ms:ms}. " +
     "With many more, build a graph over compressed vectors (HNSW-PQ): among {most:count} passages, it found {enough:share} of the true nearest ten {best_times:times} as fast as comparing them all.",
+  head: {
+    title: "HNSW vs IVF vs PQ: which vector index?",
+    description: "No vector index under about {passes_slow:count} passages: an exact scan took {slow_ms:ms}. Over {most:count}, HNSW took {graph_ms:ms} and IVF {clusters_ms:ms} to find {enough:share} of the nearest ten.",
+  },
+  next: [
+    { href: "/learn#indexes", label: "The kinds of vector index, and how each one searches" },
+    { href: "/learn#index-hnsw", label: "How a search follows the links of a graph (HNSW)" },
+    toFinding("how-small"),
+  ],
   date: "2026-12-24",
   topics: ["indexes", "speed"],
   results: file as Results,
   sections: [
     {
       id: "tested",
-      title: "What I tested",
+      title: "What I tested: {kinds:count} kinds of vector index",
       blocks: [
         {
           type: "p",
-          text: "The index lab here builds {kinds:count} kinds of index in your browser. I built them all over passages from the Simple English Wikipedia, in six sizes from {fewest:count} to {most:count} passages, with the settings the lab suggests for each size. One of them is the exact scan, which compares the question with every passage: that is what you have without an index. Another is *Your own*, which I left as the lab starts it, clusters of rounded vectors.",
+          text: "In retrieval-augmented generation (RAG), meaning search looks for the passages whose vectors are nearest to the question's. A vector index is the part of a vector database that is there to make this faster. The index lab here builds {kinds:count} kinds of index in your browser. I built them all over passages from the Simple English Wikipedia, in six sizes from {fewest:count} to {most:count} passages, with the settings the lab suggests for each size. One of them is the exact scan (Flat), which compares the question with every passage: that is what you have without an index. Another is *Your own*, which I left as the lab starts it, clusters of rounded vectors.",
         },
         {
           type: "p",
@@ -45,12 +55,12 @@ export const post: Post = {
         { type: "sweep", of: "sizes", about: "Graph + compressed", caption: "The time each needs to find {enough:share}. With few passages all of them are fast. The more there are, the further the two graphs get ahead." },
         {
           type: "p",
-          text: "Over {most:count} passages, *{best}* ({best_term}) was the fastest: {best_ms:ms}, or {best_times:times} as fast as the exact scan. The plain *Graph* (HNSW) needed {graph_ms:ms}, about twice as long. Both follow links from passage to passage. The plain one compared a question with {graph_compared:count} passages on average. The other does so with shortened vectors, and checks only the best again with the whole ones.",
+          text: "Over {most:count} passages, *{best}* ({best_term}) was the fastest: {best_ms:ms}, or {best_times:times} as fast as the exact scan. The plain *Graph* (HNSW) needed {graph_ms:ms}, about twice as long. Both follow links from passage to passage. The plain one compared a question with {graph_compared:count} passages on average. The other does so with shortened vectors (product quantization, PQ), and checks only the best again with the whole ones.",
         },
         { type: "table", of: "sizes", caption: "The fastest of all {kinds:count} at each size. Where times are less than a tenth of a millisecond apart, I call them equal and name the one that finds more." },
         {
           type: "p",
-          text: "*Clusters* (IVF) sorts the passages into cells and searches the nearest few. It gained little: to find {enough:share} it had to open so many cells that it was only {clusters_times:times} as fast as the exact scan. *Rounded* (SQ) gained nothing at all here.",
+          text: "*Clusters* (IVF) sorts the passages into cells and searches the nearest few. It gained little: to find {enough:share} it had to open so many cells that it was only {clusters_times:times} as fast as the exact scan. *Rounded* (scalar quantization, SQ) gained nothing at all here.",
         },
         { type: "sweep", of: "curve", about: "Graph", caption: "Further left is faster, further up finds more. Compressed takes about the same time whatever it finds. Clusters pays for every point." },
         {
@@ -94,7 +104,7 @@ export const post: Post = {
             "With many people asking at once: *{best}*. Over {most:count} passages, my exact scan would get through about {most_a_second:count} questions a second on one processor.",
             "If you want fewer settings to get right: the plain graph. It is the second fastest here, is built sooner and adds less memory.",
             "If your passages change so often that you keep building anew: Signatures.",
-            "Whichever you build, turn up its search setting until it finds enough for questions that people really typed.",
+            "Whichever you build, turn up its search setting (efSearch in HNSW, nprobe in IVF) until it finds enough for questions that people really typed.",
           ],
         },
       ],

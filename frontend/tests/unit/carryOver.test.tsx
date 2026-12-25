@@ -83,6 +83,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   document.documentElement.className = "";
+  document.documentElement.removeAttribute("data-signed-in");
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 });
 afterEach(() => {
@@ -298,6 +299,14 @@ describe("the first page of a browser that has only the names from before", () =
     expect(open("/")).toEqual([]);
     expect(open("/#how")).toEqual([]);
   });
+});
+
+it("a page is marked before it is drawn where the browser holds a sign-in, and nowhere else", () => {
+  open("/learn");
+  expect(document.documentElement).not.toHaveAttribute("data-signed-in");
+  keep({ vfr_access_token: ANNS }); // under its old name too
+  open("/learn");
+  expect(document.documentElement).toHaveAttribute("data-signed-in");
 });
 
 describe("a tab that still ran the code from before, sent to the sign-in page when its own sign-in ended", () => {

@@ -9,7 +9,7 @@ export const REPO = "https://github.com/Surendra-4/rag-observatory";
 
 const LINK = "inline-flex min-h-11 items-center rounded hover:text-fg hover:underline";
 
-/** The foot of the pages for visitors: the rooms, what is kept about whom, the code, and the theme. */
+/** The foot of the pages for visitors: the rooms, who makes the site, what is kept about whom, the code, and the theme. */
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
@@ -18,6 +18,7 @@ export function SiteFooter() {
         <ThemeToggle />
         <nav aria-label="Footer" className="flex w-full flex-wrap gap-x-7">
           {ROOMS.map(({ href, label }) => <Link key={href} href={href} className={LINK}>{label}</Link>)}
+          <Link href="/about" className={LINK}>About</Link>
           <Link href="/privacy" className={LINK}>Privacy</Link>
           <a href={REPO} className={cn(LINK, "min-[860px]:ml-auto")}>Run it on your own computer</a>
         </nav>

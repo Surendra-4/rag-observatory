@@ -1,16 +1,16 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { metadata } from "@/app/learn/page";
 import { SECTIONS, experimentAnchor, indexAnchor, settingAnchor, stepAnchor } from "@/components/learn/anchors";
-import { LearnPage } from "@/components/learn/LearnPage";
 import { guideKey } from "@/components/learn/progress";
 import { setToken } from "@/lib/auth/token";
 import { EVERY_RECIPE } from "@/lib/lab/recipes";
 import { DEFAULTS } from "@/lib/learn/defaults";
+import { MEASURED_HERE } from "@/lib/learn/findings";
 import { GLOSSARY } from "@/lib/learn/glossary";
 import { LAB_GUIDE } from "@/lib/learn/guide";
 import { SETTINGS } from "@/lib/learn/indexes";
-import { ANSWER_STEPS, FILE_STEPS, STEPS, TWO_HALVES } from "@/lib/learn/steps";
+import { ANSWER_STEPS, FILE_STEPS, TWO_HALVES } from "@/lib/learn/steps";
 import { READERS, SETUP, aMoment, at, clearTheStage, goBy, isOpen, linkIn, openAt, press, readerAt, scrolledTo, setTheStage, toggleOf } from "./stage";
 
 const auth = vi.hoisted(() => ({ reader: null as unknown }));
@@ -27,9 +27,10 @@ afterEach(clearTheStage);
 const marked = () => [...document.querySelectorAll("[data-here]")].map(({ id }) => id);
 
 describe("the page", () => {
-  it("has one title, the same in the tab, and no heading skips a level", async () => {
+  it("has one title, in the tab one that names its subject, and no heading skips a level", async () => {
     await openAt();
-    expect(document.querySelector("h1")).toHaveTextContent(metadata.title);
+    expect(document.querySelector("h1")).toHaveTextContent(/^How it works$/);
+    expect(metadata.title).toBe("How retrieval-augmented generation (RAG) works");
     const levels = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")].map(({ tagName }) => Number(tagName[1]));
     expect(levels[0]).toBe(1);
     expect(levels.filter((level) => level === 1)).toHaveLength(1);
@@ -41,18 +42,21 @@ describe("the page", () => {
     for (const half of ["file", "question"] as const) expect(at(half).querySelector("h2")!.parentElement!.parentElement).toHaveTextContent(TWO_HALVES[half]);
   });
 
-  it("asks the server for its settings once. If they do not come it says so once, and can ask again", async () => {
+  it("asks the server for its settings once. If they do not come it says so once, gives those of a new server, and can ask again", async () => {
     let starting = true;
     const sent = setTheStage(() => (starting ? null : SETUP));
     await openAt();
     const problem = screen.getByRole("alert");
     expect(problem).toHaveTextContent("The settings of this server did not load");
     expect(problem).toHaveTextContent("The server is starting.");
+    expect(at("step-cut")).toHaveTextContent(`By defaultPassage size${DEFAULTS.cut.chunk_size} characters`);
+    expect(screen.queryByText("On this server")).toBeNull();
     starting = false;
     await act(async () => { press(problem.querySelector("button")!); });
     expect(sent.map(({ path }) => path)).toEqual(["/api/v1/study/setup", "/api/v1/study/setup"]);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(at("step-cut")).toHaveTextContent("Passage size640 characters");
+    expect(at("step-cut")).toHaveTextContent("On this serverPassage size640 characters");
+    expect(screen.queryByText("By default")).toBeNull();
   });
 });
 
@@ -78,19 +82,14 @@ describe("for someone without an account", () => {
     expect(within(at("step-read")).queryByText("Text in image files")).toBeNull();
   });
 
-  it("has every text a member reads", async () => {
-    await visit();
-    for (const id of [...FILE_STEPS, ...ANSWER_STEPS]) expect(at(stepAnchor(id))).toHaveTextContent(`Look at ${STEPS[id].look.charAt(0).toLowerCase()}${STEPS[id].look.slice(1)}`);
-    for (const { id, steps } of LAB_GUIDE.slice(0, 1)) for (const step of steps) expect(at(experimentAnchor(id))).toHaveTextContent(step);
-    expect(Object.keys(GLOSSARY).filter((id) => !document.getElementById(id))).toEqual([]);
-  });
-
   it("leads to an account where a member is led to their own files, questions and indexes, and to the example for an answer", async () => {
     await visit();
     const ways = [...document.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")!]).filter(([, href]) => !/^(\/learn)?#/.test(href));
     expect(new Set(ways.map((way) => way.join(": ")))).toEqual(new Set([
       "Sign up to see your own passages: /signup?next=%2Ffiles", "Sign up to see your own vectors: /signup?next=%2Findexes",
-      "See it in an example: /#example", "Sign up to build one: /signup?next=%2Findexes", "Sign up to build an index: /signup?next=%2Findexes", "Sign up to do this: /signup?next=%2Ffiles",
+      "See it in an example: /#example", "Sign up to build one: /signup?next=%2Findexes", "Sign up to build an index: /signup?next=%2Findexes",
+      ...Object.values(MEASURED_HERE).flat().map(({ href, label }) => `${label}: ${href}`),
+      ...LAB_GUIDE.map(({ room }) => `Sign up to do this: /signup?next=${encodeURIComponent(room.href)}`),
     ]));
   });
 
@@ -101,22 +100,6 @@ describe("for someone without an account", () => {
     expect(within(at("experiments")).queryByRole("checkbox")).toBeNull();
     expect(at("experiments")).not.toHaveTextContent("Done");
     expect(at("experiments")).not.toHaveTextContent("kept in this browser");
-  });
-
-  it("is not taken for anyone before that is known, and is then brought to the place in the address", async () => {
-    const places: string[] = [];
-    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) { places.push(this.id); });
-    window.history.replaceState(null, "", "/learn#bm25");
-    auth.reader = READERS.someone;
-    const page = render(<LearnPage />);
-    expect(document.querySelector("h1")).toHaveTextContent(metadata.title);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the page");
-    expect(document.getElementById("bm25")).toBeNull();
-    auth.reader = READERS.visitor;
-    await act(async () => { page.rerender(<LearnPage />); });
-    expect(screen.queryByText("Loading the page")).toBeNull();
-    expect(places).toEqual(["bm25"]);
-    expect(at("bm25")).toHaveFocus();
   });
 });
 

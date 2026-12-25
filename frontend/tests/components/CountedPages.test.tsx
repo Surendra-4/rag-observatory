@@ -14,10 +14,11 @@ const ADDRESSES = readdirSync(path.resolve(__dirname, "../../src/app"), { recurs
   .filter((file) => /(^|\/)page\.tsx$/.test(file))
   .map((file) => `/${file.replace(/\/?page\.tsx$/, "").replace(/\[\w+\]/, "some-1")}`);
 
-it("counts every page but the ways in and those that show the kit, and never says which file or post", () => {
+// The Privacy page names every page that is counted. "About" is not among them.
+it("counts every page but the ways in, About and those that show the kit, and never says which file or post", () => {
   const counted = ADDRESSES.map((address) => [address, countedPage(address)] as const);
   expect(counted.filter(([, page]) => page === null).map(([address]) => address).filter((address) => !address.startsWith("/kit")).sort())
-    .toEqual(["/auth/callback", "/login", "/reset", "/signup"]);
+    .toEqual(["/about", "/auth/callback", "/login", "/reset", "/signup"]);
   expect(counted.flatMap(([, page]) => page ?? []).sort()).toEqual([...SENT_BY_PAGES.page_read.kinds].sort());
   expect(countedPage("/files/lease.pdf")).toBe("file");
   expect(countedPage("/findings/chunk-size")).toBe("post");

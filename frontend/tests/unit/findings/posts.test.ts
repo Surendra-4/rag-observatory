@@ -1,12 +1,18 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { SECTIONS, indexAnchor, stepAnchor } from "@/components/learn/anchors";
 import { POSTS } from "@/content/findings";
 import { post as sample } from "../../setup/samplePost";
 import { problemsIn } from "@/lib/findings/check";
 import { dayInWords, newestFirst } from "@/lib/findings/posts";
+import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
+import { EVERY_RECIPE } from "@/lib/lab/recipes";
+import { MEASURED_HERE } from "@/lib/learn/findings";
 import { GLOSSARY } from "@/lib/learn/glossary";
+import { ANSWER_STEPS, FILE_STEPS } from "@/lib/learn/steps";
+import { learnHref } from "@/lib/learn/terms";
 import { calledNowhere, codeIn } from "../../setup/appCode";
 
 const FOLDER = path.resolve(__dirname, "../../../src/content/findings");
@@ -35,6 +41,31 @@ describe("the posts that readers see", () => {
     // The names of steps, indexes and settings reach the rooms from the glossary.
     const ours: string[] = Object.values(GLOSSARY).map(({ name }) => name);
     expect(calledNowhere(named.filter((name) => !ours.includes(name)), codeIn("src/components"))).toEqual([]);
+  });
+
+  it("say in a search result what is in them, in the room there is", () => {
+    for (const { slug, head, results: { facts } } of POSTS) {
+      const [title, description] = [head!.title, head!.description].map((text) => plainText(text, facts));
+      expect(title.length, `${slug}: ${title}`).toBeLessThanOrEqual(50);
+      expect(description.length, `${slug}: ${description}`).toBeGreaterThanOrEqual(130);
+      expect(description.length, `${slug}: ${description}`).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("lead on to two or three places that are there: of the guide, and other posts", () => {
+    const guide = [...SECTIONS.map(({ id }) => id), ...[...FILE_STEPS, ...ANSWER_STEPS].map(stepAnchor), ...EVERY_RECIPE.map(({ kind }) => indexAnchor(kind))].map(learnHref);
+    for (const { slug, next = [] } of POSTS) {
+      const others = POSTS.filter((post) => post.slug !== slug).map((post) => `/findings/${post.slug}`);
+      const ways = next.map(({ href }) => href);
+      expect([2, 3], slug).toContain(new Set(ways).size);
+      expect(ways.filter((href) => ![...guide, ...others].includes(href)), slug).toEqual([]);
+      expect([guide, others].map((some) => ways.some((href) => some.includes(href))), slug).toEqual([true, true]);
+    }
+  });
+
+  it("are each linked from the guide, where the thing is taught that they measured", () => {
+    const linked = Object.values(MEASURED_HERE).flat().map(({ href }) => href);
+    expect([...new Set(linked)].sort()).toEqual(POSTS.map(({ slug }) => `/findings/${slug}`).sort());
   });
 
   it("do not include the sample, whose numbers are invented", () => {

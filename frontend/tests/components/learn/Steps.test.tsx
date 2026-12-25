@@ -6,7 +6,6 @@ import { stepAnchor } from "@/components/learn/anchors";
 import { rewordingName, rewordingsAdd } from "@/components/learn/ServerFacts";
 import { Steps } from "@/components/learn/Steps";
 import type { StudySetup } from "@/lib/api/study";
-import type { UseSetup } from "@/lib/hooks/useSetup";
 import { ANSWER_STEPS, FILE_STEPS, STEPS } from "@/lib/learn/steps";
 import { NOWHERE, READERS, SETUP, at, isOpen, linkIn } from "./stage";
 
@@ -14,8 +13,8 @@ vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => READERS.member }));
 
 const ALL = [...FILE_STEPS, ...ANSWER_STEPS];
 
-function open(said: Partial<UseSetup> = {}) {
-  const server: UseSetup = { setup: SETUP, loading: false, error: null, reload: () => {}, ...said };
+function open(setup: StudySetup = SETUP) {
+  const server = { setup };
   render(
     <>
       <Steps section="file" steps={FILE_STEPS} server={server} arrival={NOWHERE} />
@@ -101,20 +100,8 @@ describe("the numbers of the reader's server", () => {
     expect(rewordingName("step_back")).toBe("A way of rewording this page does not know yet");
     expect(rewordingsAdd([])).toBe("");
     const { search } = SETUP;
-    open({ setup: { ...SETUP, search: { ...search, question_rewriting: { ...search.question_rewriting, methods: ["hyde", "step_back"] } } } });
+    open({ ...SETUP, search: { ...search, question_rewriting: { ...search.question_rewriting, methods: ["hyde", "step_back"] } } });
     expect(fact("reworded", "It adds")).toBe("imagined answers and a way of rewording this page does not know yet");
-  });
-
-  it("have their places before the server has answered", () => {
-    open({ setup: null, loading: true });
-    expect(fact("cut", "Passage size")).toBe("");
-    expect(step("cut").querySelectorAll(".waiting")).toHaveLength(2);
-  });
-
-  it("are not waited for once they failed to come", () => {
-    open({ setup: null, error: new Error("The server is starting.") });
-    expect(screen.queryByText("On this server")).toBeNull();
-    expect(step("cut")).toHaveTextContent(STEPS.cut.how);
   });
 
   it("give way to the server's own reason where it leaves a step out", () => {
@@ -124,7 +111,7 @@ describe("the numbers of the reader's server", () => {
       { step: "second_reading", reason: "switched_off", why: "One reading has to do." },
       { step: "answer", reason: "no_chat_model", why: "Nobody has chosen a chat model." },
     ];
-    open({ setup: { ...SETUP, chat_model: null, left_out } });
+    open({ ...SETUP, chat_model: null, left_out });
     const LEFT_OUT = {
       reworded: "The admin prefers plain questions.", second_reading: "One reading has to do.",
       restated: "Nobody has chosen a chat model.", prompt: "Nobody has chosen a chat model.", answer: "Nobody has chosen a chat model.",

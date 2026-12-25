@@ -30,16 +30,34 @@ export function usePointed(): [pointed: string | null, pointing: Pointing] {
   return [pointed, { onPointerOver: point, onPointerLeave: leave, onFocus: point, onBlur: leave }];
 }
 
-/** How wide an element is on the page, in pixels: 0 until it is there. Give `ref` to the element. */
+const never = () => () => {};
+
+/** Whether a component was already in the page that the server sent, and has only come to life. False for one that is made in the browser. */
+export function useServed(): boolean {
+  const now = React.useSyncExternalStore(never, () => false, () => true);
+  const [first] = React.useState(now);
+  return first;
+}
+
+/**
+ * How wide an element is on the page, in pixels: 0 until it is there, and what it was last while it is out of sight. Give `ref`
+ * to the element. What the server sent is in sight already, so its new drawing is made bit by bit and holds nothing else up.
+ */
 export function useWidth(): [ref: React.RefCallback<HTMLElement>, width: number] {
   const [width, setWidth] = React.useState(0);
+  const served = useServed();
   const ref = React.useCallback((element: HTMLElement | null) => {
     if (!element) return;
-    const measure = () => setWidth(element.clientWidth);
+    const measure = () => {
+      const wide = element.clientWidth;
+      if (!wide) return;
+      if (served) React.startTransition(() => setWidth(wide));
+      else setWidth(wide);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(element);
     return () => watch.disconnect();
-  }, []);
+  }, [served]);
   return [ref, width];
 }

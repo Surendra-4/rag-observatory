@@ -33,8 +33,9 @@ function* inPost({ slug, date, topics, answer, sections }: Post): Generator<Prob
 
 const quotesNumber = (piece: Piece): boolean => (piece.type === "quote" ? piece.unit !== undefined : piece.type !== "words" && piece.pieces.some(quotesNumber));
 
-function* inTexts({ title, answer, sections, results: { facts } }: Post): Generator<Problem> {
+function* inTexts({ title, answer, head, sections, results: { facts } }: Post): Generator<Problem> {
   const texts: [where: string, text: Text][] = [["the title", title], ["the answer", answer]];
+  if (head) texts.push(["the title in the head", head.title], ["the description in the head", head.description]);
   for (const { id, title, blocks } of sections) texts.push([id, title], ...blocks.flatMap(textsOf).map((text): [string, Text] => [id, text]));
   for (const [where, text] of texts) {
     const said = text.length > 48 ? `${text.slice(0, 48)}…` : text;

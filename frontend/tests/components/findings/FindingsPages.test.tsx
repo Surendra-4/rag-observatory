@@ -24,7 +24,7 @@ describe("the list of findings", () => {
     const verdict = screen.getAllByRole("listitem")[0].querySelector("p")!;
     expect(verdict).toHaveTextContent(/^About 500 characters\.$/);
     expect(verdict.querySelectorAll("mark")).toHaveLength(1);
-    expect(metadata.title).toBe("Findings");
+    expect(metadata.title).toBe("RAG experiments with their numbers");
   });
 
   it("has a small chart beside each question, and says in words what is in it", () => {
@@ -63,6 +63,13 @@ describe("the page of a finding", () => {
     expect(await generateMetadata(at("one"))).toMatchObject({
       title: "First?", description: expect.stringContaining("among the first 5 for 86.4% of my questions."), openGraph: { type: "article", title: "First?", publishedTime: "2026-12-24" },
     });
+  });
+
+  it("has in its head the words of its own that a post has for it, with the numbers in their places", async () => {
+    content.POSTS[0] = { ...content.POSTS[0], head: { title: "First, for search", description: "It was {found_best:share}." } };
+    expect(await generateMetadata(at("one"))).toMatchObject({ title: "First, for search", description: "It was 86.4%.", openGraph: { title: "First, for search" } });
+    render(await PostRoute(at("one")));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("First?");
   });
 
   it("is a plain “not found” for an address that no post has", async () => {

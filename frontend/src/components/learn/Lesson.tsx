@@ -31,9 +31,6 @@ export function Lesson({ anchor, n, name, term, explanation, lead, done, open, o
 }) {
   const panel = React.useId();
   const takeAway = React.useId();
-  // Made on first opening, then kept.
-  const [made, setMade] = React.useState(open);
-  if (open && !made) setMade(true);
   return (
     <li id={anchor} tabIndex={-1} className={cn(styles.entry, "focus:outline-none")}>
       <Numeral n={n} arabic className={cn(styles.mark, "text-[1.375rem] leading-8")} />
@@ -50,7 +47,7 @@ export function Lesson({ anchor, n, name, term, explanation, lead, done, open, o
         </div>
       </div>
       <p id={takeAway} className={LEAD}>{lead}</p>
-      <div id={panel} hidden={!open} className={styles.panel}>{made && children}</div>
+      <div id={panel} hidden={!open} className={styles.panel}>{children}</div>
     </li>
   );
 }

@@ -21,6 +21,11 @@ describe("finding a term", () => {
     expect(findTerms("RRF")[0]).toBe("rrf");
   });
 
+  it("knows the other names that people look for", () => {
+    const sought = { "keyword search": "bm25", "semantic search": "vector-search", "vector database": "vector-store", reranking: "reranker", "top k": "top-k", "hybrid search": "hybrid-search" };
+    for (const [words, id] of Object.entries(sought)) expect(findTerms(words), words).toContain(id);
+  });
+
   it("makes nothing of capitals, hyphens, underscores and spaces", () => {
     expect(findTerms("cross-encoder")).toContain("reranker");
     for (const words of ["Cross-Encoder", "CROSS ENCODER", "  cross   encoder "]) expect(findTerms(words)).toEqual(findTerms("cross-encoder"));

@@ -1,27 +1,37 @@
 import type { Post, Results } from "@/lib/findings/types";
+import { toFinding } from "@/lib/learn/findings";
 import file from "./rank-fusion.json";
 
 export const post: Post = {
   slug: "rank-fusion",
   title: "Is reciprocal rank fusion actually useful? I removed it and tried retrieval without it",
   answer:
-    "Yes: you cannot know beforehand which single search will do better, and on Wikipedia the wrong one had the answer in its first three passages {wikipedia_recall_at_3_merged_vs_meaning_points:plain} points less often than the merge. " +
-    "The merge was never clearly worse there than the better one. It can cost first place: on Wikipedia, {wikipedia_recall_at_1_merged:share} against {wikipedia_recall_at_1_words:share} with word search alone.",
+    "Yes: you cannot know beforehand which single search will do better, and on Wikipedia the wrong one had the answer in its first three passages {wikipedia_recall_at_3_merged_vs_meaning_points:plain} points less often than the merge of both (hybrid search). " +
+    "The merge was never clearly worse there than the better one. It can cost first place: on Wikipedia, {wikipedia_recall_at_1_merged:share} against {wikipedia_recall_at_1_words:share} with word search (BM25) alone.",
+  head: {
+    title: "Is RRF useful? BM25 vs vector vs hybrid search",
+    description: "BM25 had the answer in its first three for {wikipedia_recall_at_3_words:share} of Wikipedia questions, vector search for {wikipedia_recall_at_3_meaning:share}, hybrid search (RRF) for {wikipedia_recall_at_3_merged:share}. But RRF can cost first place.",
+  },
+  next: [
+    { href: "/learn#step-merge", label: "How the two lists are merged (RRF)" },
+    toFinding("second-reading"),
+    toFinding("how-many-passages"),
+  ],
   date: "2026-12-24",
   topics: ["search", "merging"],
   results: file as Results,
   sections: [
     {
       id: "tested",
-      title: "What I tested",
+      title: "What I tested: hybrid search against each search alone",
       blocks: [
         {
           type: "p",
-          text: "This site searches twice for every question. Word search (BM25) ranks passages by the words they share with it, meaning search (dense vectors) by how similar they are in meaning. The merge (reciprocal rank fusion, RRF) makes one list of the two. It looks only at places: a passage gets 1 / ({merge_constant:count} + its place) from each list it is on, and the highest sum comes first.",
+          text: "In retrieval-augmented generation (RAG), a search comes before the answer. This site searches twice for every question and merges the results, which is called hybrid search. Word search (BM25) ranks passages (chunks) by the words they share with the question, meaning search (vector search over dense vectors) by how similar they are in meaning. The merge (reciprocal rank fusion, RRF) makes one list of the two. It looks only at places: a passage gets 1 / ({merge_constant:count} + its place) from each list it is on, and the highest sum comes first.",
         },
         {
           type: "p",
-          text: "I took the merge out and asked each search alone the same questions. I also tried a simple replacement, which is not part of the site: one passage from each search in turn, meaning search first. Everything else stayed at the defaults here: passages of up to about {default_size:chars}, the best {candidates:count} from each search, no second reading. I asked three sets of files:",
+          text: "I took the merge out and asked each search alone the same questions. I also tried a simple replacement, which is not part of the site: one passage from each search in turn, meaning search first. Everything else stayed at the defaults here: passages of up to about {default_size:chars}, the best {candidates:count} from each search, no second reading (reranking). I asked three sets of files:",
         },
         {
           type: "list",
@@ -79,7 +89,7 @@ export const post: Post = {
         },
         {
           type: "p",
-          text: "Raising the constant, the {merge_constant:count} in the formula, to {largest_constant:count} changed no share in the table above. Lowering it to {smallest_constant:count} gained {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_points:plain} points in the first three on Wikipedia (between {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_low:plain} and {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_high:plain}), and made no clear difference on the other two sets.",
+          text: "Raising the constant, the {merge_constant:count} in the formula (usually called k), to {largest_constant:count} changed no share in the table above. Lowering it to {smallest_constant:count} gained {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_points:plain} points in the first three on Wikipedia (between {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_low:plain} and {wikipedia_recall_at_3_constant_1_candidates_10_vs_default_high:plain}), and made no clear difference on the other two sets.",
         },
       ],
     },
@@ -127,7 +137,7 @@ export const post: Post = {
             "I used one embedding model, one passage size and only English. A stronger model could move the balance towards meaning search.",
             "The papers and the abstracts have few questions, and I left out Qasper’s larger training set. A real difference of two points would not show as clear there.",
             "I trust the abstracts least: between two runs that differed only in how passages overlap, some of their results changed from clear to unclear or back.",
-            "The second reading (re-ranking) was off. It sorts the merged list again, so it could change who comes first.",
+            "The second reading (reranking) was off. It sorts the merged list again, so it could change who comes first.",
             "No chat model took part. A passage that was found can still be misread.",
             "I took no times in this experiment.",
           ],

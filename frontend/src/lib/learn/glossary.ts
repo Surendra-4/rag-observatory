@@ -134,7 +134,7 @@ const entries = {
     group: "files",
     name: "Where the vectors are kept",
     term: "vector store",
-    definition: "The part of the server that keeps the vectors and finds the ones nearest to a question’s. It is a database, ChromaDB or FAISS, depending on the server.",
+    definition: "The part of the server that keeps the vectors and finds the ones nearest to a question’s, also called a vector database. It is a database, ChromaDB or FAISS, depending on the server.",
   },
   token: {
     group: "files",
@@ -160,7 +160,7 @@ const entries = {
     group: "search",
     name: "Word search",
     term: "BM25",
-    definition: "Ranks passages by the words they share with the question. A rare word counts for more than a common one, and a short passage for more than a long one.",
+    definition: "A keyword search: it ranks passages by the words they share with the question. A rare word counts for more than a common one, and a short passage for more than a long one.",
   },
   stemming: {
     group: "search",
@@ -178,7 +178,7 @@ const entries = {
     group: "search",
     name: "Meaning search",
     term: "vector search",
-    definition: "Ranks passages by how similar their vectors are to the question’s vector. It can find the same idea in other words.",
+    definition: "Also called semantic search: it ranks passages by how similar their vectors are to the question’s vector. It can find the same idea in other words.",
   },
   "cosine-similarity": {
     group: "search",
@@ -210,13 +210,13 @@ const entries = {
     name: "Second reading",
     term: "reranker (cross-encoder)",
     short: "reranker",
-    definition: "A model that reads the question and one passage together and scores how well they fit. It is too slow for every passage, so it only sorts the best few again.",
+    definition: "A model that reads the question and one passage together and scores how well they fit. It is too slow for every passage, so it only sorts the best few again (reranking).",
   },
   "top-k": {
     group: "search",
     name: "Keep the best few",
     term: "top k",
-    definition: "The first k of a ranking, where k is how many you ask for.",
+    definition: "The first k of a ranking, where k is how many you ask for. In RAG, those are the passages that the chat model gets to read.",
   },
   "query-rewriting": {
     group: "search",

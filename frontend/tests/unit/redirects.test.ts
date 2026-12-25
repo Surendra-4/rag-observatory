@@ -40,7 +40,7 @@ describe("addresses from before", () => {
 describe("the addresses of today", () => {
   it.each([
     "/", "/files", "/files/doc_0123456789abcdef", "/ask", "/ask?mode=passages", "/indexes", "/learn", "/findings", "/findings/chunk-size", "/dashboard?tab=traces",
-    "/settings", "/account", "/privacy", "/login?next=%2Ffiles", "/signup", "/reset", "/auth/callback",
+    "/settings", "/account", "/about", "/privacy", "/login?next=%2Ffiles", "/signup", "/reset", "/auth/callback",
   ])("%s stays where it is", async (address) => {
     expect(await leadsTo(address)).toEqual({ status: 200, to: null });
   });

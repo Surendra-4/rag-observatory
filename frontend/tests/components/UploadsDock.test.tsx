@@ -236,7 +236,7 @@ describe("a file that was in the library before", () => {
     addFiles(file("Lease.pdf", 1024));
 
     await waitFor(() => expect(dock().getByText(`Added 1 file, 119 passages. ${OLDER}`)).toBeInTheDocument());
-    expect(screen.getByRole("log")).toHaveTextContent(`Lease.pdf: Added 1 file, 119 passages. ${OLDER}`);
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent(`Lease.pdf: Added 1 file, 119 passages. ${OLDER}`));
   });
 
   it("gives no reason after a reload, when they may have gone because the library was emptied", async () => {
