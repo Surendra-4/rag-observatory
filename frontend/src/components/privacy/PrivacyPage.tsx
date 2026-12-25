@@ -36,14 +36,33 @@ const PARTS = [
  * What the app keeps about people, where, and who can see it. Every sentence
  * says what the code does, on the hosted site and on a copy someone runs
  * themselves, so a change to what is stored, logged, sent or kept in the
- * browser has to change this page too. No provider is named: whoever runs the
- * site chooses them. The operator's address is never in the code: `contact`
- * comes from NEXT_PUBLIC_CONTACT_EMAIL, and without it the page says that
+ * browser has to change this page too. No provider is named in the code: whoever
+ * runs the site chooses them. The operator's address is never in the code either:
+ * `contact` comes from NEXT_PUBLIC_CONTACT_EMAIL, and without it the page says that
  * none was given.
+ *
+ * What no code can know of the site's mail, whoever runs it may set (see
+ * app/privacy/page.tsx). Each is a name or a length of time that a sentence here is
+ * made of, so the sentences stay here; what is not set is not said.
  */
-export function PrivacyPage({ contact, server = null }: { contact?: string | null; /** What its server is set to, where the build knows it. */ server?: ServerAsBuilt | null }) {
+export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough }: {
+  contact?: string | null;
+  /** What its server is set to, where the build knows it. */
+  server?: ServerAsBuilt | null;
+  /** The company whose mail server sends the account mail, with its country: "Example Mail, a company in Norway". */
+  mailService?: string;
+  /** How long it keeps a copy of each mail: "30 days". Said only of a company that is named. */
+  mailKeptFor?: string;
+  /** Of mail to `contact`: who passes it on, at whose mailbox it ends, and through whom the answers go. */
+  contactPassedOnBy?: string;
+  contactKeptAt?: string;
+  contactAnsweredThrough?: string;
+}) {
   const email = contact?.trim() || null;
   const mail = email && <a href={`mailto:${email}`} className="link">{email}</a>;
+  const [service, keptFor, passedOnBy, keptAt, answeredThrough] =
+    [mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough].map((set) => set?.trim());
+  const way = [passedOnBy && `passed on by ${passedOnBy}`, keptAt && `kept in a mailbox at ${keptAt}`].filter(Boolean).join(" and ");
 
   return (
     <>
@@ -151,7 +170,7 @@ export function PrivacyPage({ contact, server = null }: { contact?: string | nul
         </Part>
 
         <Part id="limits">
-          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations, and how often pages send what they count. Questions tried on an index count as searches. It counts per network address, per email address typed, or per account. For the whole site at once, it also counts the sign-up codes sent in a day, and the pages opened by people who are not signed in.</li>
+          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations, and how often pages send what they count. Questions tried on an index count as searches. It counts per network address, per email address typed, or per account. For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, and the pages opened by people who are not signed in.</li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.</li>
         </Part>
 
@@ -187,7 +206,11 @@ export function PrivacyPage({ contact, server = null }: { contact?: string | nul
           <li>The database holds the accounts, your conversations, what is counted of how you use the site and, on some setups, the passages of your files.</li>
           <li>The chat model receives your questions and the passages they are answered from, as above.</li>
           <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
-          <li>A mail server, if one is set up, receives your email address, with the code when you sign up and with the link when you ask for a new password.</li>
+          <li>
+            A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up and with the link when you ask for a new password.
+            {service && ` On this site that is ${service}.`}
+            {service && keptFor && ` It keeps a copy of each mail for ${keptFor}. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`}
+          </li>
           <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site.</li>
           {waysToGive() && <li>The <Link href={SUPPORT} className="link">Support page</Link> says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.</li>}
         </Part>
@@ -224,7 +247,7 @@ export function PrivacyPage({ contact, server = null }: { contact?: string | nul
 
         <Part id="contact" list={false}>
           <p className="mt-4">
-            {mail ? <>If you have a question about this page, write to {mail}.</>
+            {mail ? <>If you have a question about this page, write to {mail}.{way && ` Mail to this address is ${way}.`}{answeredThrough && ` Answers go out through ${answeredThrough}.`}</>
               : <>Whoever runs this copy of the site has not given an address for questions. Its code is <a href={REPO} className="link">public</a>, so what this page says can be checked there.</>}
           </p>
         </Part>

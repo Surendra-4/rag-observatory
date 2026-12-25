@@ -362,6 +362,8 @@ class AuthSettings(BaseModel):
     smtp_user: Optional[str] = None
     smtp_password: Optional[str] = None
     smtp_from: Optional[str] = None
+    # Where an answer to these mails goes. None or blank: to the address they come from.
+    smtp_reply_to: Optional[str] = None
     reset_token_expiry_minutes: int = 60
     # Where a host stops a server's work once its response has gone (serverless),
     # the reset mail has to be sent before answering. Every reset request then
@@ -449,6 +451,9 @@ class LimitsSettings(BaseModel):
     reset_request_per_address: Limit = Limit(3, 60 * 60)
     reset_request_per_caller: Limit = Limit(10, 60 * 60)
     reset_request_per_block: Limit = Limit(30, 60 * 60)
+    # How many reset mails the whole server sends in a day. Over it none goes out, and
+    # only the log says so: the answer is the same as ever, or it would tell who has an account.
+    reset_mails_per_day: Limit = Limit(200, 24 * 60 * 60)
     reset_confirm_per_caller: Limit = Limit(20, 60 * 60)
     reset_confirm_per_block: Limit = Limit(60, 60 * 60)
     # Google and GitHub sign-in: going to the provider, and coming back from it

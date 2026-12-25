@@ -56,6 +56,7 @@ function keptByTheCode(): string[] {
 }
 const ADDRESS = "privacy@example.org";
 const REPOSITORY = path.resolve(__dirname, "../../..");
+const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is public, so what this page says can be checked there.";
 
 function providers(auth_required: boolean) {
   return { password: true, google: false, github: false, auth_required, request_id: "r" };
@@ -208,10 +209,8 @@ describe("the privacy page", () => {
   it("names none of the services a copy may use: whoever runs it chooses them", () => {
     render(<Privacy />);
     const data = document.querySelector('script[type="application/ld+json"]')!.textContent!; // no one reads it, and it holds the address of this site
-    expect(document.body.textContent!.replace(data, "")).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis/i);
+    expect(document.body.textContent!.replace(data, "")).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis|resend|cloudflare/i);
   });
-
-  const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is public, so what this page says can be checked there.";
 
   it("gives no contact address unless one was set when the site was built, and says so", () => {
     render(<Privacy />);
@@ -249,6 +248,15 @@ describe("the privacy page", () => {
     render(<Privacy />);
     expect(screen.getByText(/^Each count is stored under a keyed hash/)).toHaveTextContent("For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.");
     expect(codeIn("../src")).toMatch(/ratelimit\.fits_here\(request, "usage_by_visitors"/);
+  });
+
+  it("says all that is counted for the whole site at once", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent(
+      "For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, and the pages opened by people who are not signed in.",
+    );
+    const forTheSite = Array.from(codeIn("../src").matchAll(/\("(\w+)", \("server",\)\)/g), ([, rule]) => rule);
+    expect(forTheSite.sort()).toEqual(["reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors"]);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
@@ -322,6 +330,55 @@ describe("the privacy page", () => {
     expect(links.map((link) => link.textContent)).toEqual(PARTS);
     for (const link of links) expect(document.querySelector(link.getAttribute("href")!)).toHaveAccessibleName(link.textContent!);
   });
+});
+
+describe("what it says of the companies that carry this copy's mail", () => {
+  const SERVICE = { NEXT_PUBLIC_MAIL_SERVICE: "Example Mail, a company in Norway" };
+  const KEEPS = { NEXT_PUBLIC_MAIL_SERVICE_KEEPS_FOR: "10 days" };
+  const CONTACT = { NEXT_PUBLIC_CONTACT_EMAIL: ADDRESS };
+  const PASSED_ON = { NEXT_PUBLIC_CONTACT_PASSED_ON_BY: "Example Domains" };
+  const KEPT = { NEXT_PUBLIC_CONTACT_KEPT_AT: "Example Post" };
+  const ANSWERED = { NEXT_PUBLIC_CONTACT_ANSWERED_THROUGH: "Example Mail" };
+  const EVERYTHING = { ...SERVICE, ...KEEPS, ...CONTACT, ...PASSED_ON, ...KEPT, ...ANSWERED };
+
+  /** What the page says of its mail server and of its contact address, to the letter. */
+  function said(settings: Record<string, string>) {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+    render(<Privacy />);
+    return { server: screen.getByText(/^A mail server, if one is set up/).textContent, contact: document.querySelector("#contact p")!.textContent };
+  }
+
+  const SERVER = "A mail server, if one is set up, receives your email address, with the code when you sign up and with the link when you ask for a new password.";
+  const NAMED = "A mail server, if one is set up, receives your email address and the mail itself, with the code when you sign up and with the link when you ask for a new password. On this site that is Example Mail, a company in Norway.";
+  const WRITE = `If you have a question about this page, write to ${ADDRESS}.`;
+
+  it("says all of it where everything is set", () => {
+    expect(said(EVERYTHING)).toEqual({
+      server: `${NAMED} It keeps a copy of each mail for 10 days. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`,
+      contact: `${WRITE} Mail to this address is passed on by Example Domains and kept in a mailbox at Example Post. Answers go out through Example Mail.`,
+    });
+  });
+
+  it.each<[string, Record<string, string>, string, string]>([
+    ["nothing", {}, SERVER, NO_ADDRESS],
+    ["only blanks", Object.fromEntries(Object.keys(EVERYTHING).map((name) => [name, " "])), SERVER, NO_ADDRESS],
+    ["only an address", CONTACT, SERVER, WRITE],
+    ["only the mail service", SERVICE, NAMED, NO_ADDRESS],
+    ["how long a service keeps mail, and not which", KEEPS, SERVER, NO_ADDRESS],
+    ["what becomes of mail to an address, and no address", { ...PASSED_ON, ...KEPT, ...ANSWERED }, SERVER, NO_ADDRESS],
+    ["who passes mail on", { ...CONTACT, ...PASSED_ON }, SERVER, `${WRITE} Mail to this address is passed on by Example Domains.`],
+    ["where mail is kept", { ...CONTACT, ...KEPT }, SERVER, `${WRITE} Mail to this address is kept in a mailbox at Example Post.`],
+    ["through whom answers go", { ...CONTACT, ...ANSWERED }, SERVER, `${WRITE} Answers go out through Example Mail.`],
+  ])("says no more than was set: %s", (_, settings, server, contact) => {
+    expect(said(settings)).toEqual({ server, contact });
+  });
+
+  it("is right about how long the code and the link in a mail work", () => {
+    const server = codeIn("../src");
+    expect(server).toMatch(/^CODE_MINUTES = 60$/m);
+    expect(server).toMatch(/^ {4}reset_token_expiry_minutes: int = 60$/m);
+  });
+
 });
 
 describe("what it says of counting how the site is used", () => {

@@ -108,6 +108,9 @@ def _message(sender: str, to: str, subject: str, text: str) -> EmailMessage:
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = sender
+    reply_to = (get_settings().auth.smtp_reply_to or "").strip()
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg["To"] = to
     # Mail without these two is more often taken for spam.
     msg["Date"] = formatdate(localtime=False)

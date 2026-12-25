@@ -27,8 +27,8 @@ change most:
 3. the address typed in a sign-in or reset request, whether or not it has an
    account, so that a refusal says nothing about that, or the one a sign-up code
    would go to;
-4. the server as a whole, for the sign-up codes it sends in a day: its mail
-   account has a limit of its own, and reset links go through it too.
+4. the server as a whole, for the sign-up codes it sends in a day, and for the
+   reset mails: its mail account has a limit of its own.
 
 All the rules of one request are counted in one transaction, a stage at a time.
 A stage that refuses ends the counting, so whatever a refused caller sends next,
@@ -37,6 +37,10 @@ In that stage the request is taken off again, under each of its rules, so one
 refused for the minute uses up nothing of the day. The stages before it keep
 their count, except where the server has sent all its sign-up codes: that is
 counted by itself, and the route gives back what the others counted.
+
+The reset mails of the day are counted by themselves too, and only for an address
+that has an account, since no other gets one. A refusal would tell that it has, so
+whoever asks is never told: the route answers as ever, and the log says it.
 
 What pages tell of how they are used is dropped without a word when it is too
 much, so nothing is given back there, and nothing written for what is refused
@@ -118,6 +122,10 @@ _ACTIONS: Dict[str, _Action] = {
         ("reset_request_per_block", ("block",)),
         ("reset_request_per_caller", ("caller",)),
         ("reset_request_per_address", ("address",)),
+    )),
+    # Nobody is told: see ``_start_reset`` in src.api.routes.auth.
+    "reset_mails_today": _Action("This site has sent all the reset mails it can for today.", (
+        ("reset_mails_per_day", ("server",)),
     )),
     "reset_confirm": _Action("Too many password reset attempts.", (
         ("reset_confirm_per_block", ("block",)),
