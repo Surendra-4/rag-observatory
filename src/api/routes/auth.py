@@ -198,33 +198,51 @@ def me(
     return MeResponse(user=public_account(user), request_id=request_id)
 
 
-def _start_reset(email: str, deadline: Optional[float] = None) -> None:
-    """Look the account up, set a token and mail it.
+def _start_reset(request: Request, email: str, deadline: Optional[float] = None) -> None:
+    """Look the account up, set a token and mail it, unless the site has sent
+    all the reset mails it may for today.
 
     Runs for every request. Neither the lookup and write nor the mail server
     shows in how long the request took: this is done after the response, or
     alongside a wait of fixed length that ``deadline`` ends before (see
     :func:`reset_request`). Failures are logged by type only (their text could
-    quote the message) and never reach the caller.
+    quote the message), and that the day's mails are used up without whose
+    request it was. None of it ever reaches the caller, whom it would tell that
+    the address has an account.
     """
     from src.db.session import session_scope
 
+    counted: list = []
+    sent = False
     try:
         with session_scope() as db:
+            known = service.get_user_by_email(db, email) is not None
+        if known:
+            # Only here, so that made-up addresses use up nothing. And before the new token, which ends the link sent before.
+            counted = ratelimit.enforce(request, "reset_mails_today")
+        with session_scope() as db:
             pending = service.begin_password_reset(db, email)
+        if pending is not None:
+            sent = _mail_reset(*pending, deadline)
+    except ratelimit.TooManyRequests:
+        logger.warning(
+            "No password-reset email was sent: this site has sent all it may for today (RAG_LIMITS__RESET_MAILS_PER_DAY)"
+        )
     except Exception as exc:
         logger.error("Password reset could not be started (%s)", type(exc).__name__)
-        return
-    if pending is None:
-        return
+    if not sent:
+        ratelimit.give_back(counted)  # no mail went out
+
+
+def _mail_reset(email: str, token: str, deadline: Optional[float]) -> bool:
+    """Whether the mail server took the mail. ``email`` is the stored address, not the caller's spelling of it."""
     try:
-        # To the stored address, not the caller's spelling of it.
         if deadline is None:
-            send_password_reset(*pending)
-        else:
-            send_password_reset(*pending, deadline=deadline)
+            return send_password_reset(email, token)
+        return send_password_reset(email, token, deadline=deadline)
     except Exception as exc:
         logger.error("Password-reset email could not be sent (%s)", type(exc).__name__)
+        return False
 
 
 @router.post("/reset/request", response_model=MessageResponse)
@@ -245,7 +263,7 @@ async def reset_request(
         # before then; a server slower than that is given up on, and logged.
         floor = cfg.reset_floor_seconds
         work = asyncio.create_task(
-            run_in_threadpool(_start_reset, req.email, time.monotonic() + floor - _MAIL_MARGIN_SECONDS)
+            run_in_threadpool(_start_reset, request, req.email, time.monotonic() + floor - _MAIL_MARGIN_SECONDS)
         )
         _resets.add(work)
         work.add_done_callback(_resets.discard)
@@ -253,7 +271,7 @@ async def reset_request(
         if not work.done():
             logger.error("A password reset was still going when its request was answered")
     else:
-        background.add_task(_start_reset, req.email)
+        background.add_task(_start_reset, request, req.email)
     # Same response either way: never reveal the link or whether the account exists.
     return MessageResponse(
         message="If an account exists for that email, a reset link has been sent.",

@@ -21,18 +21,19 @@ import threading
 from datetime import datetime, timedelta, timezone
 from email import message_from_string
 from types import SimpleNamespace
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import httpx
 import pytest
 from fastapi.concurrency import run_in_threadpool
 from fastapi.testclient import TestClient
 
+from src.api import ratelimit
 from src.api.app import create_app
 from src.api.routes import auth as routes
-from src.auth import emails
-from src.config import get_settings, reset_settings_cache
-from src.db.session import reset_engine
+from src.auth import emails, service
+from src.config import LimitsSettings, get_settings, reset_settings_cache
+from src.db.session import reset_engine, session_scope
 
 MAIL_USER = "site@example.com"
 # As long as a real one, so the link is as long as a real link.
@@ -527,6 +528,42 @@ def test_a_mail_server_that_is_not_there_is_logged_not_raised(monkeypatch, caplo
     assert "could not be sent (ConnectionRefusedError)" in caplog.text
 
 
+ACCOUNT_MAILS = {
+    "a reset link": lambda: emails.send_password_reset("r@example.com", TOKEN),
+    "a code": lambda: emails.send_signup_code("r@example.com", "04821773", minutes=60),
+    "that there is an account": lambda: emails.send_account_exists("r@example.com"),
+}
+
+
+@pytest.mark.parametrize("said", sorted(ACCOUNT_MAILS))
+def test_an_answer_goes_to_the_address_set_for_answers(mail, monkeypatch, said):
+    """The address these mails come from may be one that receives nothing."""
+    server = mail()
+    monkeypatch.setenv("RAG_AUTH__SMTP_REPLY_TO", "The desk <help@example.org>")
+    reset_settings_cache()
+    assert ACCOUNT_MAILS[said]() is True
+    (message,) = server.messages
+    parsed = message_from_string(message["text"])
+    assert parsed.get_all("Reply-To") == ["The desk <help@example.org>"]
+    # It is for answers alone: who the mail is from and who gets it stay as they are.
+    assert parsed["From"] == MAIL_USER and message["from"].partition(":")[2].startswith(f"<{MAIL_USER}>")
+    assert parsed["To"] == "r@example.com" and message["to"][0].partition(":")[2] == "<r@example.com>"
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+@pytest.mark.parametrize("said", sorted(ACCOUNT_MAILS))
+def test_without_such_an_address_the_mail_names_none(mail, monkeypatch, said, value):
+    server = mail()
+    if value is not None:
+        monkeypatch.setenv("RAG_AUTH__SMTP_REPLY_TO", value)
+        reset_settings_cache()
+    assert ACCOUNT_MAILS[said]() is True
+    headers = message_from_string(server.messages[0]["text"]).keys()
+    assert sorted(headers) == [
+        "Content-Transfer-Encoding", "Content-Type", "Date", "From", "MIME-Version", "Message-ID", "Subject", "To",
+    ]
+
+
 # --------------------------------------------------------------------------- #
 # The reset route, where work stops once the response has gone
 # --------------------------------------------------------------------------- #
@@ -558,7 +595,11 @@ def _signup(client, email="r@example.com"):
 
 def _ask(clock, app, email: str) -> tuple[float, dict]:
     """Ask for a reset link: how long the answer took on ``clock``, and the answer."""
+    took, response = _answer(clock, app, email)
+    return took, response.json()
 
+
+def _answer(clock, app, email: str) -> tuple[float, httpx.Response]:
     async def ask() -> httpx.Response:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
             return await client.post(f"{API}/reset/request", json={"email": email})
@@ -569,7 +610,7 @@ def _ask(clock, app, email: str) -> tuple[float, dict]:
     if routes._resets:  # work that overran
         clock.run_until_complete(asyncio.wait(set(routes._resets)))
     assert response.status_code == 200
-    return took, response.json()
+    return took, response
 
 
 def test_where_work_stops_with_the_response_the_mail_goes_first(site, clock, monkeypatch):
@@ -694,6 +735,148 @@ def test_a_floor_too_short_to_send_mail_in_is_refused():
 
     with pytest.raises(ValidationError):
         AuthSettings(reset_floor_seconds=0)
+
+
+# --------------------------------------------------------------------------- #
+# How many reset mails the whole site sends in a day
+# --------------------------------------------------------------------------- #
+
+DAY = 24 * 60 * 60
+NOT_SENT = "No password-reset email was sent: this site has sent all it may for today (RAG_LIMITS__RESET_MAILS_PER_DAY)"
+
+
+class Site(NamedTuple):
+    client: TestClient
+    clock: Clock
+    date: SimpleNamespace  # its ``now`` is the time for the limits, in Unix seconds
+    wait: float  # how long each request for a link takes
+
+    def ask(self, name: str) -> tuple:
+        """Ask for a link: all that whoever asks can see of the answer, and how long it took."""
+        took, answer = _answer(self.clock, self.client.app, f"{name}@example.com")
+        body, headers = answer.json(), dict(answer.headers)
+        assert body.pop("request_id") == headers.pop("x-request-id")
+        return answer.status_code, body, headers, took
+
+
+@pytest.fixture(params=["the mail after the response", "the mail before the response"])
+def one_a_day(request, closed_site, clock, monkeypatch):
+    """Start a site where people sign in and that sends one reset mail a day. Zelda and Bruno have accounts."""
+    entered: list[TestClient] = []
+    before = request.param == "the mail before the response"
+
+    def start(**env: str) -> Site:
+        for name, value in {"RAG_LIMITS__RESET_MAILS_PER_DAY": f"[1, {DAY}]", **env}.items():
+            monkeypatch.setenv(name, value)
+        site = Site(closed_site(floor=SILENT), clock, SimpleNamespace(now=1_800_000_000), SILENT if before else 0.0)
+        get_settings().auth.reset_mail_before_response = before
+        monkeypatch.setattr(ratelimit, "_now", lambda: site.date.now)
+        entered.append(site.client.__enter__())
+        with session_scope() as db:
+            for name in ("zelda", "bruno"):
+                service.create_local_user(db, email=f"{name}@example.com", password=OLD_WORD, name=name)
+        return site
+
+    yield start
+    for client in entered:
+        client.__exit__(None, None, None)
+
+
+def _mailed(server: MailServer) -> list[str]:
+    return [to.partition("<")[2].partition("@")[0] for message in server.messages for to in message["to"]]
+
+
+def test_over_the_days_limit_the_answer_is_the_same_and_only_the_log_says_so(one_a_day, mail, caplog):
+    """Whoever asks can tell neither that the limit was reached nor, by that, that an address has an
+    account. The log says that it was reached, and nothing about whose request it was."""
+    server, site = mail(), one_a_day()
+    caplog.set_level(logging.DEBUG)
+
+    def ask(name: str) -> tuple[tuple, list[str]]:
+        caplog.clear()
+        seen = site.ask(name)
+        return seen, [r.getMessage() for r in caplog.records if r.name.startswith("src.")]
+
+    within, _ = ask("zelda")
+    over, said = ask("bruno")
+    unknown, said_of_nobody = ask("ghost")
+    for status, body, headers, took in (within, over, unknown):
+        assert (status, body) == (200, {"message": "If an account exists for that email, a reset link has been sent."})
+        assert headers == within[2]
+        assert took == pytest.approx(site.wait)
+    assert _mailed(server) == ["zelda"]
+
+    assert said.count(NOT_SENT) == 1 and NOT_SENT not in said_of_nobody
+    for private in ("bruno", "example.com", "127.0.0.1", "token="):
+        assert private not in " ".join(said)
+
+
+def test_a_request_over_the_days_limit_leaves_the_link_sent_before_it(one_a_day, mail):
+    """Each new link ends the one before it, so none is made that nobody would get."""
+    server, site = mail(), one_a_day()
+    site.ask("zelda")
+    site.ask("zelda")
+    (message,) = server.messages
+    body = message_from_string(message["text"]).get_payload(decode=True).decode()
+    token = re.search(re.escape(SITE) + r"/reset\?token=(\S+)", body).group(1)
+    assert site.client.post(f"{API}/reset/confirm", json={"token": token, "password": NEW_WORD}).status_code == 200
+
+
+def test_only_a_mail_that_goes_out_counts_for_the_day(one_a_day, mail, monkeypatch, caplog):
+    """Or made-up addresses, and a mail server that was away, would use up what people need."""
+    server, site = mail(), one_a_day()
+    for name in ("ghost", "ghoul", "nobody"):
+        site.ask(name)
+    monkeypatch.setattr(get_settings().auth, "smtp_password", WRONG_WORD)
+    site.ask("zelda")
+    assert _mailed(server) == [] and "could not be sent (SMTPAuthenticationError 535)" in caplog.text
+    monkeypatch.setattr(get_settings().auth, "smtp_password", MAIL_WORD)
+    site.ask("zelda")
+    assert _mailed(server) == ["zelda"] and NOT_SENT not in caplog.text
+    site.ask("bruno")
+    assert _mailed(server) == ["zelda"] and NOT_SENT in caplog.text
+
+
+def test_a_reset_that_cannot_be_started_counts_for_nothing_either(one_a_day, mail, monkeypatch, caplog):
+    server, site = mail(), one_a_day()
+    real_begin = service.begin_password_reset
+
+    def away(db, email):
+        raise OSError(f"the database went away while {email} was asked for")
+
+    monkeypatch.setattr(service, "begin_password_reset", away)
+    site.ask("zelda")
+    assert "Password reset could not be started (OSError)" in caplog.text and "zelda" not in caplog.text
+    monkeypatch.setattr(service, "begin_password_reset", real_begin)
+    site.ask("zelda")
+    assert _mailed(server) == ["zelda"]
+
+
+def test_the_next_day_has_mails_of_its_own(one_a_day, mail):
+    server, site = mail(), one_a_day()
+    site.ask("zelda")
+    site.date.now += DAY - site.date.now % DAY - 1  # the last second of the day, which ends at midnight UTC
+    site.ask("bruno")
+    assert _mailed(server) == ["zelda"]
+    site.date.now += 1
+    site.ask("bruno")
+    assert _mailed(server) == ["zelda", "bruno"]
+
+
+def test_reset_mails_and_sign_up_codes_do_not_use_up_each_other(one_a_day, mail):
+    server, site = mail(), one_a_day(RAG_LIMITS__SIGN_UP_CODES_PER_DAY=f"[1, {DAY}]")
+
+    def sign_up(name: str) -> int:
+        return site.client.post(f"{API}/signup", json={"email": f"{name}@example.com", "password": OLD_WORD}).status_code
+
+    assert [sign_up("carla"), sign_up("dario")] == [202, 429]
+    site.ask("zelda")
+    site.ask("bruno")
+    assert _mailed(server) == ["carla", "zelda"]
+
+
+def test_a_site_that_sets_nothing_may_send_as_many_reset_mails_as_codes():
+    assert LimitsSettings().reset_mails_per_day == LimitsSettings().sign_up_codes_per_day == (200, DAY)
 
 
 # --------------------------------------------------------------------------- #
