@@ -5,7 +5,6 @@ import { AppFrame } from "@/components/layout/AppFrame";
 import { PreviewNotice } from "@/components/layout/PreviewNotice";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { CARRY_OVER } from "@/lib/carryOver";
-import { LAND_IN_ASK } from "@/lib/landing";
 import { cn } from "@/lib/utils/cn";
 
 // Hanken Grotesk and Castoro (latin, both SIL Open Font License), kept in the repo so that a build never depends on
@@ -38,12 +37,11 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before the first paint: no flash of the wrong theme, and someone who is signed in and comes to the site's
-// address from elsewhere lands in Ask instead of on the public home page (lib/landing).
+// Runs before the first paint: no flash of the wrong theme. It sends nobody on: the site's address shows the home
+// page to everyone, signed in or not.
 const BEFORE_PAINT = `${CARRY_OVER}try{
 var t=localStorage.getItem("rag_theme");
 if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");
-${LAND_IN_ASK}
 }catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
