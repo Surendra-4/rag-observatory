@@ -1,9 +1,16 @@
 /** In place of a number that was not sent. A word, because a dash is read out as nothing. */
 const UNKNOWN = "unknown";
 
+/**
+ * How every number on the site is grouped: 412,709. Not as the reader's own machine would group it (4,12,709 in India),
+ * because the pages are in English, the findings already write their numbers this way, and a page that the server sent
+ * must read the same once the browser has taken it over.
+ */
+const NUMBERS = "en-US";
+
 export function formatNumber(n: number | null | undefined): string {
   if (n == null) return UNKNOWN;
-  return n.toLocaleString();
+  return n.toLocaleString(NUMBERS);
 }
 
 export function formatBytes(b: number | null | undefined): string {

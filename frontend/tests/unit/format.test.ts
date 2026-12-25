@@ -7,8 +7,11 @@ import {
 } from "@/lib/utils/format";
 
 describe("formatNumber", () => {
-  it("uses locale formatting", () => {
-    expect(formatNumber(1234567)).toBe((1234567).toLocaleString());
+  it("groups a number the same way whatever language the machine speaks", () => {
+    // Not `(1234567).toLocaleString()`: on a machine set to en-IN that is 12,34,567, and the server and the browser would differ.
+    expect(formatNumber(1234567)).toBe("1,234,567");
+    expect(formatNumber(412709)).toBe("412,709");
+    expect(formatNumber(999)).toBe("999");
   });
 });
 
