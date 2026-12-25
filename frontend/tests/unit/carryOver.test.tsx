@@ -290,11 +290,12 @@ describe("the first page of a browser that has only the names from before", () =
     expect(document.documentElement).toHaveClass("dark");
   });
 
-  it("is the app for someone who is signed in, as ever", () => {
+  it("is the home page for someone who is signed in too: nobody is sent on, and the sign-in is carried over", () => {
     expect(open("/")).toEqual([]);
     keep({ vfr_access_token: ANNS });
-    expect(open("/")).toEqual(["/ask"]);
-    expect(open("/")).toEqual(["/ask"]);
+    expect(open("/")).toEqual([]);
+    expect(kept("localStorage")).toMatchObject({ rag_access_token: ANNS });
+    expect(open("/")).toEqual([]);
     expect(open("/#how")).toEqual([]);
   });
 });

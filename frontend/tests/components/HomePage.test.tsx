@@ -509,7 +509,7 @@ describe("the way in", () => {
     // The header of the rooms, with the account in it, and like theirs it stays in sight.
     const header = within(screen.getByRole("banner"));
     expect(header.getByRole("button", { name: "Account: Sam" })).toBeInTheDocument();
-    expect(header.getByRole("link", { name: "The RAG Observatory, ask a question" })).toHaveAttribute("href", "/ask");
+    expect(header.getByRole("link", { name: "The RAG Observatory home" })).toHaveAttribute("href", "/"); // the name leads here
     expect(screen.getByRole("banner")).toHaveClass("sticky");
     type("How long is my lease?");
     expect(screen.getByRole("link", { name: "Ask your own files" })).toHaveAttribute("href", "/ask");

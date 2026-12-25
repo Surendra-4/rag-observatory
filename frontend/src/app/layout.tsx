@@ -37,12 +37,11 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before the first paint: no flash of the wrong theme, and people who are
-// signed in go straight to the app instead of the public home page.
+// Runs before the first paint: no flash of the wrong theme. It sends nobody on: the site's address shows the home
+// page to everyone, signed in or not.
 const BEFORE_PAINT = `${CARRY_OVER}try{
 var t=localStorage.getItem("rag_theme");
 if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");
-if(location.pathname==="/"&&!location.hash&&localStorage.getItem("rag_access_token"))location.replace("/ask");
 }catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
