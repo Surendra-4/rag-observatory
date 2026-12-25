@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ScoreBar, type Value } from "@/components/charts/ScoreBar";
+import { FileName } from "@/components/files/FileName";
 import { Button } from "@/components/ui/Button";
 import { ArrowUpIcon } from "@/components/ui/icons";
 import { RefMark } from "@/components/ui/Reference";
@@ -32,6 +33,13 @@ export interface Listed {
 const FIRST = 5;
 
 const citedAs = (id: string, { sent_on }: SearchSteps): number | undefined => sent_on.passages.find((passage) => passage.chunk_id === id)?.rank;
+
+/** A name of more than 60 characters is cut after a word, or within one that is as long as that. An open passage has it whole. */
+function shortName(name: string): string {
+  const letters = Array.from(name);
+  if (letters.length <= 60) return name;
+  return `${/^.{30,59}[^\s,;:](?=[,;:]*\s)/su.exec(name)?.[0] ?? letters.slice(0, 60).join("")}…`;
+}
 
 /** The number an answer cites a passage by. */
 export const Cited = ({ n }: { n: number }) => <RefMark n={n} label={`kept as passage ${n}`} />;
@@ -69,6 +77,7 @@ function Row({ row: { id, place, mark, climb }, dropped, ...shown }: Shown & { r
   const panel = React.useId();
   const passage = shown.steps.passages[id];
   const { title, detail } = nameOf(passage);
+  const name = open ? title : shortName(title);
   const cited = citedAs(id, shown.steps);
   return (
     <li>
@@ -78,15 +87,17 @@ function Row({ row: { id, place, mark, climb }, dropped, ...shown }: Shown & { r
       >
         <span className="tabular-nums text-fg-muted"><span className="sr-only">Place </span>{place}</span>
         <span className="flex min-w-0 flex-col-reverse">
-          {/* Where it is from is what it is called, so that comes first for whoever hears it. */}
-          <span className="flex min-w-0 items-baseline gap-x-1 text-fg-muted">
-            <bdi className="truncate font-display text-[0.90625rem] italic">{title}</bdi>
-            {detail && <span className="shrink-0">{detail}</span>}
-            {cited && <span className="ms-1 self-center"><Cited n={cited} /></span>}
+          {/* Where it is from is what it is called, so that comes first for whoever hears it. A name goes on in the next line rather than lose its end. */}
+          <span className="break-words text-fg-muted">
+            <FileName name={name === title ? passage.document_name : name} className="font-display text-[0.90625rem] italic" />
+            {detail && <>{" "}<span className="inline-block max-w-full">{detail}</span></>}
+            {cited && <Cited n={cited} />}
             {!!climb && (
-              <span className="ms-1 flex shrink-0 items-center gap-0.5 self-center font-semibold tabular-nums text-fg">
-                <ArrowUpIcon className={cn("text-xs", climb < 0 && "rotate-180")} /><span className="sr-only">{climb > 0 ? "up " : "down "}</span>{Math.abs(climb)}
-              </span>
+              <>
+                {" "}<span className="whitespace-nowrap font-semibold tabular-nums text-fg">
+                  <ArrowUpIcon className={cn("me-0.5 inline align-[-0.1em] text-xs", climb < 0 && "rotate-180")} /><span className="sr-only">{climb > 0 ? "up " : "down "}</span>{Math.abs(climb)}
+                </span>
+              </>
             )}
           </span>
           {!open && <span dir="auto" className={cn("truncate text-[0.9375rem] decoration-accent decoration-1 underline-offset-4 group-hover:underline", !dropped && "text-fg")}>{readable(passage).text.slice(0, 160)}</span>}

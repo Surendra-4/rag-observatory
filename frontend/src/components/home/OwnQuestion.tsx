@@ -36,7 +36,8 @@ export function OwnQuestion() {
     <form role="search" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <label htmlFor="own-question" className="text-[0.9375rem] font-semibold">Your question</label>
       <div className="mt-2 flex items-stretch gap-3 max-sm:flex-col">
-        {/* It grows with the question, so that all of it can be read on a phone: the same words, unseen, make its room. */}
+        {/* It grows with the question, so that all of it can be read on a phone: the same words, unseen, make its room. The ring
+            lies on the edge of the box, as on every field: further off, the two would be a double line. */}
         <span className={cn("field grid min-w-0 flex-1 !p-0 [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:px-4 [&>*]:py-[0.8125rem] [&>*]:leading-6", room.refusal ? "!border-danger" : "focus-within:border-accent")}>
           <span aria-hidden="true" className="invisible whitespace-pre-wrap break-words">{text}{" "}</span>
           <textarea
@@ -48,10 +49,11 @@ export function OwnQuestion() {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }}
-            className={cn("w-full min-w-0 resize-none overflow-hidden break-words rounded bg-transparent placeholder:text-fg-muted", room.refusal && "!outline-danger")}
+            className={cn("w-full min-w-0 resize-none overflow-hidden break-words rounded bg-transparent outline-offset-0 placeholder:text-fg-muted", room.refusal && "!outline-danger")}
           />
         </span>
-        <Button type="submit" variant="ask" size="lg">Ask</Button>
+        {/* Beside the last line, as in Ask: next to a long question it would else be as tall as that. */}
+        <Button type="submit" variant="ask" size="lg" className="sm:self-end">Ask</Button>
       </div>
       <Length id="own-question-length" {...room} className="mt-2" />
       <p role="status" className={said ? "mt-4 leading-relaxed" : undefined}>

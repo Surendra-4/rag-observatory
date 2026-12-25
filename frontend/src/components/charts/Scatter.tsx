@@ -28,7 +28,8 @@ const HINT = "Point at a mark, or press it, to read which index it is.";
  * What each index finds against how long it takes: higher finds more, further left is faster. The exact scan is the point
  * the others are measured against. The best trade is the one the chart is about: it is coral and larger, with how many times
  * as fast it is beside it. The others have their names beside them where there is room, those that lie on one another in one
- * stack, and each is said in words under the chart once it is pointed at.
+ * stack. Whichever is left without one, as on a phone, is named in a list under the chart, after its mark: nobody can point
+ * there. Each is said in words once it is pointed at or pressed.
  */
 export function Scatter({ label, indexes }: {
   /** What the chart is, for people who cannot see it: "Recall against time per question". */
@@ -44,7 +45,7 @@ export function Scatter({ label, indexes }: {
   const plot = React.useMemo(() => (indexes.length ? plotOf(indexes, width, height) : null), [indexes, width, height]);
   if (!plot) return <p className="text-fg-muted">Nothing has been measured yet.</p>;
 
-  const { times, recalls, corner, same, lead, points } = plot;
+  const { times, recalls, corner, same, lead, points, rest } = plot;
   const [best, exact] = [bestTrade(indexes), exactOf(indexes)];
   const said = (index: Measured) => describeMeasured(index, exact);
   const active = indexes.find((index) => index.id === (pointed ?? chosen));
@@ -139,6 +140,18 @@ export function Scatter({ label, indexes }: {
           </p>
         )}
       </div>
+      {rest.length > 0 && (
+        <div aria-hidden="true" className="mt-3 text-[0.8125rem] font-medium leading-5 text-fg-muted">
+          <p>{rest.length > 1 ? "The other marks, from left to right:" : "The other mark:"}</p>
+          <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+            {rest.map(({ index, text }) => (
+              <li key={index.id} className={cn("flex min-w-0 items-start gap-2", index.id === active?.id && "text-fg")}>
+                <IndexMark kind={index.kind} focus={false} className="mt-1 text-[12px]" /><bdi className="min-w-0 break-words">{text}</bdi>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <Sentence all={indexes.map(said)}>{active ? said(active) : HINT}</Sentence>
     </figure>
   );

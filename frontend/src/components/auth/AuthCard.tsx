@@ -8,6 +8,7 @@ import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
 import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
 import { safeNext } from "@/lib/utils/paths";
@@ -53,11 +54,16 @@ export function AuthCard({ mode }: { mode: Mode }) {
   // A reload while the code was being looked up in the mail.
   React.useEffect(() => { if (isSignup) setWaiting(readWaitingSignup()); }, [isSignup]);
 
-  // Surface OAuth errors bounced back as ?error=...
+  // Google or GitHub, cancelled or failed, leads back here with ?error=... and without the place it was to lead to. This tab
+  // kept that, so it goes into the address again, for whichever way they sign in now.
   React.useEffect(() => {
     const e = params.get("error");
-    if (e) setError(oauthErrorMessage(e));
-  }, [params]);
+    if (!e) return;
+    setError(oauthErrorMessage(e));
+    const page = isSignup ? "/signup" : "/login";
+    const wanted = signInPage(page, wantedByOAuth());
+    if (!next && wanted !== page) router.replace(`${wanted}&error=${encodeURIComponent(e)}`);
+  }, [params, next, isSignup, router]);
 
   /** Runs one step, and goes on to the app once it has signed the person in (`true`). */
   const attempt = async (step: () => Promise<boolean>) => {

@@ -178,12 +178,77 @@ describe("where a sign-in with Google or GitHub leads", () => {
   it("lets no answer in that was not asked for, and is over with the one that came", async () => {
     const tab = begin("/files");
     const { unmount } = await arrive(`#access_token=${THEIRS}`);
-    refused(SIGN_IN);
+    refused(["Sign in", "/login?next=%2Ffiles"]); // where they were going is not lost with it
     unmount();
     expect(window.sessionStorage.getItem("rag_oauth_next")).toBeNull();
     await arrive(`#access_token=${MINE}&tab=${tab}`);
     refused(SIGN_IN);
     expect(getToken()).toBeNull();
+  });
+});
+
+describe("someone who comes back from Google or GitHub without a sign-in", () => {
+  /** The sign-in page at the end of `query`, as the server leads there. */
+  async function back(query: string, Around: React.ElementType = React.Fragment) {
+    mocks.query = query;
+    let page!: ReturnType<typeof render>;
+    await act(async () => { page = render(<Around><AuthProvider><AuthCard mode="login" /></AuthProvider></Around>); });
+    return page;
+  }
+  const ROOM = "/files/doc_1?passage=3";
+  const WITH_ROOM = "next=%2Ffiles%2Fdoc_1%3Fpassage%3D3";
+
+  it.each([["once", React.Fragment], ["where effects run twice", React.StrictMode]])("still has the room they were on their way to (%s)", async (_, Around) => {
+    begin(ROOM);
+    const { unmount } = await back("error=access_denied", Around);
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.");
+    expect(mocks.replace.mock.calls).toEqual([[`/login?${WITH_ROOM}&error=access_denied`]]);
+    expect(window.sessionStorage.getItem("rag_oauth_next")).toBeNull();
+    unmount();
+    // There, whatever they do next leads to it: another try, a new account, a new password, or a password.
+    mocks.replace.mockReset();
+    await back(`${WITH_ROOM}&error=access_denied`, Around);
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.");
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", `/signup?${WITH_ROOM}`);
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute("href", `/reset?${WITH_ROOM}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+    expect(window.sessionStorage.getItem("rag_oauth_next")).toBe(ROOM);
+  });
+
+  it("has none without one, also where an earlier try in this tab had one", async () => {
+    begin(ROOM);
+    begin();
+    await back("error=access_denied");
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.");
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup");
+  });
+
+  it.each(["https://other.example/", "//other.example", "/\t/other.example", "/.//other.example", "/login?next=/files", `/auth/callback#access_token=${THEIRS}`])("has none where that is no place to go to (%j)", async (next) => {
+    // `beginOAuth` keeps no such thing: something else in the browser put it there.
+    window.sessionStorage.setItem("rag_oauth_next", next);
+    (await back("error=access_denied")).unmount();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem("rag_oauth_next")).toBeNull();
+    window.sessionStorage.setItem("rag_oauth_next", next);
+    await arrive("#");
+    refused(SIGN_IN);
+  });
+
+  it("goes by the address where that has a place already", async () => {
+    begin(ROOM);
+    await back("next=%2Findexes&error=access_denied");
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup?next=%2Findexes");
+  });
+
+  it("is what makes the page look: without an error the tab keeps it for the answer that is still to come", async () => {
+    const tab = begin(ROOM);
+    (await back("")).unmount();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    await arrive(`#access_token=${MINE}&tab=${tab}`);
+    expect(mocks.replace.mock.calls).toEqual([[ROOM]]);
   });
 });
 

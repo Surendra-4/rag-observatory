@@ -450,12 +450,28 @@ describe("what a step shows", () => {
     ]);
   });
 
+  it("Meaning search: a long name goes on in the next line, one that is far too long is cut after a word, and an open passage has it whole", async () => {
+    const [long, longer] = ["From the Earth to the Moon, and a Trip Round It, by Verne", `Minutes of the general meeting of the society for plants, water and weather, with ${"all the corrections ".repeat(9)}asked for`];
+    const [first, second, third] = everythingOn.meaning_search.lists[0].passages.map((passage) => passage.chunk_id);
+    const passages = Object.fromEntries(Object.entries(everythingOn.passages).map(([id, passage]) => [id, { ...passage, document_name: id === first ? `${long}.txt` : id === second ? `${longer}.pdf` : id === third ? `${"x".repeat(120)}.txt` : passage.document_name }]));
+    await open();
+    await answered(undefined, { ...everythingOn, passages });
+    showSteps();
+    fireEvent.click(step("Meaning search"));
+    const rows = within(row("Meaning search")).getByLabelText("Passages, most similar first").querySelectorAll<HTMLElement>(":scope > li > button");
+    const names = () => [...rows].slice(0, 3).map((one) => one.querySelector("bdi")!);
+    expect(names().map((name) => name.textContent)).toEqual([long, "Minutes of the general meeting of the society for plants…", `${"x".repeat(60)}…`]);
+    for (const name of names()) expect(name.closest(".truncate, [class*=line-clamp]")).toBeNull();
+    for (const one of [...rows].slice(1, 3)) fireEvent.click(one);
+    expect(names().map((name) => name.textContent)).toEqual([long, longer, "x".repeat(120)]);
+  });
+
   it("Keep the best few: the numbers the answer cites, and what was left out", async () => {
     await followed();
     const kept = look("Keep the best few");
     expect(texts(kept.getAllByRole("listitem"))).toEqual([
-      expect.stringMatching(/^Place 1Penguinspassage 1kept as passage 11/), expect.stringMatching(/^Place 2Coloniespassage 1kept as passage 22/),
-      expect.stringMatching(/^Place 3Camelspassage 1Camels live/), expect.stringMatching(/^Place 4Otterspassage 1Otters float/),
+      expect.stringMatching(/^Place 1Penguins passage 1kept as passage 11/), expect.stringMatching(/^Place 2Colonies passage 1kept as passage 22/),
+      expect.stringMatching(/^Place 3Camels passage 1Camels live/), expect.stringMatching(/^Place 4Otters passage 1Otters float/),
     ]);
     expect(kept.getByText("Left out")).toBeInTheDocument();
   });

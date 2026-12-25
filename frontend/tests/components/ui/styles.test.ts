@@ -64,6 +64,10 @@ it("has one measure and one leading for text to read", () => {
     expect(code).toMatch(/"reading\b/);
     expect(code.match(/(?<!min-width: ?)\b3[46]rem\b(?!\))|leading-\[1\.(?:65|7)\]/g), folder).toBeNull();
   }
+  // Privacy too, whose tables are wider than its text: what is read has the measure, not the page.
+  const privacy = codeIn("src/components/privacy");
+  expect(privacy).toMatch(/text-\[1\.0625rem\] leading-\[1\.7\] \[&_:is\(p,ul\)\]:max-w-\[var\(--measure\)\]/);
+  expect(privacy).not.toMatch(/36\.5rem|leading-\[1\.65\]/);
 });
 
 it("never has the browser make up a bold Castoro, which has one weight", () => {

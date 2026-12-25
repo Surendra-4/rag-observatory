@@ -51,9 +51,11 @@ export type Plot = {
    * under it (`stack`).
    */
   points: Array<Spot & { index: Measured; name: (Placed & { text: string; lines: 1 | 2; stack: Stacked[] }) | null; note: Note | null }>;
+  /** Those with no name in the plot, from left to right: a list under it has them. */
+  rest: Stacked[];
 };
 
-/** One of the names in a stack, after the first. */
+/** A short name away from its mark: in a stack, after the first, or in the list under the plot. */
 export type Stacked = { index: Measured; text: string };
 
 /** A mark with the room its own name takes. */
@@ -147,7 +149,8 @@ export function plotOf(indexes: readonly Measured[], width: number, height: numb
     const at = named.findIndex(({ first }) => first.index === index);
     return { index, x, y, name: at < 0 ? null : { ...names[at], text: named[at].first.text, lines: named[at].first.lines, stack: named[at].rest }, note: notes[i] };
   });
-  return { log, corner, same, lead, times: ticks(times, atTime), recalls: ticks(recalls, atRecall), points };
+  const rest = all.nameless.map((i) => ({ index: sorted[i], text: short[i] }));
+  return { log, corner, same, lead, times: ticks(times, atTime), recalls: ticks(recalls, atRecall), points, rest };
 }
 
 /** "Graph" for "Graph, 16 links", unless another of them would be called that too. */

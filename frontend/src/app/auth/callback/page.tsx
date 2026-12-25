@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { answersOAuth, wantedByOAuth } from "@/lib/auth/oauthTab";
+import { signInPage } from "@/lib/auth/signInPage";
 import { APP_HOME } from "@/lib/utils/paths";
 
 /**
@@ -19,7 +20,8 @@ import { APP_HOME } from "@/lib/utils/paths";
 export default function AuthCallbackPage() {
   const router = useRouter();
   const { adoptToken } = useAuth();
-  const [refused, setRefused] = React.useState(false);
+  /** Set once it is refused: where that sign-in was to lead, for the next try. */
+  const [refused, setRefused] = React.useState<string | null>(null);
   /** The address can be read once: after that the token is gone from it, and the sign-in is over. */
   const read = React.useRef(false);
 
@@ -33,10 +35,10 @@ export default function AuthCallbackPage() {
     const asked = answersOAuth(answer.get("tab"));
     const wanted = wantedByOAuth(); // whatever comes of it: a later sign-in has a wanted place of its own
     if (token && asked) void adoptToken(token).then(() => router.replace(wanted));
-    else setRefused(true);
+    else setRefused(wanted);
   }, [adoptToken, router]);
 
-  if (refused) return <Refused />;
+  if (refused) return <Refused wanted={refused} />;
   return (
     <AuthShell>
       <p role="status" className="text-center font-display text-2xl leading-snug">Signing you in</p>
@@ -46,7 +48,7 @@ export default function AuthCallbackPage() {
 }
 
 /** Whoever was signed in before still is. */
-function Refused() {
+function Refused({ wanted }: { wanted: string }) {
   const { status, ready, user } = useAuth();
   const member = status === "authenticated" && user;
   return (
@@ -60,7 +62,7 @@ function Refused() {
       {ready && (
         <>
           {member && <p className="mt-4">You are still signed in as <span className="break-words font-semibold">{user.email}</span>.</p>}
-          <Link href={member ? APP_HOME : "/login"} className={buttonClass({}, "mt-6 w-full")}>{member ? "Continue" : "Sign in"}</Link>
+          <Link href={member ? APP_HOME : signInPage("/login", wanted)} className={buttonClass({}, "mt-6 w-full")}>{member ? "Continue" : "Sign in"}</Link>
         </>
       )}
     </AuthShell>
