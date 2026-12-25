@@ -125,8 +125,11 @@ describe.each(questions)("$question", ({ question, answer, citations, vector_b64
   it("puts the question and the passages sent on in the prompt, numbered", () => {
     const [system, user] = steps.prompt.messages;
     expect(steps.prompt.messages.map((m) => m.role)).toEqual(["system", "user"]);
-    expect(user.content).toBe(question);
-    expect(system.content.endsWith(sent.map((id, i) => `[${i + 1}] ${passage.get(id)?.text}`).join("\n\n"))).toBe(true);
+    const mark = user.content.slice(4, 16);
+    expect(user.content).toBe(
+      `=== ${mark} passages begin ===\n${sent.map((id, i) => `[${i + 1}] ${passage.get(id)?.text}`).join("\n\n")}\n=== ${mark} passages end ===\n\nQuestion: ${question}`,
+    );
+    expect(system.content).toBe(questions[0].steps.prompt.messages[0].content); // the rules are the same for every question
   });
 
   it("cites only passages that were sent on, by words that are in them", () => {

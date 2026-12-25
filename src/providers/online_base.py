@@ -55,6 +55,7 @@ from urllib.parse import urlsplit
 import requests
 
 from src.logging_setup import get_logger
+from src.prompting import Turns, messages
 from src.providers.base import (
     ChatModelConfig,
     ChatNote,
@@ -327,7 +328,7 @@ class HTTPChatProvider(ModelProvider):
         raise NotImplementedError
 
     def _build_chat_payload(
-        self, prompt: str, context: Optional[List[str]],
+        self, system: Optional[str], user: str,
         max_tokens: int, temperature: float, stream: bool,
     ) -> Dict[str, Any]:
         raise NotImplementedError
@@ -778,12 +779,13 @@ class HTTPChatProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> str:
         """The model's answer. Raises ``ProviderError`` on any failure, and
         ``NoAnswerError`` when the model wrote nothing or was declined partway."""
         self._require_api_key()
-        payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=False)
+        payload = self._build_chat_payload(*messages(prompt, context, history), max_tokens, temperature, stream=False)
         data = self._json(self._post_chat(payload, stream=False, asked=max_tokens, note=note))
         self._note_reply(note, data)
         text = self._extract_nonstream_text(data).strip()
@@ -801,12 +803,13 @@ class HTTPChatProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> str:
         """Complete answer for the answer box. Never raises, so /ask never 500s:
         a model that wrote nothing gets its reason, a failure an error string."""
         try:
-            return self.complete(prompt, context, max_tokens, temperature, note=note)
+            return self.complete(prompt, context, max_tokens, temperature, history=history, note=note)
         except ProviderError as exc:
             if note is not None:
                 note.error = exc
@@ -824,6 +827,7 @@ class HTTPChatProvider(ModelProvider):
         max_tokens: int = 512,
         temperature: float = 0.7,
         *,
+        history: Turns = (),
         note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
@@ -832,7 +836,7 @@ class HTTPChatProvider(ModelProvider):
         without the API's own end, and NoAnswerError when the model stops with
         nothing written (declined, or out of room) or is declined partway."""
         self._require_api_key()
-        payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=True)
+        payload = self._build_chat_payload(*messages(prompt, context, history), max_tokens, temperature, stream=True)
         if note is not None:
             payload.update(self.COUNT_TOKENS)
         resp = self._post_chat(payload, stream=True, asked=max_tokens, note=note)

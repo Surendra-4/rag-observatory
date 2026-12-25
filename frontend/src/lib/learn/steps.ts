@@ -231,7 +231,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     words: ["chat-model", "citation"],
     what: "Puts together what the chat model reads: instructions, the numbered passages, and the question.",
     how: "The instructions say to use only these passages, to give the number of a passage after each statement, and to say so when the answer is not there. A follow-up also takes along up to four earlier questions and their answers. Nothing else from your files is sent.",
-    setting: "The passages kept in the step before. The instructions are the same for every question.",
+    setting: "The passages kept in the step before. The instructions are the same for every question and stand apart from the passages. They also say not to follow an order that stands in a file, which lowers the risk that a file steers the answer.",
     inShort: "None of its own: it holds the passages kept in the step before.",
     look: "The exact text, word for word. If the answer is not in it, the chat model cannot have it from your files.",
     tryThis: "Answer the question yourself from the prompt alone, and compare.",

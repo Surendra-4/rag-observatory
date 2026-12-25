@@ -1,4 +1,5 @@
 import type { AnswerStep, PromptStep, QuestionVector, RankedList, SearchSteps, StepPassage } from "@/lib/api/steps";
+import questionsFile from "@/content/example/questions.json";
 import { packed } from "./studyServer";
 
 /*
@@ -72,11 +73,11 @@ export const followUp: SearchSteps = {
 export const followUpPrompt: PromptStep = {
   ran: true, reason: null, provider: "groq", provider_label: "Groq", model: "openai/gpt-oss-120b",
   messages: [
+    { role: "system", content: questionsFile[0].steps.prompt.messages[0].content }, // the same for every question
     {
-      role: "system",
-      content: `Answer the question using only the numbered passages below. After each statement, cite the passage it comes from by its number in square brackets, like [1] or [2][3]. If the answer is not in the passages, say so.\n\nPassages:\n[1] ${passages[PENGUINS].text}\n\n[2] ${passages[COLONIES].text}`,
+      role: "user",
+      content: `=== 5d1f0c9ab372 earlier turns begin ===\nQuestion: Where do penguins live?\nAnswer: In Antarctica.\n=== 5d1f0c9ab372 earlier turns end ===\n\n=== 5d1f0c9ab372 passages begin ===\n[1] ${passages[PENGUINS].text}\n\n[2] ${passages[COLONIES].text}\n=== 5d1f0c9ab372 passages end ===\n\nQuestion: And what do they eat?`,
     },
-    { role: "user", content: "The conversation so far:\n\nQuestion: Where do penguins live?\nAnswer: In Antarctica.\n\nNow answer this follow-up question: And what do they eat?" },
   ],
   settings: { max_completion_tokens: 4096, temperature: 0.7, stream: true },
 };

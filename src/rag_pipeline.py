@@ -1890,12 +1890,9 @@ class RAGPipeline:
         return picked or fallback
 
     @staticmethod
-    def with_history(question: str, history: Sequence[Tuple[str, str]]) -> str:
-        """The question as the chat model should read it: after the conversation so far."""
-        if not history:
-            return question
-        turns = "\n\n".join(f"Question: {q}\nAnswer: {a}" for q, a in _earlier_turns(history, HISTORY_ANSWER_CHARS))
-        return f"The conversation so far:\n\n{turns}\n\nNow answer this follow-up question: {question}"
+    def after(history: Sequence[Tuple[str, str]]) -> Dict[str, Any]:
+        """The conversation so far as an argument of a chat call, and no argument without one."""
+        return {"history": _earlier_turns(history, HISTORY_ANSWER_CHARS)} if history else {}
 
     def ask(
         self, question: str, k_docs: int = 3, return_sources: bool = True,
@@ -1918,8 +1915,8 @@ class RAGPipeline:
         t1 = time.perf_counter()
         llm, note = self.llm, None if steps is None else ChatNote()
         answer = (self.library_notice or NOTHING_TO_READ) if not results else llm.generate(
-            prompt=self.with_history(question, history), context=[r["text"] for r in results],
-            max_tokens=512, temperature=0.7, **noting(note),
+            prompt=question, context=[r["text"] for r in results],
+            max_tokens=512, temperature=0.7, **self.after(history), **noting(note),
         )
         t2 = time.perf_counter()
         if steps is not None and note is not None and results:

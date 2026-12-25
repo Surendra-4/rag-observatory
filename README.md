@@ -161,6 +161,7 @@ The database tests use SQLite. With `RAG_TEST_DATABASE_URL` set to a Postgres ad
 src/
   rag_pipeline.py     orchestration: add, search, ask
   retrieval_trace.py  the steps of a search and of an answer
+  prompting.py        what a chat model is sent: the rules, and apart from them the passages
   api/                FastAPI routes, schemas, rate limits
   loaders/            one module for each file format
   query_expansion/    multi-query and HyDE
@@ -170,7 +171,8 @@ src/
   cache/ observability/
 frontend/             the site; frontend/README.md says how it is laid out
 scripts/              fetch_models.py; build_example.py, which rebuilds the example on
-                      the home page with the real pipeline; findings/, the experiments
+                      the home page with the real pipeline; try_orders.py, which counts how often
+                      a local model obeys a sentence in a file; findings/, the experiments
 experiments/          the multilingual check, and the results behind the table above
 ```
 
@@ -182,6 +184,7 @@ experiments/          the multilingual check, and the results behind the table a
 - The indexes you build in your browser go when you reload the page, and so do the steps of an answer: they are shown until you ask the next question, and saved nowhere.
 - The live site takes files of up to 32 MB, and holds 3,000 passages in all and 1,000 for each member. It has no text recognition for images and no local models.
 - Files are stored unencrypted on the disk of a server of your own. In the database of a hosted one they can be encrypted, which protects a copy of the database and hides nothing from whoever holds the key.
+- A file can hold a sentence that reads like an order to the chat model. The model is given the passages apart from its rules and told not to follow such a sentence. That lowers the risk that a file steers an answer, and does not end it.
 - Without a mail server, nobody can reset a forgotten password by email where sign-in is required, and an account can be made with an address that is not the person's own.
 - No test here asks a live chat provider. The first question asked with a new key is the real test.
 

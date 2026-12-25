@@ -4,7 +4,7 @@ import * as React from "react";
 import { MergeDetail } from "@/components/ask/steps/searchDetails";
 import { detailOf } from "@/components/ask/steps/StepsThread";
 import { THREAD, linesOf, type Line, type ThreadStepId } from "@/components/ask/steps/making";
-import { passagesIn } from "@/components/ask/steps/prompt";
+import { PARTS, passagesIn } from "@/components/ask/steps/prompt";
 import { NotRunWords, Notes, pillOf } from "@/components/ask/steps/words";
 import { FileName } from "@/components/files/FileName";
 import { Button } from "@/components/ui/Button";
@@ -65,7 +65,7 @@ export function ExampleThread({ labelledBy, asked, turn, onShow }: {
       case "prompt": return (
         <StepPart title="What a chat model would be given" aside="The passages are marked">
           <div className="space-y-3">
-            {messages.map(({ role, content }) => <CodeBlock key={role} label={role === "system" ? "System message" : "User message"} text={content} marks={passagesIn(content, steps)} />)}
+            {messages.map(({ role, content }) => <CodeBlock key={role} label={PARTS[role]} text={content} marks={passagesIn(content, steps)} />)}
           </div>
         </StepPart>
       );

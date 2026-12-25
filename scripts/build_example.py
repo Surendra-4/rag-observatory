@@ -261,7 +261,7 @@ def work_through(pipeline: RAGPipeline, question: Question) -> Dict[str, Any]:
     # Named one by one, as on the hosted site, where a search never leaves the files a person may read.
     files = {record["metadata"]["document_id"] for record in pipeline.chunk_records}
     sent = pipeline.search(searched, k=SENT_ON, document_ids=files, steps=steps)
-    steps.ran("prompt", messages=_messages(pipeline.with_history(text, ()), [result["text"] for result in sent]))
+    steps.ran("prompt", messages=_messages(text, [result["text"] for result in sent]))
     steps.ran("answer", ended="complete")
 
     answer, citations = _cited(question, sent)

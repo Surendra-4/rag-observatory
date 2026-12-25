@@ -250,7 +250,7 @@ describe("how an answer was made", () => {
     press("Stop");
     showSteps();
     expect(line("Answer")).toBe("You stopped it before it was finished");
-    expect(look("The prompt").getByText("System message")).toBeInTheDocument();
+    expect(look("The prompt").getByText("The rules (system message)")).toBeInTheDocument();
   });
 
   it("says where a broken connection left it", async () => {
@@ -436,8 +436,8 @@ describe("what a step shows", () => {
     window.localStorage.setItem("rag_answer_steps", "open");
     await open();
     await ask("And what do they eat?");
-    const [system, ...rest] = followUpPrompt.messages;
-    await say(...searched(), steps({ prompt: { ...followUpPrompt, messages: [{ ...system, content: system.content.replace(sourcesOf(followUp)[1].text, "…") }, ...rest] } }));
+    const [system, user] = followUpPrompt.messages;
+    await say(...searched(), steps({ prompt: { ...followUpPrompt, messages: [system, { ...user, content: user.content.replace(sourcesOf(followUp)[1].text, "…") }] } }));
     expect(look("The prompt").getByText("1 of the 2 passages are marked")).toBeInTheDocument();
   });
 
@@ -481,8 +481,10 @@ describe("what a step shows", () => {
     const prompt = look("The prompt");
     const marks = [...row("Answer").querySelectorAll("mark")];
     expect(marks.map((mark) => mark.textContent)).toEqual(sourcesOf(followUp).map((source) => source.text));
-    expect(marks[0].closest("pre")).toHaveTextContent(followUpPrompt.messages[0].content.replace(/\s+/g, " "));
-    expect(prompt.getByText(/^The conversation so far:/)).toBeInTheDocument();
+    const [rules, given] = followUpPrompt.messages.map(({ content }) => content);
+    expect(marks[0].closest("pre")!.textContent).toBe(given);
+    expect(prompt.getByText(/^Answer the question at the end/).closest("pre")!.textContent).toBe(rules);
+    for (const label of ["The rules (system message)", "The passages and the question (user message)"]) expect(prompt.getByText(label)).toBeInTheDocument();
     for (const fact of ["Groq", "openai/gpt-oss-120b"]) expect(prompt.getByText(fact)).toBeInTheDocument();
   });
 

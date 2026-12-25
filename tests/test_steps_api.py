@@ -38,6 +38,7 @@ from src.db.models import Base, UsageEvent, UserStats
 from src.db.session import reset_engine, session_scope
 from src.faiss_store import FAISSVectorStore
 from src.observability import get_metrics, reset_metrics
+from src.prompting import RULES
 from src.providers import ChatModelConfig
 from src.providers.openai_compat import GroqProvider
 from src.query_expansion import ExpansionResult, QueryExpansionPipeline
@@ -627,8 +628,9 @@ def test_the_prompt_is_the_one_the_chat_model_was_sent(server, says, streamed):
     assert (system["role"], question["role"]) == ("system", "user")
     # The passages it was given are the ones that were sent on, numbered as an answer cites them.
     for sent in steps["sent_on"]["passages"]:
-        assert f"[{sent['rank']}] {steps['passages'][sent['chunk_id']]['text']}" in system["content"]
-    assert question["content"].endswith(f"Now answer this follow-up question: {FOLLOW_UP}")
+        assert f"[{sent['rank']}] {steps['passages'][sent['chunk_id']]['text']}" in question["content"]
+    assert system["content"] == RULES and question["content"].endswith(f"Question: {FOLLOW_UP}")
+    assert all(f"Question: {asked}\nAnswer: " in question["content"].split("passages begin")[0] for asked in (turn["question"] for turn in HISTORY))
 
     assert steps["answer"] == {
         "ran": True, "reason": None, "ended": "complete", "message": None, "stop_reason": "stop", "model": MODEL,

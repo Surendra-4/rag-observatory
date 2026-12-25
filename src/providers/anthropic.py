@@ -87,20 +87,20 @@ class AnthropicProvider(HTTPChatProvider):
         # older ones would be left off.
         return f"{self.base_url}/models?limit=1000"
 
-    def _build_chat_payload(self, prompt, context, max_tokens, temperature, stream):
+    def _build_chat_payload(self, system, user, max_tokens, temperature, stream):
         # Anthropic wants system as a TOP-LEVEL field; messages contains only
-        # user/assistant turns. We fold any retrieved context into system.
+        # user/assistant turns.
         # No temperature: current models refuse one.
         payload: Dict[str, Any] = {
             "model": self.config.model,
             "max_tokens": max(max_tokens, self.MIN_OUTPUT_TOKENS),
             "stream": stream,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": user}],
             "output_config": {"effort": "low"},
             "fallbacks": "default",
         }
-        if context:
-            payload["system"] = self._system_prompt(context)
+        if system:
+            payload["system"] = system
         return payload
 
     def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
