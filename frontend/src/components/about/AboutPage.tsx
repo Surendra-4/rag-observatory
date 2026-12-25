@@ -39,7 +39,7 @@ export function AboutPage({ contact }: { contact?: string | null }) {
       </Part>
       <Part id="code" title="The code is open">
         <p>
-          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the MIT License.
+          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the MITNC-1.1 license.
           You can read it, change it, and run all of it on your own computer.
         </p>
       </Part>

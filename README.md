@@ -8,7 +8,7 @@ RAG lets a language model answer from texts it was never trained on: a program f
 
 **Open it at [ragobservatory.com](https://ragobservatory.com).** The home page, How it works and Findings can be read by everyone. For files of your own you make an account.
 
-It is open source: a Python server (FastAPI) and a website (Next.js) that you can also run [on your own machine](#run-it-yourself).
+The code is public: a Python server (FastAPI) and a website (Next.js) that you can also run [on your own machine](#run-it-yourself).
 
 ## What you can do there
 
@@ -192,4 +192,4 @@ The full list, with the reasons, is under [Known gaps](docs/ARCHITECTURE.md#know
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE), the MIT + No Capture License. It gives everyone MIT-style rights to the code, except the AI labs that its Section 2 excludes. It is a source-available license, not an OSI open-source one, so GitHub lists it as "Other".

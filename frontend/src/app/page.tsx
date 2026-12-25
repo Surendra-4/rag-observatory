@@ -19,7 +19,7 @@ export const metadata = pageMeta({
   kind: "page",
   path: "/",
   title: { absolute: "The RAG Observatory: learn RAG by opening every step" },
-  description: "Learn how retrieval-augmented generation (RAG) finds an answer: try an example in your browser, open every step behind it, then ask your own files. Open source.",
+  description: "Learn how retrieval-augmented generation (RAG) finds an answer: try an example in your browser, open every step behind it, then ask your own files. The code is public.",
   markdown: true,
 });
 

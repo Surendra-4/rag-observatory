@@ -209,7 +209,7 @@ describe("the privacy page", () => {
     expect(document.body.textContent!.replace(data, "")).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis/i);
   });
 
-  const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is open source, so what this page says can be checked there.";
+  const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is public, so what this page says can be checked there.";
 
   it("gives no contact address unless one was set when the site was built, and says so", () => {
     render(<Privacy />);
