@@ -258,8 +258,10 @@ def test_memory_is_watched_where_the_system_does_not_keep_a_limit():
     """As on macOS and Windows."""
     from src.loaders.child import OUT_OF_MEMORY
 
+    # It stops by itself at 1 GB, so that a watcher which does not fire fails this test and does not fill the machine:
+    # two of GitHub's machines were shut down during this test, while the test process itself held some 13 GB.
     code = "from src.loaders.child import _watch_memory; _watch_memory(100 << 20); held = []\n" \
-           "import time\nwhile True: held.append(b'x' * (8 << 20)); time.sleep(0.01)"
+           "import time\nfor _ in range(128): held.append(b'x' * (8 << 20)); time.sleep(0.01)"
     done = subprocess.run([sys.executable, "-c", code], timeout=30, cwd=Path(__file__).parent.parent, capture_output=True)
     assert done.returncode == OUT_OF_MEMORY, done.stderr[-300:]
 

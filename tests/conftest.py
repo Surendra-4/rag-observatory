@@ -1,5 +1,8 @@
 """Shared pytest configuration."""
 
+import ctypes
+import gc
+import itertools
 import os
 import sys
 import tempfile
@@ -37,6 +40,27 @@ def close_chroma() -> Iterator[None]:
         if folder not in before:
             del _open_in_chroma()[folder]
             system.stop()
+
+
+_finished = itertools.count(1)
+
+
+def pytest_runtest_logfinish() -> None:
+    """The models of a test stay in memory after it, in circles of references that only a full collection breaks. Python
+    goes by the number of objects, not by their size, and makes one ever more rarely. FastAPI also remembers the last
+    thousands of functions it was given, and so what the overrides of a test return. All tests in one process came to
+    13 GB, which is more than GitHub has to spare."""
+    if next(_finished) % 10:
+        return
+    asked_about = sys.modules.get("fastapi.dependencies.models")
+    for thing in list(vars(asked_about).values()) if asked_about else ():
+        if hasattr(thing, "cache_clear"):
+            thing.cache_clear()
+    gc.collect()
+    if sys.platform == "linux":  # what was freed goes back to the system: the C library keeps it for each thread
+        trim = getattr(ctypes.CDLL(None), "malloc_trim", None)  # glibc has it; another C library may not
+        if trim is not None:
+            trim(0)
 
 
 @pytest.fixture
