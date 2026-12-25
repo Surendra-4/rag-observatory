@@ -6,7 +6,7 @@ A study platform for retrieval-augmented generation (RAG). You load your own fil
 
 RAG lets a language model answer from texts it was never trained on: a program finds the passages that fit a question, and hands them to the model together with it. Most tools show you the answer and a list of sources. Here you also see how the passages were found and what exactly the model was sent, and you can change the parts and watch what that does.
 
-**Open it at [rag-observatory.vercel.app](https://rag-observatory.vercel.app).** The home page, How it works and Findings can be read by everyone. For files of your own you make an account.
+**Open it at [ragobservatory.com](https://ragobservatory.com).** The home page, How it works and Findings can be read by everyone. For files of your own you make an account.
 
 It is open source: a Python server (FastAPI) and a website (Next.js) that you can also run [on your own machine](#run-it-yourself).
 
@@ -33,12 +33,12 @@ Each shows its passages, ranks and scores, and a step that did not run says why.
 
 **Findings.** Questions put to the test on this very pipeline, each with its numbers, how they were measured and where they could be wrong:
 
-- [What chunk size should you choose?](https://rag-observatory.vercel.app/findings/chunk-size)
-- [Is reciprocal rank fusion actually useful?](https://rag-observatory.vercel.app/findings/rank-fusion)
-- [Should a second model read the best passages again?](https://rag-observatory.vercel.app/findings/second-reading)
-- [How many passages should you hand to the model?](https://rag-observatory.vercel.app/findings/how-many-passages)
-- [Which index should you build?](https://rag-observatory.vercel.app/findings/which-index)
-- [How small can a vector get before search suffers?](https://rag-observatory.vercel.app/findings/how-small)
+- [What chunk size should you choose?](https://ragobservatory.com/findings/chunk-size)
+- [Is reciprocal rank fusion actually useful?](https://ragobservatory.com/findings/rank-fusion)
+- [Should a second model read the best passages again?](https://ragobservatory.com/findings/second-reading)
+- [How many passages should you hand to the model?](https://ragobservatory.com/findings/how-many-passages)
+- [Which index should you build?](https://ragobservatory.com/findings/which-index)
+- [How small can a vector get before search suffers?](https://ragobservatory.com/findings/how-small)
 
 The scripts behind them are in [`scripts/findings/`](scripts/findings/README.md), so you can run them again.
 
@@ -50,7 +50,7 @@ Only you can search and open the files you add, and only you see your questions.
 - Whoever runs a server can read what is stored on it. Private here means private from the other people who use it.
 - The site counts how it is used: which pages and features each account uses, in which hour, how often and how long it took. It never counts what you typed or added, and sends nothing of it to another company. The admin sees totals over all accounts but their own. This is on by default, and a switch on your Account page turns it off and deletes what was counted for you.
 
-The [Privacy page](https://rag-observatory.vercel.app/privacy) says what is stored, for how long, and how to delete it.
+The [Privacy page](https://ragobservatory.com/privacy) says what is stored, for how long, and how to delete it.
 
 ## Run it yourself
 
