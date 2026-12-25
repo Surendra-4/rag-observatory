@@ -52,6 +52,13 @@
   font-size: 1.125rem;
 }
 
+/* Until the scripts run, what holds the place in the address stands open, and so does what opens for whoever is sent to it:
+   the browser finds the place by itself, and nothing moves once the scripts open the same. */
+.served :is([hidden]:has(:target), :target > [hidden]) { display: block; }
+.served :target > .panel[hidden] { display: contents; }
+.served :target + tr[hidden] { display: table-row; }
+@media (max-width: 639px) { .served :target + tr[hidden] { display: block; } }
+
 /* A term and what it means, as in the glossary of a book. */
 @container (min-width: 40rem) {
   .term { display: grid; grid-template-columns: 15rem minmax(0, var(--measure)); column-gap: 1.5rem; }

@@ -129,6 +129,10 @@ export type Post = {
   title: string;
   /** The short answer: two or three sentences, with the one number that carries it. The first is the verdict, which stands alone in the list, and quotes one number at most. */
   answer: Text;
+  /** What a search result says of it, in the terms people search with. Without it, that is the question and the short answer. */
+  head?: { title: Text; description: Text };
+  /** Two or three ways on, at its end: the part of the guide that explains its subject, and the posts nearest to it. */
+  next?: readonly { href: string; label: string }[];
   /** The day it was written, as 2026-12-24. */
   date: string;
   /** One to three plain words to find it by: "passages", "search". */

@@ -33,7 +33,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     id: "first-file",
     title: "See how a file is cut",
     room: ROOMS.files,
-    learn: "A search looks through short passages cut from a file, never through the file as a whole.",
+    learn: "A search looks through short passages (chunks) cut from a file, never through the file as a whole.",
     steps: [
       "Add a file you know well. A manual or a report of a few pages is enough.",
       "Open the file. Under “How it was cut”, read three passages in a row.",
@@ -57,7 +57,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     id: "two-wordings",
     title: "Ask in the file’s words, then in your own",
     room: ROOMS.ask,
-    learn: "Word search and meaning search find different things, which is why both are used.",
+    learn: "Word search and meaning search find different things, which is why both are used (hybrid search).",
     steps: [
       "Pick one fact in your file. Ask about it with the words the file uses, such as a name or a number.",
       "Ask about the same fact again, in words the file does not use.",
@@ -71,7 +71,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     room: ROOMS.indexes,
     learn: "An index saves work by skipping passages, and it can miss what it skips.",
     steps: [
-      "Under “Build an index”, choose “Clusters” and press “Build”.",
+      "Under “Build an index”, choose “Clusters” (IVF) and press “Build”.",
       "Under “Try a question”, open “Settings”, set “Cells searched” to 1 and ask something about your files.",
       "Compare the list with the exact scan beside it, then look at the cells on the map.",
     ],
@@ -83,7 +83,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     room: ROOMS.indexes,
     learn: "One setting moves an index from fast with many misses to slow with none.",
     steps: [
-      "Run “Benchmark” on your Clusters index with 1 cell searched. Note “Recall” and “Compared”.",
+      "Run “Benchmark” on your Clusters index with 1 cell searched (nprobe). Note “Recall” and “Compared”.",
       "Do the same with more cells, such as 2, 4 and 8, and at the end with all of them.",
     ],
     notice: `Recall rises fast at first and then slowly. ${MEASURED.cellByCell} Searching all cells misses nothing, and saves nothing either.`,
@@ -94,7 +94,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     room: ROOMS.indexes,
     learn: "Which index is best depends on how many vectors there are and how many misses you accept.",
     steps: [
-      "Build a second index, “Graph”, and run “Benchmark” on both with the same questions.",
+      "Build a second index, “Graph” (HNSW), and run “Benchmark” on both with the same questions.",
       "Under “Under load”, press “Start the stress test” with 20,000 made-up vectors. Building the graph for them can take a minute or more.",
     ],
     notice: `On your own files the exact scan is already instant, so neither index saves time you would notice. ${MEASURED.graphBesideScan}`,

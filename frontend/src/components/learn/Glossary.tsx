@@ -11,7 +11,7 @@ import { plural } from "@/lib/utils/format";
 import { Chapter, OpenAll } from "./Chapter";
 import styles from "./learn.module.css";
 import { placesOf } from "./terms";
-import { useOpened, type Arrival } from "./useArrival";
+import { useOpened, useTyped, type Arrival } from "./useArrival";
 
 const IDS = Object.keys(GLOSSARY) as GlossaryId[];
 
@@ -30,8 +30,8 @@ export function findTerms(words: string): GlossaryId[] {
 }
 
 /** Every term of the product, each at an address of its own. They are looked up here, so each group opens when someone asks for it. */
-export function Glossary({ arrival }: { arrival: Arrival }) {
-  const [words, setWords] = React.useState("");
+export const Glossary = React.memo(function Glossary({ arrival }: { arrival: Arrival }) {
+  const [words, setWords] = useTyped();
   const [open, set] = useOpened("glossary", GROUPS, [], termsIn, arrival);
   const allOpen = open.length === GROUPS.length;
   const box = React.useRef<HTMLInputElement>(null);
@@ -69,7 +69,7 @@ export function Glossary({ arrival }: { arrival: Arrival }) {
       </div>
     </Chapter>
   );
-}
+});
 
 function Group({ title, count, open, onOpenChange, children }: { title: string; count: number; open: boolean; onOpenChange: (open: boolean) => void; children: React.ReactNode }) {
   const panel = React.useId();

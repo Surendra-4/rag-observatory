@@ -14,6 +14,7 @@ import { barAbout, looksOf, type Looks } from "./looks";
 import { METHOD, Method } from "./Method";
 import { PostContents } from "./PostContents";
 import { Questions } from "./Questions";
+import { ReadNext } from "./ReadNext";
 import { ResultTable } from "./ResultTable";
 import { Rich } from "./Rich";
 import { runsOf, type Cell, type Drawn, type Said } from "./runs";
@@ -53,6 +54,7 @@ export function PostPage({ post, others = [] }: { post: Post; others?: readonly 
               : <SaidBlocks key={i} cells={run.cells} rows={run.rows} rich={rich} />))}
           </section>
         ))}
+        {post.next && <ReadNext links={post.next} />}
         <Method made={results.made} />
         {others.length > 0 && (
           <section aria-labelledby="others" className="mt-16">

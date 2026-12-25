@@ -18,6 +18,7 @@ export const ACCOUNT_PAGES = [
   { href: "/account", label: "Account" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/settings", label: "Settings" },
+  { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" },
 ] as const;
 

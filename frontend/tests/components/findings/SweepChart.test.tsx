@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SweepChart } from "@/components/findings/SweepChart";
 import type { Look, Mark } from "@/components/findings/looks";
@@ -133,29 +133,38 @@ describe("the chart of a sweep, by pointer", () => {
 });
 
 describe("the table behind a chart", () => {
-  const rows = () => screen.getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent));
-  const open = () => fireEvent.click(screen.getByRole("button", { name: "Show as a table" }));
+  const table = () => document.querySelector("details")!;
+  const rows = () => [...table().querySelectorAll("tr")].map((row) => [...row.children].map((cell) => cell.textContent));
+  const press = (words: string) => fireEvent.click(within(table()).getByText(words, { selector: "summary" }));
 
-  it("is one press away, with the same numbers in line and the value the site starts with", () => {
+  it("is on the page from the start, closed, with the same numbers in line and the value the site starts with", () => {
     show(one);
-    open();
-    expect(screen.getByRole("table", { name: one.title })).toBeInTheDocument();
+    expect(table().open).toBe(false);
+    expect(table().querySelector("caption")).toHaveTextContent(one.title);
     expect(rows().slice(0, 5)).toEqual([["Passage size, in characters", "Merged"], ["100", "61.2%"], ["200", "74.1%"], ["400", "84.2%"], ["by default500", "86.4%"]]);
     expect(rows()[6]).toEqual(["1,600", "79.0%"]);
-    expect(screen.queryByRole("group", { name: /points/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show as a chart" }));
-    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("takes the place of the chart at a press, and gives it back at the next", async () => {
+    show(one);
+    // The stylesheet leaves the chart out while the table before it is open.
+    expect(table()).toHaveClass("peer");
+    expect(table().nextElementSibling).toHaveClass("peer-open:hidden");
+    expect(table().nextElementSibling).toContainElement(group());
+    press("Show as a table");
+    expect(table().open).toBe(true);
+    await waitFor(() => press("Show as a chart"));
+    expect(table().open).toBe(false);
+    await waitFor(() => expect(table().querySelector("summary")).toHaveTextContent("Show as a table"));
   });
 
   it("has a row for each point where the lines share no values", () => {
     show(apart);
-    open();
     expect(rows().slice(0, 3)).toEqual([["Line", "Time per question", apart.y.label], ["Exact scan", "12 ms", "100.0%"], ["Clusters", "0.31 ms", "62.0%"]]);
   });
 
   it("says where a line was not tried at a value", () => {
     show({ ...five, series: [five.series[0], { name: "Short", points: five.series[1].points.slice(1) }] });
-    open();
     expect(rows()[1]).toEqual(["1", "51.0%", "–not tried"]);
   });
 });

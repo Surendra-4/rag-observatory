@@ -1,11 +1,5 @@
-import { configure } from "@testing-library/react";
-import { vi } from "vitest";
 import { signInAs } from "../../setup/accountServer";
 import { DIM, json, packed, standInForFetch, vectorOf, vectorsPage, type Files, type Sent } from "../../unit/studyServer";
-
-// Tests with this library build real indexes, and on a busy machine that takes longer than the usual second of waiting.
-configure({ asyncUtilTimeout: 20_000 });
-vi.setConfig({ testTimeout: 60_000 });
 
 /** A person's files on the server, and what may stand in the way of a page of vectors. Change them as a test goes. */
 export type Library = {

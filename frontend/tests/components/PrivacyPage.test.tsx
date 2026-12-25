@@ -205,7 +205,8 @@ describe("the privacy page", () => {
 
   it("names none of the services a copy may use: whoever runs it chooses them", () => {
     render(<Privacy />);
-    expect(document.body.textContent).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis/i);
+    const data = document.querySelector('script[type="application/ld+json"]')!.textContent!; // no one reads it, and it holds the address of this site
+    expect(document.body.textContent!.replace(data, "")).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis/i);
   });
 
   const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is open source, so what this page says can be checked there.";

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { act, configure, waitFor } from "@testing-library/react";
-import { expect, vi } from "vitest";
+import { act, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import { LabRoomProvider, useLabRoom, type LabRoomValue, type RoomIndex } from "@/components/indexes/lab/room";
 import type { Conversation, SavedTurn } from "@/lib/ask/conversations";
 import type { BuildRequest } from "@/lib/lab/client";
@@ -9,10 +9,6 @@ import { signInAs } from "../../../setup/accountServer";
 import { collection } from "../../../unit/lab/collection";
 import { json, packed, standInForFetch, type Sent } from "../../../unit/studyServer";
 import { threeFiles } from "../madeUp";
-
-// These tests build and measure real indexes, and on a busy machine that takes longer than the usual second of waiting.
-configure({ asyncUtilTimeout: 20_000 });
-vi.setConfig({ testTimeout: 60_000 });
 
 export const MODEL = "sentence-transformers/all-MiniLM-L6-v2";
 const DIM = 16;

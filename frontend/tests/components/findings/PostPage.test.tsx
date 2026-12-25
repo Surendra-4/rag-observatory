@@ -25,7 +25,7 @@ describe("a post", () => {
     expect(texts(screen.getAllByRole("heading", { level: 2 }))).toEqual([
       "What I tested", "What came out", "What I think it means", "What I would do", "Where this could be wrong", "Try it yourself", "How it was measured",
     ]);
-    expect(answer.nextElementSibling).toHaveTextContent("24 December 2026. About passages, search and time.");
+    expect(answer.nextElementSibling).toHaveTextContent(/^By Surendra, 24 December 2026\. About passages, search and time\.$/);
   });
 
   it("prints what its texts quote, and sets italics and code", () => {
@@ -60,6 +60,15 @@ describe("a post", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["#tested", "#result", "#means", "#do", "#wrong", "#try", "#method"]);
     for (const link of links) expect(document.querySelector(link.getAttribute("href")!)).not.toBeNull();
     expect(screen.getByRole("link", { name: "All findings" })).toHaveAttribute("href", "/findings");
+  });
+
+  it("leads on to the guide and to the nearest posts, if it says where to", () => {
+    const { rerender } = render(<PostPage post={sample} />);
+    expect(screen.queryByText("Read next")).toBeNull();
+    const next = [{ href: "/learn#step-cut", label: "How a file is cut" }, { href: "/findings/near", label: "What is near?" }];
+    rerender(<PostPage post={{ ...sample, next }} />);
+    const links = within(section("Read next")).getAllByRole("link");
+    expect(links.map((link) => ({ href: link.getAttribute("href"), label: link.textContent }))).toEqual(next);
   });
 
   it("ends with other questions, if there are any", () => {
@@ -201,7 +210,7 @@ describe("a table", () => {
     const table = sample.results.tables.few;
     const long = { ...table, rows: Array.from({ length: 11 }, () => table.rows[0]) };
     const { container } = render(<PostPage post={{ ...sample, results: { ...sample.results, tables: { ...sample.results.tables, few: long } } }} />);
-    const [folded, ...others] = container.querySelectorAll("figure details");
+    const [folded, ...others] = container.querySelectorAll("figure > details");
     expect(others).toEqual([]);
     expect(folded).not.toHaveAttribute("open");
     expect(folded.querySelector("summary")).toHaveTextContent("Table 1. Three sizesA table of 11 rows.");

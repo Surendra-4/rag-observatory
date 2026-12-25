@@ -19,22 +19,30 @@ const LEAST = 240;
 type Props = { sweep: Sweep; looks: readonly Look[]; about?: number; among?: readonly Sweep[] };
 
 /**
- * What one or more measures did as one setting was changed. The table with the same numbers takes its place at a press.
- * `about` is the line that the chart is about, which its look puts in the one colour. `among` are the charts around it, of
- * which those that it can be compared with have its scale.
+ * What one or more measures did as one setting was changed. The table with the same numbers is on the page from the start,
+ * closed, and takes the place of the chart at a press. `about` is the line that the chart is about, which its look puts in
+ * the one colour. `among` are the charts around it, of which those that it can be compared with have its scale.
  */
 export function SweepChart({ sweep, looks, about, among }: Props) {
-  const [asTable, setAsTable] = React.useState(false);
   return (
-    <div className="[container-type:inline-size]">
-      <div className="flex items-baseline justify-between gap-6 text-sm">
-        <p className="text-fg-muted">{headed(sweep.y.label, sweep.y.unit)}</p>
-        <button type="button" onClick={() => setAsTable(!asTable)} className="link relative shrink-0 before:absolute before:-inset-x-2 before:-inset-y-3">
-          {asTable ? "Show as a chart" : "Show as a table"}
-        </button>
-      </div>
-      {asTable ? <div className="mt-3"><SweepTable sweep={sweep} /></div> : <Plot sweep={sweep} looks={looks} about={about} among={among} />}
+    <div className="relative [container-type:inline-size]">
+      {/* It leaves the end of its line to the words that open the table. */}
+      <p className="pe-[7.75rem] text-sm text-fg-muted">{headed(sweep.y.label, sweep.y.unit)}</p>
+      <AsTable><SweepTable sweep={sweep} /></AsTable>
+      <div className="peer-open:hidden"><Plot sweep={sweep} looks={looks} about={about} among={among} /></div>
     </div>
+  );
+}
+
+/** What opens the table, at the end of the first line of the chart. The browser opens it by itself, also before the scripts run. */
+function AsTable({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const look = React.useCallback((table: HTMLDetailsElement | null) => { if (table) setOpen(table.open); }, []);
+  return (
+    <details ref={look} onToggle={(e) => setOpen(e.currentTarget.open)} className="peer">
+      <summary className="link absolute end-0 top-0 text-sm before:absolute before:-inset-x-2 before:-inset-y-3">{open ? "Show as a chart" : "Show as a table"}</summary>
+      <div className="mt-3">{children}</div>
+    </details>
   );
 }
 

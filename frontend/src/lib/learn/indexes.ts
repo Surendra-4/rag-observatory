@@ -43,7 +43,7 @@ export const INDEXES: Readonly<Record<IndexKind, IndexText>> = {
     name: "Exact scan",
     term: "Flat",
     origin: "Flat is what FAISS calls keeping the vectors one after another, unchanged.",
-    idea: "Compares the question with every vector, so it never misses one.",
+    idea: "Compares the question with every vector (brute force), so it never misses one.",
     search: [
       "Work out how similar the question is to the first vector.",
       "Do the same for every other vector.",
@@ -309,7 +309,7 @@ export const FAMILY_WORDS: Readonly<Record<FamilyId, { heading: string; line: st
   exact: { heading: "Compare with every vector", line: "Nothing is skipped or shortened, so nothing is missed. The other kinds are measured against it." },
   part: { heading: "Search only a part", line: "The vectors are sorted when the index is built. A search looks where the nearest should be, and misses what lies elsewhere." },
   links: { heading: "Follow links", line: "Each vector is linked to others near it. A search goes from one to the next, closer and closer to the question." },
-  less: { heading: "Keep less of each vector", line: "Each vector is kept in a shorter form, which takes less memory. A search still reads them all, and its scores are estimates." },
+  less: { heading: "Keep less of each vector", line: "Each vector is kept in a shorter form (quantization), to save memory. A search still reads them all, and its scores are estimates." },
   both: { heading: "Combine ideas", line: "A search looks at only some of the vectors, and those are kept in a shorter form." },
   own: { heading: "Put together your own", line: "You choose the parts yourself, station by station." },
 };
@@ -596,7 +596,7 @@ export const NOTE_LIMITS = { title: 40, paragraphs: 330 } as const;
 export const SMALL_LIBRARY_NOTE: Readonly<{ title: string; paragraphs: readonly string[] }> = {
   title: "What these indexes are for",
   paragraphs: [
-    `An exact scan of one person’s files is already instant: ${MEASURED.scanOfFew} No index here will feel faster. Build them to see what each one saves, and what it misses in return.`,
+    `An exact scan of one person’s files is already instant: ${MEASURED.scanOfFew} No vector index here will feel faster. Build them to see what each one saves, and what it misses in return.`,
     `With a million vectors that changes. At 384 numbers each they fill 1.5 GB, and an exact scan reads it all for every question. ${MEASURED.aMillion}`,
     "The stress test shows on your own device how this begins, with 20,000 to 100,000 made-up vectors. Its results say nothing about your files.",
   ],

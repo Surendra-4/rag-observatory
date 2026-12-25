@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useServed } from "@/components/charts/hooks";
 
 /** The place on the page that its address names. A new object each time someone goes there, also to the same place again. */
 export type Arrival = {
@@ -35,18 +36,46 @@ const arrivalNow = (): Arrival => ({ id: placeInAddress(), goThere: !returnHere(
 /** What was open in each part of the page when it was left. */
 const whenLeft = new Map<string, readonly string[]>();
 
+type Reading = {
+  arrival: Arrival;
+  /** Where the reader was put for that arrival. */
+  shown: { arrival: Arrival; scrollY: number } | null;
+  /** What is open in the parts where something was opened or closed. */
+  opened: Map<string, readonly string[]>;
+  /** What is typed in the field of the glossary. */
+  typed: string;
+};
+
 /**
- * Brings the reader to the place in the address and puts the focus there. The browser cannot do it alone: while it
- * looks for the place, this page is still waiting for the account. And a link that the router follows changes the
- * address without an event, so the presses themselves are watched. After Back it puts them where they were instead.
+ * The page that is up. Once it is known that a member reads, the frame around the page is another one, and the page is made
+ * anew in it. The new one goes on from here, so that nobody who has begun to read is led to the place a second time or
+ * finds closed what they had opened.
+ */
+let up: Reading | null = null;
+
+/**
+ * Brings the reader to the place in the address and puts the focus there. The browser does it alone only for a page that
+ * the server sent, and before the scripts run (`styles.served` opens what the place is in). A link that the router follows
+ * changes the address without an event, so the presses themselves are watched. After Back it puts them where they were
+ * instead. `arrived` is false until the page has seen to the place it was opened at.
  *
  * `waiting` is for what makes the page taller once it comes. Whoever has not moved on by then is kept at their place,
  * which not every browser does, and none does always.
  */
-export function useArrival(waiting: boolean): Arrival {
-  const [back] = React.useState(() => returnHere() !== null);
-  const [arrival, setArrival] = React.useState<Arrival>(() => (back ? arrivalNow() : { id: "", goThere: false }));
-  const shown = React.useRef<{ arrival: Arrival; scrollY: number } | null>(null);
+export function useArrival(waiting: boolean): { arrival: Arrival; arrived: boolean } {
+  const served = useServed();
+  /** What the page before had in the focus, where this one takes its place. */
+  const [before] = React.useState(() => up && { focus: document.activeElement?.id });
+  const [back] = React.useState(() => !before && returnHere() !== null);
+  const [reading] = React.useState<Reading>(() => (up ? { ...up, opened: new Map(up.opened) } : { arrival: back ? arrivalNow() : { id: "", goThere: false }, shown: null, opened: new Map(), typed: "" }));
+  const [arrival, setArrival] = React.useState(reading.arrival);
+  const [arrived, setArrived] = React.useState(before !== null);
+
+  React.useLayoutEffect(() => {
+    up = reading;
+    if (before?.focus) document.getElementById(before.focus)?.focus({ preventScroll: true });
+    return () => { if (up === reading) up = null; };
+  }, [reading, before]);
 
   React.useEffect(() => {
     const changed = () => setArrival(arrivalNow());
@@ -62,7 +91,8 @@ export function useArrival(waiting: boolean): Arrival {
       requestAnimationFrame(look);
     };
 
-    if (window.location.hash && !back) changed();
+    if (window.location.hash && !back && !before) changed();
+    setArrived(true);
     window.addEventListener("hashchange", changed);
     document.addEventListener("click", pressed, true); // on the way down: an open explanation keeps presses to itself
     return () => {
@@ -70,7 +100,7 @@ export function useArrival(waiting: boolean): Arrival {
       window.removeEventListener("hashchange", changed);
       document.removeEventListener("click", pressed, true);
     };
-  }, [back]);
+  }, [back, before]);
 
   // A layout effect, for this has to end before the next page is up and scrolls to its own top.
   React.useLayoutEffect(() => {
@@ -80,14 +110,18 @@ export function useArrival(waiting: boolean): Arrival {
   }, []);
 
   React.useLayoutEffect(() => {
+    const { shown } = reading;
+    reading.arrival = arrival;
     if (!arrival.goThere) return;
-    const again = shown.current?.arrival === arrival;
-    if (again && shown.current?.scrollY !== window.scrollY) return;
+    const again = shown?.arrival === arrival;
+    if (again && shown.scrollY !== window.scrollY) return;
     const place = document.getElementById(arrival.id);
-    place?.scrollIntoView();
+    // The browser has brought them there by itself, and they may have read on since.
+    const there = served && !shown && window.scrollY > 0;
+    if (!there) place?.scrollIntoView();
     if (!again) place?.focus({ preventScroll: true });
-    shown.current = { arrival, scrollY: window.scrollY };
-  }, [arrival, waiting]);
+    reading.shown = { arrival, scrollY: window.scrollY };
+  }, [reading, served, arrival, waiting]);
 
   React.useLayoutEffect(() => {
     const { scrollY } = arrival;
@@ -98,7 +132,7 @@ export function useArrival(waiting: boolean): Arrival {
     return () => cancelAnimationFrame(frame);
   }, [arrival]);
 
-  return arrival;
+  return { arrival, arrived };
 }
 
 /**
@@ -109,9 +143,13 @@ export function useArrival(waiting: boolean): Arrival {
 export function useOpened<Id extends string>(
   part: string, ids: readonly Id[], atFirst: readonly Id[], anchors: (id: Id) => string | readonly string[], arrival: Arrival,
 ): [open: readonly Id[], set: (id: Id, open: boolean) => void] {
-  const [open, setOpen] = React.useState(() => (returnHere() && whenLeft.get(part) as readonly Id[] | undefined) || atFirst);
+  const [first] = React.useState(() => (up?.opened.get(part) ?? (returnHere() && whenLeft.get(part)) ?? atFirst) as readonly Id[]);
+  const [open, setOpen] = React.useState(first);
   const set = (id: Id, on: boolean) => setOpen((all) => [...all.filter((other) => other !== id), ...(on ? [id] : [])]);
-  React.useEffect(() => { whenLeft.set(part, open); }, [part, open]);
+  React.useEffect(() => {
+    whenLeft.set(part, open);
+    if (open !== first) up?.opened.set(part, open);
+  }, [part, open, first]);
 
   const [seen, setSeen] = React.useState(arrival);
   if (seen !== arrival) {
@@ -120,4 +158,11 @@ export function useOpened<Id extends string>(
     if (sentTo) set(sentTo, true);
   }
   return [open, set];
+}
+
+/** The words that a term is looked for by. */
+export function useTyped(): [typed: string, type: (words: string) => void] {
+  const [typed, setTyped] = React.useState(() => up?.typed ?? "");
+  React.useEffect(() => { if (up) up.typed = typed; }, [typed]);
+  return [typed, setTyped];
 }

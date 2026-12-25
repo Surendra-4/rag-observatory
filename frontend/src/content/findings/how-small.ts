@@ -1,12 +1,22 @@
 import type { Post, Results } from "@/lib/findings/types";
+import { toFinding } from "@/lib/learn/findings";
 import file from "./how-small.json";
 
 export const post: Post = {
   slug: "how-small",
   title: "How small can a vector get before search suffers?",
   answer:
-    "To less than a fifth of its size. Kept in {smallest_alone_bytes:count} bytes instead of {whole_bytes:count}, my vectors still found {smallest_alone:share} of the true nearest ten passages. " +
+    "To less than a fifth of its size, with its numbers rounded (scalar quantization). Kept in {smallest_alone_bytes:count} bytes instead of {whole_bytes:count}, my vectors (embeddings) still found {smallest_alone:share} of the true nearest ten passages. " +
     "If the best {checked:count} are then checked again against the whole vectors, {smallest_checked_bytes:count} bytes are enough, and find {smallest_checked:share}.",
+  head: {
+    title: "Embedding quantization (SQ, PQ) vs PCA",
+    description: "Rounded to 8 bits a number, a quarter of the size, my embeddings found {rounded_8:share} of the true nearest ten. PCA at the same size found {fewer:share}. Also PQ, OPQ and LSH.",
+  },
+  next: [
+    { href: "/learn#index-sq", label: "How the numbers of a vector are rounded (scalar quantization, SQ)" },
+    { href: "/learn#index-pq", label: "How a vector becomes a short code (product quantization, PQ)" },
+    toFinding("which-index"),
+  ],
   date: "2026-12-24",
   topics: ["vectors", "memory", "indexes"],
   results: file as Results,
@@ -14,11 +24,11 @@ export const post: Post = {
   sections: [
     {
       id: "tested",
-      title: "What I tested",
+      title: "What I tested: quantization and PCA",
       blocks: [
         {
           type: "p",
-          text: "On this site a passage's vector is {numbers:count} numbers of {whole_bits:count} bits each: {whole_bytes:count} bytes. My {passages:count} passages take {library_bytes:bytes} that way. The index lab here has five ways to keep less:",
+          text: "In retrieval-augmented generation (RAG), meaning search compares the question's vector with those of the passages. On this site a passage's vector (its embedding) is {numbers:count} numbers of {whole_bits:count} bits each: {whole_bytes:count} bytes. My {passages:count} passages take {library_bytes:bytes} that way. The index lab here has five ways to keep less (quantization, and for the last one fewer dimensions):",
         },
         {
           type: "list",
@@ -34,7 +44,7 @@ export const post: Post = {
           type: "p",
           text: "The passages come from {papers:count} research papers of QASPER, a public data set, and the {questions:count} questions from people who had read only a paper's title and abstract. For each question I found the true nearest ten with the whole vectors. Then I scored every passage by its short form and counted how many of the ten came back (recall@10). Below {enough:share}, I say that search suffers.",
         },
-        { type: "p", text: "I did this with the short forms alone, and again with their best {checked:count} checked against the whole vectors." },
+        { type: "p", text: "I did this with the short forms alone, and again with their best {checked:count} checked against the whole vectors (rescoring)." },
       ],
     },
     {
@@ -94,9 +104,9 @@ export const post: Post = {
           type: "list",
           numbered: true,
           items: [
-            "Round to 8 bits. That is a quarter of the size, and it loses {rounded_8_lost:plain} points.",
+            "Round to 8 bits (int8). That is a quarter of the size, and it loses {rounded_8_lost:plain} points.",
             "If that is still too much, turn and compress to {smallest_checked_bytes:count} bytes, keep the whole vectors on a disk, and check the best {checked:count} again.",
-            "Leave signatures and fewer numbers out. Codes of the same length always found more. Some models are trained so that their first numbers carry the most, and only for those would I drop any.",
+            "Leave signatures and fewer numbers out. Codes of the same length always found more. Some models are trained so that their first numbers carry the most (Matryoshka embeddings), and only for those would I drop any.",
           ],
         },
       ],

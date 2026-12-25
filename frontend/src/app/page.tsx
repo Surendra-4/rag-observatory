@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { AccountDeletedNotice } from "@/components/home/AccountDeletedNotice";
 import { AskedProvider } from "@/components/home/asked";
 import { Closing } from "@/components/home/Closing";
@@ -9,14 +8,20 @@ import { LabDemo } from "@/components/home/LabDemo";
 import { Opening } from "@/components/home/Opening";
 import { HomeHeader } from "@/components/home/WayIn";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { JsonLd } from "@/components/seo/JsonLd";
 import libraryFile from "@/content/example/library.json";
 import questionsFile from "@/content/example/questions.json";
 import type { ExampleLibrary, ExampleQuestion } from "@/lib/example/types";
+import { pageMeta } from "@/lib/seo/meta";
+import { homeGraph } from "@/lib/seo/schema";
 
-export const metadata: Metadata = {
-  title: { absolute: "The RAG Observatory: learn how AI finds its answers" },
-  description: "Ask your own files a question and open every step of the answer. Build and measure the indexes behind it. A place to study retrieval-augmented generation (RAG).",
-};
+export const metadata = pageMeta({
+  kind: "page",
+  path: "/",
+  title: { absolute: "The RAG Observatory: learn RAG by opening every step" },
+  description: "Learn how retrieval-augmented generation (RAG) finds an answer: try an example in your browser, open every step behind it, then ask your own files. Open source.",
+  markdown: true,
+});
 
 // Of the example's files only this much goes along with the page: one question with its steps, and what the others ask.
 const { documents, count } = libraryFile as ExampleLibrary;
@@ -39,6 +44,7 @@ export default function HomePage() {
         </AskedProvider>
       </main>
       <SiteFooter />
+      <JsonLd graph={homeGraph(metadata)} />
     </>
   );
 }

@@ -53,7 +53,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     const known = ready && status === "anonymous";
     // The server is asked again by itself, so there is nothing to press.
     const why = !known && noAnswer && <Note tone="warning" title="Your account did not open yet" className="mt-6">{noAnswer.message} This page keeps trying by itself.</Note>;
-    if (kind === "reading") return <Visitor known={known}>{why}{children}</Visitor>;
+    if (kind === "reading") return <Visitor known={known} foot={known || !ready}>{why}{children}</Visitor>;
     // The rooms are the same for everyone, so they are there already, and nothing jumps once the account is open.
     return <Visitor known={false}><div className="mx-auto w-full max-w-xl px-4 py-16"><Waiting label="Opening your account" />{why}</div></Visitor>;
   };
@@ -72,9 +72,13 @@ function SignedIn({ notice, children }: { notice: React.ReactNode; children: Rea
   );
 }
 
-/** Until it is `known` that nobody is signed in, the page is there to read with nothing around it that could be wrong for a member. */
-function Visitor({ known, children }: { known: boolean; children: React.ReactNode }) {
-  return <Frame top={<VisitorHeader known={known} />} foot={known && <SiteFooter />}>{children}</Frame>;
+/**
+ * Until it is `known` that nobody is signed in, the page is there to read with nothing around it that could be wrong for a
+ * member. A page to read is served with its `foot` all the same, as crawlers run no scripts and look there for what else there
+ * is: a browser that holds a sign-in does not show it (`data-signed-in`, set in app/layout.tsx before the first paint).
+ */
+function Visitor({ known, foot = known, children }: { known: boolean; foot?: boolean; children: React.ReactNode }) {
+  return <Frame top={<VisitorHeader known={known} />} foot={foot && <div className={known ? undefined : "[[data-signed-in]_&]:hidden"}><SiteFooter /></div>}>{children}</Frame>;
 }
 
 function Frame({ top, foot, children }: { top: React.ReactNode; foot: React.ReactNode; children: React.ReactNode }) {

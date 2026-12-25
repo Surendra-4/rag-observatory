@@ -3,10 +3,11 @@ import { buttonClass } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Page";
 import { firstSentence } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
+import { Byline } from "./Dateline";
 import { Entry } from "./Entry";
 import { Rich } from "./Rich";
 
-/** The questions, each with the verdict on it, in the order they are given: the first sentence of its answer, with the one number that carries it. */
+/** The questions, each with the verdict on it, in the order they are given: the first sentence of its answer, with the one number that carries it. All are by one author, who is named once above them. */
 export function PostList({ posts }: { posts: readonly Post[] }) {
   if (!posts.length) {
     return (
@@ -16,8 +17,11 @@ export function PostList({ posts }: { posts: readonly Post[] }) {
     );
   }
   return (
-    <ol className="border-t border-accent">
-      {posts.map((post) => <Entry key={post.slug} post={post}><Rich text={firstSentence(post.answer)} facts={post.results.facts} marked /></Entry>)}
-    </ol>
+    <>
+      <p className="pb-3 text-[0.9375rem] text-fg-muted"><Byline /></p>
+      <ol className="border-t border-accent">
+        {posts.map((post) => <Entry key={post.slug} post={post}><Rich text={firstSentence(post.answer)} facts={post.results.facts} marked /></Entry>)}
+      </ol>
+    </>
   );
 }

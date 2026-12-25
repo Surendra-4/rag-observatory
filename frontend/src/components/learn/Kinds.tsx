@@ -19,6 +19,7 @@ import { Choices } from "./Choices";
 import { Drawing } from "./drawings/Drawing";
 import styles from "./learn.module.css";
 import { LEAD, NAME } from "./Lesson";
+import { MeasuredHere } from "./MeasuredHere";
 import { InOrder, LABEL, Part, SeeLink, signUpFor } from "./Part";
 import { SECTION } from "./SectionTitle";
 import { whyNoServerIndexes } from "./ServerFacts";
@@ -36,7 +37,7 @@ const addressesIn = (kind: IndexKind) => [indexAnchor(kind), ...settingsOf(kind)
  * The kinds of index, by the idea they rest on. The idea of each, its figure and how a search goes are in sight, and what
  * it gives and costs, when to choose it and what its settings trade open below that.
  */
-export function Kinds({ setup, arrival }: { setup: StudySetup | null; arrival: Arrival }) {
+export const Kinds = React.memo(function Kinds({ setup, arrival }: { setup: StudySetup; arrival: Arrival }) {
   const [open, set] = useOpened("kinds", KINDS, [], addressesIn, arrival);
   const allOpen = open.length === KINDS.length;
   const noServerIndexes = whyNoServerIndexes(setup);
@@ -45,6 +46,7 @@ export function Kinds({ setup, arrival }: { setup: StudySetup | null; arrival: A
       <div className={styles.indent}>
         <h3 className={NAME}>{SMALL_LIBRARY_NOTE.title}</h3>
         <div className="reading mt-2 space-y-4">{SMALL_LIBRARY_NOTE.paragraphs.map((text) => <p key={text}>{text}</p>)}</div>
+        <div className="mt-4"><MeasuredHere id="indexes" /></div>
         <Overview />
       </div>
       {FAMILIES.map(({ id: family, kinds }) => (
@@ -57,7 +59,7 @@ export function Kinds({ setup, arrival }: { setup: StudySetup | null; arrival: A
       {noServerIndexes && <Note className="mt-14 max-w-[var(--measure)]" title="Server indexes are left out on this server">{noServerIndexes}</Note>}
     </Chapter>
   );
-}
+});
 
 /** All kinds at a glance. Each leads to its place below. */
 function Overview() {

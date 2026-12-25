@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+// How long `waitFor` and `findBy…` wait for something at most. The usual second is too short for a part of a page that is
+// loaded when it is asked for (the map, the index lab) or for a real index, on a busy machine: alone, the map's code takes three.
+configure({ asyncUtilTimeout: 20_000 });
 
 afterEach(() => {
   cleanup();

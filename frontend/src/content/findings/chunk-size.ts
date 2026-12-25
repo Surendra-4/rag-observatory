@@ -1,12 +1,22 @@
 import type { Post, Results } from "@/lib/findings/types";
+import { toFinding } from "@/lib/learn/findings";
 import file from "./chunk-size.json";
 
 export const post: Post = {
   slug: "chunk-size",
   title: "What chunk size should you choose?",
   answer:
-    "About {default_size:chars}, if you hold the length of the prompt fixed. In {prompt_of_3000:chars} from a research paper, passages of {default_size:count} held the answer to {papers_in_3000_chars_merged_size_500:share} of my questions, " +
+    "About {default_size:chars}, if you hold the length of the prompt fixed. In {prompt_of_3000:chars} from a research paper, passages (chunks) of {default_size:count} held the answer to {papers_in_3000_chars_merged_size_500:share} of my questions, " +
     "and passages of {largest_size:count} to {papers_in_3000_chars_merged_size_3000:share}. If you send five passages of any length, large ones win: {papers_recall_at_5_merged_size_3000:share} against {papers_recall_at_5_merged_size_500:share}.",
+  head: {
+    title: "What is the best chunk size for RAG?",
+    description: "About {default_size:chars}, if the length of the prompt is fixed. Chunk sizes from {smallest_size:count} to {largest_size:count}, and chunk overlap, measured on Wikipedia and on research papers.",
+  },
+  next: [
+    { href: "/learn#step-cut", label: "How a file is cut into passages (chunking)" },
+    toFinding("how-many-passages"),
+    toFinding("rank-fusion"),
+  ],
   date: "2026-12-24",
   topics: ["passages", "search"],
   results: file as Results,
@@ -14,11 +24,11 @@ export const post: Post = {
   sections: [
     {
       id: "tested",
-      title: "What I tested",
+      title: "What I tested: chunk size and overlap",
       blocks: [
         {
           type: "p",
-          text: "A passage (a chunk) is the piece of a file that a search finds and the chat model reads. This site cuts files into passages of up to {default_size:chars}. I cut the same files at other sizes, from {smallest_size:count} to {largest_size:chars}, and asked the same questions each time.",
+          text: "In retrieval-augmented generation (RAG), a passage (a chunk) is the piece of a file that a search finds and the chat model reads. This site cuts files into passages of up to {default_size:chars}. I cut the same files at other sizes, from {smallest_size:count} to {largest_size:chars}, and asked the same questions each time.",
         },
         {
           type: "list",
@@ -29,7 +39,7 @@ export const post: Post = {
         },
         {
           type: "p",
-          text: "Everything else stayed as this site has it: word search (BM25) and meaning search (dense vectors), merged into one list (reciprocal rank fusion). A passage is right if it holds the words that a person marked as the answer, at the place where they were marked. That is strict, so use the shares only to compare sizes.",
+          text: "Everything else stayed as this site has it: word search (BM25) and meaning search (dense vectors), merged into one list (hybrid search with reciprocal rank fusion). A passage is right if it holds the words that a person marked as the answer, at the place where they were marked. That is strict, so use the shares only to compare sizes.",
         },
         {
           type: "p",
@@ -62,7 +72,7 @@ export const post: Post = {
         { type: "table", of: "wikipedia_overlap", caption: "On Wikipedia. The last two columns say how often the answer was in the first five passages, and in a prompt of {prompt_of_3000:chars}." },
         {
           type: "p",
-          text: "The overlap is the text that a passage repeats from the one before it. Leaving out the usual {default_overlap:count} made no clear difference. Repeating a quarter of each passage gained {wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_points:plain} points in the first five ({wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_high:plain}) and {wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_points:plain} in the prompt ({wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_high:plain}). Repeating half gained {wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_points:plain} in the first five ({wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_high:plain}) and nothing clear in the prompt, and made nearly twice as many passages.",
+          text: "The overlap, or chunk overlap, is the text that a passage repeats from the one before it. Leaving out the usual {default_overlap:count} made no clear difference. Repeating a quarter of each passage gained {wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_points:plain} points in the first five ({wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_high:plain}) and {wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_points:plain} in the prompt ({wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_high:plain}). Repeating half gained {wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_points:plain} in the first five ({wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_low:plain} to {wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_high:plain}) and nothing clear in the prompt, and made nearly twice as many passages.",
         },
       ],
     },
@@ -114,7 +124,7 @@ export const post: Post = {
         {
           type: "list",
           items: [
-            "This is one embedding model, in English, without a second reading (re-ranking). A model that reads further may do better with long passages.",
+            "This is one embedding model, in English, without a second reading (reranking). A model that reads further may do better with long passages.",
             "The questions about Wikipedia were written with the paragraph in view and share its words, which helps word search. Those about papers are closer to real ones, but with only {papers_questions:count} the ranges are wide.",
             "I tried {wikipedia_sizes_tried:count} sizes on Wikipedia and {papers_sizes_tried:count} on papers. The overlap I changed only on Wikipedia and at one size. Even without it, {wikipedia_size_500_overlap_0_answer_whole:share} of the answers there stood whole in a passage. Longer answers may need it more.",
             "No chat model took part. A small passage can hold the words of an answer without the lines that explain them.",

@@ -1,12 +1,22 @@
 import type { Post, Results } from "@/lib/findings/types";
+import { toFinding } from "@/lib/learn/findings";
 import file from "./second-reading.json";
 
 export const post: Post = {
   slug: "second-reading",
   title: "Should a second model read the best passages again, and how many of them?",
   answer:
-    "For a better order, yes, and I would give it ten. That raised the share of questions with a right passage in the first three by {wikipedia_recall_at_3_reading_10_vs_off_points:plain}, {papers_recall_at_3_reading_10_vs_off_points:plain} and {claims_recall_at_3_reading_10_vs_off_points:plain} points on my three sets of texts, and added {reading_10_ms:ms} to a search. " +
+    "For a better order, yes, and I would give this model (a reranker) ten of them. That raised the share of questions with a right passage in the first three by {wikipedia_recall_at_3_reading_10_vs_off_points:plain}, {papers_recall_at_3_reading_10_vs_off_points:plain} and {claims_recall_at_3_reading_10_vs_off_points:plain} points on my three sets of texts, and added {reading_10_ms:ms} to a search. " +
     "Twenty took longer and added little. A second reading also pushes some right passages down.",
+  head: {
+    title: "Is a reranker worth it in RAG?",
+    description: "Reranking the best ten chunks with a cross-encoder put a right one in the first three {claims_recall_at_3_reading_10_vs_off_points:plain} to {papers_recall_at_3_reading_10_vs_off_points:plain} points more often, and added {reading_10_ms:ms}. Twenty added little.",
+  },
+  next: [
+    { href: "/learn#step-second_reading", label: "How a second reading works (reranking)" },
+    toFinding("rank-fusion"),
+    toFinding("how-many-passages"),
+  ],
   date: "2026-12-24",
   topics: ["search", "second reading", "passages"],
   results: file as Results,
@@ -14,11 +24,11 @@ export const post: Post = {
   sections: [
     {
       id: "tested",
-      title: "What I tested",
+      title: "What I tested: the search with and without a reranker",
       blocks: [
         {
           type: "p",
-          text: "On this site, word search (BM25) and meaning search (dense vectors) each make a list, and a merge (reciprocal rank fusion) makes one of the two. A second reading (re-ranking) comes after that, if it is turned on. Another model, a cross-encoder, reads the question together with each of the best passages, and sorts them again by how well they fit.",
+          text: "This site works by retrieval-augmented generation (RAG): a search finds passages (chunks), and a chat model answers from the first few. Word search (BM25) and meaning search (dense vectors) each make a list, and a merge (reciprocal rank fusion) makes one of the two (hybrid search). A second reading (reranking) comes after that, if it is turned on. Another model, a cross-encoder, reads the question together with each of the best passages, and sorts them again by how well they fit.",
         },
         { type: "p", text: "I asked {wikipedia_questions:count} questions of each of three sets of texts:" },
         {
@@ -120,7 +130,7 @@ export const post: Post = {
         {
           type: "list",
           items: [
-            "This is one re-ranker, one embedding model and only English. Another re-ranker may gain more, or less.",
+            "This is one reranker, one embedding model and only English. Another reranker may gain more, or less.",
             "This one learned from questions typed into a web search (MS MARCO). Questions unlike those may gain less.",
             "The {wikipedia_questions:count} questions of each set were drawn at random from a larger number. A gain of a point or two can be chance.",
             "The same answer at another place in a file counts as a miss. So some passages that were pushed out may have made room for others that are as good. It also keeps the shares low: use them only to compare settings.",

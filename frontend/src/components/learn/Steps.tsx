@@ -1,8 +1,8 @@
 "use client";
 
+import * as React from "react";
 import { pillOf } from "@/components/ask/steps/words";
 import { Term } from "@/components/ui/Term";
-import type { UseSetup } from "@/lib/hooks/useSetup";
 import type { GlossaryId } from "@/lib/learn/glossary";
 import { STEPS, type StepId } from "@/lib/learn/steps";
 import { termOf } from "@/lib/learn/terms";
@@ -13,9 +13,10 @@ import { Cutting } from "./drawings/Cutting";
 import { FigureNumber } from "./drawings/Picture";
 import styles from "./learn.module.css";
 import { Lesson } from "./Lesson";
+import { MeasuredHere } from "./MeasuredHere";
 import { MergeExample } from "./MergeExample";
 import { LABEL, Part, SeeLink, signUpFor, type Way } from "./Part";
-import { ServerFacts } from "./ServerFacts";
+import { ServerFacts, type Server } from "./ServerFacts";
 import { useOpened, type Arrival } from "./useArrival";
 
 /** The home page answers a question for everyone, with every step of the answer. */
@@ -34,7 +35,7 @@ const SEE: Partial<Record<StepId, { own: Way; visitor: Way }>> = {
 const FIGURES: Partial<Record<StepId, () => React.ReactNode>> = { cut: Cutting, merge: MergeExample };
 
 /** One half of the pipeline as a chapter, every step open until the reader closes it. */
-export function Steps({ section, line, steps, server, arrival }: { section: "file" | "question"; line?: string; steps: readonly StepId[]; server: UseSetup; arrival: Arrival }) {
+export const Steps = React.memo(function Steps({ section, line, steps, server, arrival }: { section: "file" | "question"; line?: string; steps: readonly StepId[]; server: Server; arrival: Arrival }) {
   const [open, set] = useOpened(section, steps, steps, stepAnchor, arrival);
   const allOpen = open.length === steps.length;
   return (
@@ -44,9 +45,9 @@ export function Steps({ section, line, steps, server, arrival }: { section: "fil
       </ol>
     </Chapter>
   );
-}
+});
 
-function Station({ id, n, server, open, onOpenChange }: { id: StepId; n: number; server: UseSetup; open: boolean; onOpenChange: (open: boolean) => void }) {
+function Station({ id, n, server, open, onOpenChange }: { id: StepId; n: number; server: Server; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { name, words, what, how, setting, look, leftOut } = STEPS[id];
   const Figure = FIGURES[id];
   return (
@@ -59,6 +60,7 @@ function Station({ id, n, server, open, onOpenChange }: { id: StepId; n: number;
         <Words ids={words} />
       </div>
       {leftOut && <Part title="When it is left out" runIn><p>{leftOut}</p></Part>}
+      <MeasuredHere id={id} />
       <TryThis id={id} look={look} />
     </Lesson>
   );

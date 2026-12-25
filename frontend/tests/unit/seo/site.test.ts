@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { MetadataRoute } from "next";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import manifest from "@/app/manifest";
+
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
+
+beforeEach(() => { vi.resetModules(); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+describe("the address of the site", () => {
+  const addressWith = async (value: string) => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", value);
+    return (await import("@/lib/site")).absolute("/learn");
+  };
+
+  it.each([
+    ["", "https://rag-observatory.vercel.app/learn"],
+    ["https://rag.example.org", "https://rag.example.org/learn"],
+    [" https://rag.example.org/ ", "https://rag.example.org/learn"],
+    ["rag.example.org", "https://rag.example.org/learn"],
+    ["https://rag.example.org/ask?from=mail", "https://rag.example.org/learn"],
+    ["http://localhost:3000", "http://localhost:3000/learn"],
+  ])("is one setting: %o", async (value, address) => { expect(await addressWith(value)).toBe(address); });
+
+  it("is refused when it is none, so that the build stops", async () => {
+    await expect(addressWith("https://")).rejects.toThrow(/Invalid URL/);
+  });
+});
+
+describe("the proof of ownership", () => {
+  const proof = async () => (await import("@/app/layout")).metadata.verification;
+
+  it("is in the head once its codes are set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", "of-google");
+    vi.stubEnv("NEXT_PUBLIC_BING_SITE_VERIFICATION", "of-bing");
+    expect(await proof()).toEqual({ google: "of-google", other: { "msvalidate.01": "of-bing" } });
+  });
+
+  it("is not there without them", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", "");
+    vi.stubEnv("NEXT_PUBLIC_BING_SITE_VERIFICATION", " ");
+    const { google, ...others } = (await proof())!;
+    expect(google).toBeFalsy();
+    expect(others).toEqual({});
+  });
+});
+
+describe("robots.txt", () => {
+  const rulesOn = async (deployment: string) => {
+    vi.stubEnv("VERCEL_ENV", deployment);
+    const robots = (await import("@/app/robots")).default();
+    return { ...robots, rules: robots.rules as Exclude<MetadataRoute.Robots["rules"], unknown[]>[] };
+  };
+
+  it("opens every page to everyone and to each crawler by its name, closes the server’s own addresses, and names the sitemap", async () => {
+    const { rules, sitemap } = await rulesOn("production");
+    expect(sitemap).toBe("https://rag-observatory.vercel.app/sitemap.xml");
+    const names = rules.map(({ userAgent }) => userAgent);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(expect.arrayContaining([
+      "*", "Googlebot", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User",
+      "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Amazonbot", "CCBot",
+    ]));
+    // A crawler reads the group with its own name and no other, so each says all of it.
+    for (const rule of rules) expect(rule).toEqual({ userAgent: rule.userAgent, allow: "/", disallow: "/api/" });
+  });
+
+  it("closes a preview build to all of them", async () => {
+    expect(await rulesOn("preview")).toEqual({ rules: { userAgent: "*", disallow: "/" } });
+  });
+});
+
+describe("the icons", () => {
+  const file = (name: string) => readFileSync(join(__dirname, "../../../src/app", name));
+  const sizeOf = (png: Buffer) => `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
+
+  it("that the manifest names are there, in the sizes it says", () => {
+    const { icons = [] } = manifest();
+    expect(icons.map(({ src, sizes }) => [src, sizes])).toEqual(icons.map(({ src }) => [src, sizeOf(file(src))]));
+    expect(icons.map(({ sizes }) => sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  });
+
+  it("have a favicon.ico in three sizes, for whoever reads no SVG, as Google Search", () => {
+    const ico = file("favicon.ico");
+    expect(ico.readUInt16LE(2)).toBe(1);
+    const at = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.readUInt32LE(6 + 16 * i + 12));
+    expect(at.map((from) => sizeOf(ico.subarray(from)))).toEqual(["16x16", "32x32", "48x48"]);
+  });
+});
+
+it("the manifest has the paper of the light look", async () => {
+  const { viewport } = await import("@/app/layout");
+  const [{ color }] = viewport.themeColor as { color: string }[];
+  expect(manifest()).toMatchObject({ name: "The RAG Observatory", background_color: color, theme_color: color });
+});

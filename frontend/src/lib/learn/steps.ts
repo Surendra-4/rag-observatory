@@ -32,10 +32,10 @@ export const ANSWER_STEPS = [
 
 export type StepId = (typeof FILE_STEPS)[number] | (typeof ANSWER_STEPS)[number];
 
-/** When each half happens, for the line under its title. */
+/** What each half is for and when it happens, for the line under its title. */
 export const TWO_HALVES = {
-  file: "This happens once for each file, when you add it.",
-  question: "This happens for every question you ask.",
+  file: "The first half of retrieval-augmented generation (RAG): a file is made ready to be searched. This happens once for each file, when you add it.",
+  question: "The second half: the passages that fit a question are found (retrieval), and a chat model writes the answer from them (generation). This happens for every question you ask.",
 } as const;
 
 export type Step = {
@@ -63,7 +63,7 @@ export type Step = {
 
 /** The most characters of each text, those of `TWO_HALVES`, `NOT_RUN` and `TIMINGS_WITHHELD` included. */
 export const STEP_LIMITS = {
-  twoHalves: 60,
+  twoHalves: 180,
   name: 32,
   what: 110,
   how: 320,
@@ -95,7 +95,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     name: "Cut into passages",
     term: "chunking",
     words: ["chunk", "chunk-size", "overlap"],
-    what: `Cuts every page into passages: by default, pieces of up to about ${cut.chunk_size} characters.`,
+    what: `Cuts every page into passages (chunks): by default, pieces of up to about ${cut.chunk_size} characters.`,
     how: "Whole sentences go into a passage until the next one would take it past the passage size. The next passage begins with the last words of the one before, as many as fit in the overlap, so that text beside a cut keeps some of what came before it. A passage never runs from one page into the next.",
     setting: `The passage size and the overlap: ${cut.chunk_size} and ${cut.overlap} characters by default. Whoever runs the server sets them, and a change counts only for files added after it.`,
     inShort: "The passage size and the overlap, which whoever runs the server sets.",
@@ -107,7 +107,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     term: "embedding",
     words: ["vector", "embedding-model", "dimension", "token"],
     what: "Gives each passage a vector: a list of numbers that stands for what it says.",
-    how: `A small language model reads the passage and returns a list of numbers. It was trained so that texts with similar meaning get similar numbers. The default model, ${embedding.model}, returns ${embedding.dimension} and reads only the first 256 tokens, a little over 1,000 characters of English: the rest has no effect.`,
+    how: `A small language model reads the passage and returns a list of numbers. It was trained so that texts with similar meaning get similar numbers. The default embedding model, ${embedding.model}, returns ${embedding.dimension} and reads only the first 256 tokens, a little over 1,000 characters of English: the rest has no effect.`,
     setting: "The model. Whoever runs the server chooses it. Vectors from two models cannot be compared, so after a change a file is found by its words only until it is added again. If the new vectors have another length, nothing is found until all files are deleted and added again.",
     inShort: "The model, which whoever runs the server chooses.",
     look: "One vector, drawn as a strip of bars. Do not look for a meaning in a single bar: what counts is how alike two whole vectors are.",
@@ -173,7 +173,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     name: "Meaning search",
     term: "vector-search",
     words: ["cosine-similarity", "candidates"],
-    what: "Ranks passages by how similar their vectors are to the question’s vector.",
+    what: "Ranks passages by how similar their vectors are to the question’s vector (semantic search).",
     how: "A similarity of 1 means the same direction, and around 0 means unrelated. The words themselves are not looked at, so it can find a passage that shares none with the question. It fills its list even when nothing in your files fits.",
     setting: `How many passages it hands on: ${search.passages_fetched} by default, or more if you ask for more. The admin sets this number for both searches.`,
     inShort: "How many passages it hands on, which the admin sets for both searches.",
@@ -184,7 +184,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     name: "Word search",
     term: "bm25",
     words: ["stemming", "stop-words", "candidates"],
-    what: "Ranks passages by the words they share with the question.",
+    what: "Ranks passages by the words they share with the question (keyword search).",
     how: "A shared word counts for more when few passages have it and when the passage is short, and each repeat adds less than the one before. By default endings are cut off, so “renting” also finds “rents”. Very common words such as “the” are skipped.",
     setting: `The same number as for meaning search: ${search.passages_fetched} by default. The list can be shorter, because a passage with none of your words is left out.`,
     inShort: "How many passages it hands on, which the admin sets for both searches.",
@@ -195,9 +195,9 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     name: "Merge",
     term: "rrf",
     words: ["hybrid-search", "rrf-k"],
-    what: "Makes one ranking out of the two, using only the place of each passage in them.",
+    what: "Makes one ranking out of the two (hybrid search), using only the place of each passage in them.",
     how: `The scores of the two searches cannot be compared, so they are set aside. By default a passage gets ${RRF_SHARE} from each list it is in, and the highest sum comes first. Fifth in both lists (0.031) then beats first in only one (0.016).`,
-    setting: "The 60, which the admin can change. With 60, first place is worth 15% more than tenth. With 1, it is worth five and a half times as much.",
+    setting: "The 60 (usually called k), which the admin can change. With 60, first place is worth 15% more than tenth. With 1, it is worth five and a half times as much.",
     inShort: "The number added to each place, which the admin can change.",
     look: "The two places of each passage, side by side. With the default numbers, one that both searches found always ends up above one that only one of them found.",
     tryThis: "Read a passage that only one search found, and decide whether it deserves its place.",
@@ -207,7 +207,7 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     term: "reranker",
     words: ["candidates"],
     what: "Reads the question and each of the best passages together, and sorts them again.",
-    how: `For meaning search, each passage was turned into a vector before anyone had asked anything. This model reads the passage and the question together, so it can judge better how well they fit. That takes longer, so it reads only what the searches found: by default the best ${search.passages_fetched} of the merged list.`,
+    how: `For meaning search, each passage was turned into a vector before anyone had asked anything. This model, a cross-encoder, reads the passage and the question together, so it can judge better how well they fit. That takes longer, so it reads only what the searches found: by default the best ${search.passages_fetched} of the merged list.`,
     setting: "The admin turns it on or off in Settings. It is off by default.",
     inShort: "The admin turns it on or off in Settings.",
     look: "Which passages moved, and how far. The scores have no fixed range and can be below zero, so only their order counts.",

@@ -84,6 +84,6 @@ it("asks for an account on every page of the app but those that are for everyone
     .map((file) => `/${path.dirname(file).replace(/^\.$/, "").replace(/\[\w+\]/g, "one")}`);
   expect(pages.length).toBeGreaterThan(12);
   expect(pages.filter((page) => kindOf(page) !== "account").sort()).toEqual([
-    "/", "/auth/callback", "/findings", "/findings/one", "/learn", "/login", "/privacy", "/reset", "/signup",
+    "/", "/about", "/auth/callback", "/findings", "/findings/one", "/learn", "/login", "/privacy", "/reset", "/signup",
   ]);
 });
