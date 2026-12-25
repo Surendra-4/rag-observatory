@@ -182,7 +182,7 @@ class TestErrorHandling:
         rag.ingest_documents(["Penguins live in Antarctica."])
 
         with pytest.raises(ValueError, match="No text content"):
-            rag.ingest_documents(["   "])
+            rag.ingest_documents(["   "], reset=True)
 
         assert rag.search("penguins", k=1)[0]["text"] == "Penguins live in Antarctica."
 

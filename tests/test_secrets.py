@@ -100,7 +100,7 @@ def test_env_key_used_when_present(temp_dir, monkeypatch):
     from cryptography.fernet import Fernet
 
     key = Fernet.generate_key().decode("ascii")
-    monkeypatch.setenv("VFR_SECRET_KEY", key)
+    monkeypatch.setenv("RAG_SECRET_KEY", key)
     # No keyfile should be created when env key is supplied.
     p = temp_dir / "secrets.json"
     kf = temp_dir / "secret.key"
@@ -111,6 +111,47 @@ def test_env_key_used_when_present(temp_dir, monkeypatch):
     # A second store reading the same env key decrypts successfully.
     s2 = SecretStore(path=p, key_path=kf)
     assert s2.get_secret("openai") == "sk-env"
+
+
+def test_a_key_saved_with_the_key_file_is_read_once_there_is_a_secret_key(temp_dir, monkeypatch):
+    """``python -m src.api`` did not read ``RAG_SECRET_KEY`` in ``.env`` before, and saved keys with the file."""
+    from cryptography.fernet import Fernet
+
+    path, file = temp_dir / "secrets.json", temp_dir / "secret.key"
+
+    def stored() -> dict:
+        return json.loads(path.read_text(encoding="utf-8"))["secrets"]
+
+    SecretStore(path=path, key_path=file).set_secret("groq", "gsk-before")
+    before, made = stored(), file.read_bytes()
+
+    ours = Fernet.generate_key()
+    monkeypatch.setenv("RAG_SECRET_KEY", ours.decode())
+    s = SecretStore(path=path, key_path=file)
+    assert s.get_secret("groq") == "gsk-before" and "unreadable" not in s.describe()["groq"]
+    assert stored() == before and file.read_bytes() == made  # reading changes nothing
+
+    # What is saved from now on is encrypted with the key that is configured.
+    s.set_secret("openai", "sk-after")
+    assert Fernet(ours).decrypt(stored()["openai"].encode()) == b"sk-after"
+    assert {p: SecretStore(path=path, key_path=file).get_secret(p) for p in ("groq", "openai")} == {
+        "groq": "gsk-before", "openai": "sk-after",
+    }
+
+
+@pytest.mark.parametrize("damaged", [False, True])
+def test_a_key_that_opens_with_neither_stays_as_it_is_stored(temp_dir, monkeypatch, damaged):
+    from cryptography.fernet import Fernet
+
+    path, file = temp_dir / "secrets.json", temp_dir / "secret.key"
+    theirs = Fernet(Fernet.generate_key()).encrypt(b"gsk-theirs").decode()
+    path.write_text(json.dumps({"version": 1, "encrypted": True, "secrets": {"groq": theirs}}), encoding="utf-8")
+    file.write_bytes(b"not a key" if damaged else Fernet.generate_key())
+    monkeypatch.setenv("RAG_SECRET_KEY", Fernet.generate_key().decode())
+    s = SecretStore(path=path, key_path=file)
+    assert s.get_secret("groq") is None and s.describe()["groq"] == {"configured": False, "unreadable": True}
+    s.set_secret("openai", "sk-after")
+    assert json.loads(path.read_text(encoding="utf-8"))["secrets"]["groq"] == theirs
 
 
 def test_corrupt_entry_is_dropped_not_fatal(temp_dir):

@@ -9,7 +9,8 @@ The secret store and runtime config are pointed at temp paths.
 from __future__ import annotations
 
 import threading
-from typing import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from typing import Iterator, Optional
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,6 +25,8 @@ from src.api.dependencies import (
     get_runtime_config,
 )
 from src.config import Settings
+from src.providers import ChatModelConfig
+from src.providers.ollama import OllamaProvider
 from src.providers.secrets import SecretStore
 from src.rag_pipeline import RAGPipeline
 from src.runtime_config import RuntimeConfigStore
@@ -103,11 +106,7 @@ def _stub_pipeline(settings):
     pipe.enable_reranker = settings.reranker.enabled
     pipe.enable_expansion = settings.query_expansion.enabled
 
-    # Minimal llm with a model attr so /models/active works before any switch.
-    class _LLM:
-        name = "ollama"
-        model = settings.llm.model
-    pipe.llm = _LLM()
+    pipe.llm = OllamaProvider(ChatModelConfig(model=settings.llm.model))
     return pipe
 
 
@@ -369,6 +368,37 @@ def test_select_online_model_persists(client, temp_secret_store):
     assert r2.json()["location"] == "online"
 
 
+def test_a_model_in_use_goes_by_the_key_there_is(client):
+    """On a server with a disk it went on with a key that had been removed, until it was started again."""
+    def active():
+        told = client.get("/api/v1/models/active").json()
+        return told["provider"], told["model"], told["cannot_answer"], client._pipe.llm._api_key  # type: ignore[attr-defined]
+
+    key = "/api/v1/models/online/openai/key"
+    first, second, of_another = (f"made-up-{n}" for n in (1, 2, 3))
+    client.put(key, json={"api_key": first})
+    client.post("/api/v1/models/select", json={"provider": "openai", "model": "gpt-4o-mini"})
+    assert active() == ("openai", "gpt-4o-mini", None, first)
+    client.put(key, json={"api_key": second})
+    assert active() == ("openai", "gpt-4o-mini", None, second)
+    client.put("/api/v1/models/online/groq/key", json={"api_key": of_another})
+    client.delete("/api/v1/models/online/groq/key")
+    assert active() == ("openai", "gpt-4o-mini", None, second)
+    client.delete(key)
+    assert active() == ("openai", "gpt-4o-mini", "No API key for OpenAI is saved. Enter one, or choose another model.", None)
+
+
+def test_choosing_a_model_does_not_send_a_time_limit_nobody_typed(client, temp_dir):
+    """One from the environment may be longer than the settings take."""
+    runtime = RuntimeConfigStore(Settings(llm={"request_timeout_s": 7200}), path=temp_dir / "patient.json")
+    client.app.dependency_overrides[get_runtime_config] = lambda: runtime
+    chosen = {"provider": "ollama", "model": "llama3.2:1b"}
+    assert client.post("/api/v1/models/select", json=chosen).status_code == 200
+    assert (runtime.live.chat.model, runtime.live.chat.request_timeout_s) == ("llama3.2:1b", 7200)
+    assert client.post("/api/v1/models/select", json={**chosen, "request_timeout_s": 60}).status_code == 200
+    assert runtime.live.chat.request_timeout_s == 60
+
+
 def test_select_unknown_provider_400(client):
     r = client.post("/api/v1/models/select", json={"provider": "ghost", "model": "x"})
     assert r.status_code == 400
@@ -431,37 +461,126 @@ LOCAL = "http://localhost:11434"
 SELECT = "/api/v1/models/select"
 
 
+def _select(client, **chat):
+    """As the Settings page chooses a chat model."""
+    return client.post(SELECT, json=chat)
+
+
+def _patch(client, **chat):
+    """The same choice through the settings, as another program may make it."""
+    return client.patch("/api/v1/config/runtime/live", json={"chat": chat})
+
+
+either_way = pytest.mark.parametrize("choose", [_select, _patch], ids=["selected", "patched"])
+
+
+def _address(answer) -> Optional[str]:
+    """Where the chosen model is reached, as the answer to the choice says."""
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    return (body["live"]["chat"] if "live" in body else body)["base_url"]
+
+
 def _save_a_key(store, provider="openai"):
     store.set_secret(provider, "made-" + "up-" + "value")
 
 
-def test_another_provider_never_inherits_the_last_ones_address(client, temp_secret_store):
+@either_way
+def test_another_provider_never_inherits_the_last_ones_address(client, temp_secret_store, choose):
     """Settings sends no address. Picking OpenAI used to keep the local model's,
     so the question and the OpenAI key went to port 11434 and no answer came."""
     _save_a_key(temp_secret_store)
     assert client._runtime.live.chat.base_url == LOCAL  # type: ignore[attr-defined]
-    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol"})
-    assert r.status_code == 200 and r.json()["base_url"] is None
+    assert _address(choose(client, provider="openai", model="gpt-6.2-sol")) is None
     assert client._pipe.llm.base_url == "https://api.openai.com/v1"  # type: ignore[attr-defined]
 
     # Back to the local model: the operator's address for it, not OpenAI's.
-    r = client.post(SELECT, json={"provider": "ollama", "model": "llama3.2:1b"})
-    assert r.json()["base_url"] == LOCAL and client._pipe.llm.base_url == LOCAL  # type: ignore[attr-defined]
+    assert _address(choose(client, provider="ollama", model="llama3.2:1b")) == LOCAL
+    assert client._pipe.llm.base_url == LOCAL  # type: ignore[attr-defined]
 
 
-def test_the_same_provider_keeps_an_address_chosen_for_it(client, temp_secret_store):
+@either_way
+def test_the_same_provider_keeps_an_address_chosen_for_it(client, temp_secret_store, choose):
     _save_a_key(temp_secret_store)
     proxy = "https://proxy.example/v1"
-    assert client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol", "base_url": proxy}).status_code == 200
-    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.1-terra"})
-    assert r.json()["base_url"] == proxy and client._pipe.llm.base_url == proxy  # type: ignore[attr-defined]
+    assert _address(choose(client, provider="openai", model="gpt-6.2-sol", base_url=proxy)) == proxy
+    assert _address(choose(client, provider="openai", model="gpt-6.1-terra")) == proxy
+    assert client._pipe.llm.base_url == proxy  # type: ignore[attr-defined]
 
 
-def test_the_local_address_that_mistake_left_saved_is_dropped(client, temp_secret_store):
+@either_way
+def test_the_local_address_that_mistake_left_saved_is_dropped(client, temp_secret_store, choose):
     _save_a_key(temp_secret_store)
     client._runtime.update_live({"chat": {"provider": "openai", "model": "gpt-6.2-sol", "base_url": LOCAL}})  # type: ignore[attr-defined]
-    r = client.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol"})
-    assert r.json()["base_url"] is None and client._pipe.llm.base_url == "https://api.openai.com/v1"  # type: ignore[attr-defined]
+    assert _address(choose(client, provider="openai", model="gpt-6.2-sol")) is None
+    assert client._pipe.llm.base_url == "https://api.openai.com/v1"  # type: ignore[attr-defined]
+
+
+# --------------------------------------------------------------------------- #
+# What is saved is what is used
+# --------------------------------------------------------------------------- #
+
+
+@either_way
+def test_a_chat_model_that_cannot_be_used_is_not_saved(client, monkeypatch, choose):
+    """Its API key cannot be opened, as after a typing mistake in ``RAG_SECRET_KEY``."""
+    monkeypatch.setattr(secrets_mod, "_STORE", None)
+    monkeypatch.setenv("RAG_SECRET_KEY", "x" * 9)
+    before = client._runtime.snapshot(), client._pipe.llm
+    assert choose(client, provider="openai", model="gpt-6.2-sol").status_code == 400
+    assert (client._runtime.snapshot(), client._pipe.llm) == before and not client._runtime.path.exists()
+    assert _address(choose(client, provider="ollama", model="llama3.2:1b")) == LOCAL  # which needs no key
+
+
+@either_way
+def test_a_chat_model_that_cannot_be_saved_is_not_used(client, monkeypatch, choose):
+    def full(data):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(client._runtime._state, "write", full)
+    before = client._runtime.snapshot(), client._pipe.llm
+    assert choose(client, provider="ollama", model="llama3.2:1b").status_code == 500
+    assert (client._runtime.snapshot(), client._pipe.llm) == before
+
+
+class _Lock:
+    """The lock of a server that is adding a file: ``meanwhile`` happens before whoever comes first gets it."""
+
+    def __init__(self, meanwhile):
+        self.meanwhile = [meanwhile]
+
+    def __enter__(self):
+        while self.meanwhile:
+            self.meanwhile.pop()()
+
+    def __exit__(self, *exc):
+        pass
+
+
+@either_way
+def test_a_change_that_waits_for_a_file_being_added_keeps_nobody_else_waiting(client, choose):
+    waiting, added = threading.Event(), threading.Event()
+
+    def adding():
+        waiting.set()
+        assert added.wait(10), "nobody else was served for as long as this change waited"
+
+    lock = _Lock(adding)
+    client.app.dependency_overrides[get_ingest_lock] = lambda: lock
+    with ThreadPoolExecutor(1) as elsewhere:
+        change = elsewhere.submit(choose, client, provider="ollama", model="llama3.2:1b")
+        assert waiting.wait(10)
+        assert client.get("/health").status_code == 200
+        added.set()
+        assert change.result().status_code == 200
+
+
+@either_way
+def test_of_two_changes_at_once_the_one_saved_last_is_used(client, choose):
+    lock = _Lock(lambda: _address(choose(client, provider="ollama", model="qwen3:4b")))
+    client.app.dependency_overrides[get_ingest_lock] = lambda: lock
+    _address(choose(client, provider="ollama", model="llama3.2:1b"))  # saved first, and overtaken while it waits
+    assert client._runtime.live.chat.model == client._pipe.llm.model == "qwen3:4b"
 
 
 @pytest.fixture
@@ -471,9 +590,9 @@ def members_client(temp_dir, temp_secret_store, monkeypatch, database_url) -> It
     from src.db.session import reset_engine
 
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_LLM__ALLOWED_BASE_URLS", '["https://allowed.example/v1/"]')
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_LLM__ALLOWED_BASE_URLS", '["https://allowed.example/v1/"]')
     reset_settings_cache()
     reset_engine()
     settings = get_settings()
@@ -503,7 +622,7 @@ def test_where_people_sign_in_the_admin_cannot_send_questions_to_a_machine_of_th
     theirs = "http://198.51.100.7:8080/v1"
 
     refused = c.post(SELECT, json={"provider": "openai", "model": "gpt-6.2-sol", "base_url": theirs})
-    assert refused.status_code == 400 and "VFR_LLM__ALLOWED_BASE_URLS" in refused.json()["message"]
+    assert refused.status_code == 400 and "RAG_LLM__ALLOWED_BASE_URLS" in refused.json()["message"]
     assert refused.json()["details"] == {"field": "chat.base_url"}
     # Nor through the settings patch, which reaches the same store.
     patched = c.patch("/api/v1/config/runtime/live", json={"chat": {"provider": "openai", "model": "gpt-6.2-sol", "base_url": theirs}})
@@ -523,8 +642,8 @@ def test_an_address_saved_before_that_rule_keeps_working(temp_dir, monkeypatch):
 
     from src.config import get_settings, reset_settings_cache
 
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
     reset_settings_cache()
     try:
         saved = RuntimeConfigStore(Settings(), path=temp_dir / "runtime_config.json").snapshot()
@@ -533,6 +652,6 @@ def test_an_address_saved_before_that_rule_keeps_working(temp_dir, monkeypatch):
         store = RuntimeConfigStore(get_settings(), path=temp_dir / "runtime_config.json")
         assert store.live.chat.base_url == "https://old-proxy.example/v1"
         # and other settings can still be changed while it stays
-        assert store.update_live({"retrieval_k_default": 7}).chat.base_url == "https://old-proxy.example/v1"
+        assert store.update_live({"retrieval_rrf_k": 7}).chat.base_url == "https://old-proxy.example/v1"
     finally:
         reset_settings_cache()

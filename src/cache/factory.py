@@ -17,18 +17,27 @@ def make_cache(
     settings: Optional[CacheSettings] = None,
     stats: Optional[CacheStats] = None,
 ) -> SafeCache:
-    """Never fails on a bad connection: an unreachable Redis falls back to memory."""
+    """Never fails on a bad connection: memory takes the place of an unreachable Redis
+    until that can be reached (see :class:`SafeCache`)."""
     cfg = settings if settings is not None else get_settings().cache
     if cfg.backend == "none":
         return SafeCache(NullCache(), stats=stats)
     if cfg.backend == "redis":
         from src.cache.redis_cache import RedisCache
 
+        def connect() -> RedisCache:
+            return RedisCache(url=cfg.redis_url, default_ttl_s=cfg.ttl_seconds)
+
         try:
-            return SafeCache(RedisCache(url=cfg.redis_url, default_ttl_s=cfg.ttl_seconds), stats=stats)
+            return SafeCache(connect(), stats=stats)
         except Exception as exc:
             # Neither the address nor the error text: both can hold the password.
             logger.warning(
-                "Redis cache unavailable (%s); falling back to in-memory cache", type(exc).__name__,
+                "Redis cache unavailable (%s); falling back to in-memory cache until it can be reached", type(exc).__name__,
             )
-    return SafeCache(MemoryCache(default_ttl_s=cfg.ttl_seconds, max_entries=10_000), stats=stats)
+            return SafeCache(_memory(cfg), stats=stats, wanted=connect)
+    return SafeCache(_memory(cfg), stats=stats)
+
+
+def _memory(cfg: CacheSettings) -> MemoryCache:
+    return MemoryCache(default_ttl_s=cfg.ttl_seconds, max_entries=10_000)

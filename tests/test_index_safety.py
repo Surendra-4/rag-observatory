@@ -29,7 +29,7 @@ def _top(rag, query):
 
 
 def test_duplicate_documents_in_one_batch(rag):
-    rag.ingest_documents([CAMELS, CAMELS, PENGUINS])
+    rag.ingest_documents([CAMELS, CAMELS, PENGUINS], reset=True)
     assert _top(rag, "camels") == CAMELS
     assert _top(rag, "penguins") == PENGUINS
     assert len(rag.corpus) == 2
@@ -39,7 +39,7 @@ def test_failed_ingest_keeps_the_old_index(rag, monkeypatch):
     """A failure while writing vectors must not take the live corpus with it."""
     monkeypatch.setattr(type(rag.vector_store), "add_documents", _boom)
     with pytest.raises(RuntimeError, match="disk full"):
-        rag.ingest_documents([CAMELS])
+        rag.ingest_documents([CAMELS], reset=True)
     assert _top(rag, "penguins") == PENGUINS
 
     reloaded = RAGPipeline(index_dir=rag.index_dir, settings=rag.settings)
@@ -55,7 +55,7 @@ def test_unsupported_metadata_keeps_the_old_index(tmp_path):
     rag = RAGPipeline(index_dir=str(tmp_path / "idx"))
     rag.ingest_documents([PENGUINS])
     with pytest.raises(ValueError):
-        rag.ingest_documents([CAMELS], metadatas=[{"tags": ["a", "b"]}])
+        rag.ingest_documents([CAMELS], metadatas=[{"tags": ["a", "b"]}], reset=True)
     assert _top(rag, "penguins") == PENGUINS
 
 
@@ -87,7 +87,7 @@ def test_reingest_never_writes_into_a_named_index(rag, tmp_path):
     default_dir = Path(rag.vector_store.persist_directory)
     manager = _activate_named_index(rag, tmp_path)
 
-    rag.ingest_documents([CAMELS])
+    rag.ingest_documents([CAMELS], reset=True)
     assert Path(rag.vector_store.persist_directory) == default_dir
     assert len(manager.load_index("mine")) == 1  # untouched
 

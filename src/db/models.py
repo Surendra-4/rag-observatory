@@ -1,15 +1,16 @@
 """
-ORM models: accounts, per-user statistics, and — only when ``settings.storage``
+ORM models: accounts, what is kept with them (statistics, conversations,
+sessions, limits, how the site is used), files on their way in, and — only when ``settings.storage``
 is ``"database"`` — the document corpus and instance settings.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -153,6 +154,63 @@ class PendingSignup(Base):
     expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
 
 
+class UsageEvent(Base):
+    """One thing an account did, for counting how the site is used; see :mod:`src.usage`.
+
+    The Privacy page lists what is in a row. Nothing typed, no address, and the
+    hour, not the minute.
+    """
+
+    __tablename__ = "usage_events"
+
+    # Made up at random: a running number would tell in what order things happened within an hour.
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Both in UTC. Indexed for the totals and the sweep.
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    hour: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Each from a fixed list in src.usage.
+    name: Mapped[str] = mapped_column(String(20), nullable=False)
+    kind: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    n: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class UsageOff(Base):
+    """An account that has turned counting off. No row: it is counted."""
+
+    __tablename__ = "usage_off"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class UsageDay(Base):
+    """One number over all accounts, as it was when its day was over; see
+    :func:`src.usage.totals`. It stays when an account behind it goes, and holds none."""
+
+    __tablename__ = "usage_days"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    # An event of src.usage, or another word from there.
+    name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    # Null: fewer accounts are behind it than may be told.
+    number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class UsagePublicReads(Base):
+    """How often people who were not signed in read one public page on one day (UTC)."""
+
+    __tablename__ = "usage_public_reads"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    page: Mapped[str] = mapped_column(String(20), primary_key=True)
+    reads: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class SavedConversation(Base):
     """A conversation from the Ask page, kept with the account; see :mod:`src.conversations`."""
 
@@ -195,8 +253,10 @@ class Upload(Base):
     user_id: Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     size: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # Unix seconds: compared the same way by every database. Indexed for the sweep.
-    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    # When it was announced or, after that, its latest new part came. Unix seconds:
+    # compared the same way by every database. Indexed for the sweep. The column has its
+    # name from when it held the first of these only: there are no migrations.
+    heard_at: Mapped[int] = mapped_column("created_at", BigInteger, nullable=False, index=True)
 
 
 class UploadPart(Base):

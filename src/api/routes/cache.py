@@ -1,12 +1,12 @@
 """Cache stats + clear endpoints.
 
-Both are admin-only. The cache is shared by every account and keyed on the
-text, so its counters tell a member whether someone else has a passage.
+Both are admin-only. One cache serves every account, each with entries of its
+own: the counters add up what all of them do, and clearing it empties it for all.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from src.api.dependencies import get_pipeline, get_request_id, require_admin_if_enabled
 from src.api.schemas import CacheClearResponse, CacheStatsResponse
@@ -39,7 +39,11 @@ def cache_clear(
     pipeline=Depends(get_pipeline),
     request_id: str = Depends(get_request_id),
 ) -> CacheClearResponse:
-    pipeline.cache.clear()
+    if not pipeline.cache.clear():
+        raise HTTPException(
+            status_code=503,
+            detail="The cache could not be cleared, so searches may still be answered from it. Try again in a minute.",
+        )
     return CacheClearResponse(
         backend=pipeline.cache.backend_name,
         message="Cache cleared",

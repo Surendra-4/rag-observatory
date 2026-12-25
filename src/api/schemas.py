@@ -1,10 +1,9 @@
 """
 Pydantic request/response models for the RAG Observatory HTTP API.
 
-These are the **stable contract** with API consumers (the future Next.js
-frontend, the monitoring dashboard, external integrations). Adding
-fields is non-breaking; removing or renaming fields requires a major
-version bump (``/api/v2/``).
+These are the **stable contract** with API consumers (the Next.js frontend
+in ``frontend/``, external integrations). Adding fields is non-breaking;
+removing or renaming fields requires a major version bump (``/api/v2/``).
 
 Every response model carries ``request_id`` so consumers can correlate
 logs across distributed callers.
@@ -14,7 +13,16 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Dict, List, Literal, Optional
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    StringConstraints,
+    field_validator,
+    model_serializer,
+)
 from pydantic_core import PydanticCustomError
 
 # --------------------------------------------------------------------------- #
@@ -83,6 +91,9 @@ class StatusResponse(BaseModel):
     # "some" or "none". For the admin of a hosted server only. With none
     # stored, "all" while encryption is on.
     passages_encrypted: Optional[str] = None
+    # How files are read, for the admin only: "apart" (each in a process of its own, with a limit on its time
+    # and memory), "together" (by the server itself, as no process could be started) or "off" (the same, by choice).
+    files_read: Optional[str] = None
     uptime_s: float
     request_id: str
 
@@ -96,11 +107,13 @@ class IngestTextRequest(BaseModel):
     documents: List[str] = Field(..., min_length=1, description="Raw text documents to ingest.")
     metadatas: Optional[List[Dict[str, Any]]] = Field(
         default=None,
-        description="Per-document metadata. If provided, must match documents length.",
+        description="Per-document metadata. If provided, must match documents length. Each value is text, a finite "
+                    "number of at most 64 bits, true, false or null: document_name and source_path are text, "
+                    "page_number is a whole number. At most 10,000 bytes as JSON for one document.",
     )
     reset: bool = Field(
-        default=True,
-        description="Wipe the index before ingesting.",
+        default=False,
+        description="Delete everything in the library first, everyone's documents included (admin only).",
     )
     share: bool = Field(
         default=False,
@@ -110,7 +123,7 @@ class IngestTextRequest(BaseModel):
 
 class IngestPathsRequest(BaseModel):
     paths: List[str] = Field(..., min_length=1, description="Absolute or working-tree-relative paths.")
-    reset: bool = True
+    reset: bool = Field(default=False, description="Delete everything in the library first, everyone's documents included.")
     share: bool = False
     fail_fast: Optional[bool] = Field(
         default=None,
@@ -118,15 +131,53 @@ class IngestPathsRequest(BaseModel):
     )
 
 
+# Of ``not_cleaned``, in the answer to everything that deletes text.
+NOT_CLEANED = (
+    "How many places on the server may still hold the deleted text, because they could not be cleared of it: "
+    "stored indexes and their exports, the files of the library itself, the cache. No search finds it there. "
+    "The server's log says which they are, and the server tries again: the library's files at the next change "
+    "or start, an index at the next start."
+)
+
+
 class IngestionFailure(BaseModel):
     path: str
     reason: str
 
 
+class AlreadyHere(BaseModel):
+    path: str
+    doc_id: str = Field(description="The document that holds its text.")
+    document_name: Optional[str] = Field(default=None, description="What that one is called.")
+
+
 class IngestionResponse(BaseModel):
     successes: List[str] = Field(default_factory=list)
-    failures: List[IngestionFailure] = Field(default_factory=list)
-    chunks: int = Field(0, description="Total chunks added across successful files/docs.")
+    failures: List[IngestionFailure] = Field(
+        default_factory=list,
+        description="What was not added, each with the reason: it could not be read, or there is no room for it. "
+                    "Nothing of these is stored, and everything in successes is.",
+    )
+    technical: List[IngestionFailure] = Field(
+        default_factory=list,
+        description="Of the files in failures, what the program that read them said; for the admin only.",
+    )
+    already_here: List[AlreadyHere] = Field(
+        default_factory=list,
+        description="Of those in successes, the ones whose text was in the library already, so that nothing new was "
+                    "stored of them.",
+    )
+    incomplete: List[IngestionFailure] = Field(
+        default_factory=list,
+        description="Of the files in successes, those that could not be read whole, each with what is missing.",
+    )
+    chunks: int = Field(0, description="Passages stored by this request; 0 when all of its text was there already.")
+    chunks_replaced: int = Field(
+        0,
+        description="Stored passages that those took the place of: every one of a document that was there already but "
+                    "cut differently or embedded by another model, or, with reset, everything that was there.",
+    )
+    not_cleaned: int = Field(default=0, description=f"With reset. {NOT_CLEANED}")
     documents_ingested: int
     corpus_fingerprint: Optional[str] = Field(description="The server's corpus fingerprint; for the admin only.")
     request_id: str
@@ -170,7 +221,8 @@ class RetrievalResult(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
-    text: str
+    text: str = Field(description="Its beginning, if all of it does not fit in an answer: at most 20,000 characters.")
+    chars: int = Field(description="How long the whole passage is.")
     chunk_id: Optional[str] = None
     doc_id: Optional[str] = None
     document_name: Optional[str] = None
@@ -182,19 +234,50 @@ class RetrievalResult(BaseModel):
     vector_rank: Optional[int] = None
     bm25_rank: Optional[int] = None
     rerank_score: Optional[float] = None
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: Optional[Dict[str, Any]] = Field(default=None, description="Null if it does not fit in an answer.")
+    begins_mid_word: bool = Field(
+        default=False,
+        description="Its first word is only the end of one: the file was cut by an earlier version, and not added again since.",
+    )
+
+
+class _WithSteps(BaseModel):
+    """A response that holds ``steps`` only when they were asked for. Without
+    them it has no such key, not an empty one."""
+
+    # Every step of the person's own search or answer, with what it found: see
+    # ``Steps`` in src/retrieval_trace.py. For a member on a server with sign-in,
+    # without its ``*_ms`` timings.
+    steps: Optional[Dict[str, Any]] = None
+
+    # No return type: with one, that would be documented in place of the fields.
+    @model_serializer(mode="wrap")
+    def _leave_out_steps_not_asked_for(self, handler):
+        response = handler(self)
+        if self.steps is None:
+            response.pop("steps", None)
+        return response
+
+
+#: The most characters a question may have. The page has the same number, and says so before one is sent: QUESTION_CHARS
+#: in frontend/src/lib/ask/question.ts. The routes refuse a longer one in words for a person (``refuse_long`` in
+#: routes/search.py), which a limit in the schema would not.
+QUESTION_CHARS = 2000
+_LONGEST: Dict[str, Any] = {"maxLength": QUESTION_CHARS}  # for whoever reads the schema
 
 
 class SearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=2000)
+    query: str = Field(..., min_length=1, json_schema_extra=_LONGEST)
     k: int = Field(default=5, ge=1, le=100)
     return_trace: bool = False
+    # Every step with what it found, not only counts. Works with or without the trace.
+    return_steps: bool = False
     # Limit the search to these documents (ids from GET /documents). Empty or
     # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
 
 
-class SearchResponse(BaseModel):
+class SearchResponse(_WithSteps):
     query: str
     results: List[RetrievalResult]
     # Without its ``*_ms`` timings for a member on a server with sign-in.
@@ -207,7 +290,7 @@ class SearchResponse(BaseModel):
 # last few turns, each question whole and the start of each answer. More is cut
 # off, not refused, so one long answer cannot block every follow-up after it.
 HISTORY_TURNS = 4
-HISTORY_QUESTION_CHARS = 2000  # as long as a question may be
+HISTORY_QUESTION_CHARS = QUESTION_CHARS
 HISTORY_ANSWER_CHARS = 1500
 # Only a history far past any real conversation is refused, so that a request
 # stays under a megabyte or so even in four-byte characters.
@@ -222,9 +305,11 @@ class ConversationTurn(BaseModel):
 
 
 class AskRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=2000)
+    query: str = Field(..., min_length=1, json_schema_extra=_LONGEST)
     k_docs: int = Field(default=3, ge=1, le=20)
     return_sources: bool = True
+    # Every step from the question to the answer, the prompt as it was sent included.
+    return_steps: bool = False
     # Limit the search to these documents (ids from GET /documents). Empty or
     # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
@@ -261,7 +346,7 @@ class AskMetrics(BaseModel):
     num_context_docs: int
 
 
-class AskResponse(BaseModel):
+class AskResponse(_WithSteps):
     question: str
     # What was searched for: the question itself, or a follow-up restated on its own.
     search_query: Optional[str] = None
@@ -314,7 +399,7 @@ class SentPassage(BaseModel):
 
 class _Turn(BaseModel):
     id: MadeUpId
-    question: Annotated[str, _first(2000)]
+    question: Annotated[str, _first(QUESTION_CHARS)]
     mode: Literal["answer", "passages"]
     # As far as the person saw it: empty when none was written.
     answer: Annotated[str, _first(100_000)]
@@ -354,10 +439,20 @@ class ConversationSyncRequest(BaseModel):
         return changed
 
 
+class SavedPassage(RetrievalResult):
+    """A passage of a saved answer, as the library has it now."""
+
+    cut_since: bool = Field(
+        default=False,
+        description="The file was cut anew since, so the passage of then is gone: this is what stands at that place in "
+                    "the file now, which may be more, less or other text than the answer was written from.",
+    )
+
+
 class SavedTurn(_Turn):
     # Of the last turn only. A passage whose file is gone keeps its place, since
     # the answer cites by number, but its ``text`` is empty.
-    sources: List[RetrievalResult]
+    sources: List[SavedPassage]
 
 
 class SavedConversationResponse(BaseModel):
@@ -425,6 +520,11 @@ class DocumentSummary(BaseModel):
     shared: bool = False
     can_delete: bool = False
     added_at: Optional[int] = Field(default=None, description="Unix time it was added, when known.")
+    words_only: bool = Field(
+        default=False,
+        description="Another embedding model made its vectors, so a search finds it by its words only, unless it goes "
+                    "through a named index. Adding it again ends that.",
+    )
 
 
 class DocumentListResponse(BaseModel):
@@ -441,12 +541,14 @@ class DocumentDeleteResponse(BaseModel):
     deleted: bool
     doc_id: str
     chunks_removed: int
+    not_cleaned: int = Field(default=0, description=NOT_CLEANED)
     request_id: str
 
 
 class IndexResetResponse(BaseModel):
     cleared: bool
     previous_chunks: int
+    not_cleaned: int = Field(default=0, description=NOT_CLEANED)
     request_id: str
 
 
@@ -495,16 +597,22 @@ class ProviderCapabilitiesSchema(BaseModel):
     # Whether this provider currently has an API key configured (online only).
     key_configured: bool = False
     key_hint: Optional[str] = None
+    # One is saved, but it does not open: it has to be entered again.
+    key_unreadable: bool = False
 
 
 class ProvidersResponse(BaseModel):
     providers: List[ProviderCapabilitiesSchema]
+    problem: Optional[str] = Field(
+        default=None, description="Why the saved API keys cannot be read, if they cannot: which providers have one is not known then.",
+    )
     request_id: str
 
 
 class ModelListResponse(BaseModel):
     provider: str
     models: List[ProviderModelSchema]
+    problem: Optional[str] = Field(default=None, description="Why these are not what the provider itself lists, if they are not.")
     request_id: str
 
 
@@ -528,6 +636,7 @@ class ApiKeyStatusResponse(BaseModel):
     provider: str
     configured: bool
     hint: Optional[str] = None
+    unreadable: bool = Field(default=False, description="One is saved, but it does not open: it has to be entered again.")
     request_id: str
 
 
@@ -543,13 +652,11 @@ class ConnectionValidationResponse(BaseModel):
 class SelectModelRequest(BaseModel):
     """Switch the active chat model at runtime."""
 
-    model_config = ConfigDict(protected_namespaces=())
+    model_config = ConfigDict(protected_namespaces=(), extra="forbid")
 
     provider: str = Field(..., description="Provider name, e.g. 'ollama' or 'openai'.")
     model: str = Field(..., min_length=1, description="Model id within that provider.")
     base_url: Optional[str] = None
-    max_tokens: Optional[int] = Field(default=None, ge=1, le=32768)
-    temperature: Optional[float] = Field(default=None, ge=0.0, le=2.0)
     request_timeout_s: Optional[int] = Field(default=None, ge=1, le=3600)
 
 
@@ -562,6 +669,12 @@ class ActiveModelResponse(BaseModel):
     model: str
     base_url: Optional[str] = None
     location: Optional[str] = None  # offline/online (from capabilities)
+    problem: Optional[str] = Field(default=None, description="Why the model saved in Settings is not the one in use, if it is not.")
+    cannot_answer: Optional[str] = Field(
+        default=None,
+        description="Why the one in use cannot write an answer now, and what to do about it, as far as the server knows "
+                    "without asking its provider. Only in GET /models/active.",
+    )
     request_id: str
 
 
@@ -575,6 +688,7 @@ class RuntimeConfigResponse(BaseModel):
 
     version: int
     live: Dict[str, Any]
+    problem: Optional[str] = Field(default=None, description="Why some of what was saved is not in use, if it is not.")
     request_id: str
 
 
@@ -596,7 +710,8 @@ class RecipeListResponse(BaseModel):
 class RecipeValidateRequest(BaseModel):
     recipe: str = Field(..., description="Recipe id, e.g. 'ivf_pq'.")
     params: Optional[Dict[str, Any]] = None
-    dim: int = Field(..., ge=1, le=65536, description="Vector dimension.")
+    # FAISS makes tables as wide as this to answer. No embedding model goes further.
+    dim: int = Field(..., ge=1, le=4096, description="Vector dimension.")
     n_vectors: int = Field(default=0, ge=0)
 
 
@@ -608,6 +723,7 @@ class RecipeValidateResponse(BaseModel):
 class IndexListResponse(BaseModel):
     indexes: List[Dict[str, Any]]
     active: Optional[str] = None
+    problem: Optional[str] = Field(default=None, description="Why indexes built earlier are missing here, if any are.")
     request_id: str
 
 
@@ -620,8 +736,8 @@ class CreateIndexRequest(BaseModel):
     """Build a new named index from the currently-ingested corpus."""
 
     name: str = Field(..., min_length=1, max_length=64)
-    backend: str = Field(default="faiss")
-    index_type: str = Field(default="hnsw", description="Recipe id or legacy type.")
+    backend: Literal["faiss", "chromadb"] = "faiss"
+    index_type: str = Field(default="hnsw", description="Recipe id.")
     build_params: Optional[Dict[str, Any]] = None
     search_params: Optional[Dict[str, Any]] = None
     make_active: bool = False
@@ -641,6 +757,10 @@ class IndexActionResponse(BaseModel):
     action: str
     active: Optional[str] = None
     request_id: str
+
+
+class IndexDeletedResponse(IndexActionResponse):
+    not_cleaned: int = Field(default=0, description=NOT_CLEANED)
 
 
 class CompatibilityResponse(BaseModel):

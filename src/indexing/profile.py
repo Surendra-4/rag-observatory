@@ -31,12 +31,7 @@ class IndexProfile:
     num_vectors: int = 0
     metrics: Dict[str, Any] = field(default_factory=dict)
     created_at: float = field(default_factory=time.time)
-    last_used: float = field(default_factory=time.time)
     description: str = ""
-
-    def touch(self) -> None:
-        """Mark this index as just used."""
-        self.last_used = time.time()
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

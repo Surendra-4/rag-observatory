@@ -54,6 +54,13 @@ def test_signup_returns_token_and_user(client):
     assert "password_hash" not in body["user"]
 
 
+def test_a_character_nobody_can_see_is_left_out_of_a_name(client):
+    """PostgreSQL stores no text that holds a NUL, and said so to whoever signed up."""
+    names = {"one": "A\x00da", "two": "\x00"}
+    made = {who: _signup(client, email=f"{who}@example.com", name=name).json() for who, name in names.items()}
+    assert {who: answer["user"]["name"] for who, answer in made.items()} == {"one": "Ada", "two": "two"}
+
+
 def test_signup_duplicate_email_409(client):
     _signup(client)
     r = _signup(client)

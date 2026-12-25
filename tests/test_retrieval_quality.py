@@ -19,7 +19,7 @@ tests, not BEIR-grade benchmarks. A larger benchmark belongs under
 from __future__ import annotations
 
 import time
-from typing import List
+from typing import Any, Dict, List
 
 import numpy as np
 import pytest
@@ -64,6 +64,10 @@ def hybrid(tmp_path_factory):
     return HybridRetriever(embedder, vs, bm25)
 
 
+def _found(hybrid: HybridRetriever, query: str, k: int) -> List[Dict[str, Any]]:
+    return hybrid.search_in_full(query, k=k).results
+
+
 # --------------------------------------------------------------------------- #
 # RRF quality
 # --------------------------------------------------------------------------- #
@@ -73,24 +77,24 @@ class TestRRFTop1Quality:
     """Top-1 should land the canonical relevant document for each query."""
 
     def test_keyword_query_finds_exact_term(self, hybrid):
-        results = hybrid.search("photosynthesis", k=3)
+        results = _found(hybrid, "photosynthesis", k=3)
         assert "photosynthesis" in results[0]["text"].lower()
 
     def test_capital_of_france_finds_paris(self, hybrid):
-        results = hybrid.search("capital of France", k=3)
+        results = _found(hybrid, "capital of France", k=3)
         assert "Paris" in results[0]["text"]
 
     def test_python_query_finds_python(self, hybrid):
-        results = hybrid.search("Python programming", k=3)
+        results = _found(hybrid, "Python programming", k=3)
         assert "Python" in results[0]["text"]
 
     def test_rrf_query_finds_rrf(self, hybrid):
-        results = hybrid.search("reciprocal rank fusion", k=3)
+        results = _found(hybrid, "reciprocal rank fusion", k=3)
         assert "reciprocal rank fusion" in results[0]["text"].lower()
 
     def test_paraphrased_semantic_query(self, hybrid):
         # No literal keyword overlap — relies on embedding semantics.
-        results = hybrid.search("powerhouse of the cell", k=3)
+        results = _found(hybrid, "powerhouse of the cell", k=3)
         joined = " ".join(r["text"] for r in results).lower()
         assert "mitochondria" in joined or "atp" in joined
 
@@ -99,7 +103,7 @@ class TestRRFOutputContract:
     """The RRF output dict shape must include rank metadata for transparency."""
 
     def test_required_fields_present(self, hybrid):
-        results = hybrid.search("Python", k=3)
+        results = _found(hybrid, "Python", k=3)
         for r in results:
             assert "text" in r
             assert "hybrid_score" in r  # legacy alias for RRF score
@@ -109,13 +113,13 @@ class TestRRFOutputContract:
             assert r["hybrid_score"] == r["rrf_score"]
 
     def test_rrf_scores_sorted_descending(self, hybrid):
-        results = hybrid.search("learning", k=5)
+        results = _found(hybrid, "learning", k=5)
         scores = [r["rrf_score"] for r in results]
         assert scores == sorted(scores, reverse=True)
 
     def test_modality_ranks_consistent(self, hybrid):
         # Each rank, if present, is a positive int.
-        results = hybrid.search("neural networks", k=5)
+        results = _found(hybrid, "neural networks", k=5)
         for r in results:
             for field in ("vector_rank", "bm25_rank"):
                 if r[field] is not None:
@@ -127,14 +131,14 @@ class TestRankingConsistency:
     """Ranking should be deterministic and stable across calls."""
 
     def test_repeated_queries_identical(self, hybrid):
-        a = hybrid.search("capital of France", k=5)
-        b = hybrid.search("capital of France", k=5)
+        a = _found(hybrid, "capital of France", k=5)
+        b = _found(hybrid, "capital of France", k=5)
         assert [r["text"] for r in a] == [r["text"] for r in b]
         assert [r["rrf_score"] for r in a] == [r["rrf_score"] for r in b]
 
     def test_truncating_k_preserves_prefix(self, hybrid):
-        full = hybrid.search("Python programming", k=10)
-        prefix = hybrid.search("Python programming", k=3)
+        full = _found(hybrid, "Python programming", k=10)
+        prefix = _found(hybrid, "Python programming", k=3)
         assert [r["text"] for r in prefix] == [r["text"] for r in full[:3]]
 
 
@@ -227,12 +231,12 @@ class TestLatencyBenchmark:
 
     def test_hybrid_search_latency(self, hybrid):
         # Warm up.
-        hybrid.search("Python", k=5)
+        _found(hybrid, "Python", k=5)
 
         times: List[float] = []
         for q in ["Python programming", "Eiffel Tower", "neural networks", "BM25", "photosynthesis"]:
             t0 = time.perf_counter()
-            hybrid.search(q, k=5)
+            _found(hybrid, q, k=5)
             times.append((time.perf_counter() - t0) * 1000)
 
         p50 = float(np.median(times))
@@ -242,7 +246,7 @@ class TestLatencyBenchmark:
         assert p50 < 5000, f"Retrieval p50 {p50}ms suspiciously high"
 
     def test_rerank_latency_with_mock(self, hybrid):
-        candidates = hybrid.search("learning", k=20)
+        candidates = _found(hybrid, "learning", k=20)
         rr = _DeterministicMockReranker()
 
         rr.rerank("learning", candidates)  # warm

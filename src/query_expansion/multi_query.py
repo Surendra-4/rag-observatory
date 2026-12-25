@@ -92,8 +92,8 @@ class MultiQueryExpander(LLMExpander):
             error = "timeout"
             logger.warning("multi_query timed out")
         except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
-            logger.warning("multi_query failed (%s)", type(exc).__name__)  # its text can quote the question
+            error = type(exc).__name__  # its text can quote the question, or name the server's Ollama address
+            logger.warning("multi_query failed (%s)", error)
 
         return ExpansionResult(
             strategy=self.name,

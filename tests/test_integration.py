@@ -60,7 +60,7 @@ class TestEndToEnd:
 
         # Step 6: Test retrieval
         query = "What is machine learning?"
-        results = hybrid.search(query, k=3)
+        results = hybrid.search_in_full(query, k=3).results
 
         assert len(results) > 0
         assert "text" in results[0]

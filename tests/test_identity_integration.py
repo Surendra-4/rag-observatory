@@ -177,7 +177,7 @@ class TestPersistenceIdIntegrity:
     """Reloading from disk preserves chunk_ids."""
 
     def test_faiss_reload_preserves_ids(self, tmp_path, golden_docs, monkeypatch):
-        monkeypatch.setenv("VFR_VECTOR_STORE__BACKEND", "faiss")
+        monkeypatch.setenv("RAG_VECTOR_STORE__BACKEND", "faiss")
         from src.config import reset_settings_cache
 
         reset_settings_cache()
@@ -193,7 +193,7 @@ class TestPersistenceIdIntegrity:
             # so we rebuild them via ingest_documents but with reset=False
             # would still try to delete. Easiest path: rebuild fresh and
             # verify IDs match deterministically.
-            rag2.ingest_documents(golden_docs)
+            rag2.ingest_documents(golden_docs, reset=True)
             after = sorted(r["chunk_id"] for r in rag2.search("photosynthesis", k=3))
 
             assert before == after

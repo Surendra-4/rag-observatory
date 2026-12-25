@@ -6,6 +6,7 @@ from src.indexing.manager import IndexManager
 from src.indexing.profile import IndexProfile
 from src.indexing.recipes import (
     RECIPES,
+    SEARCH_SETTINGS,
     RecipeError,
     build_factory_string,
     estimate,
@@ -25,6 +26,7 @@ __all__ = [
     "IndexRegistryError",
     "RECIPES",
     "RecipeError",
+    "SEARCH_SETTINGS",
     "Severity",
     "benchmark_recipes",
     "build_factory_string",

@@ -24,17 +24,22 @@ Security: API keys are accepted in request bodies, stored only in the backend
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import StreamingResponse
 
 from src.api.dependencies import (
+    count_later,
     get_ingest_lock,
     get_pipeline,
     get_request_id,
     get_runtime_config,
+    require_user_if_enabled,
+    viewer_id,
 )
+from src.api.errors import UNEXPECTED
+from src.api.routes.study import why_ollama_cannot
 from src.api.schemas import (
     ActiveModelResponse,
     ApiKeyStatusResponse,
@@ -48,17 +53,20 @@ from src.api.schemas import (
     SelectModelRequest,
     SetApiKeyRequest,
 )
+from src.api.sync import apply_runtime_config
 from src.config import get_settings
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, where_it_failed
 from src.observability import get_metrics
 from src.providers import (
     ChatModelConfig,
     ProviderError,
+    SecretsUnreadable,
     get_provider_capabilities,
     get_secret_store,
     list_provider_capabilities,
     make_chat_provider,
 )
+from src.usage import Count
 
 logger = get_logger(__name__)
 
@@ -75,16 +83,24 @@ def _model_to_schema(m) -> ProviderModelSchema:
 
 
 def _provider_for(name: str, *, model: str = "placeholder"):
-    """Build a provider instance (key injected) just for listing/validation."""
-    cfg = ChatModelConfig(provider=name, model=model)
-    return make_chat_provider(cfg, secret_store=get_secret_store())
+    """Build a provider instance (key injected) just for listing/validation. The
+    saved keys are only read for a provider that needs one."""
+    return make_chat_provider(ChatModelConfig(provider=name, model=model))
+
+
+def _answer_with_the_key_there_is(provider: str, pipeline: Any, runtime: Any, lock: Any) -> None:
+    """A model in use holds the key it was made with, so it is made anew once that key was changed or removed. Where the
+    keys are in the database, every instance does so by itself before its next request (``src.api.sync``)."""
+    if pipeline.settings.storage != "database" and runtime.live.chat.provider == provider:
+        with lock:
+            apply_runtime_config(pipeline, runtime, rebuild_provider=True)
 
 
 def _record_provider_metric(provider: str, op: str) -> None:
     try:
         get_metrics().provider_ops_total.inc(provider, op)
-    except Exception:  # pragma: no cover - metrics must never break a response
-        pass
+    except Exception as exc:  # pragma: no cover - metrics must never break a response
+        logger.warning("A request about a provider could not be counted (%s)", type(exc).__name__)
 
 
 # --------------------------------------------------------------------------- #
@@ -94,19 +110,25 @@ def _record_provider_metric(provider: str, op: str) -> None:
 
 @router.get("/providers", response_model=ProvidersResponse)
 def list_providers(request_id: str = Depends(get_request_id)) -> ProvidersResponse:
-    store = get_secret_store()
+    keys: dict[str, dict[str, Any]] = {}
+    problem = None
+    try:
+        keys = get_secret_store().describe()
+    except SecretsUnreadable as exc:
+        problem = str(exc)  # a local model needs no key, so the list still answers
     out = []
     hosted = get_settings().storage == "database"
     for caps in list_provider_capabilities():
         if hosted and not caps.requires_api_key:
             continue  # no local Ollama to talk to
-        desc = store.describe().get(caps.name, {})
+        desc = keys.get(caps.name, {})
         out.append(ProviderCapabilitiesSchema(
             **caps.to_dict(),
             key_configured=bool(desc.get("configured", False)),
             key_hint=desc.get("hint"),
+            key_unreadable=bool(desc.get("unreadable", False)),
         ))
-    return ProvidersResponse(providers=out, request_id=request_id)
+    return ProvidersResponse(providers=out, problem=problem, request_id=request_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -139,6 +161,7 @@ def offline_catalog(
     return ModelListResponse(
         provider=provider,
         models=[_model_to_schema(m) for m in models],
+        problem=prov.list_problem,
         request_id=request_id,
     )
 
@@ -161,29 +184,26 @@ def offline_install(
         return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
     def generate():
-        try:
-            m = get_metrics()
-        except Exception:  # pragma: no cover
-            m = None
+        def count(outcome: str) -> None:
+            try:
+                get_metrics().model_installs_total.inc(req.provider, outcome)
+            except Exception as exc:  # pragma: no cover - metrics must never break a response
+                logger.warning("The download of a model could not be counted (%s)", type(exc).__name__)
+
         try:
             for progress in prov.install_model(req.name):
                 yield _sse("progress", {**progress, "request_id": request_id})
-            if m is not None:
-                try:
-                    m.model_installs_total.inc(req.provider, "success")
-                except Exception:  # pragma: no cover
-                    pass
+            count("success")
             yield _sse("done", {"name": req.name, "request_id": request_id})
         except ProviderError as exc:
-            if m is not None:
-                try:
-                    m.model_installs_total.inc(req.provider, "failure")
-                except Exception:  # pragma: no cover
-                    pass
-            logger.warning("install failed for %s: %s", req.name, exc)
+            count("failure")
+            logger.warning("install failed for %s (%s)", req.name, type(exc).__name__)
             yield _sse("error", {"message": exc.message, "request_id": request_id})
-        except Exception as exc:  # pragma: no cover - defensive
-            yield _sse("error", {"message": str(exc), "request_id": request_id})
+        except Exception as exc:
+            count("failure")
+            # The stream has begun, so src.api.errors can no longer log this and answer.
+            logger.error("install failed for %s request_id=%s\n%s", req.name, request_id, where_it_failed(exc))
+            yield _sse("error", {"message": UNEXPECTED, "request_id": request_id})
 
     return StreamingResponse(
         generate(),
@@ -223,6 +243,7 @@ def online_models(
     return ModelListResponse(
         provider=provider,
         models=[_model_to_schema(m) for m in models],
+        problem=prov.list_problem,
         request_id=request_id,
     )
 
@@ -231,6 +252,11 @@ def online_models(
 def set_api_key(
     req: SetApiKeyRequest,
     provider: str = Path(...),
+    pipeline=Depends(get_pipeline),
+    runtime=Depends(get_runtime_config),
+    lock=Depends(get_ingest_lock),
+    user=Depends(require_user_if_enabled),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> ApiKeyStatusResponse:
     caps = get_provider_capabilities(provider)
@@ -241,7 +267,9 @@ def set_api_key(
         )
     store = get_secret_store()
     store.set_secret(provider, req.api_key)
+    _answer_with_the_key_there_is(provider, pipeline, runtime, lock)
     _record_provider_metric(provider, "set_key")
+    count(viewer_id(user), "setting_changed", kind="models")
     desc = store.describe().get(provider, {})
     return ApiKeyStatusResponse(
         provider=provider, configured=True, hint=desc.get("hint"), request_id=request_id
@@ -251,10 +279,17 @@ def set_api_key(
 @router.delete("/online/{provider}/key", response_model=ApiKeyStatusResponse)
 def delete_api_key(
     provider: str = Path(...),
+    pipeline=Depends(get_pipeline),
+    runtime=Depends(get_runtime_config),
+    lock=Depends(get_ingest_lock),
+    user=Depends(require_user_if_enabled),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> ApiKeyStatusResponse:
     store = get_secret_store()
     store.delete_secret(provider)
+    _answer_with_the_key_there_is(provider, pipeline, runtime, lock)
+    count(viewer_id(user), "setting_changed", kind="models")
     return ApiKeyStatusResponse(
         provider=provider, configured=False, hint=None, request_id=request_id
     )
@@ -271,6 +306,7 @@ def get_api_key_status(
         provider=provider,
         configured=bool(desc.get("configured", False)),
         hint=desc.get("hint"),
+        unreadable=bool(desc.get("unreadable", False)),
         request_id=request_id,
     )
 
@@ -299,43 +335,56 @@ def validate_connection(
 # --------------------------------------------------------------------------- #
 
 
+def _cannot_answer(pipeline: Any) -> Optional[str]:
+    """Why the model in use cannot write an answer now and what to do about it, for the admin, who reads it beside the
+    fields that change it. No provider is asked: it is what the last question to it came to."""
+    llm = pipeline.llm
+    if llm.lacks_key:
+        label = llm.capabilities.label
+        try:
+            unreadable = get_secret_store().describe().get(llm.name, {}).get("unreadable", False)
+        except SecretsUnreadable as exc:
+            return str(exc)
+        if unreadable:
+            return f"The saved API key for {label} cannot be opened. Enter it again, or choose another model."
+        return f"No API key for {label} is saved. Enter one, or choose another model."
+    if llm.trouble:
+        return f"{llm.trouble.what} {llm.trouble.way_out}"
+    if pipeline.chat_model_missing:  # a hosted server without one: there is no Ollama to ask
+        return None
+    why = why_ollama_cannot(llm)
+    return why and why[1]
+
+
 @router.get("/active", response_model=ActiveModelResponse)
 def active_model(
     pipeline=Depends(get_pipeline),
     runtime=Depends(get_runtime_config),
     request_id: str = Depends(get_request_id),
 ) -> ActiveModelResponse:
-    live = runtime.live
+    """The model that is asked now, and why it cannot answer, if it cannot. Where the one saved
+    in Settings could not be taken, that is still the one before it, and ``problem`` says why."""
+    chat, problem = runtime.live.chat, None
+    if pipeline.chat_model_problem is not None:
+        problem = (
+            f"The model saved here, {chat.model} from {get_provider_capabilities(chat.provider).label}, is not in use. "
+            f"{pipeline.chat_model_problem} Once that is put right, choose it again."
+        )
+        chat = pipeline.llm.config
     location = None
     try:
-        location = get_provider_capabilities(live.chat.provider).location.value
+        location = get_provider_capabilities(chat.provider).location.value
     except ProviderError:
-        pass
+        pass  # one this version does not know: the answer names it, and has no location
     return ActiveModelResponse(
-        provider=live.chat.provider,
-        model=getattr(pipeline.llm, "model", live.chat.model),
-        base_url=live.chat.base_url,
+        provider=chat.provider,
+        model=getattr(pipeline.llm, "model", chat.model),
+        base_url=chat.base_url,
         location=location,
+        problem=problem,
+        cannot_answer=_cannot_answer(pipeline),
         request_id=request_id,
     )
-
-
-def _address(req: SelectModelRequest, current: ChatModelConfig) -> Optional[str]:
-    """Where the chosen provider is reached; None is the provider's own address.
-
-    Settings sends no address. Another provider must then never inherit the
-    last one's: picking OpenAI after the local model used to send the question,
-    and the OpenAI key, to the local model's port. The local model's own
-    address is the operator's (``VFR_LLM__BASE_URL``).
-    """
-    if req.base_url is not None:
-        return req.base_url.strip() or None
-    local = get_settings().llm.base_url
-    if req.provider == "ollama":
-        return current.base_url if current.provider == "ollama" and current.base_url else local
-    if current.provider != req.provider or (current.base_url or "").rstrip("/") == local.rstrip("/"):
-        return None  # the second case: what that mistake left saved
-    return current.base_url
 
 
 @router.post("/select", response_model=ActiveModelResponse)
@@ -344,6 +393,8 @@ def select_model(
     pipeline=Depends(get_pipeline),
     runtime=Depends(get_runtime_config),
     lock=Depends(get_ingest_lock),
+    user=Depends(require_user_if_enabled),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> ActiveModelResponse:
     """Switch the active chat model at runtime.
@@ -352,37 +403,30 @@ def select_model(
     on the pipeline — no restart. Serialized by the ingest lock so a model
     switch can't interleave with an in-flight ingestion's pipeline mutation.
     """
-    # Start from current live chat config; overlay only provided fields.
-    current = runtime.live.chat
-    patch = {
-        "provider": req.provider,
-        "model": req.model,
-        "base_url": _address(req, current),
-        "max_tokens": req.max_tokens if req.max_tokens is not None else current.max_tokens,
-        "temperature": req.temperature if req.temperature is not None else current.temperature,
-        "request_timeout_s": (
-            req.request_timeout_s if req.request_timeout_s is not None
-            else current.request_timeout_s
-        ),
-    }
-    # update_live validates (provider registered, ranges) and persists.
-    new_live = runtime.update_live({"chat": patch})
+    chat = req.model_dump(exclude_none=True)  # Settings sends no address and no time limit
+    if "base_url" in chat:
+        chat["base_url"] = chat["base_url"].strip() or None
+    # update_live validates (provider registered, ranges, address) and persists.
+    new_live = runtime.update_live({"chat": chat})
 
     with lock:
-        pipeline.set_chat_provider(new_live.chat, secret_store=get_secret_store())
+        problem = apply_runtime_config(pipeline, runtime, rebuild_provider=True)
+    if problem is not None:  # saved, but the model before it still answers
+        raise problem
 
     try:
         get_metrics().model_switch_total.inc(req.provider, "chat")
-    except Exception:  # pragma: no cover
-        pass
+    except Exception as exc:  # pragma: no cover
+        logger.warning("The switch to another model could not be counted (%s)", type(exc).__name__)
 
     location = None
     try:
         location = get_provider_capabilities(req.provider).location.value
     except ProviderError:
-        pass
+        pass  # never here: update_live takes no provider this version does not know
 
     logger.info("Active chat model selected: %s/%s", req.provider, req.model)
+    count(viewer_id(user), "setting_changed", kind="models")
     return ActiveModelResponse(
         provider=req.provider, model=req.model, base_url=new_live.chat.base_url,
         location=location, request_id=request_id,

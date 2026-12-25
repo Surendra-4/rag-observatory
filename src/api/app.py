@@ -3,12 +3,19 @@ FastAPI app factory for the RAG Observatory.
 
 Usage::
 
+    # From a shell: with the host and port of the settings, and everything in .env
+    python -m src.api
+
+    # Via uvicorn
+    uvicorn --factory src.api.app:create_app --env-file .env --host 127.0.0.1 --port 8000
+
     # Programmatic
     from src.api import create_app
     app = create_app()
 
-    # Via uvicorn
-    uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+There is no ``app`` in this module: constructing the pipeline at import time
+would pay the model-load cost during test imports and other read-the-module-
+and-leave scenarios.
 
 The factory:
 
@@ -24,22 +31,31 @@ pipeline (``init_pipeline=False``) and inject one via dependency override.
 
 from __future__ import annotations
 
+import asyncio
+import gc
+import platform
 import threading
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import Depends, FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
+from src import usage
 from src.api import ratelimit
 from src.api.dependencies import get_current_user, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
-from src.config import Settings, get_settings
-from src.logging_setup import configure_from_settings, get_logger
+from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
+from src.logging_setup import configure_from_settings, get_logger, why_not
 
 logger = get_logger(__name__)
+
+#: How long a server that stops waits for its last write to the database.
+WRITE_OUT_S = 5.0
 
 
 def _build_lifespan(settings: Settings, init_pipeline: bool):
@@ -48,77 +64,161 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configure_from_settings(settings)
+        logger.info("Starting on Python %s", platform.python_version())
         app.state.started_at = time.monotonic()
         app.state.app_name = settings.app.name
         app.state.app_version = settings.app.version
         app.state.ingest_lock = threading.Lock()
         app.state.settings = settings
 
+        old_names = old_names_in_use()
+        if old_names:
+            logger.info(
+                "These settings are still read from their old names: %s. Names begin with %s now instead of %s; "
+                "where both are given, the new one counts.", ", ".join(old_names), PREFIX, OLD_PREFIX,
+            )
         if settings.database.encrypt_passages and settings.storage != "database":
             logger.warning(
-                "VFR_DATABASE__ENCRYPT_PASSAGES is on, but files are kept on this machine's disk (VFR_STORAGE=local), "
-                "where it does nothing. Encrypt the disk instead, or use VFR_STORAGE=database."
+                "RAG_DATABASE__ENCRYPT_PASSAGES is on, but files are kept on this machine's disk (RAG_STORAGE=local), "
+                "where it does nothing. Encrypt the disk instead, or use RAG_STORAGE=database."
             )
         if settings.storage == "local":  # both need a lasting disk and process
             from src.indexing import IndexManager
+            from src.indexing.benchmark import remove_leftovers
             from src.jobs import JobRegistry
 
             app.state.index_manager = IndexManager()
             try:
                 # A build cut short by the last stop may hold text deleted meanwhile.
                 app.state.index_manager.remove_condemned_folders()
+                remove_leftovers(settings.app.project_root / "var" / "benchmarks")
             except Exception as exc:  # the server must still start
-                logger.warning("Could not clear index folders left by writes cut short: %s", exc)
+                logger.warning("Could not clear index folders left by writes cut short: %s", why_not(exc))
             app.state.job_registry = JobRegistry()
             _wire_job_metrics(app.state.job_registry)
 
         # A database setting that cannot work stops the start (building the
         # engine does not connect). Creating the tables is best-effort: a DB
-        # outage must not block the rest of the service from starting.
-        from src.auth.signups import forget_ended
-        from src.db.session import get_engine, init_db, session_scope
+        # outage must not block the rest of the service from starting. What fails
+        # here is tried again by the requests that need the database.
+        from src.db.session import get_engine, prepare
 
         get_engine()
-        try:
-            init_db()
-            with session_scope() as db:
-                forget_ended(db)  # nobody may sign up again for a long time
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("DB init skipped/failed: %s", exc)
+        if settings.storage == "local":
+            _say_what_is_in_use(settings)
+        prepare(_make_tables_and_sweep)
+        every_day = asyncio.create_task(_forget_old_usage_every_day())
 
         if init_pipeline:
             # Lazy import — keeps app construction cheap during test setup
             # where callers always override the pipeline via DI.
             from src.api.sync import InstanceSync, apply_runtime_config
+            from src.providers import SecretsUnreadable
             from src.rag_pipeline import RAGPipeline
             from src.runtime_config import RuntimeConfigStore
 
             logger.info("Initializing RAGPipeline for HTTP service…")
             app.state.pipeline = RAGPipeline(settings=settings)
+            if settings.storage == "database":
+                _note_who_made_the_vectors(app.state.pipeline)
             # None on the hosted site, which has no named indexes.
             app.state.pipeline.index_manager = getattr(app.state, "index_manager", None)
             app.state.runtime_config = RuntimeConfigStore(settings=settings)
-            apply_runtime_config(app.state.pipeline, app.state.runtime_config)
+            problem = apply_runtime_config(app.state.pipeline, app.state.runtime_config)
             if settings.storage == "database":
                 app.state.sync = InstanceSync(
                     app.state.pipeline, app.state.runtime_config, app.state.ingest_lock,
+                    settings_taken=not isinstance(problem, SecretsUnreadable),
                 )
             logger.info("Pipeline ready (backend=%s, cache=%s)",
                         settings.vector_store.backend,
-                        settings.cache.backend)
+                        app.state.pipeline.cache.backend_name)  # not the setting: Redis may have been away
         else:
             app.state.pipeline = None
             app.state.runtime_config = None
 
+        if not gc.isenabled():  # src.api.hosted turned it off for the start
+            gc.freeze()  # what is here now stays: not to be gone through, now or later
+            gc.enable()
         try:
             yield
         finally:
             logger.info("FastAPI app shutting down")
+            every_day.cancel()
             jr = getattr(app.state, "job_registry", None)
             if jr is not None:
                 jr.shutdown(wait=False)
+            await _write_out_what_waits()
 
     return lifespan
+
+
+def _say_what_is_in_use(settings: Settings) -> None:
+    """Which database and which key, and where they are named. A line in ``.env`` is enough to
+    change them, and what was saved without it seems to be gone then."""
+    from src.db.session import accounts_left_aside, get_engine
+
+    url, named = get_engine().url, given_in("DATABASE_URL")
+    logger.info(
+        "Accounts and conversations are kept in %s, as %s says.",
+        f"the file {url.database}" if url.get_backend_name() == "sqlite" else f"a {url.get_backend_name()} database",
+        f"DATABASE_URL in {named}" if named else f"{PREFIX}DATABASE__URL (or its default)",
+    )
+    aside = accounts_left_aside()
+    if aside:
+        logger.warning(
+            "There are accounts in %s too, and they are not in use: DATABASE_URL in %s names another database. "
+            "To go on with them, take DATABASE_URL out and start again.", aside, named,
+        )
+    key_file = Path(settings.app.project_root) / "var" / "secrets.key"
+    key_from = given_in(f"{PREFIX}SECRET_KEY") or given_in(f"{OLD_PREFIX}SECRET_KEY")
+    if key_from:
+        logger.info(
+            "Conversations and the API keys of chat models are encrypted with %sSECRET_KEY from %s.%s", PREFIX, key_from,
+            f" API keys saved without it are read with {key_file}." if key_file.is_file() else "",
+        )
+    else:
+        logger.info(
+            "The API keys of chat models are encrypted with the key in %s. Conversations are not encrypted: "
+            "%sSECRET_KEY is not set.", key_file, PREFIX,
+        )
+
+
+def _make_tables_and_sweep() -> None:
+    from src.auth.signups import forget_ended
+    from src.db.session import init_db, session_scope
+
+    init_db()
+    with session_scope() as db:
+        forget_ended(db)  # nobody may sign up again for a long time
+    usage.forget_old()
+
+
+def _note_who_made_the_vectors(pipeline: Any) -> None:
+    """The pipeline has just tried whether the passages that do not say which embedding
+    model made their vectors go with the current one. The next start need not."""
+    retriever = pipeline.hybrid_retriever
+    if retriever is None:
+        return  # nothing is stored, or it cannot be served: nothing was tried
+    try:
+        pipeline.vector_store.note_model(pipeline.embedder.model_name, retriever.words_only)
+    except Exception as exc:
+        logger.info("Which model made the vectors could not be noted; the next start tries again (%s)", type(exc).__name__)
+
+
+async def _write_out_what_waits() -> None:
+    """The pages that visitors opened since something was last written, which are only in memory.
+    On a thread that ends with the process: a database that is away does not hold the stop up."""
+    writing = threading.Thread(target=usage.write_out, daemon=True)
+    writing.start()
+    await run_in_threadpool(writing.join, WRITE_OUT_S)
+
+
+async def _forget_old_usage_every_day() -> None:
+    """For a server that runs for long: one that starts looks for itself."""
+    while True:
+        await asyncio.sleep(usage.SWEEP_EVERY_S)
+        await run_in_threadpool(usage.forget_old)
 
 
 def _wire_job_metrics(job_registry) -> None:
@@ -138,8 +238,8 @@ def _wire_job_metrics(job_registry) -> None:
                     m.index_build_duration_ms.observe(
                         itype, value=(job.finished_at - job.started_at) * 1000
                     )
-        except Exception:  # pragma: no cover - metrics must never break jobs
-            pass
+        except Exception as exc:  # pragma: no cover - metrics must never break jobs
+            logger.warning("Job %s could not be counted (%s)", job.id, type(exc).__name__)
 
     job_registry.set_metrics_hook(_hook)
 
@@ -161,7 +261,8 @@ def create_app(
     app = FastAPI(
         title=resolved.app.name,
         version=resolved.app.version,
-        description="Local-first hybrid retrieval RAG platform.",
+        description="A place to study retrieval-augmented generation (RAG) on your own files: ask questions, and open "
+                    "every step from file to answer.",
         lifespan=_build_lifespan(resolved, init_pipeline),
     )
 
@@ -189,21 +290,24 @@ def create_app(
         conversations,
         documents,
         health,
-        indexes,
         ingest,
-        jobs,
+        lab,
         models,
         observability,
         search,
         status,
+        study,
         uploads,
     )
     from src.api.routes import config as config_routes
+    from src.api.routes import usage as usage_routes
 
     app.include_router(health.router)
     # First, so its /auth/logout answers and /auth/{provider} does not take its paths.
     app.include_router(account.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
+    # Its routes say who may use them: anyone, the account itself, or the admin.
+    app.include_router(usage_routes.router, prefix="/api/v1")
     # Access control lives here, so a new route is never open by accident. Single
     # admin-only routes inside the member routers declare it themselves. Rate
     # limits for what costs money or fills the server follow the guard.
@@ -212,26 +316,22 @@ def create_app(
         (ingest.router, require_user_if_enabled, ratelimit.adding),
         (uploads.router, require_user_if_enabled, ratelimit.adding),
         (search.router, require_user_if_enabled, ratelimit.searches),
+        (lab.router, require_user_if_enabled),  # /lab/embed counts as searches: see its route
         (ask.router, require_user_if_enabled, ratelimit.questions),
         (conversations.router, get_current_user, ratelimit.conversations),
         (cache.router, require_user_if_enabled),
         (documents.router, require_user_if_enabled),
+        (study.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),
         (admin.router, require_admin_if_enabled),
         (models.router, require_admin_if_enabled),
         (config_routes.router, require_admin_if_enabled),
     ]
     if resolved.storage == "local":
+        from src.api.routes import indexes, jobs
+
         routers += [(indexes.router, require_admin_if_enabled), (jobs.router, require_admin_if_enabled)]
     for router, *guards in routers:
         app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard) for guard in guards])
 
     return app
-
-
-# NOTE: We deliberately do NOT expose a module-level ``app = create_app()``.
-# Constructing the pipeline at import time would pay the model-load cost
-# during test imports and other read-the-module-and-leave scenarios.
-# For uvicorn, use the factory entry point::
-#
-#     uvicorn --factory src.api.app:create_app --host 127.0.0.1 --port 8000

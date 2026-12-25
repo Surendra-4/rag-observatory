@@ -14,13 +14,15 @@ import tempfile
 import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Union
+from typing import Any, Collection, Dict, Iterator, List, Optional, Union
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
+from src import usage
 from src.api.dependencies import (
     can_administer,
+    count_later,
     get_ingest_lock,
     get_pipeline,
     get_request_id,
@@ -29,9 +31,11 @@ from src.api.dependencies import (
     unauthorized,
     viewer_id,
 )
-from src.api.errors import plain_reason
+from src.api.errors import UNEXPECTED, plain_reason
 from src.api.ingest_schemas import IngestJobListResponse, IngestJobResponse, IngestJobState
+from src.api.not_added import why_not_added
 from src.api.schemas import (
+    AlreadyHere,
     IngestionFailure,
     IngestionResponse,
     IngestPathsRequest,
@@ -39,9 +43,12 @@ from src.api.schemas import (
 )
 from src.api.upload_names import safe_filename
 from src.auth import service as auth_service
+from src.config import Settings
+from src.identity import compute_doc_id
 from src.jobs import Job, JobContext, JobFailed, JobRegistry
 from src.loaders.base import LoaderError
 from src.logging_setup import get_logger
+from src.metadata import check_metadata, proper_text
 from src.observability import get_metrics
 
 logger = get_logger(__name__)
@@ -54,15 +61,45 @@ router = APIRouter(tags=["ingestion"], prefix="/ingest")
 INGEST_JOB = "ingest_files"
 # How long a finished job is still listed: long enough to see how it ended after a reload.
 LIST_SECONDS = 60 * 60
-# What src.api.errors answers for an error nobody planned for.
-_UNEXPECTED = "Something went wrong on the server. If it keeps happening, tell the admin and quote the reference."
 STARTED: Dict[Union[int, str], Dict[str, Any]] = {
     202: {"model": IngestJobResponse, "description": "Saved; the job in the answer adds them."},
 }
 
 
-def _to_failures(raw) -> List[IngestionFailure]:
-    return [IngestionFailure(path=f["path"], reason=plain_reason(f["reason"])) for f in (raw or [])]
+def _called(path: str, uploaded: bool) -> str:
+    """What whoever sent a file knows it by. An uploaded one was saved in a temporary folder,
+    made up for this request, so only its name means anything to them."""
+    return proper_text(Path(path).name if uploaded else path)
+
+
+def _to_failures(raw, uploaded: bool = False) -> List[IngestionFailure]:
+    return [
+        IngestionFailure(
+            path=_called(f["path"], uploaded),
+            reason=proper_text(plain_reason(f["reason"], f["path"] if uploaded else None)),
+        )
+        for f in (raw or [])
+    ]
+
+
+def _outcome(result: Dict[str, Any], user, *, uploaded: bool = False) -> Dict[str, Any]:
+    """What came of each file, as the answer has it. The files are still there."""
+    failures, technical = [], []
+    for f in result["failures"]:
+        name = _called(f["path"], uploaded)
+        why = why_not_added(f["path"], f["reason"], called=name if uploaded else None)
+        failures.append(IngestionFailure(path=name, reason=proper_text(why.reason)))
+        if why.technical and can_administer(user):
+            technical.append(IngestionFailure(path=name, reason=proper_text(why.technical)))
+    return {
+        "successes": [_called(path, uploaded) for path in result["successes"]],
+        "failures": failures,
+        "technical": technical,
+        "incomplete": _to_failures(result.get("incomplete"), uploaded),
+        "already_here": [
+            AlreadyHere(**{**here, "path": _called(here["path"], uploaded)}) for here in result.get("already_here", [])
+        ],
+    }
 
 
 def _record_ingest_metrics(mode: str, elapsed_ms: float, chunks: int, failure_count: int) -> None:
@@ -74,8 +111,43 @@ def _record_ingest_metrics(mode: str, elapsed_ms: float, chunks: int, failure_co
         m.chunks_ingested_total.inc(n=chunks)
         if failure_count:
             m.ingest_failures_total.inc(n=failure_count)
-    except Exception:  # pragma: no cover
-        pass
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Added files could not be counted (%s)", type(exc).__name__)
+
+
+def _when_stored(pipeline, owner: Optional[str]) -> Dict[str, Any]:
+    """When each document in front of ``owner`` was stored: compared with the same from
+    before, this tells which ones a request stored. Used under the ingest lock."""
+    return {doc["doc_id"]: doc["added_at"] for doc in pipeline.documents(owner)}
+
+
+def _files_stored(pipeline, owner: Optional[str], before: Dict[str, Any], paths: List[str]) -> List[str]:
+    """Those of the files at ``paths`` that something is stored of now and was not
+    before. One that was there already is left alone, and of two that say the same one is kept."""
+    new = {
+        doc["source_path"] for doc in pipeline.documents(owner)
+        if doc["doc_id"] not in before or doc["added_at"] != before[doc["doc_id"]]
+    }
+    return [path for path in paths if proper_text(path) in new]
+
+
+def _count_added(count: usage.Count, user, stored: Collection[str], sent: int, passages: int, elapsed_ms: float) -> None:
+    """Count what a request added: ``stored`` are the names of the files that something
+    was stored of, out of ``sent``. Of a name nothing is taken but the type."""
+    # What several files took and gave together says nothing of any one of them.
+    alone = {"n": passages, "ms": round(elapsed_ms)} if sent == 1 else {}
+    count(
+        viewer_id(user), "file_added", kinds=[usage.kind_of_file(name) for name in stored], **alone,
+        own={"documents_ingested": len(stored), "chunks_ingested": passages},
+    )
+
+
+def remove_uploaded(folder: Path) -> None:
+    """Remove the folder that files sent here were saved in. The answer does not
+    depend on it, but whoever runs the server has to know of files left behind."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        logger.error("Could not fully remove %s, which holds files that people sent", folder)
 
 
 def check_may_replace(reset: bool, user) -> None:
@@ -121,8 +193,18 @@ def adding_for(owner: Optional[str], pipeline) -> Iterator[None]:
             raise unauthorized()
 
 
+def passages_per_account(settings: Settings) -> Optional[int]:
+    """The most passages one account may hold, or None for no limit. On a server that
+    holds only so many, no more than a third of them unless its settings say otherwise:
+    one account is not to take all the room there is."""
+    cfg = settings.ingestion
+    if cfg.max_chunks_per_user is None and cfg.max_chunks is not None:
+        return max(1, cfg.max_chunks // 3)
+    return cfg.max_chunks_per_user
+
+
 def allowance_for(pipeline, user) -> Optional[int]:
-    return None if can_administer(user) else pipeline.settings.ingestion.max_chunks_per_user
+    return None if can_administer(user) else passages_per_account(pipeline.settings)
 
 
 def fingerprint_for(pipeline, user) -> Optional[str]:
@@ -137,31 +219,52 @@ def ingest_text(
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
     user=Depends(require_user_if_enabled),
+    count: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
     check_may_replace(body.reset, user)
     owner = owner_for(user, body.share)
+    most = pipeline.settings.ingestion.max_documents_per_request
+    if len(body.documents) > most:
+        raise HTTPException(
+            status_code=413,
+            detail=f"One request takes up to {most:,} texts, and this one has {len(body.documents):,}. "
+                   "Send them in several requests, or as one text.",
+        )
     if body.metadatas is not None and len(body.metadatas) != len(body.documents):
         raise HTTPException(
             status_code=400,
             detail=f"metadatas length ({len(body.metadatas)}) must equal documents length ({len(body.documents)})",
         )
+    for i, metadata in enumerate(body.metadatas or []):
+        check_metadata(metadata, f"metadatas[{i}]")
     t0 = time.perf_counter()
     with lock, adding_for(owner, pipeline):
-        chunks = pipeline.ingest_documents(
+        before = {} if body.reset else _when_stored(pipeline, owner)
+        added = pipeline.ingest_documents(
             body.documents, metadatas=body.metadatas, reset=body.reset,
             owner_id=owner, owner_cap=allowance_for(pipeline, user),
         )
+        now = _when_stored(pipeline, owner)
+        blank = {i for i, text in enumerate(body.documents) if not text.strip()}  # nothing of these was stored
+        ids = [compute_doc_id(text, owner=owner) for text in body.documents]
+        last = {doc_id: i for i, doc_id in enumerate(ids) if doc_id in added.documents}  # of the same twice, it is stored
+        already_here = [
+            AlreadyHere(path=f"text:{i}", **pipeline.known_as(doc_id))
+            for i, doc_id in enumerate(ids) if i not in blank and last.get(doc_id) != i
+        ]
     elapsed_ms = (time.perf_counter() - t0) * 1000
-    _record_ingest_metrics("text", elapsed_ms, chunks, 0)
-    if user is not None:
-        auth_service.record_for_user_id(
-            user.id, documents_ingested=len(body.documents), chunks_ingested=chunks
-        )
+    _record_ingest_metrics("text", elapsed_ms, added, 0)
+    # The same text sent twice is one document.
+    stored = [doc_id for doc_id in set(ids) if doc_id in now and (doc_id not in before or now[doc_id] != before[doc_id])]
+    _count_added(count, user, ["pasted.txt"] * len(stored), len(body.documents), int(added), elapsed_ms)
     return IngestionResponse(
-        successes=[f"text:{i}" for i in range(len(body.documents))],
-        failures=[],
-        chunks=chunks,
+        successes=[f"text:{i}" for i in range(len(body.documents)) if i not in blank],
+        failures=[IngestionFailure(path=f"text:{i}", reason="It holds no text.") for i in sorted(blank)],
+        already_here=already_here,
+        chunks=int(added),
+        chunks_replaced=added.replaced,
+        not_cleaned=added.not_cleaned,
         documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=fingerprint_for(pipeline, user),
         request_id=request_id,
@@ -174,6 +277,7 @@ def ingest_paths(
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
     user=Depends(require_user_if_enabled),
+    count: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> IngestionResponse:
     owner = owner_for(user, body.share)
@@ -182,17 +286,17 @@ def ingest_paths(
         kwargs["fail_fast"] = body.fail_fast
     t0 = time.perf_counter()
     with lock, adding_for(owner, pipeline):
+        before = {} if body.reset else _when_stored(pipeline, owner)
         result = pipeline.ingest_files(body.paths, **kwargs)
+        stored = _files_stored(pipeline, owner, before, result["successes"])
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("paths", elapsed_ms, result["chunks"], len(result["failures"]))
-    if user is not None:
-        auth_service.record_for_user_id(
-            user.id, documents_ingested=len(result["successes"]), chunks_ingested=result["chunks"]
-        )
+    _count_added(count, user, stored, len(body.paths), result["chunks"], elapsed_ms)
     return IngestionResponse(
-        successes=result["successes"],
-        failures=_to_failures(result["failures"]),
+        **_outcome(result, user),
         chunks=result["chunks"],
+        chunks_replaced=result["replaced"],
+        not_cleaned=result.get("not_cleaned", 0),
         documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=fingerprint_for(pipeline, user),
         request_id=request_id,
@@ -201,32 +305,29 @@ def ingest_paths(
 
 def ingest_saved_files(
     paths: List[Path], *, reset: bool, owner: Optional[str], pipeline, lock, user, request_id: str,
+    count: usage.Count = usage.record,
 ) -> IngestionResponse:
     """Ingest uploaded files that have been written to disk, for ``owner``.
 
     Shared by the one-request upload below and by the upload in parts
-    (:mod:`src.api.routes.uploads`), so both count and answer the same way.
+    (:mod:`src.api.routes.uploads`), so both count and answer the same way. A
+    request gives the ``count`` that waits for its answer; a job has answered.
     """
     t0 = time.perf_counter()
     with lock, adding_for(owner, pipeline):
+        before = {} if reset else _when_stored(pipeline, owner)
         result = pipeline.ingest_files(
             paths, reset=reset, owner_id=owner, owner_cap=allowance_for(pipeline, user),
         )
+        stored = _files_stored(pipeline, owner, before, result["successes"])
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("files", elapsed_ms, result["chunks"], len(result["failures"]))
-    if user is not None:
-        auth_service.record_for_user_id(
-            user.id, documents_ingested=len(result["successes"]), chunks_ingested=result["chunks"]
-        )
+    _count_added(count, user, stored, len(paths), result["chunks"], elapsed_ms)
     return IngestionResponse(
-        successes=[Path(p).name for p in result["successes"]],
-        # The folder was made up for this request; only the name means anything to the sender.
-        # Saved under a temporary folder: neither it nor the exception's class is the sender's business.
-        failures=[
-            IngestionFailure(path=Path(f["path"]).name, reason=plain_reason(f["reason"], f["path"]))
-            for f in result["failures"]
-        ],
+        **_outcome(result, user, uploaded=True),
         chunks=result["chunks"],
+        chunks_replaced=result["replaced"],
+        not_cleaned=result.get("not_cleaned", 0),
         documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=fingerprint_for(pipeline, user),
         request_id=request_id,
@@ -242,7 +343,7 @@ def _plain_error(exc: Exception) -> str:
     """What a request doing the same work would have answered (see :mod:`src.api.errors`)."""
     if isinstance(exc, (LoaderError, FileNotFoundError)) or (isinstance(exc, ValueError) and not isinstance(exc, UnicodeError)):
         return plain_reason(str(exc))
-    return _UNEXPECTED
+    return UNEXPECTED
 
 
 def _add_in_background(
@@ -267,7 +368,7 @@ def _add_in_background(
         logger.error("Adding files failed in job %s (%s)", ctx.job.id, type(exc).__name__)
         raise JobFailed(_plain_error(exc)) from None
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_uploaded(folder)
     ctx.set_progress(100, "Done")
     return result.model_dump()
 
@@ -299,7 +400,7 @@ def forget_jobs(registry: JobRegistry, account: str) -> None:
     for job in registry.forget_account(account):
         folder = (job.private or {}).get("folder")
         if folder is not None:
-            shutil.rmtree(folder, ignore_errors=True)
+            remove_uploaded(folder)
 
 
 def _yours(job: Job, user) -> bool:
@@ -320,13 +421,14 @@ def _state(job: Job) -> IngestJobState:
 @router.post("/files", response_model=IngestionResponse, responses=STARTED)
 def ingest_files(
     files: List[UploadFile] = File(..., description="Files to ingest."),
-    reset: bool = Form(True),
+    reset: bool = Form(False, description="Delete everything in the library first, everyone's documents included (admin only)."),
     share: bool = Form(False),
     background: bool = Form(False, description="Answer at once with a job that adds them, where the server runs jobs."),
     pipeline=Depends(get_pipeline),
     lock=Depends(get_ingest_lock),
     registry=Depends(background_jobs),
     user=Depends(require_user_if_enabled),
+    count: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ):
     check_may_replace(reset, user)
@@ -337,12 +439,14 @@ def ingest_files(
     # Persist uploads to a request-scoped temp dir, removed after ingestion by
     # this request or by the job it starts. The loader registry expects
     # on-disk files so it can MIME-sniff and stat them.
-    tmp_dir = Path(tempfile.mkdtemp(prefix="vfr_upload_"))
+    tmp_dir = Path(tempfile.mkdtemp(prefix="rag_upload_"))
     paths: List[Path] = []
     handed_over = False
     try:
-        for f in files:
-            target = tmp_dir / safe_filename(f.filename)
+        for number, f in enumerate(files):
+            # Each in a folder of its own: files from different folders can have one name.
+            target = tmp_dir / str(number) / safe_filename(f.filename)
+            target.parent.mkdir()
             with open(target, "wb") as out:
                 shutil.copyfileobj(f.file, out)
             paths.append(target)
@@ -355,10 +459,11 @@ def ingest_files(
             return started
         return ingest_saved_files(
             paths, reset=reset, owner=owner, pipeline=pipeline, lock=lock, user=user, request_id=request_id,
+            count=count,
         )
     finally:
         if not handed_over:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
+            remove_uploaded(tmp_dir)
 
 
 @router.get("/jobs", response_model=IngestJobListResponse)

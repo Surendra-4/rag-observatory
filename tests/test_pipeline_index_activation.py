@@ -170,7 +170,7 @@ def test_reingestion_resets_activation(tmp_path, manager):
     assert rag.active_index_name == "tmp_named"
 
     # Re-ingest → back to default.
-    rag.ingest_documents(DOCS, metadatas=META)
+    rag.ingest_documents(DOCS, metadatas=META, reset=True)
     assert rag.active_index_name is None
 
 
@@ -188,6 +188,53 @@ def test_retrieval_cache_key_differs_by_active_index(tmp_path):
     rag.ingest_documents(DOCS, metadatas=META)
     assert rag.cache.backend_name != "null"
     key_default = rag._retrieval_cache_key("q", 3)
-    rag.active_index_name = "some_named"
+    rag.activate_named_index("some_named", rag.vector_store)
     key_named = rag._retrieval_cache_key("q", 3)
     assert key_default and key_named and key_default != key_named
+
+
+def test_a_search_reworded_by_one_model_is_not_served_once_another_is_chosen(tmp_path):
+    """The other wordings of a question come from the chat model, so the key of a cached search names it."""
+    from src.cache.factory import make_cache
+    from src.config import CacheSettings
+
+    cache = make_cache(CacheSettings(backend="memory"))
+    rag = RAGPipeline(index_dir=str(tmp_path / "rewordkey"), cache=cache, enable_cache=True, enable_expansion=True)
+    rag.ingest_documents(DOCS, metadatas=META)
+    assert rag._rewords
+    before = rag._retrieval_cache_key("q", 3)
+    rag.settings.llm.model = rag.settings.llm.model + "-another"
+    after = rag._retrieval_cache_key("q", 3)
+    assert before and after and before != after
+
+
+def test_an_index_rebuilt_under_its_name_answers_for_itself(tmp_path, manager):
+    """The cache must not go on answering for the index that had the name before."""
+    from src.cache.factory import make_cache
+    from src.config import CacheSettings
+
+    rag = RAGPipeline(index_dir=str(tmp_path / "rebuilt"), cache=make_cache(CacheSettings(backend="memory")), enable_cache=True)
+    rag.ingest_documents(DOCS, metadatas=META)
+    texts, ids, metas = rag.iter_chunk_records()
+    vectors = rag.get_corpus_embeddings(ids)
+    assert vectors is not None
+
+    def put_live(vectors):
+        profile = IndexProfile(
+            name="mine", backend="faiss", index_type="flat",
+            embedding_model=rag.embedder.model_name, vector_dimension=rag.embedder.dimension,
+        )
+        manager.create_index(profile, texts, vectors, metas, ids, overwrite=True)
+        rag.activate_named_index("mine", manager.load_index("mine"))
+
+    def search():
+        results, trace = rag.search("How do retrievers combine ranked lists?", k=5, return_trace=True)
+        return [(result["chunk_id"], result["vector_rank"]) for result in results], trace.from_cache
+
+    put_live(vectors)
+    first, _ = search()
+    assert search() == (first, True)
+    rag.activate_default_index()  # an index in use cannot be rebuilt
+    put_live(np.array(vectors[::-1]))  # each passage now has the vector of another
+    again, from_cache = search()
+    assert not from_cache and again != first

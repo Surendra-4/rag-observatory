@@ -95,6 +95,13 @@ class TestBaseLoader:
         assert meta["loader"] == "_StubLoader"
         assert "mime_type" in meta
 
+    def test_a_character_read_as_two_halves_is_made_whole(self, tmp_path):
+        """No file can be written with a half in it, so the passage could not be stored."""
+        page = _StubLoader()._page(tmp_path / "demo.stub", "A \ud83d\ude00, a lone \ud83d and \ude00.", sheet_name="\ud83d\ude00\ud83d")
+        assert page.text == "A \U0001f600, a lone ? and ?."
+        assert page.metadata["sheet_name"] == "\U0001f600?"
+
+
 # --------------------------------------------------------------------------- #
 # Registry
 # --------------------------------------------------------------------------- #

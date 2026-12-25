@@ -2,11 +2,19 @@
 #
 # The Next.js frontend deploys separately (Vercel); this image is the API only.
 # Build:  docker build -t rag-observatory .
-# Run:    docker run -p 127.0.0.1:8000:8000 --env-file .env rag-observatory
-#         (SQLite + local Ollama work out of the box; set DATABASE_URL +
-#          provider keys via --env-file for Postgres / hosted models.)
+# Run:    docker run -p 127.0.0.1:8000:8000 -v rag-indices:/app/indices -v rag-var:/app/var rag-observatory
+#
+# That is enough to add files and search: they are kept in the first volume, and the accounts, in
+# SQLite, in the second. Answers need a chat model as well. An Ollama on the same machine is not found
+# by itself, because "localhost" inside the container is the container. Tell the server where it is:
+#           -e RAG_LLM__BASE_URL=http://host.docker.internal:11434
+# On Linux that name has to be given too (--add-host=host.docker.internal:host-gateway), and Ollama has to
+# listen where containers can reach it (OLLAMA_HOST=172.17.0.1). Or save the key of a hosted provider in
+# Settings. Everything else, such as DATABASE_URL for Postgres, is set with --env-file .env.
 
-FROM python:3.11-slim AS base
+# Named to the last number: before 3.11.16 (CVE-2026-3276) one added file full of
+# combining accents can keep a processor busy for hours.
+FROM python:3.11.18-slim AS base
 
 # System deps:
 #   tesseract-ocr — the image-OCR document loader (pytesseract needs the binary)
@@ -36,8 +44,7 @@ USER appuser
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/app/var/hf \
-    VFR_API__HOST=0.0.0.0 \
-    VFR_API__PORT=8000
+    RAG_API__HOST=0.0.0.0
 
 EXPOSE 8000
 

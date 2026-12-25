@@ -1,5 +1,8 @@
 """
-Background jobs API.
+Background jobs API: the work on indexes, for the admin.
+
+A job someone started for themselves, adding their files, is not in it, not even
+that it ran: it says when they were here. They follow it at ``/ingest/jobs``.
 
 * ``GET    /jobs``              — list jobs (newest first; optional ?type=)
 * ``GET    /jobs/{id}``         — one job's full state (+ history)
@@ -19,8 +22,16 @@ from fastapi.responses import StreamingResponse
 
 from src.api.dependencies import get_job_registry, get_request_id
 from src.api.schemas import JobListResponse, JobResponse
+from src.jobs import Job
 
 router = APIRouter(tags=["jobs"], prefix="/jobs")
+
+
+def _job(job_id: str, registry=Depends(get_job_registry)) -> Job:
+    job = registry.get(job_id)
+    if job is None or job.is_personal:
+        raise HTTPException(status_code=404, detail=f"No such job: {job_id}")
+    return job
 
 
 @router.get("", response_model=JobListResponse)
@@ -30,32 +41,17 @@ def list_jobs(
     registry=Depends(get_job_registry),
     request_id: str = Depends(get_request_id),
 ) -> JobListResponse:
-    jobs = registry.list_jobs(limit=limit, job_type=type)
-    return JobListResponse(jobs=[j.to_dict() for j in jobs], request_id=request_id)
+    jobs = [job.to_dict() for job in registry.list_jobs(job_type=type) if not job.is_personal]
+    return JobListResponse(jobs=jobs[:limit], request_id=request_id)
 
 
 @router.get("/{job_id}", response_model=JobResponse)
-def get_job(
-    job_id: str,
-    registry=Depends(get_job_registry),
-    request_id: str = Depends(get_request_id),
-) -> JobResponse:
-    job = registry.get(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"No such job: {job_id}")
+def get_job(job: Job = Depends(_job), request_id: str = Depends(get_request_id)) -> JobResponse:
     return JobResponse(job=job.to_dict(include_history=True), request_id=request_id)
 
 
 @router.get("/{job_id}/stream")
-def stream_job(
-    job_id: str,
-    registry=Depends(get_job_registry),
-    request_id: str = Depends(get_request_id),
-):
-    job = registry.get(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"No such job: {job_id}")
-
+def stream_job(job: Job = Depends(_job), request_id: str = Depends(get_request_id)):
     def _sse(event: str, data: dict) -> str:
         return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
@@ -73,12 +69,9 @@ def stream_job(
 
 @router.post("/{job_id}/cancel", response_model=JobResponse)
 def cancel_job(
-    job_id: str,
+    job: Job = Depends(_job),
     registry=Depends(get_job_registry),
     request_id: str = Depends(get_request_id),
 ) -> JobResponse:
-    job = registry.get(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"No such job: {job_id}")
-    registry.cancel(job_id)
+    registry.cancel(job.id)
     return JobResponse(job=job.to_dict(), request_id=request_id)

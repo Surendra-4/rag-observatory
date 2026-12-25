@@ -9,20 +9,29 @@ instance, where everyone may administer, stays open.
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, Iterator, Tuple
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
+import src.providers.ollama as ollama
+import src.providers.online_base as online_base
 from src.api.app import create_app
 from src.config import reset_settings_cache
 from src.db.session import reset_engine
 from src.observability import reset_metrics
+from src.providers import ChatModelConfig
+from src.providers.openai_compat import GroqProvider
 from src.rag_pipeline import RAGPipeline
+from tests.test_steps_api import _Says, _Wire
 
 API = "/api/v1"
+MADE_UP = "-".join(["made", "up"])
 SERVER_COUNTERS = [
     "/cache/stats",
     "/metrics/snapshot",
@@ -49,10 +58,10 @@ def _server(root: Path, monkeypatch: pytest.MonkeyPatch, *, required: bool) -> I
     """A fresh server with the cache on, as the reviewer's script ran it."""
     root.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{root}/accounts.db")
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true" if required else "false")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(root))
-    monkeypatch.setenv("VFR_CACHE__BACKEND", "memory")
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true" if required else "false")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(root))
+    monkeypatch.setenv("RAG_CACHE__BACKEND", "memory")
     reset_settings_cache()
     reset_engine()
     reset_metrics()
@@ -155,6 +164,75 @@ def test_an_open_instance_lets_everyone_read_them(tmp_path, monkeypatch):
         for path in SERVER_COUNTERS:
             assert c.get(API + path).status_code == 200, path
             assert c.get(API + path, headers=account).status_code == 200, path
+
+
+# --------------------------------------------------------------------------- #
+# Answers, and what went wrong with them
+# --------------------------------------------------------------------------- #
+
+
+class _LocalModel:
+    """``requests``, as far as the local provider uses it: each reply is the lines it sends."""
+
+    exceptions = requests.exceptions
+
+    def __init__(self, *replies: Any):
+        self.replies = list(replies)
+
+    def post(self, url: str, **_: Any) -> SimpleNamespace:
+        lines = [json.dumps(line).encode() for line in self.replies.pop(0)]
+        return SimpleNamespace(raise_for_status=lambda: None, iter_lines=lambda: iter(lines))
+
+
+def _count(rows: Any) -> Dict[Tuple[str, str], int]:
+    return {tuple(value for name, value in row.items() if name != "value"): row["value"] for row in rows}
+
+
+@pytest.mark.parametrize("streamed", [True, False], ids=["word by word", "whole"])
+def test_answers_and_errors_are_counted_however_an_answer_is_sent(client, monkeypatch, streamed):
+    admin, ann, bob = _people(client)
+    _add(client, ann, CAMELS, "Camels")
+
+    def asked(who: Headers, times: int) -> Tuple[Dict[Tuple[str, str], int], Dict[Tuple[str, str], int]]:
+        reset_metrics()
+        for _ in range(times):
+            r = client.post(f"{API}/ask", headers=who, json={"query": "Where do camels live?", "stream": streamed})
+            assert r.status_code == 200, r.text
+        counted = client.get(f"{API}/metrics/models", headers=admin).json()
+        return _count(counted["provider_chat_total"]), _count(counted["provider_errors_total"])
+
+    monkeypatch.setattr(online_base, "requests", _Wire("In deserts [1].", requests.ConnectionError("no way through"), _Says("")))
+    client.app.state.pipeline.llm = GroqProvider(ChatModelConfig(provider="groq", model="some-model"), api_key=MADE_UP)
+    assert asked(ann, 3) == (
+        {("groq", "success"): 1, ("groq", "failure"): 2},
+        {("groq", "ProviderUnavailableError"): 1, ("groq", "NoAnswerError"): 1},
+    )
+
+    done = {"done": True, "done_reason": "stop"}
+    monkeypatch.setattr(ollama, "requests", _LocalModel([{"response": "In deserts."}, done], [{"response": "In"}], [done]))
+    client.app.state.pipeline.llm = ollama.OllamaProvider(ChatModelConfig())
+    assert asked(ann, 3) == (
+        {("ollama", "success"): 1, ("ollama", "failure"): 2},
+        {("ollama", "ProviderUnavailableError"): 1, ("ollama", "NoAnswerError"): 1},
+    )
+    assert asked(bob, 1) == ({}, {})  # with nothing to read, no model is asked
+
+
+@pytest.mark.parametrize("streamed", [True, False], ids=["word by word", "whole"])
+def test_a_follow_up_that_could_not_be_restated_is_counted_as_an_error(client, monkeypatch, streamed):
+    """The answer itself comes, so it is one of the answers; what went wrong before it is an error of the model."""
+    admin, ann, _ = _people(client)
+    _add(client, ann, CAMELS, "Camels")
+    monkeypatch.setattr(online_base, "requests", _Wire(requests.ConnectionError("no way through"), "In deserts [1]."))
+    client.app.state.pipeline.llm = GroqProvider(ChatModelConfig(provider="groq", model="some-model"), api_key=MADE_UP)
+    reset_metrics()
+    r = client.post(f"{API}/ask", headers=ann, json={
+        "query": "And in winter?", "stream": streamed, "history": [{"question": "Where do camels live?", "answer": "In deserts."}],
+    })
+    assert r.status_code == 200 and "In deserts [1]." in r.text
+    counted = client.get(f"{API}/metrics/models", headers=admin).json()
+    assert _count(counted["provider_chat_total"]) == {("groq", "success"): 1}
+    assert _count(counted["provider_errors_total"]) == {("groq", "ProviderUnavailableError"): 1}
 
 
 # --------------------------------------------------------------------------- #

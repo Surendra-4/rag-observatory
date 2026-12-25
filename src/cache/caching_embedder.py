@@ -1,11 +1,11 @@
 """
 Cache wrapper around an :class:`src.embedder.Embedder`.
 
-Strategy: cache each *individual text*'s embedding by ``(model_name,
-sha256(text))``. Batch ``encode`` calls hit the cache per-text, then
-issue a single sub-batch embedding for the misses, then stitch the
-results back in original order. This keeps the cache hit rate high
-even when callers always pass batches (e.g. ingestion).
+Strategy: cache each *individual text*'s embedding by account, ``model_name``,
+``input_type`` and ``sha256(text)``. Batch ``encode`` calls hit the cache
+per-text, then issue a single sub-batch embedding for the misses, then stitch
+the results back in original order. This keeps the cache hit rate high even
+when callers always pass batches (e.g. ingestion).
 
 The wrapper conforms to the same shape as ``Embedder`` for the
 methods used by the rest of the codebase (``encode``, ``model_name``,
@@ -46,7 +46,7 @@ class CachingEmbedder:
     def encode(
         self,
         texts: Union[str, Iterable[str]],
-        batch_size: int = 32,
+        batch_size: Optional[int] = None,
         show_progress: bool = True,
         input_type: Optional[str] = None,
     ) -> np.ndarray:

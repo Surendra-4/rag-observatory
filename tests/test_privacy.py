@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from src.api.app import create_app
 from src.config import Settings, reset_settings_cache
 from src.db.session import reset_engine
-from src.rag_pipeline import RAGPipeline
+from src.rag_pipeline import NO_FILTER, RAGPipeline
 
 API = "/api/v1"
 TEA = "Bob likes green tea in the morning."
@@ -38,9 +38,9 @@ def _names(results):
 def _start(temp_dir, monkeypatch, **env):
     for name, value in {
         "DATABASE_URL": f"sqlite:///{temp_dir}/accounts.db",
-        "VFR_AUTH__REQUIRED": "true",
-        "VFR_AUTH__JWT_SECRET": "t" * 48,
-        "VFR_APP__PROJECT_ROOT": str(temp_dir),
+        "RAG_AUTH__REQUIRED": "true",
+        "RAG_AUTH__JWT_SECRET": "t" * 48,
+        "RAG_APP__PROJECT_ROOT": str(temp_dir),
         **env,
     }.items():
         monkeypatch.setenv(name, value)
@@ -145,10 +145,12 @@ def test_the_library_decides_who_may_read_what_when_it_searches(tmp_path):
     assert rag.llm.contexts == [[TEA]]
 
 
+@pytest.mark.parametrize("viewer", ["bob", NO_FILTER], ids=["bob", "a server without accounts"])
 @pytest.mark.parametrize("backend", ["chromadb", "faiss"])
-def test_a_file_added_during_a_search_is_not_returned(tmp_path, backend):
+def test_a_file_added_during_a_search_is_not_returned(tmp_path, backend, viewer):
     """A store on disk can take in new passages under a search that is already
-    running: they belong to a library the search did not judge, so they stay out."""
+    running: they belong to a library the search did not judge, so they stay out,
+    of its steps too."""
     settings = Settings()
     settings.vector_store.backend = backend  # type: ignore[assignment]
     rag = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=settings)
@@ -163,8 +165,12 @@ def test_a_file_added_during_a_search_is_not_returned(tmp_path, backend):
         return encode(texts, *args, input_type=input_type, **kwargs)
 
     rag.embedder.encode = ann_adds_her_payslip_first  # type: ignore[method-assign]
-    found = rag.search("salary per year", k=5, viewer="bob")
+    steps = rag.new_steps("salary per year", 5)
+    found = rag.search("salary per year", k=5, viewer=viewer, steps=steps)
     assert added and _names(found) == ["Bob's tea"]
+    shown = steps.to_dict(timings=True)
+    assert [passage["text"] for passage in shown["passages"].values()] == [TEA]
+    assert "Ann's payslip" not in json.dumps(shown)
     assert _names(rag.search("salary per year", k=5, viewer="ann")) == ["Ann's payslip"]
 
 
@@ -229,7 +235,7 @@ def test_members_see_totals_of_only_what_they_can_read(client, people):
 
 
 def test_a_full_server_does_not_say_how_much_it_holds(temp_dir, monkeypatch):
-    app = _start(temp_dir, monkeypatch, VFR_INGESTION__MAX_CHUNKS="4", VFR_INGESTION__MAX_CHUNKS_PER_USER="2")
+    app = _start(temp_dir, monkeypatch, RAG_INGESTION__MAX_CHUNKS="3", RAG_INGESTION__MAX_CHUNKS_PER_USER="2")
     try:
         with TestClient(app) as c:
             app.state.pipeline = RAGPipeline(index_dir=str(temp_dir / "idx"))
@@ -238,16 +244,13 @@ def test_a_full_server_does_not_say_how_much_it_holds(temp_dir, monkeypatch):
             assert _add(c, ann, CAMELS, "Two").status_code == 200
             assert _add(c, bob, OTTERS, "Three").status_code == 200
 
-            # The limit, and how long a passage is: no count of what is stored.
-            full = c.post(f"{API}/ingest/text", headers=bob, json={"documents": [TEA, PAYSLIP], "reset": False})
-            message = full.json()["message"]
-            assert full.status_code == 400 and "not enough room" in message and "up to 4 passages" in message
-            assert re.findall(r"\d+", message) == ["4", "500"] and not re.search("chunk|index", message)
-
-            mine = _add(c, ann, OTTERS, "Three")
-            message = mine.json()["message"]
-            assert mine.status_code == 400 and "each account can hold 2 passages" in message
-            assert re.findall(r"\d+", message) == ["2", "500"] and not re.search("chunk|index", message)
+            # What it would add, how long a passage is, and the account's own room and limit: no count
+            # of what everyone has stored, nor which of the two is full.
+            for refused, room in (_add(c, bob, TEA, "Four"), ["1"]), (_add(c, ann, OTTERS, "Three"), []):
+                message = refused.json()["message"]
+                assert refused.status_code == 400 and "each account can hold 2 passages" in message
+                assert re.findall(r"\d+", message) == ["1", "500", *room, "2"] and not re.search("chunk|index", message)
+                assert message.endswith("or fewer while the server is full. None of it was added. Add a smaller part of the text, or delete a file first.")
     finally:
         reset_engine()
         reset_settings_cache()

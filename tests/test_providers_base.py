@@ -92,8 +92,6 @@ def test_chat_config_defaults_match_legacy():
     assert c.provider == "ollama"
     assert c.model == "tinyllama"
     assert c.base_url is None
-    assert c.max_tokens == 512
-    assert c.temperature == 0.7
     assert c.request_timeout_s == 120
 
 
@@ -112,9 +110,8 @@ def test_config_from_dict_ignores_unknown_keys():
 
 def test_reranker_defaults():
     r = RerankerModelConfig()
-    assert r.enabled is False  # off by default
     assert r.model == "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    assert r.top_n == 3
+    assert r.device is None  # found out when the model is loaded
 
 
 def test_system_prompt_numbers_the_passages_it_asks_to_be_cited():

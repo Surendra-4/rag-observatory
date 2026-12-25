@@ -1,14 +1,19 @@
-"""DB layer smoke tests: a temp SQLite file, or Postgres when ``VFR_TEST_DATABASE_URL`` names one."""
+"""DB layer smoke tests: a temp SQLite file, or Postgres when ``RAG_TEST_DATABASE_URL`` names one."""
 
 from __future__ import annotations
 
+import threading
+import time
+from types import SimpleNamespace
+
 import pytest
-from sqlalchemy import MetaData, inspect
+from sqlalchemy import MetaData, create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
+import src.db.session as session
 from src.db import User, UserStats, reset_engine, resolve_database_url, session_scope
 from src.db.models import Base
-from src.db.session import get_engine, init_db
+from src.db.session import get_engine, get_sessionmaker, init_db
 
 
 @pytest.fixture
@@ -161,3 +166,74 @@ def test_stats_to_dict(temp_db):
         d = s.to_dict()
         assert d["searches"] == 3 and d["asks"] == 2 and d["retrievals"] == 10
         assert "last_active_at" in d and "reset_at" in d
+
+
+# --------------------------------------------------------------------------- #
+# A database that is away as the server starts
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """What ``time.monotonic`` says in ``src.db.session``."""
+    now = SimpleNamespace(at=1000.0)
+    monkeypatch.setattr(session, "time", SimpleNamespace(monotonic=lambda: now.at))
+    return now
+
+
+def test_what_the_start_could_not_do_is_tried_again_now_and_then_until_it_is_done(empty_db, clock):
+    tried, away = [], True
+
+    def work():
+        tried.append(clock.at)
+        with session_scope() as db:  # as the real work does: this must not try again itself
+            db.execute(text("SELECT 1"))
+        if away:
+            raise ConnectionError("the database is away")
+
+    session.prepare(work)
+    assert tried == [1000.0]
+    for clock.at in (1001.0, 1001.5, 1005.9, 1006.1, 1006.2, 1011.2):
+        get_sessionmaker()  # what every request that needs the database does
+    assert tried == [1000.0, 1001.0, 1006.1, 1011.2]  # five seconds after the last at the soonest
+
+    away = False
+    for clock.at in (1012.0, 1016.3, 1016.4, 9999.0):
+        get_sessionmaker()
+    assert tried[4:] == [1016.3]  # and never again
+
+
+def test_only_one_request_at_a_time_tries_and_the_others_do_not_wait_for_long(empty_db, monkeypatch):
+    monkeypatch.setattr(session, "PREPARE_WAIT_S", 0.2)
+    begun, go_on, tried = threading.Event(), threading.Event(), []
+
+    def work():
+        tried.append(threading.get_ident())
+        if len(tried) == 1:
+            raise ConnectionError("the database is away")
+        begun.set()
+        go_on.wait(30)
+
+    session.prepare(work)
+    one = threading.Thread(target=get_sessionmaker)
+    one.start()
+    assert begun.wait(30)
+    started = time.monotonic()
+    get_sessionmaker()
+    assert 0.1 < time.monotonic() - started < 5
+    go_on.set()
+    one.join(30)
+    get_sessionmaker()
+    assert len(tried) == 2
+
+
+def test_a_database_that_does_not_answer_is_not_waited_for_for_minutes(monkeypatch):
+    made = []
+    monkeypatch.setattr(session, "create_engine", lambda url, **kwargs: made.append(kwargs.get("connect_args")) or create_engine("sqlite://"))
+    monkeypatch.delenv("PGCONNECT_TIMEOUT", raising=False)
+    for url in ("postgresql://db.example/x", "postgresql://db.example/x?connect_timeout=3", "sqlite:///:memory:"):
+        monkeypatch.setenv("DATABASE_URL", url)
+        reset_engine()
+        get_engine()
+    reset_engine()
+    assert made == [{"connect_timeout": session.CONNECT_TIMEOUT_S}, None, {"check_same_thread": False}]

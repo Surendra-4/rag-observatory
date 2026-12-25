@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 CORPUS = "corpus"
 RUNTIME_CONFIG = "runtime_config"
 SECRETS = "secrets"
+VECTORS = "vectors"  # see DatabaseVectorStore.note_model
 
 
 class State(Protocol):

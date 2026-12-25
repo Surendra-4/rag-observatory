@@ -75,6 +75,11 @@ class TestDocId:
         decomposed = "Café"        # Cafe + combining acute (NFD)
         assert compute_doc_id(composed) == compute_doc_id(decomposed)
 
+    def test_a_character_that_is_not_stored_does_not_count(self):
+        assert compute_doc_id("hel\x00lo world\x00") == compute_doc_id("hello world")
+        # Nor can it make a text everyone may read pass for somebody's own.
+        assert compute_doc_id("ann\x00hello") != compute_doc_id("hello", owner="ann")
+
     def test_case_sensitive(self):
         assert compute_doc_id("Foo") != compute_doc_id("foo")
 

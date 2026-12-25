@@ -80,7 +80,7 @@ class ExpansionStrategy(Protocol):
 
 
 class LLMExpander:
-    """Shared setup for strategies that call the local LLM with a time budget."""
+    """Shared setup for strategies that ask a chat model, each call with a time limit."""
 
     def __init__(self, llm=None, timeout_s: Optional[float] = None, max_query_length: Optional[int] = None):
         settings = get_settings()

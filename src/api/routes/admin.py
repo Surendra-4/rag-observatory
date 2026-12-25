@@ -29,5 +29,6 @@ def reset_index(
     return IndexResetResponse(
         cleared=True,
         previous_chunks=previous_chunks,
+        not_cleaned=previous_chunks.not_cleaned,
         request_id=request_id,
     )

@@ -2,8 +2,9 @@
 
 The LLM writes a short hypothetical answer whose embedding is used as an
 extra vector query: documents share more vocabulary with answers than with
-questions. The text is purely a retrieval signal — never shown to the user
-and never fed back to the LLM.
+questions. The text is purely a retrieval signal, never fed back to the LLM and
+never given as an answer. Whoever asks to see the steps of their own question is
+shown it.
 """
 
 from __future__ import annotations
@@ -64,8 +65,8 @@ class HyDEExpander(LLMExpander):
                 error = "timeout"
                 logger.warning("hyde[%d] timed out", i)
             except Exception as exc:
-                error = f"{type(exc).__name__}: {exc}"
-                logger.warning("hyde[%d] failed (%s)", i, type(exc).__name__)  # its text can quote the question
+                error = type(exc).__name__  # its text can quote the question, or name the server's Ollama address
+                logger.warning("hyde[%d] failed (%s)", i, error)
             else:
                 if doc:
                     docs.append(doc[: self.max_doc_length])

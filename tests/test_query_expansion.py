@@ -165,11 +165,10 @@ class TestMultiQueryExpander:
         assert time.perf_counter() - start < 1.5  # not the 3 s the model takes
 
     def test_llm_raises_returns_empty_with_error(self):
-        mock = _MockLLM(raise_exc=RuntimeError("LLM down"))
+        # The class alone goes back to whoever asked: the text can name the server's own addresses.
+        mock = _MockLLM(raise_exc=RuntimeError("no answer from http://10.0.0.7:11434"))
         ex = MultiQueryExpander(llm=mock, n_variants=3)
-        result = ex.expand("query")
-        assert result.error is not None
-        assert "RuntimeError" in result.error
+        assert ex.expand("query").error == "RuntimeError"
 
     def test_empty_query_returns_empty_with_error(self):
         mock = _MockLLM(response="should not be called")
@@ -239,11 +238,9 @@ class TestHyDEExpander:
         assert len(result.hyde_documents) == 1
 
     def test_all_failures_return_error(self):
-        mock = _MockLLM(raise_exc=RuntimeError("no model"))
+        mock = _MockLLM(raise_exc=RuntimeError("no answer from http://10.0.0.7:11434"))
         ex = HyDEExpander(llm=mock, n_docs=2)
-        result = ex.expand("query")
-        assert result.error is not None
-        assert "RuntimeError" in result.error
+        assert ex.expand("query").error == "RuntimeError"
 
 
 # --------------------------------------------------------------------------- #

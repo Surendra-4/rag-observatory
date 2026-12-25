@@ -28,7 +28,14 @@ from src.providers.registry import (
     make_chat_provider,
     register_provider,
 )
-from src.providers.secrets import SecretStore, get_secret_store, redact_secret, reset_secret_store
+from src.providers.secrets import (
+    SecretKeyMissing,
+    SecretStore,
+    SecretsUnreadable,
+    get_secret_store,
+    redact_secret,
+    reset_secret_store,
+)
 
 # Imported for their self-registration side effects.
 from src.providers import anthropic, gemini, ollama, openai_compat  # noqa: E402,F401  isort: skip
@@ -47,7 +54,9 @@ __all__ = [
     "ProviderModel",
     "ProviderUnavailableError",
     "RerankerModelConfig",
+    "SecretKeyMissing",
     "SecretStore",
+    "SecretsUnreadable",
     "UnknownProviderError",
     "get_provider_capabilities",
     "get_secret_store",

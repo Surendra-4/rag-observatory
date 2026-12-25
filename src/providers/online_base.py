@@ -16,7 +16,8 @@ Error mapping (consistent across providers):
   a stream that breaks partway, sends
   an error event or a damaged line,
   or stops before the API's own end  → ProviderUnavailableError (retriable)
-* 401 / 403                          → ProviderAuthError (not retriable)
+* 401 / 403, or a 400 that says the
+  key is not valid (Gemini)          → ProviderAuthError (not retriable)
 * 404 (unknown model)               → ModelNotFoundError
 * 429 / 5xx                          → ProviderUnavailableError (retriable)
 * other 4xx, or a body not JSON      → ProviderError
@@ -34,8 +35,11 @@ without anyone putting it there, so every message the base builds, logs or
 returns goes through ``_scrub`` first.
 
 The person asking is rarely the account's owner. A provider's words are passed
-on without the ids of the account the key is on, and shortened where a sentence
-or a word ends: cut mid-word, "Please try again in 6s" lost the wait.
+on without the ids of the account the key is on, how much it may use and how much
+it has used, and shortened where a sentence or a word ends: cut mid-word, "Please
+try again in 6s" lost the wait. An address the admin has chosen (a gateway of their
+own) is not named either. All of it is in ``ProviderError.detail``, which the admin
+reads where the connection is tested in Settings.
 """
 
 from __future__ import annotations
@@ -44,13 +48,16 @@ import copy
 import dataclasses
 import json
 import re
+import time
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import requests
 
 from src.logging_setup import get_logger
 from src.providers.base import (
     ChatModelConfig,
+    ChatNote,
     ConnectionStatus,
     CutShort,
     ModelNotFoundError,
@@ -60,6 +67,9 @@ from src.providers.base import (
     ProviderError,
     ProviderModel,
     ProviderUnavailableError,
+    Trouble,
+    Unanswered,
+    without_places,
 )
 
 logger = get_logger(__name__)
@@ -196,6 +206,32 @@ def _without_account(text: str) -> str:
     return _ACCOUNT_ID.sub("[account]", _ACCOUNT_PHRASE.sub(gap, text))
 
 
+# Whether an error is about how much an account may use.
+_ALLOWANCE = re.compile(r"\b(?:rate limit|quota|credits?|balance|per (?:min(?:ute)?|hour|day|month)|[TR]P[MD])\b", re.I)
+_NUMBER = r"\$?\d+(?:[.,]\d+)*%?"
+# "Limit 8000, Used 7431, Requested 1210", as Groq and OpenAI put it. Gemini: "limit: 20".
+_COUNTS = re.compile(
+    rf"(?::\s*|,\s*)?\b(?:limit|used|requested|remaining|current|available|balance)\b\s*[:=]?\s*{_NUMBER}"
+    rf"(?:\s*[,;]\s*(?:limit|used|requested|remaining|current|available|balance)\b\s*[:=]?\s*{_NUMBER})*", re.I,
+)
+# "Please try again in 7m12.5s", "retry after 30 seconds".
+_WAIT = re.compile(r"\b(?:in|after)\s+(?:\d+(?:\.\d+)?\s*(?:milliseconds?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|h|days?|d)(?![a-z])\s*)+", re.I)
+# A number on its own, not one in a name (gpt-oss-120b, llama3.1:8b).
+_LONE_NUMBER = re.compile(rf"(?<![\w./:-]){_NUMBER}(?![\w-]*[A-Za-z_])")
+
+
+def _without_counts(text: str) -> str:
+    """``text``, about how much an account may use, without how much that is or how much is
+    gone. Sentences that go on about numbers are left out; one that says how long to wait stays."""
+
+    def gap(match: "re.Match[str]") -> str:
+        return ", " if re.match(r"\s*,?\s*\w", text[match.end():]) else ""
+
+    text = re.sub(r"(?:\s*,){2,}", ",", _COUNTS.sub(gap, text))
+    kept = [said for said in re.split(r"(?<=[.!?])\s+", text) if not _LONE_NUMBER.search(_WAIT.sub("", said))]
+    return " ".join(kept) or "The limit of the account that this server uses is reached."
+
+
 def _brief(text: str, limit: int = SAID_LIMIT) -> str:
     """``text`` on one line and at most ``limit`` characters long: up to the
     last sentence that fits, or else the last word, with a mark that there was more."""
@@ -223,11 +259,24 @@ def _ran_out(reason: Optional[str]) -> bool:
     """Whether the model stopped because it had no room left to write in."""
     return (reason or "").lower() in _OUT_OF_ROOM
 
+#: How long a provider that could not be reached is taken to be out of reach still, until it is asked again.
+OUT_OF_REACH_S = 300.0
+
+# How Gemini says, with a 400, that a key is not one of its own.
+_KEY_NOT_VALID = '"API_KEY_INVALID"'
+
 #: What stands in for a provider's API key in any text that leaves it.
 KEY_PLACEHOLDER = "[key removed]"
 
 #: The line an OpenAI-style stream closes with, after its last event.
 STREAM_DONE = "[DONE]"
+
+
+def dig(data: Any, *keys: str) -> Any:
+    """``data[key][key]...``, or None where a reply does not have it."""
+    for key in keys:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data
 
 
 def forget_what_models_need() -> None:
@@ -254,6 +303,10 @@ class HTTPChatProvider(ModelProvider):
     #: The names the API takes for the output limit, where it takes more than
     #: one and a model may refuse either.
     LIMIT_NAMES: Tuple[str, ...] = ()
+    #: The parts of a chat request a note keeps apart from its settings.
+    NOT_SETTINGS: FrozenSet[str] = frozenset({"model", "messages"})
+    #: What gets a streamed answer's tokens counted, where that has to be asked for.
+    COUNT_TOKENS: Dict[str, Any] = {}
 
     def __init__(self, config: ChatModelConfig, *, api_key: Optional[str] = None):
         super().__init__(config, api_key=api_key)
@@ -277,6 +330,10 @@ class HTTPChatProvider(ModelProvider):
         self, prompt: str, context: Optional[List[str]],
         max_tokens: int, temperature: float, stream: bool,
     ) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
+        """The messages of a chat request, in order, each with its ``role`` and ``content``."""
         raise NotImplementedError
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
@@ -308,6 +365,14 @@ class HTTPChatProvider(ModelProvider):
         """Why the model stopped, read from a response or one stream event."""
         return None
 
+    def _answered_by(self, data: Any) -> Any:
+        """Which model wrote the answer, where a response or stream event says."""
+        return None
+
+    def _token_counts(self, data: Any) -> Dict[str, Any]:
+        """What a response or stream event says for ``ChatNote.tokens``, None where it does not."""
+        return {}
+
     def _stream_ends(self, event: Any) -> bool:
         """Whether ``event`` is how this API marks a stream as complete: by
         default, an event that says why the model stopped. A stream that stops
@@ -332,6 +397,38 @@ class HTTPChatProvider(ModelProvider):
                 text = text.replace(secret, KEY_PLACEHOLDER)
         return text
 
+    def _for_whoever_asked(self, text: str, status_code: Optional[int] = None) -> str:
+        """The provider's words without what is the admin's business: the account's
+        limits, and the address of a server of their own."""
+        if status_code in (402, 413, 429) or _ALLOWANCE.search(text):
+            counts = "; ".join(found.strip(":, ") for found in _COUNTS.findall(text))
+            if counts:  # only these words and numbers: the rest of an error can repeat the prompt
+                logger.warning("%s refused a request over a limit of the server's account: %s", self.capabilities.label, counts)
+            text = _without_counts(text)
+        if self._own_address:
+            text = without_places(text)
+            for place in filter(None, (urlsplit(self.base_url).netloc, urlsplit(self.base_url).hostname)):
+                text = text.replace(place, "[address]")
+        return text
+
+    @property
+    def _own_address(self) -> bool:
+        """Whether requests go to an address the admin has chosen, and not to the provider's own."""
+        return self.base_url != self.DEFAULT_BASE_URL.rstrip("/")
+
+    def _out_of_reach(self, exc: Exception, before: str = "") -> ProviderUnavailableError:
+        """The error for a request that failed on the way. What ``requests`` says of it names the address."""
+        label = self.capabilities.label
+        if isinstance(exc, ValueError):  # requests would not send it: a key or an address that cannot be one
+            why = f"{label} is not set up right on this server. The admin can test the connection in Settings."
+        elif isinstance(exc, requests.exceptions.Timeout):
+            why = f"{label} took too long to answer."
+        else:
+            why = f"{label} cannot be reached right now."
+        error = ProviderUnavailableError(f"{before}." if before else why, provider=self.name)
+        error.detail = f"{before or f'{label} unreachable'}: {self._scrub(str(exc))}"
+        return error
+
     def _map_status_error(self, status_code: int, body: str) -> ProviderError:
         # Before the message quotes the start of the body: a key cut in two
         # there would no longer match.
@@ -340,10 +437,11 @@ class HTTPChatProvider(ModelProvider):
         # things: a 403 can be a region the API does not serve or a moderation
         # flag, and a 429 an account out of credit or over its spending limit,
         # which waiting does not fix. The provider's own words say which.
-        said = _brief(_without_account(_provider_says(body)))
+        whole = _without_account(_provider_says(body))
+        said = _brief(self._for_whoever_asked(whole, status_code)) if whole else ""
         refused = f"{self.capabilities.label} refused the request (HTTP {status_code}): {said}"
         error: ProviderError
-        if status_code in (401, 403):
+        if status_code in (401, 403) or (status_code == 400 and _KEY_NOT_VALID in body):
             error = ProviderAuthError(
                 refused if status_code == 403 and said
                 else f"{self.capabilities.label} rejected the API key (HTTP {status_code}).",
@@ -362,12 +460,14 @@ class HTTPChatProvider(ModelProvider):
             )
         else:
             # The provider's words where it gives any, else the start of what it sent.
-            error = ProviderError(
-                f"{self.capabilities.label} request failed (HTTP {status_code}): "
-                f"{said or _brief(_without_account(body), 200)}",
-                provider=self.name,
-            )
+            failed = f"{self.capabilities.label} request failed (HTTP {status_code})"
+            whole = whole or _without_account(body)
+            if not said and not self._own_address:
+                said = _brief(whole, 200)
+            error = ProviderError(f"{failed}: {said}" if said else f"{failed}.", provider=self.name)
         error.status_code, error.body = status_code, body
+        if whole and _brief(whole) not in error.message:
+            error.detail = f"{error.message} All that it said: {_brief(whole, 1000)}"
         return error
 
     def _request(self, method: str, url: str, *, json_body=None, stream=False, timeout=None, headers=None):
@@ -379,9 +479,7 @@ class HTTPChatProvider(ModelProvider):
             )
         except requests.exceptions.RequestException as exc:
             # Not chained: a traceback would print the original text, key and all.
-            raise ProviderUnavailableError(
-                f"{self.capabilities.label} unreachable: {self._scrub(str(exc))}", provider=self.name
-            ) from None
+            raise self._out_of_reach(exc) from None
         if resp.status_code >= 400:
             body = ""
             try:
@@ -391,7 +489,31 @@ class HTTPChatProvider(ModelProvider):
             raise self._map_status_error(resp.status_code, body)
         return resp
 
-    def _post_chat(self, payload: Dict[str, Any], *, stream: bool, asked: int):
+    def _trouble_in(self, error: ProviderError) -> Optional[Trouble]:
+        """What ``error`` says of the questions to come, or None. A 403 with an explanation and a 400 can be about
+        this one question, and a 429 is over in a minute or so."""
+        label, status = self.capabilities.label, error.status_code
+        if isinstance(error, ProviderAuthError) and status != 403:
+            return Trouble(error.message, "Remove the key and save another one, or choose another model.")
+        if status == 402:  # not in its own words, which can go on about the request
+            return Trouble(f"{label} wants to be paid before it answers (HTTP 402).", "Add credit to the account of its key, or choose another model.")
+        if status == 404:
+            return Trouble(error.message, "Choose another model.")
+        if isinstance(error, ProviderUnavailableError) and status != 429:
+            return Trouble(error.message, "The next question tries it again.", until=time.monotonic() + OUT_OF_REACH_S)
+        return None
+
+    def _post_chat(self, payload: Dict[str, Any], *, stream: bool, asked: int, note: Optional[ChatNote] = None):
+        """Send a chat request (see :meth:`_send_chat`), and keep in mind whether the provider can be asked at all."""
+        try:
+            response = self._send_chat(payload, stream=stream, asked=asked, note=note)
+        except ProviderError as exc:
+            self._trouble = self._trouble_in(exc)
+            raise
+        self._trouble = None
+        return response
+
+    def _send_chat(self, payload: Dict[str, Any], *, stream: bool, asked: int, note: Optional[ChatNote] = None):
         """Send a chat request, changed as far as this model needs.
 
         A 400 that says in so many words that the model does not take a setting,
@@ -405,8 +527,8 @@ class HTTPChatProvider(ModelProvider):
         once more if the first was built from memory, and once per change. Kinds
         of change: leaving out each setting in ``_refusable``, the limit's other
         name if ``LIMIT_NAMES`` has one, and a lower limit. For the
-        OpenAI-compatible providers that is at most 6 requests, for Anthropic 5,
-        for Gemini 3. A change is
+        OpenAI-compatible providers that is at most 6 requests (7 with a
+        ``note``), for Anthropic 5, for Gemini 3. A change is
         remembered for the model only once a request with it has worked, and a
         request built from memory that gets a 400 starts over from the caller's,
         so a wrong lesson does not last.
@@ -415,6 +537,8 @@ class HTTPChatProvider(ModelProvider):
         our own change, and would mislead. If the last one names nothing we
         changed, though, it is about the request itself, and it is raised. Any
         failure but a 400 says nothing about the request and is raised as it is.
+
+        A ``note`` holds what went out last.
         """
         key = (self.name, self.base_url, self.config.model)
         remembered = _LEARNED.get(key)
@@ -422,6 +546,9 @@ class HTTPChatProvider(ModelProvider):
         first: Optional[ProviderError] = None
         while True:
             request = self._changed(payload, changes, asked)
+            if note is not None:
+                note.messages = self._messages_in(request)
+                note.settings = {name: value for name, value in request.items() if name not in self.NOT_SETTINGS}
             try:
                 response = self._request(
                     "POST", self._chat_url(stream=stream), json_body=request, stream=stream,
@@ -516,14 +643,27 @@ class HTTPChatProvider(ModelProvider):
                 provider=self.name,
             ) from None
 
-    def _nothing_written(self, reason: Optional[str]) -> str:
+    def _note_reply(self, note: Optional[ChatNote], data: Any) -> None:
+        """Keep what a response, or one event of a stream, says about the answer."""
+        if note is None:
+            return
+        reason, model = self._finish_reason(data), self._answered_by(data)
+        if isinstance(reason, str) and reason:
+            note.stop_reason = self._scrub(reason)
+        if isinstance(model, str) and model:
+            note.model = self._scrub(model)
+        note.tokens.update({name: count for name, count in self._token_counts(data).items() if isinstance(count, int)})
+
+    def _nothing_written(self, reason: Optional[str]) -> NoAnswerError:
         """What to tell someone when the model stopped without an answer."""
-        label = self.capabilities.label
-        if _declined(reason):
-            return f"{label} declined to answer this question."
-        if _ran_out(reason):
-            return f"{label} ran out of room before it wrote an answer. Try a shorter question or fewer passages."
-        return f"{label} returned an empty answer."
+        label, declined = self.capabilities.label, _declined(reason)
+        if declined:
+            message = f"{label} declined to answer this question."
+        elif _ran_out(reason):
+            message = f"{label} ran out of room before it wrote an answer. Try a shorter question or fewer passages."
+        else:
+            message = f"{label} returned an empty answer."
+        return NoAnswerError(message, provider=self.name, declined=declined)
 
     def _iter_sse_json(self, response) -> Iterator[Any]:
         """Yield the JSON of each ``data:`` SSE line, and ``STREAM_DONE`` for
@@ -557,7 +697,7 @@ class HTTPChatProvider(ModelProvider):
                 yield event
         except requests.exceptions.RequestException as exc:
             # Not chained, as in _request: the original text may hold the key.
-            raise ProviderUnavailableError(f"{partway}: {self._scrub(str(exc))}", provider=self.name) from None
+            raise self._out_of_reach(exc, partway) from None
 
     # -- public interface ---------------------------------------------------- #
 
@@ -575,12 +715,16 @@ class HTTPChatProvider(ModelProvider):
             models = self._parse_models(self._json(resp))
             return ConnectionStatus(
                 ok=True, provider=self.name,
-                message=f"Connected to {self.capabilities.label}",
+                message=f"Connected to {self.capabilities.label}" if models else self._lists_none(),
                 models_available=len(models),
                 latency_ms=(time.perf_counter() - t0) * 1000,
             )
         except ProviderError as exc:
-            return ConnectionStatus(ok=False, provider=self.name, message=self._scrub(exc.message))
+            return ConnectionStatus(ok=False, provider=self.name, message=self._scrub(exc.for_admin))
+
+    def _lists_none(self) -> str:
+        """What to say of a server that answered, but with no model in its list."""
+        return f"{self.capabilities.label} answered, but listed no chat models. Is the base URL right?"
 
     def list_models(self) -> List[ProviderModel]:
         """Live models when a key is set; otherwise the static curated catalog.
@@ -588,16 +732,24 @@ class HTTPChatProvider(ModelProvider):
         When a key is present we hit the API and enrich each live id with any
         static metadata (context window, multilingual flag) we know about. The
         ones on the static list come first, in its order; the rest follow by
-        name, so a long list still opens on a sensible choice.
+        name, so a long list still opens on a sensible choice. Where the API gives
+        none, ``list_problem`` says why.
         """
+        self.list_problem = None
         if not self._api_key:
             return list(self.STATIC_MODELS)
         try:
             resp = self._request("GET", self._models_url(), timeout=15)
             live = self._parse_models(self._json(resp))
         except ProviderError as exc:
-            logger.warning("list_models for %s failed, using static catalog: %s", self.name, self._scrub(str(exc)))
+            why = self._scrub(exc.for_admin)
+            logger.warning(
+                "list_models for %s failed, using static catalog (%s, HTTP %s)", self.name, type(exc).__name__, exc.status_code,
+            )
+            self.list_problem = f"This is the list this version came with, because the current one could not be fetched. {why}"
             return list(self.STATIC_MODELS)
+        if not live:
+            self.list_problem = self._lists_none()
         place = {m.id: i for i, m in enumerate(self.STATIC_MODELS)}
         return sorted(self._merge_static_metadata(live), key=lambda m: (place.get(m.id, len(place)), m.id))
 
@@ -625,18 +777,21 @@ class HTTPChatProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> str:
         """The model's answer. Raises ``ProviderError`` on any failure, and
         ``NoAnswerError`` when the model wrote nothing or was declined partway."""
         self._require_api_key()
         payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=False)
-        data = self._json(self._post_chat(payload, stream=False, asked=max_tokens))
+        data = self._json(self._post_chat(payload, stream=False, asked=max_tokens, note=note))
+        self._note_reply(note, data)
         text = self._extract_nonstream_text(data).strip()
         reason = self._finish_reason(data)
         # A model stopped by a safety check partway leaves a fragment, and
         # the providers say to discard it.
         if not text or _declined(reason):
-            raise NoAnswerError(self._nothing_written(reason), provider=self.name)
+            raise self._nothing_written(reason)
         return CutShort(text) if _ran_out(reason) else text
 
     def generate(
@@ -645,18 +800,22 @@ class HTTPChatProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> str:
         """Complete answer for the answer box. Never raises, so /ask never 500s:
         a model that wrote nothing gets its reason, a failure an error string."""
         try:
-            return self.complete(prompt, context, max_tokens, temperature)
-        except NoAnswerError as exc:
-            return exc.message
+            return self.complete(prompt, context, max_tokens, temperature, note=note)
         except ProviderError as exc:
+            if note is not None:
+                note.error = exc
+            if isinstance(exc, NoAnswerError):
+                return Unanswered(exc.message, exc)
             message = self._scrub(exc.message)
             # Not the message: it can quote the provider's reply, which may repeat the prompt.
             logger.error("%s generate failed (%s, HTTP %s)", self.name, type(exc).__name__, exc.status_code)
-            return f"[Error communicating with {self.capabilities.label}: {message}]"
+            return Unanswered(f"[Error communicating with {self.capabilities.label}: {message}]", exc)
 
     def stream_generate(
         self,
@@ -664,6 +823,8 @@ class HTTPChatProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
         the model ran out of room. Raises ProviderError on failure (callers
@@ -672,16 +833,22 @@ class HTTPChatProvider(ModelProvider):
         nothing written (declined, or out of room) or is declined partway."""
         self._require_api_key()
         payload = self._build_chat_payload(prompt, context, max_tokens, temperature, stream=True)
-        resp = self._post_chat(payload, stream=True, asked=max_tokens)
+        if note is not None:
+            payload.update(self.COUNT_TOKENS)
+        resp = self._post_chat(payload, stream=True, asked=max_tokens, note=note)
+        if note is not None:
+            yield ""
         wrote, finished, reason = False, False, None
         for event in self._iter_sse_json(resp):
             finished = finished or self._stream_ends(event)
             if not isinstance(event, dict):
                 continue
+            self._note_reply(note, event)
             # Once a stream has begun, a failure comes as an event holding an
             # error object, not as a status.
             if isinstance(event.get("error"), dict):
-                said = _brief(_without_account(self._scrub(_error_message(event["error"])))) or "no reason given"
+                whole = _without_account(self._scrub(_error_message(event["error"])))
+                said = _brief(self._for_whoever_asked(whole)) if whole else "no reason given"
                 raise ProviderUnavailableError(
                     f"{self.capabilities.label} stopped partway through the answer: {said}", provider=self.name,
                 )
@@ -693,7 +860,7 @@ class HTTPChatProvider(ModelProvider):
         # Stopped by a safety check after some words: the caller shows the
         # reason in place of the fragment.
         if not wrote or _declined(reason):
-            raise NoAnswerError(self._nothing_written(reason), provider=self.name)
+            raise self._nothing_written(reason)
         # The connection closed before the API's own end of the stream (a
         # proxy's time limit, say, or a server restarting): the words so far
         # are not the whole answer.

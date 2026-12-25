@@ -2,11 +2,13 @@
 questions, searches and adding files per account.
 
 Counted in the accounts database (a SQLite file here; Postgres too with
-``VFR_TEST_DATABASE_URL``). The clock is injected: nothing sleeps.
+``RAG_TEST_DATABASE_URL``). The clock is injected: nothing sleeps.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import itertools
 import logging
 import threading
@@ -60,13 +62,13 @@ def start(temp_dir, monkeypatch, database_url):
     def _start(**env: str) -> TestClient:
         for name, value in {
             "DATABASE_URL": database_url,
-            "VFR_AUTH__REQUIRED": "true",
-            "VFR_AUTH__JWT_SECRET": "t" * 48,
-            "VFR_APP__PROJECT_ROOT": str(temp_dir),
-            "VFR_API__TRUSTED_PROXIES": "1",
-            "VFR_AUTH__FRONTEND_URL": FRONT,
-            "VFR_AUTH__GITHUB_CLIENT_ID": "hid",
-            "VFR_AUTH__GITHUB_CLIENT_SECRET": "hsecret",
+            "RAG_AUTH__REQUIRED": "true",
+            "RAG_AUTH__JWT_SECRET": "t" * 48,
+            "RAG_APP__PROJECT_ROOT": str(temp_dir),
+            "RAG_API__TRUSTED_PROXIES": "1",
+            "RAG_AUTH__FRONTEND_URL": FRONT,
+            "RAG_AUTH__GITHUB_CLIENT_ID": "hid",
+            "RAG_AUTH__GITHUB_CLIENT_SECRET": "h" * 8,
             **env,
         }.items():
             monkeypatch.setenv(name, value)
@@ -111,9 +113,9 @@ def _usual(rule: str) -> Limit:
 
 def _only(rule: str = "", times: int = 3) -> Dict[str, str]:
     """Every rule switched off but ``rule``, which allows ``times`` in its usual window."""
-    env = {f"VFR_LIMITS__{name.upper()}": "[0, 60]" for name in RULES}
+    env = {f"RAG_LIMITS__{name.upper()}": "[0, 60]" for name in RULES}
     if rule:
-        env[f"VFR_LIMITS__{rule.upper()}"] = f"[{times}, {_usual(rule).seconds}]"
+        env[f"RAG_LIMITS__{rule.upper()}"] = f"[{times}, {_usual(rule).seconds}]"
     return env
 
 
@@ -155,6 +157,19 @@ def _search(c, who):
     return c.post(f"{API}/search", headers=who, json={"query": "otters"})
 
 
+def _preview(c, who):
+    cut = {"text": "Otters use stones.", "chunk_size": 100, "overlap": 10}
+    return c.post(f"{API}/study/chunk-preview", headers=who, json=cut)
+
+
+def _read_vectors(c, who):
+    return c.get(f"{API}/lab/vectors", headers=who)
+
+
+def _read_passages(c, who):
+    return c.get(f"{API}/documents/no-such-document/passages", headers=who)
+
+
 def _add_text(c, who):
     return c.post(f"{API}/ingest/text", headers=who, json={"documents": ["Otters use stones."], "reset": False})
 
@@ -182,7 +197,7 @@ def _github(c, caller=CALLER):
 
 def _back_from_github(c, caller=CALLER):
     """With a state cookie made up to match the state, as anyone can."""
-    headers = {**_from(caller), "Cookie": "vfr_oauth_state=s"}
+    headers = {**_from(caller), "Cookie": "rag_oauth_state=s"}
     return c.get(f"{API}/auth/github/callback", params={"code": "c", "state": "s"}, headers=headers, follow_redirects=False)
 
 
@@ -316,6 +331,8 @@ CASES = {
     "questions_per_day": (lambda c, p, i: _ask(c, p.ann), lambda c, p: _ask(c, p.bob)),
     "searches": (lambda c, p, i: _search(c, p.ann), lambda c, p: _search(c, p.bob)),
     "searches_per_day": (lambda c, p, i: _search(c, p.ann), lambda c, p: _search(c, p.bob)),
+    "previews": (lambda c, p, i: _preview(c, p.ann), lambda c, p: _preview(c, p.bob)),
+    "previews_per_day": (lambda c, p, i: _preview(c, p.ann), lambda c, p: _preview(c, p.bob)),
     # Adding text, and starting an upload, count together.
     "adding": (lambda c, p, i: (_add_text, _start_upload)[i % 2](c, p.ann), lambda c, p: _add_text(c, p.bob)),
     "upload_parts": (lambda c, p, i: _part(c, p.ann), lambda c, p: _part(c, p.bob)),
@@ -323,12 +340,19 @@ CASES = {
     "conversations": (
         lambda c, p, i: (_bring_up_to_date, _delete_conversations)[i % 2](c, p.ann), lambda c, p: _bring_up_to_date(c, p.bob),
     ),
+    "conversations_per_day": (lambda c, p, i: _bring_up_to_date(c, p.ann), lambda c, p: _bring_up_to_date(c, p.bob)),
+    # The passages of a file, and the vectors of passages, count together.
+    "readings": (lambda c, p, i: (_read_vectors, _read_passages)[i % 2](c, p.ann), lambda c, p: _read_vectors(c, p.bob)),
+    "readings_per_day": (
+        lambda c, p, i: (_read_vectors, _read_passages)[i % 2](c, p.ann), lambda c, p: _read_passages(c, p.bob),
+    ),
 }
 
 
 def test_every_rule_has_a_case_here():
     # Counted by changing the password and by deleting the account: see below, and tests/test_delete_account.py.
-    assert set(CASES) == set(RULES) - {"password_change"}
+    # What pages tell of how they are used is never refused, only not counted: see tests/test_usage.py.
+    assert set(CASES) == {rule for rule in RULES if not rule.startswith("usage")} - {"password_change"}
 
 
 @pytest.mark.parametrize("rule", sorted(CASES))
@@ -348,7 +372,7 @@ def test_each_rule_refuses_at_its_limit_and_lets_through_after_its_window(start,
 
 
 def test_a_refused_sign_up_sends_no_code_and_says_why(start, codes):
-    c = start(**{**_only("sign_up_code_per_address", times=1), "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[2, 86400]"})
+    c = start(**{**_only("sign_up_code_per_address", times=1), "RAG_LIMITS__SIGN_UP_CODES_PER_DAY": "[2, 86400]"})
     assert _get_code(c, "ann@example.com").status_code == 202
     again = _get_code(c, " ANN@example.com ")
     assert (again.status_code, again.json()["message"]) == (
@@ -367,8 +391,8 @@ def test_one_caller_cannot_use_up_what_an_address_has_for_everyone(start, codes)
     (which works only in the browser that asked for it), takes several networks."""
     c = start(**{
         **_only(),
-        "VFR_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[2, 900]", "VFR_LIMITS__SIGN_IN_PER_ADDRESS": "[4, 3600]",
-        "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[2, 3600]", "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[4, 3600]",
+        "RAG_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[2, 900]", "RAG_LIMITS__SIGN_IN_PER_ADDRESS": "[4, 3600]",
+        "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[2, 3600]", "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[4, 3600]",
     })
     assert [_sign_in(c).status_code for _ in range(8)] == [401, 401] + [429] * 6
     assert _sign_in(c, caller=OTHER_CALLER).status_code == 401
@@ -391,8 +415,8 @@ def test_a_code_that_could_not_be_mailed_uses_up_nobodys_codes(start, monkeypatc
     )
     c = start(**{
         **_only(),
-        "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[1, 3600]", "VFR_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[1, 3600]",
-        "VFR_LIMITS__SIGN_UP_CODES_PER_CALLER_PER_DAY": "[1, 86400]", "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]",
+        "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[1, 3600]", "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[1, 3600]",
+        "RAG_LIMITS__SIGN_UP_CODES_PER_CALLER_PER_DAY": "[1, 86400]", "RAG_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]",
     })
     assert [_get_code(c, "new@example.com").status_code for _ in range(3)] == [503, 503, 503]  # the mail server is away
     mail["works"] = True
@@ -401,10 +425,27 @@ def test_a_code_that_could_not_be_mailed_uses_up_nobodys_codes(start, monkeypatc
     assert sent == ["new@example.com"]
 
 
+def test_a_code_refused_because_the_site_has_sent_its_share_uses_up_nobodys_codes(start, clock, codes):
+    c = start(**{
+        **_only(),
+        "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER": "[1, 86400]", "RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS": "[1, 86400]",
+        "RAG_LIMITS__SIGN_UP_CODES_PER_CALLER_PER_DAY": "[2, 86400]", "RAG_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 3600]",
+    })
+    assert _get_code(c, "ann@example.com").status_code == 202
+    for _ in range(3):
+        refused = _get_code(c, "bob@example.com")
+        assert refused.status_code == 429
+        assert refused.json()["message"].startswith("This site has sent all the sign-up codes it can for today.")
+    clock.now += 3600  # the site may send again; the caller's day and the address's go on
+    assert _get_code(c, "bob@example.com").status_code == 202
+    own = _get_code(c, "cat@example.com")  # the caller's two are used up only now
+    assert (own.status_code, own.json()["message"].split(".")[0]) == (429, "Too many sign-up codes were asked for")
+    assert codes == ["ann@example.com", "bob@example.com"]
+
+
 def test_a_sign_up_refused_for_what_was_typed_uses_up_no_code(start, codes):
-    c = start(**{**_only("sign_up_code_per_address", times=1), "VFR_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]"})
-    _people(c)
-    assert _get_code(c, "ann@example.com").status_code == 409
+    c = start(**{**_only("sign_up_code_per_address", times=1), "RAG_LIMITS__SIGN_UP_CODES_PER_DAY": "[1, 86400]"})
+    get_settings().auth.smtp_host = "mail.example.com"
     blank = c.post(f"{API}/auth/signup", json={"email": "new@example.com", "password": " " * 9}, headers=_from(CALLER))
     assert blank.status_code == 422
     assert _get_code(c, "new@example.com").status_code == 202
@@ -430,19 +471,50 @@ def test_a_rule_set_to_0_is_not_counted_at_all(start):
     assert _rows() == {}
 
 
-def test_the_admin_is_never_refused_questions_searches_or_adding_but_is_signing_in(start):
-    limited = ("questions", "questions_per_day", "searches", "searches_per_day", "adding", "upload_parts", "conversations")
-    env = {f"VFR_LIMITS__{rule.upper()}": "[1, 600]" for rule in limited}
+def test_the_admin_is_never_refused_questions_searches_reading_or_adding_but_is_signing_in(start):
+    limited = (
+        "questions", "questions_per_day", "searches", "searches_per_day", "readings", "readings_per_day",
+        "adding", "upload_parts", "conversations", "conversations_per_day",
+    )
+    env = {f"RAG_LIMITS__{rule.upper()}": "[1, 600]" for rule in limited}
     c = start(**{**_only("sign_in_per_address_and_caller", times=1), **env})
     people = _people(c)
     for _ in range(3):
-        for request in (_ask, _search, _add_text, _start_upload, _part, _bring_up_to_date):
+        for request in (
+            _ask, _search, _read_vectors, _read_passages, _add_text, _start_upload, _part, _bring_up_to_date,
+        ):
             assert request(c, people.admin).status_code != 429, request.__name__
     assert _ask(c, people.ann).status_code != 429
     assert _ask(c, people.ann).status_code == 429  # members are
 
     assert _sign_in(c, "admin@example.com", password="password1").status_code == 200
     assert _sign_in(c, "admin@example.com", password="password1").status_code == 429
+
+
+def test_someone_who_has_used_up_the_day_can_still_delete_their_conversations(start):
+    c = start(**_only("conversations_per_day", times=1))
+    ann = _people(c).ann
+    assert [_refused(_bring_up_to_date(c, ann)) for _ in range(2)] == [False, True]
+    assert {_delete_conversations(c, ann).status_code for _ in range(5)} == {200}
+
+
+def test_trying_which_addresses_have_an_account_is_limited_where_sign_up_tells(start):
+    """Without a mail server an account is made at once, so the answer cannot be the same for an address that has one."""
+    c = start()
+    _people(c)
+    assert [_sign_up(c, "ann@example.com").status_code for _ in range(12)] == [409] * 10 + [429] * 2
+
+
+def test_the_rows_of_one_caller_cannot_be_joined(start, clock, monkeypatch):
+    """Nobody can follow someone from one limit to another, or from one window to the next, in a copy of the table."""
+    start()
+    monkeypatch.setattr(ratelimit, "_next_sweep", float("inf"))  # keep the windows that have ended
+    for _ in range(2):
+        for action in ("sign_up", "reset_confirm", "oauth_start"):
+            assert _allowed(action, "198.51.100.77")
+        clock.now += 60 * 60
+    digests = [key.rsplit(":", 1)[1] for key in _rows()]
+    assert len(digests) == len(set(digests)) == 6
 
 
 def test_cancelling_an_upload_is_not_counted(start):
@@ -461,9 +533,9 @@ def test_cancelling_an_upload_is_not_counted(start):
     ("false", "true", True),  # sign-in limits only: everyone may administer an open server
 ])
 def test_limits_are_on_exactly_when_sign_in_is_required_unless_set(start, required, enabled, on):
-    env = {"VFR_AUTH__REQUIRED": required, "VFR_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[1, 900]",
-           "VFR_LIMITS__QUESTIONS": "[1, 60]"}
-    c = start(**env, **({"VFR_LIMITS__ENABLED": enabled} if enabled else {}))
+    env = {"RAG_AUTH__REQUIRED": required, "RAG_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[1, 900]",
+           "RAG_LIMITS__QUESTIONS": "[1, 60]"}
+    c = start(**env, **({"RAG_LIMITS__ENABLED": enabled} if enabled else {}))
     _sign_up(c, "ann@example.com", caller=PEOPLES_CALLER)
     assert [_sign_in(c).status_code for _ in range(3)] == ([401, 429, 429] if on else [401, 401, 401])
     if required == "false":
@@ -494,7 +566,7 @@ def test_a_refusal_says_how_long_to_wait(start, clock):
 
 
 def test_the_longest_wait_is_the_one_given(start, clock):
-    c = start(**{**_only(), "VFR_LIMITS__QUESTIONS": "[1, 60]", "VFR_LIMITS__QUESTIONS_PER_DAY": "[1, 86400]"})
+    c = start(**{**_only(), "RAG_LIMITS__QUESTIONS": "[1, 60]", "RAG_LIMITS__QUESTIONS_PER_DAY": "[1, 86400]"})
     ann = _people(c).ann
     _ask(c, ann)
     refused = _ask(c, ann)
@@ -593,11 +665,11 @@ BURSTS = {
     "one key": ("password_change", "password_change", lambda i: ("10.0.0.5", {"account": "ann"}), {}),
     # Three rows per request, the caller's shared by all of them.
     "sign-in": ("sign_in", "sign_in_per_caller", lambda i: ("10.0.0.5", {"address": f"n{i}@example.com"}), {
-        "VFR_LIMITS__SIGN_IN_PER_ADDRESS": "[100, 3600]", "VFR_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[10, 900]",
+        "RAG_LIMITS__SIGN_IN_PER_ADDRESS": "[100, 3600]", "RAG_LIMITS__SIGN_IN_PER_ADDRESS_AND_CALLER": "[10, 900]",
     }),
     # Each from a /64 of its own in one /48: the shared row is in the first stage.
     "IPv6 sign-up": ("sign_up", "sign_up_per_block", lambda i: (_in_block(7, i), {}), {
-        "VFR_LIMITS__SIGN_UP_PER_CALLER": "[10, 3600]",
+        "RAG_LIMITS__SIGN_UP_PER_CALLER": "[10, 3600]",
     }),
 }
 
@@ -622,28 +694,65 @@ def test_a_parallel_burst_never_gets_more_than_the_limit_through(start, burst, c
     assert sorted(outcomes) == [False] * 30 + [True] * 10
     assert "could not be counted" not in caplog.text
     rows = _rows()
-    assert [count for key, count in rows.items() if key.startswith(rule + ":")] == [40]
+    assert [count for key, count in rows.items() if key.startswith(rule + ":")] == [10]
     # Only the ten let through went on to the later stages.
     assert sum(1 for key in rows if not key.startswith(rule + ":")) == {"one key": 0, "sign-in": 20, "IPv6 sign-up": 10}[burst]
 
 
 def test_two_first_hits_at_once_both_count(start, clock, monkeypatch):
     """The other request's row appears between this one's UPDATE and INSERT."""
-    start(**_only("password_change", times=4))
+    start(**_only("password_change", times=5))
     real = ratelimit._increment
     raced = []
 
-    def first_hit_elsewhere(db, key):
+    def first_hit_elsewhere(db, window):
         if not raced:
-            raced.append(key)
-            db.execute(insert(RateLimit).values(key=key, count=4, expires_at=clock.now + 900))
+            raced.append(window)
+            db.execute(insert(RateLimit).values(key=window.key, count=4, expires_at=clock.now + 900))
             return False
-        return real(db, key)
+        return real(db, window)
 
     monkeypatch.setattr(ratelimit, "_increment", first_hit_elsewhere)
+    ratelimit.enforce(_request(), "password_change", account="ann")
+    assert list(_rows().values()) == [5]
     with pytest.raises(ratelimit.TooManyRequests):
         ratelimit.enforce(_request(), "password_change", account="ann")
-    assert list(_rows().values()) == [5]
+
+
+def test_a_request_that_does_the_work_of_several_counts_as_that_many(start):
+    start(**_only("searches", times=10))
+
+    def searches(work: int) -> list:
+        return ratelimit.enforce(_request(), "searches", account="ann", counts_as=work)
+
+    first, second = searches(3), searches(7)  # ten in all, which is as far as it goes
+    with pytest.raises(ratelimit.TooManyRequests):
+        searches(1)
+    assert list(_rows().values()) == [10]
+    ratelimit.give_back(second)
+    with pytest.raises(ratelimit.TooManyRequests):
+        searches(8)
+    searches(7)
+    ratelimit.give_back(first)
+    assert list(_rows().values()) == [7]
+
+
+def test_a_refused_request_costs_nothing(start, clock):
+    """Sixteen long texts for the lab count as sixteen searches. Refused for the
+    minute, they leave the searches that were left in it, and the whole day's."""
+    c = start(**{**_only(), "RAG_LIMITS__SEARCHES": "[20, 60]", "RAG_LIMITS__SEARCHES_PER_DAY": "[36, 86400]"})
+    ann = _people(c).ann
+
+    def embed():
+        return c.post(f"{API}/lab/embed", headers=ann, json={"texts": ["x" * 2000] * 16})
+
+    assert not _refused(embed())
+    assert [_refused(embed()) for _ in range(5)] == [True] * 5
+    assert [_refused(_search(c, ann)) for _ in range(6)] == [False] * 4 + [True] * 2
+    clock.now += 60
+    assert not _refused(embed())  # the day's 36 are used up only now
+    assert _refused(_search(c, ann))
+    assert sorted(_rows().values()) == [16, 20, 36]  # two minutes, and the day
 
 
 def test_all_rules_of_a_request_are_counted_in_one_transaction(start):
@@ -665,8 +774,8 @@ def test_a_refused_caller_adds_no_rows_whatever_it_types(start):
 
     with _statements() as seen:
         assert not _allowed("sign_in", "192.0.2.50", address="one-more@example.com")
-    # Its own row only: what it typed is read, to say how long to wait, but not written.
-    assert seen == ["checkout", "UPDATE", "SELECT", "SELECT", "COMMIT"]
+    # Its own row only, added to and taken off again: what it typed is read, to say how long to wait, but not written.
+    assert seen == ["checkout", "UPDATE", "SELECT", "UPDATE", "SELECT", "COMMIT"]
 
     before = len(_rows())
     reset = [_allowed("reset_request", "192.0.2.51", address=f"reset{i}@example.com") for i in range(200)]
@@ -729,7 +838,7 @@ def test_an_ipv6_48_gets_30_sign_ups_an_hour_however_many_64s_it_uses(start, mon
 def test_the_longest_wait_covers_rules_not_written(start, clock):
     """Refused by the caller's 15-minute rule while the address typed has used
     up its hour: the wait given is the hour's."""
-    c = start(**{**_only(), "VFR_LIMITS__SIGN_IN_PER_CALLER": "[2, 900]", "VFR_LIMITS__SIGN_IN_PER_ADDRESS": "[1, 3600]"})
+    c = start(**{**_only(), "RAG_LIMITS__SIGN_IN_PER_CALLER": "[2, 900]", "RAG_LIMITS__SIGN_IN_PER_ADDRESS": "[1, 3600]"})
     assert _sign_in(c, "ann@example.com").status_code == 401
     assert _sign_in(c, "bob@example.com").status_code == 401
     refused = _sign_in(c, "ann@example.com")
@@ -738,8 +847,8 @@ def test_the_longest_wait_covers_rules_not_written(start, clock):
 
 
 def test_a_refused_sign_in_with_github_ends_on_the_sign_in_page(start, exchanges):
-    c = start(**{**_only(), "VFR_LIMITS__OAUTH_START_PER_CALLER": "[1, 900]",
-                 "VFR_LIMITS__OAUTH_CALLBACK_PER_CALLER": "[1, 900]"})
+    c = start(**{**_only(), "RAG_LIMITS__OAUTH_START_PER_CALLER": "[1, 900]",
+                 "RAG_LIMITS__OAUTH_CALLBACK_PER_CALLER": "[1, 900]"})
     assert _github(c).headers["location"].startswith("https://github.com/")
     refused = _github(c)
     assert (refused.status_code, refused.headers["location"]) == (307, f"{FRONT}/login?error=too_many_attempts")
@@ -750,7 +859,7 @@ def test_a_refused_sign_in_with_github_ends_on_the_sign_in_page(start, exchanges
     refused = _back_from_github(c)
     assert (refused.status_code, refused.headers["location"]) == (307, f"{FRONT}/login?error=too_many_attempts")
     assert exchanges == ["c"]  # GitHub was not asked again
-    assert refused.headers["set-cookie"].startswith('vfr_oauth_state="";')  # the state is spent, as after any failure
+    assert refused.headers["set-cookie"].startswith('rag_oauth_state="";')  # the state is spent, as after any failure
 
 
 def test_a_refusal_never_says_whether_the_account_exists_or_the_password_was_right(start, monkeypatch):
@@ -832,16 +941,39 @@ def test_without_the_database_the_request_is_let_through_and_an_error_logged(sta
 
 
 def test_rules_are_read_from_the_environment_and_checked(monkeypatch):
-    monkeypatch.setenv("VFR_LIMITS__SEARCHES", "[5, 30]")
+    monkeypatch.setenv("RAG_LIMITS__SEARCHES", "[5, 30]")
     assert Settings().limits.searches == Limit(5, 30)
     for bad in ("[-1, 60]", "[5, 0]"):
-        monkeypatch.setenv("VFR_LIMITS__SEARCHES", bad)
-        with pytest.raises(ValidationError, match="VFR_LIMITS__SEARCHES"):
+        monkeypatch.setenv("RAG_LIMITS__SEARCHES", bad)
+        with pytest.raises(ValidationError, match="RAG_LIMITS__SEARCHES"):
             Settings()
-    monkeypatch.delenv("VFR_LIMITS__SEARCHES")
-    monkeypatch.setenv("VFR_API__TRUSTED_PROXIES", "-1")
+    monkeypatch.delenv("RAG_LIMITS__SEARCHES")
+    monkeypatch.setenv("RAG_API__TRUSTED_PROXIES", "-1")
     with pytest.raises(ValidationError):
         Settings()
+
+
+def _counted_by_the_release_before(rule: str, who: str, count: int, start: int) -> None:
+    """A row as the live site wrote it until this release: the digest had another key."""
+    label = hmac.new(b"t" * 48, b"vectorflow rate limits", hashlib.sha256).digest()
+    digest = hmac.new(label, who.encode(), hashlib.sha256).hexdigest()[:32]
+    seconds = _usual(rule).seconds
+    with session_scope() as db:
+        db.execute(insert(RateLimit).values(key=f"{rule}:{seconds}:{start}:{digest}", count=count, expires_at=start + seconds))
+
+
+def test_what_the_release_before_counted_still_counts_until_its_window_ends(start, clock):
+    """Whoever was out of guesses at a password had a full set again the moment the release came."""
+    rule = "sign_in_per_address"
+    c, seconds = start(**_only(rule, times=5)), _usual(rule).seconds
+    _counted_by_the_release_before(rule, "ann@example.com", 4, NOW)
+    _counted_by_the_release_before(rule, "bob@example.com", 5, NOW)
+    _counted_by_the_release_before(rule, "eve@example.com", 5, NOW - seconds)  # that one has ended
+    assert [_sign_in(c, "ann@example.com").status_code for _ in range(3)] == [401, 429, 429]
+    assert _sign_in(c, "bob@example.com").status_code == 429
+    assert [_sign_in(c, "eve@example.com").status_code for _ in range(6)] == [401] * 5 + [429]
+    clock.now += seconds
+    assert _sign_in(c, "bob@example.com").status_code == 401
 
 
 def test_the_table_is_created_with_the_others(tmp_path, monkeypatch):

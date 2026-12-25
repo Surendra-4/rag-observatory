@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import threading
 import time
 from contextlib import contextmanager
@@ -16,7 +17,7 @@ import anyio
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 import src.api.routes.uploads as uploads
@@ -24,7 +25,7 @@ from src.api.app import create_app
 from src.api.dependencies import get_ingest_lock
 from src.config import PROJECT_ROOT, reset_settings_cache
 from src.db.models import Upload, UploadPart
-from src.db.session import reset_engine, session_scope
+from src.db.session import get_engine, reset_engine, session_scope
 from src.providers import reset_secret_store
 from src.rag_pipeline import RAGPipeline
 
@@ -47,10 +48,10 @@ def small_parts(monkeypatch):
 @pytest.fixture
 def client(temp_dir, monkeypatch, database_url):
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
-    monkeypatch.setenv("VFR_INGESTION__MAX_UPLOAD_BYTES", "2000")
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
+    monkeypatch.setenv("RAG_INGESTION__MAX_UPLOAD_BYTES", "2000")
     reset_settings_cache()
     reset_engine()
     app = create_app(init_pipeline=False)
@@ -154,7 +155,7 @@ def test_parts_are_checked_as_they_arrive(client, people):
 def test_a_file_over_the_limit_is_refused_before_anything_is_sent(client, people):
     _, ann, _ = people
     refused = client.post(UP, headers=ann, json={"filename": "Huge.pdf", "size": 5 * 1024 * 1024})
-    assert refused.status_code == 400
+    assert refused.status_code == 413  # about this one file, so the page goes on with the next
     assert refused.json()["message"] == "Huge.pdf is 5 MB. This server takes files up to 2 KB."
     assert client.post(UP, headers=ann, json={"filename": "Empty.txt", "size": 0}).status_code == 422
     # A path is cut down to the name: the file is written under it.
@@ -212,7 +213,7 @@ def test_abandoned_uploads_are_swept_and_one_person_cannot_hoard(client, people,
     old = _start(client, ann)
     _send(client, ann, old["upload_id"], 0, _parts()[0])
     with session_scope() as db:
-        db.execute(update(Upload).where(Upload.id == old["upload_id"]).values(created_at=int(time.time()) - 2 * 60 * 60))
+        db.execute(update(Upload).where(Upload.id == old["upload_id"]).values(heard_at=int(time.time()) - 2 * 60 * 60))
 
     _start(client, bob)  # anyone's next upload sweeps what was left over an hour ago
     assert _waiting() == (1, 0)
@@ -289,23 +290,114 @@ def test_one_person_may_have_only_so_many_uploads_waiting(client, people, monkey
     assert client.post(UP, headers=bob, json={"filename": "Mine.txt", "size": 1}).status_code == 201
 
 
-def test_the_server_as_a_whole_holds_only_so_much_waiting(client, people, monkeypatch):
-    admin, ann, bob = people
-    # Each person may have 2000 bytes waiting (the server's limit), and here so may the whole server.
-    monkeypatch.setattr(uploads, "WAITING_BYTES", 100)
-    monkeypatch.setattr(uploads, "SERVER_TIMES", 1)
-    _start(client, ann, data=b"x" * 1500)
-    full = client.post(UP, headers=bob, json={"filename": "Mine.txt", "size": 1000})  # bob alone has room
-    assert full.status_code == 429
-    assert full.json()["message"] == "The server is busy with other uploads. Try again in a few minutes."
-    _start(client, bob, data=b"x" * 500)  # what is left fits
+def _went_silent(seconds, *upload_ids):
+    """As if no new part of these had come for so long."""
+    with session_scope() as db:
+        db.execute(
+            update(Upload).where(Upload.id.in_(upload_ids)).values(heard_at=int(time.time()) - seconds),
+            execution_options={"synchronize_session": False},
+        )
 
-    # And only so many uploads, however small.
-    monkeypatch.setattr(uploads, "SERVER_TIMES", 10)
-    monkeypatch.setattr(uploads, "SERVER_UPLOADS", 3)
-    _start(client, admin, data=b"x")
-    refused = client.post(UP, headers=bob, json={"filename": "Tiny.txt", "size": 1})
-    assert refused.status_code == 429 and "server is busy" in refused.json()["message"]
+
+def test_files_that_are_announced_and_not_sent_keep_nobody_out(client, people):
+    """Three accounts announced two of the largest files each and sent nothing, and nobody could send one for an hour."""
+    admin, ann, bob = people
+    crowd = [admin, ann, *(_signup(client, f"n{n}@example.com") for n in range(3))]
+    size = uploads.upload_limit()
+    for who in crowd:
+        for _ in range(uploads.WAITING_BYTES // size if size > 2000 else 3):
+            assert client.post(UP, headers=who, json={"filename": "big.pdf", "size": size}).status_code == 201
+    started = _start(client, bob)
+    _send_all(client, bob, started["upload_id"])
+    assert _finish(client, bob, started["upload_id"]).status_code == 200
+
+
+def test_the_server_as_a_whole_holds_only_so_much_and_what_went_silent_makes_room(client, people, monkeypatch):
+    admin, ann, bob = people
+    # Each person may have 2000 bytes waiting (the server's limit), and the whole server here holds three parts and a bit.
+    monkeypatch.setattr(uploads, "WAITING_BYTES", 100)
+    monkeypatch.setattr(uploads, "upload_limit", lambda settings=None: 130)
+    monkeypatch.setattr(uploads, "SERVER_TIMES", 1)
+    hers = _start(client, ann, data=b"x" * 130)["upload_id"]
+    his = _start(client, bob, data=b"y" * 130)["upload_id"]  # announced only, so there is room for both
+    for n in range(3):
+        assert _send(client, ann, hers, n, b"x" * PART).status_code == 200
+    busy = "The server is busy with other uploads. Try again in a few minutes."
+    refused = _send(client, bob, his, 0, b"y" * PART)
+    assert (refused.status_code, refused.json()["message"], refused.json()["code"]) == (429, busy, "busy")
+    refused = client.post(UP, headers=admin, json={"filename": "Mine.txt", "size": 11})
+    assert (refused.status_code, refused.json()["message"]) == (429, busy)
+    assert _send(client, ann, hers, 0, b"x" * PART).status_code == 200  # there already: it takes no room
+    assert client.post(UP, headers=admin, json={"filename": "Mine.txt", "size": 10}).status_code == 201  # what is left fits
+
+    _went_silent(uploads.SILENT_SECONDS - 5, hers)
+    assert _send(client, bob, his, 0, b"y" * PART).status_code == 429
+    _went_silent(uploads.SILENT_SECONDS + 5, hers, his)  # his is being sent now
+    assert _send(client, bob, his, 0, b"y" * PART).status_code == 200
+    assert _finish(client, ann, hers).status_code == 404
+    _went_silent(uploads.SILENT_SECONDS + 5, his)
+    assert client.post(UP, headers=admin, json={"filename": "Mine.txt", "size": 120}).status_code == 201
+    assert _finish(client, bob, his).status_code == 404
+
+
+def test_one_accounts_own_uploads_make_room_once_they_are_silent(client, people):
+    """As after a closed tab: the parts sent until then stood in the way for an hour."""
+    _, ann, _ = people
+    waiting = [_start(client, ann, data=b"x")["upload_id"] for _ in range(uploads.WAITING_UPLOADS)]
+    assert client.post(UP, headers=ann, json={"filename": "Next.txt", "size": 1}).status_code == 429
+    _went_silent(uploads.SILENT_SECONDS + 5, *waiting[:2])
+    assert client.post(UP, headers=ann, json={"filename": "Next.txt", "size": 1}).status_code == 201
+    assert _waiting()[0] == uploads.WAITING_UPLOADS - 1
+
+
+def test_a_part_sent_again_is_not_written_again_and_does_not_count_as_sending(client, people):
+    """Postgres keeps what is replaced for a while: one part of 3 MB sent 40 times took 130 MB."""
+    _, ann, _ = people
+    upload_id = _start(client, ann)["upload_id"]
+    first, second = _parts()[:2]
+    assert _send(client, ann, upload_id, 0, first).status_code == 200
+    _went_silent(60, upload_id)
+    with session_scope() as db:
+        before = db.execute(select(Upload.heard_at)).scalar_one()
+    written = []
+    listener = lambda conn, cursor, sql, *rest: written.append(sql) if sql.startswith(("INSERT", "DELETE")) else None  # noqa: E731
+    event.listen(get_engine(), "before_cursor_execute", listener)
+    try:
+        for _ in range(3):
+            again = _send(client, ann, upload_id, 0, first)
+            assert (again.status_code, again.json()["received"]) == (200, PART)
+        other = _send(client, ann, upload_id, 0, second)
+    finally:
+        event.remove(get_engine(), "before_cursor_execute", listener)
+    assert not [sql for sql in written if "upload" in sql]
+    assert (other.status_code, other.json()["message"]) == (
+        409, "Part 0 of Animals.txt is here already and was not the same. Start the upload again.",
+    )
+    with session_scope() as db:
+        assert db.execute(select(Upload.heard_at)).scalar_one() == before
+    _send_all(client, ann, upload_id)
+    with session_scope() as db:
+        assert db.execute(select(Upload.heard_at)).scalar_one() > before
+    assert _finish(client, ann, upload_id).status_code == 200
+
+
+def test_a_part_that_arrives_twice_at_once_is_stored_once(client, people):
+    _, ann, _ = people
+    for turn in range(5):
+        upload_id = _start(client, ann, name=f"{turn}.txt")["upload_id"]
+        go, answers = threading.Barrier(4), []
+
+        def send(upload_id=upload_id, go=go, answers=answers):
+            go.wait()
+            answers.append(_send(client, ann, upload_id, 0, _parts()[0]).status_code)
+
+        threads = [threading.Thread(target=send) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert answers == [200] * 4
+    assert _waiting() == (5, 5)
 
 
 # --------------------------------------------------------------------------- #
@@ -362,6 +454,18 @@ def test_the_one_request_upload_saves_files_under_the_same_safe_names(client, pe
     assert done.status_code == 200, done.text
     assert [f["path"] for f in done.json()["failures"]] == ["upload.bin"]
     assert done.json()["successes"][0].endswith(".txt")
+
+
+def test_an_uploaded_file_can_be_told_by_the_folder_it_waited_in(client, people):
+    """The website goes by it (``fileOrigin``): it says "Uploaded" there, and shows any other path."""
+    _, ann, _ = people
+    upload_id = _start(client, ann)["upload_id"]
+    _send_all(client, ann, upload_id)
+    assert _finish(client, ann, upload_id).status_code == 200
+    files = [("files", ("Plants.txt", b"Cacti store water in their stems."))]
+    assert client.post(f"{API}/ingest/files", headers=ann, files=files, data={"reset": "false"}).status_code == 200
+    paths = [d["source_path"] for d in client.get(f"{API}/documents", headers=ann).json()["documents"]]
+    assert len(paths) == 2 and all(re.search(r"[\\/]rag_upload_\w{8}[\\/]", path) for path in paths), paths
 
 
 # --------------------------------------------------------------------------- #
@@ -509,10 +613,10 @@ needs_models = pytest.mark.skipif(
 def test_another_instance_can_finish_what_one_received(tmp_path, monkeypatch, database_url):
     for name, value in {
         "DATABASE_URL": database_url,
-        "VFR_STORAGE": "database",
-        "VFR_EMBEDDER__ENGINE": "onnx",
-        "VFR_SECRET_KEY": "0" * 43 + "=",
-        "VFR_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
+        "RAG_STORAGE": "database",
+        "RAG_EMBEDDER__ENGINE": "onnx",
+        "RAG_SECRET_KEY": "0" * 43 + "=",
+        "RAG_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
     }.items():
         monkeypatch.setenv(name, value)
     reset_settings_cache()

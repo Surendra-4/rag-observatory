@@ -11,6 +11,12 @@ Public API:
 - :func:`get_logger` — return a module-scoped logger
 - :func:`configure_logging` — initialize the root logger explicitly
 - :func:`configure_from_settings` — initialize from a ``Settings`` instance
+- :func:`where_it_failed` — an error for the log, without its text: its kind and place
+- :func:`why_not` — the same in one line: its kind, and what it means where that is known
+
+The text of an error can quote anything: a question, a passage, an address, a row of the
+database with the hash of a password in it. So once logging is configured no record holds
+one. It says what kind of error it was and where in the code it came from.
 """
 
 from __future__ import annotations
@@ -19,9 +25,10 @@ import json
 import logging
 import logging.handlers
 import sys
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, List, Optional
 
 # Internal flag so configuration is idempotent unless explicitly forced.
 _CONFIGURED: bool = False
@@ -38,6 +45,54 @@ _RESERVED_LOG_ATTRS = frozenset(
 )
 
 
+def where_it_failed(exc: BaseException) -> str:
+    """The traceback of ``exc``, and of what led to it, with the kind of each error and not its text."""
+    chain: List[BaseException] = []
+    now: Optional[BaseException] = exc
+    while now is not None and now not in chain:
+        chain.append(now)
+        now = now.__cause__ or (None if now.__suppress_context__ else now.__context__)
+    return "\nwhich led to\n".join(
+        f"{''.join(traceback.format_tb(error.__traceback__))}{type(error).__module__}.{type(error).__qualname__}"
+        for error in reversed(chain)
+    )
+
+
+# What is said of a database, a disk or an address that cannot be used, and what that means.
+_TROUBLE = {
+    "password authentication failed": "it refuses the user or the password",
+    "could not translate host name": "there is no server of that name",
+    "connection refused": "nothing answers at its address",
+    "timeout": "it did not answer in time",
+    "timed out": "it did not answer in time",
+    "ssl": "no encrypted connection to it could be made",
+    "does not exist": "something it was asked for does not exist",
+    "permission denied": "the user may not do that",
+    "unable to open database file": "its file cannot be opened",
+    "no space left": "its disk is full",
+    "disk is full": "its disk is full",
+    "disk i/o error": "its disk fails",
+}
+
+
+def why_not(exc: Exception) -> str:
+    """What went wrong with a database, a file or a library, for the log: in our words, as theirs
+    can hold an address, a user, the row a database would not take, or what is in a file."""
+    # The second is what the system says of a file, without its path.
+    said = str(getattr(exc, "orig", None) or getattr(exc, "strerror", None) or exc).lower()
+    kind = type(exc).__name__
+    return next((f"{meaning} ({kind})" for words, meaning in _TROUBLE.items() if words in said), kind)
+
+
+def _record(*args: Any, **kwargs: Any) -> logging.LogRecord:
+    """A log record whose error is written down already, without its text. Every formatter uses
+    what it finds there: ours, the web server's and those of other libraries."""
+    record = logging.LogRecord(*args, **kwargs)
+    if record.exc_info and record.exc_info[1] is not None:
+        record.exc_text = where_it_failed(record.exc_info[1])
+    return record
+
+
 class JsonFormatter(logging.Formatter):
     """Line-delimited JSON formatter."""
 
@@ -48,8 +103,8 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
-        if record.exc_info:
-            payload["exc_info"] = self.formatException(record.exc_info)
+        if record.exc_info and record.exc_info[1] is not None:
+            payload["exc_info"] = record.exc_text or where_it_failed(record.exc_info[1])
 
         for key, value in record.__dict__.items():
             if key in _RESERVED_LOG_ATTRS or key.startswith("_"):
@@ -109,6 +164,7 @@ def configure_logging(
     """
     global _CONFIGURED
 
+    logging.setLogRecordFactory(_record)
     root = logging.getLogger()
 
     if force:
@@ -144,8 +200,8 @@ def configure_logging(
 
 
 # Third-party loggers that emit high-volume INFO chatter unrelated to this
-# application's behavior. We raise their threshold to WARNING so genuine
-# problems still surface, but startup/operation stays readable.
+# application's behavior, or quote what people have sent. We raise their threshold
+# so genuine problems still surface, but startup/operation stays readable.
 _NOISY_LOGGERS = {
     "httpx": logging.WARNING,                 # one INFO line per HF Hub HEAD request
     "httpcore": logging.WARNING,
@@ -155,6 +211,13 @@ _NOISY_LOGGERS = {
     "chromadb.telemetry.product.posthog": logging.CRITICAL,
     "sentence_transformers": logging.WARNING,
     "urllib3": logging.WARNING,
+    # They quote what is in the file they read.
+    "pypdf": logging.CRITICAL + 1,
+    "PIL": logging.WARNING,
+    "python_multipart": logging.WARNING,
+    # One line per request with the caller's address and all of the URL, the code of a Google or GitHub
+    # sign-in included. The server writes a line of its own, without either (src/api/middleware.py).
+    "uvicorn.access": logging.WARNING,
 }
 
 

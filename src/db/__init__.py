@@ -1,4 +1,4 @@
-"""Accounts and per-user usage statistics. Ingested documents are never stored here."""
+"""The relational database. What it holds is in :mod:`src.db.models`."""
 
 from src.db.models import STAT_FIELDS, Base, User, UserStats
 from src.db.session import (

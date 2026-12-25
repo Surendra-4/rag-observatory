@@ -26,12 +26,12 @@ API = "/api/v1/auth"
 @pytest.fixture
 def client(temp_dir, monkeypatch, database_url) -> Iterator[TestClient]:
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_AUTH__GITHUB_CLIENT_ID", "hid")
-    monkeypatch.setenv("VFR_AUTH__GITHUB_CLIENT_SECRET", "hsecret")
-    monkeypatch.setenv("VFR_AUTH__PUBLIC_BASE_URL", "https://api.example.com")
-    monkeypatch.setenv("VFR_AUTH__FRONTEND_URL", "https://app.example.com")
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_AUTH__GITHUB_CLIENT_ID", "hid")
+    monkeypatch.setenv("RAG_AUTH__GITHUB_CLIENT_SECRET", "hsecret")
+    monkeypatch.setenv("RAG_AUTH__PUBLIC_BASE_URL", "https://api.example.com")
+    monkeypatch.setenv("RAG_AUTH__FRONTEND_URL", "https://app.example.com")
     reset_settings_cache()
     reset_engine()
     with TestClient(create_app(init_pipeline=False), follow_redirects=False) as c:
@@ -67,7 +67,7 @@ def _github_sign_in(client, monkeypatch, email: str) -> str:
     """Sign in through the callback as the owner of ``email``; return the token."""
     monkeypatch.setattr(oauth_mod, "exchange_code", lambda provider, code: "tok")
     monkeypatch.setattr(oauth_mod, "fetch_user", lambda provider, token: OAuthUser(email=email, name="Owner"))
-    client.cookies.set("vfr_oauth_state", "s")
+    client.cookies.set("rag_oauth_state", "s")
     r = client.get(f"{API}/github/callback", params={"code": "c", "state": "s"})
     assert r.status_code == 307 and "#access_token=" in r.headers["location"], r.headers["location"]
     return r.headers["location"].split("#access_token=")[1]

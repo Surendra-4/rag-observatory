@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from src.api.app import create_app
 from src.auth import emails
-from src.config import reset_settings_cache
+from src.config import get_settings, reset_settings_cache
 from src.db.session import reset_engine
 
 MAIL_USER = "site@example.com"
@@ -239,14 +239,14 @@ def mail(monkeypatch, tmp_path):
             monkeypatch.setenv("SSL_CERT_FILE", files["ca"])
         else:
             monkeypatch.delenv("SSL_CERT_FILE", raising=False)
-        monkeypatch.setenv("VFR_AUTH__SMTP_HOST", host)
-        monkeypatch.setenv("VFR_AUTH__SMTP_PORT", str(server.port))
+        monkeypatch.setenv("RAG_AUTH__SMTP_HOST", host)
+        monkeypatch.setenv("RAG_AUTH__SMTP_PORT", str(server.port))
         if login:
-            monkeypatch.setenv("VFR_AUTH__SMTP_USER", MAIL_USER)
-            monkeypatch.setenv("VFR_AUTH__SMTP_PASSWORD", MAIL_WORD)
+            monkeypatch.setenv("RAG_AUTH__SMTP_USER", MAIL_USER)
+            monkeypatch.setenv("RAG_AUTH__SMTP_PASSWORD", MAIL_WORD)
         else:
-            monkeypatch.setenv("VFR_AUTH__SMTP_FROM", MAIL_USER)
-        monkeypatch.setenv("VFR_AUTH__FRONTEND_URL", SITE)
+            monkeypatch.setenv("RAG_AUTH__SMTP_FROM", MAIL_USER)
+        monkeypatch.setenv("RAG_AUTH__FRONTEND_URL", SITE)
         reset_settings_cache()
         return server
 
@@ -367,7 +367,7 @@ def test_a_mail_server_that_takes_too_long_is_given_up_on(mail, caplog):
 
 def test_a_refused_login_is_logged_by_kind_and_code_only(mail, monkeypatch, caplog):
     server = mail()
-    monkeypatch.setenv("VFR_AUTH__SMTP_PASSWORD", WRONG_WORD)
+    monkeypatch.setenv("RAG_AUTH__SMTP_PASSWORD", WRONG_WORD)
     reset_settings_cache()
     with caplog.at_level(logging.INFO):
         assert emails.send_password_reset("r@example.com", "tok-123") is False
@@ -380,8 +380,8 @@ def test_a_refused_login_is_logged_by_kind_and_code_only(mail, monkeypatch, capl
 def test_a_mail_server_that_is_not_there_is_logged_not_raised(monkeypatch, caplog):
     with socket.create_server(("127.0.0.1", 0)) as unused:
         port = unused.getsockname()[1]
-    monkeypatch.setenv("VFR_AUTH__SMTP_HOST", "127.0.0.1")
-    monkeypatch.setenv("VFR_AUTH__SMTP_PORT", str(port))
+    monkeypatch.setenv("RAG_AUTH__SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("RAG_AUTH__SMTP_PORT", str(port))
     reset_settings_cache()
     try:
         assert emails.send_password_reset("r@example.com", "tok-123") is False
@@ -404,8 +404,8 @@ def site(temp_dir, monkeypatch, database_url):
 
     def build(*, floor: float = FLOOR) -> TestClient:
         monkeypatch.setenv("DATABASE_URL", database_url)
-        monkeypatch.setenv("VFR_AUTH__RESET_MAIL_BEFORE_RESPONSE", "true")
-        monkeypatch.setenv("VFR_AUTH__RESET_FLOOR_SECONDS", str(floor))
+        monkeypatch.setenv("RAG_AUTH__RESET_MAIL_BEFORE_RESPONSE", "true")
+        monkeypatch.setenv("RAG_AUTH__RESET_FLOOR_SECONDS", str(floor))
         reset_settings_cache()
         reset_engine()
         return TestClient(create_app(init_pipeline=False))
@@ -583,6 +583,21 @@ def test_the_code_arrives_with_nothing_the_other_person_typed(mail, caplog):
     assert "r@example.com" not in caplog.text and "04821773" not in caplog.text
 
 
+def test_an_address_that_has_an_account_is_told_so_and_given_no_code(mail, caplog):
+    server = mail()
+    with caplog.at_level(logging.DEBUG):
+        assert emails.send_account_exists("r@example.com") is True
+    (message,) = server.messages
+    assert message["encrypted"] is True and message["to"][0].partition(":")[2] == "<r@example.com>"
+    parsed = message_from_string(message["text"])
+    assert parsed["Subject"] == "You have an account at the RAG Observatory"
+    body = parsed.get_payload(decode=True).decode()
+    assert "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed." in body
+    assert f"{get_settings().auth.frontend_url}/login" in body.splitlines()
+    assert "If it wasn't you, you can ignore this email." in body and "code" not in body
+    assert "r@example.com" not in caplog.text
+
+
 def test_a_code_that_cannot_be_sent_is_logged_by_kind_only(mail, caplog):
     server = mail(trusted=False)
     assert emails.send_signup_code("r@example.com", "04821773", minutes=60) is False
@@ -601,8 +616,8 @@ def test_without_a_mail_server_no_code_is_sent_or_logged(caplog):
 @pytest.fixture
 def closed_site(site, monkeypatch):
     """The app where people have to sign in."""
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
     return site
 
 

@@ -1,9 +1,13 @@
 """
-Lifecycle of named vector indexes: create, load, delete, export, import.
+Lifecycle of named vector indexes: create, load, delete, export.
 
 Index data lives under ``indices/named/<name>/``; metadata in
 :class:`IndexRegistry`. The manager works on already-embedded data, so it has no
 dependency on the pipeline or a model.
+
+An index is written in a folder aside and moved into its place once it is
+complete, so a build that fails or is called off leaves the index it was to
+replace as it was.
 
 A named index is a snapshot holding the text of every passage it was built
 from, so when documents leave the library the indexes (and server-side exports)
@@ -14,8 +18,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
-import tempfile
 import threading
 import time
 import uuid
@@ -26,8 +30,10 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 import numpy as np
 
 from src.indexing.profile import IndexProfile
+from src.indexing.recipes import resolve_params, store_arguments
 from src.indexing.registry import IndexBusyError, IndexRegistry, IndexRegistryError, validate_index_name
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, why_not
+from src.vector_store import make_vector_store, release_chroma_folder
 
 logger = get_logger(__name__)
 
@@ -38,11 +44,21 @@ PROFILE_ARCHIVE_NAME = "_index_profile.json"
 # Written into every index directory (and so into its exports): the documents
 # its passages come from. Finding them must not mean loading vectors or text.
 DOCUMENTS_MANIFEST = "_documents.json"
-# ``<indices_root>/.<name>.forgotten``: a forget passed over ``<name>`` while it
-# was being written, trusting the writer to check itself. The writer removes it
-# when it finishes; one still there at start marks a write cut short, whose
-# folder may hold deleted text. The leading dot keeps it apart from index folders.
+# ``<indices_root>/.<name>.<random>.aside``: an index being written, or one whose
+# successor is taking its place. The leading dot keeps it apart from index folders.
+_ASIDE = re.compile(r"\.(?P<name>.+)\.[0-9a-f]{32}\.aside")
+# ``<indices_root>/.<name>.forgotten``: the index was deleted, but its folder could
+# not be removed whole, so it may hold deleted text. Earlier versions wrote an index
+# in its place, and left this when a file it might hold was deleted meanwhile.
 FORGOTTEN_MARKER_SUFFIX = ".forgotten"
+
+
+class Forgotten(List[str]):
+    """The names of the indexes that were removed, and in ``not_cleaned`` how many
+    stored ones, folders and exports, could not be removed whole: they may still
+    hold the deleted text, and the log says which they are."""
+
+    not_cleaned: int = 0
 
 
 def _document_of(metadata: Optional[Mapping[str, Any]], chunk_id: Optional[str]) -> Optional[str]:
@@ -98,7 +114,7 @@ def _is_index_name(name: str) -> bool:
 
 
 class IndexManager:
-    """Build, load, switch, delete, export and import named vector indexes."""
+    """Build, load, delete and export named vector indexes."""
 
     def __init__(
         self,
@@ -122,10 +138,10 @@ class IndexManager:
 
         # Guards the three below. A build registers under it, and forgetting
         # runs under it, so a build either registers first (and is then
-        # removed) or sees what was forgotten and refuses to register. Deleting
-        # and exporting run whole under it too, and refuse a name being written.
+        # removed) or sees what was forgotten and refuses to register. Loading,
+        # deleting and exporting run whole under it too, and refuse a name being built.
         self._lock = threading.RLock()
-        self._building: Set[str] = set()
+        self._building: Dict[str, Path] = {}  # name -> the folder aside it is written in
         self._forgotten: Dict[str, float] = {}  # document id -> when it was forgotten
         self._forgot_all_at: Optional[float] = None
 
@@ -137,13 +153,21 @@ class IndexManager:
         validate_index_name(name)
         return self.indices_root / name
 
+    def _aside(self, name: str) -> Path:
+        """A new folder name for ``name``, beside its place: see ``_ASIDE``."""
+        return self.indices_root / f".{name}.{uuid.uuid4().hex}.aside"
+
+    def _left_aside(self) -> Dict[Path, str]:
+        """The folders aside that no build is writing, each with the name of its index."""
+        writing = set(self._building.values())
+        found = {p: _ASIDE.fullmatch(p.name) for p in sorted(self.indices_root.glob(".*.aside"))}
+        return {p: match["name"] for p, match in found.items() if match and p not in writing}
+
     # ------------------------------------------------------------------ #
     # Store construction
     # ------------------------------------------------------------------ #
 
     def _build_store(self, profile: IndexProfile, *, persist_directory: Path):
-        from src.vector_store import make_vector_store
-
         persist_directory.mkdir(parents=True, exist_ok=True)
 
         if profile.backend == "chromadb":
@@ -153,45 +177,14 @@ class IndexManager:
                 backend="chromadb",
             )
         if profile.backend == "faiss":
-            kwargs = self._faiss_store_kwargs(profile)
+            settings = resolve_params(profile.index_type, {**profile.build_params, **profile.search_params})
             return make_vector_store(
                 persist_directory=str(persist_directory),
                 collection_name=INDEX_COLLECTION,
                 backend="faiss",
-                **kwargs,
+                **store_arguments(profile.index_type, settings),
             )
         raise IndexRegistryError(f"Unknown backend in profile: {profile.backend!r}")
-
-    def _faiss_store_kwargs(self, profile: IndexProfile) -> Dict[str, Any]:
-        """Translate a profile into FAISSVectorStore constructor kwargs.
-
-        A recipe id becomes a ``factory_string``; anything else uses the plain
-        hnsw/flat/ivf knobs.
-        """
-        from src.indexing import recipes as _recipes
-
-        bp = dict(profile.build_params or {})
-        sp = dict(profile.search_params or {})
-        kwargs: Dict[str, Any] = {"index_type": profile.index_type}
-
-        if profile.index_type in _recipes.RECIPES:
-            params = _recipes.resolve_params(profile.index_type, {**bp, **sp})
-            kwargs["factory_string"] = _recipes.build_factory_string(profile.index_type, params)
-            for param, kwarg in (
-                ("efSearch", "hnsw_ef_search"), ("M", "hnsw_m"),
-                ("efConstruction", "hnsw_ef_construction"), ("nprobe", "nprobe"),
-            ):
-                if param in params:
-                    kwargs[kwarg] = params[param]
-            return kwargs
-
-        if "hnsw_m" in bp:
-            kwargs["hnsw_m"] = bp["hnsw_m"]
-        if "hnsw_ef_construction" in bp:
-            kwargs["hnsw_ef_construction"] = bp["hnsw_ef_construction"]
-        if "hnsw_ef_search" in sp:
-            kwargs["hnsw_ef_search"] = sp["hnsw_ef_search"]
-        return kwargs
 
     # ------------------------------------------------------------------ #
     # Lifecycle
@@ -205,17 +198,17 @@ class IndexManager:
         metadatas: Optional[Sequence[Dict[str, Any]]] = None,
         ids: Optional[Sequence[str]] = None,
         *,
-        make_active: bool = False,
         overwrite: bool = False,
+        before_registering: Optional[Callable[[], None]] = None,
     ) -> IndexProfile:
         """Build + populate a new named index, then register its profile.
 
         ``profile.created_at`` is taken as the moment the passages were read
         from the library: if any of their documents (or the whole library) was
         forgotten since, the index is not registered and its files are removed.
-        Whatever is in the index's folder when the build starts is removed
-        first: it is the replaced index, or the remains of a write that never
-        finished.
+        ``before_registering`` runs once the index is written, before it takes
+        its place: raising there calls the build off. A build that fails or is
+        called off leaves nothing behind but the index it was to replace.
         """
         validate_index_name(profile.name)
         if self.registry.exists(profile.name) and not overwrite:
@@ -229,22 +222,16 @@ class IndexManager:
         profile.vector_dimension = dim
         profile.num_vectors = len(texts)
         profile.created_at = profile.created_at or time.time()
-        profile.touch()
         documents = _documents_of(
             metadatas if metadatas is not None else [None] * len(texts),
             ids if ids is not None else [None] * len(texts),
         )
 
-        target = self.index_dir(profile.name)
-        self._start_writing(profile.name, overwrite=overwrite)
+        written = self._start_writing(profile.name, overwrite=overwrite)
         try:
-            # Never build on top of what is there: its passages would join the
-            # new ones without being named in the new manifest.
-            if target.exists():
-                shutil.rmtree(target, ignore_errors=True)
             # First, so any passage text on disk is always described.
-            _write_manifest(target, documents)
-            store = self._build_store(profile, persist_directory=target)
+            _write_manifest(written, documents)
+            store = self._build_store(profile, persist_directory=written)
             if len(texts):
                 store.add_documents(
                     texts=list(texts),
@@ -252,12 +239,12 @@ class IndexManager:
                     metadatas=list(metadatas) if metadatas is not None else None,
                     ids=list(ids) if ids is not None else None,
                 )
-            self._finish_writing(
-                profile, documents, profile.created_at, "built", make_active=make_active, overwrite=overwrite
-            )
+            if profile.backend == "chromadb":
+                store.close()  # its folder is about to be moved
+            if before_registering is not None:
+                before_registering()
+            self._finish_writing(profile, documents, overwrite=overwrite)
         except BaseException:
-            # A failed or refused build leaves no half-written text behind.
-            shutil.rmtree(target, ignore_errors=True)
             self._stop_writing(profile.name)
             raise
         logger.info(
@@ -267,44 +254,50 @@ class IndexManager:
         return profile
 
     def load_index(self, name: str):
-        """Return a live store handle for the named index (reads from disk)."""
-        profile = self.registry.get(name)
-        target = self.index_dir(name)
-        if not target.exists():
-            raise IndexRegistryError(
-                f"Index directory missing for {name!r}: {target}"
-            )
-        store = self._build_store(profile, persist_directory=target)
-        problem = getattr(store, "load_error", None)
-        if problem:
-            # Otherwise it would go live as an empty index and every search would find nothing.
-            raise IndexRegistryError(f"Index {name!r} could not be loaded from disk ({problem}). Build it again.")
-        return store
+        """Return a live store handle for the named index (reads from disk).
 
-    def delete_index(self, name: str, *, before_removing: Optional[Callable[[], None]] = None) -> IndexProfile:
-        """Remove the profile from the registry and delete its directory.
+        Refused with :class:`IndexBusyError` while the index is being built
+        again, and if it does not hold what it was built from: its files are
+        missing or damaged, and searches would go by words alone. Runs whole
+        under the manager's lock, so no build or delete changes the files while
+        they are read.
+        """
+        with self._lock:
+            if name in self._building:
+                raise IndexBusyError(_busy_message(name))
+            profile = self.registry.get(name)
+            folder = self.index_dir(name)
+            store = self._build_store(profile, persist_directory=folder) if folder.exists() else None
+            held = None if store is None else store.get_stats()["total_documents"]
+            if held != profile.num_vectors:
+                logger.error("Index %r holds %s passages in %s, not %d", name, held, folder, profile.num_vectors)
+                raise IndexRegistryError(f"Index {name!r} could not be loaded: its files are missing or damaged. Build it again.")
+            return store
 
-        Refused with :class:`IndexBusyError` while the index is being built or
-        imported, whose files those are. ``before_removing`` runs once nothing
-        stands in the way (the index exists and nobody is writing it), before
-        anything is removed: the place to stop serving it.
+    def delete_index(self, name: str, *, before_removing: Optional[Callable[[], None]] = None) -> Forgotten:
+        """Remove the profile from the registry and delete its directory. Returns
+        what :meth:`forget_documents` does; an export of the index is kept.
+
+        Refused with :class:`IndexBusyError` while the index is being built.
+        ``before_removing`` runs once nothing stands in the way (the index
+        exists and nobody is writing it), before anything is removed: the place
+        to stop serving it.
         """
         with self._lock:
             if name in self._building:
                 raise IndexBusyError(_busy_message(name))
             if not self.registry.exists(name):
                 raise IndexRegistryError(f"No such index: {name!r}")
-            target = self.index_dir(name)
             if before_removing is not None:
                 before_removing()
-            profile = self.registry.remove(name)
-            if target.exists():
-                shutil.rmtree(target, ignore_errors=True)
+            self.registry.remove(name)
+            deleted = Forgotten([name])
+            deleted.not_cleaned = 0 if self._remove_folder(name) else 1
         logger.info("Deleted index %r", name)
-        return profile
+        return deleted
 
     # ------------------------------------------------------------------ #
-    # Export / import
+    # Export
     # ------------------------------------------------------------------ #
 
     def export_index(self, name: str, dest: Path) -> Path:
@@ -314,8 +307,8 @@ class IndexManager:
         full ``.zip`` path. Returns the archive path.
 
         Runs whole under the manager's lock, and is refused with
-        :class:`IndexBusyError` while the index is being built or imported: so
-        no write can change the files while they are read, and no forget can
+        :class:`IndexBusyError` while the index is being built: so no write
+        can change the files while they are read, and no forget can
         scan the exports before the archive is there. The archive is written
         beside its place and moved in when complete, so a failed export leaves
         no partial archive (and an earlier one stays as it was).
@@ -341,7 +334,7 @@ class IndexManager:
             tmp = archive_path.with_name(f".{archive_path.stem}-{uuid.uuid4().hex}.zip")
             try:
                 with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                    # Embed the profile so an import is fully self-describing.
+                    # With its profile, so the archive says what it holds.
                     zf.writestr(PROFILE_ARCHIVE_NAME, json.dumps(profile.to_dict(), indent=2))
                     for file in src_dir.rglob("*"):
                         if file.is_file():
@@ -353,199 +346,116 @@ class IndexManager:
         logger.info("Exported index %r to %s", name, archive_path)
         return archive_path
 
-    def import_index(
-        self,
-        src: Path,
-        name: Optional[str] = None,
-        *,
-        make_active: bool = False,
-        overwrite: bool = False,
-    ) -> IndexProfile:
-        """Restore an archived index. ``name`` overrides the archived name.
-
-        Like a build, it is not registered if any document it holds (or the
-        whole library) was forgotten after it began, and then leaves no files.
-        """
-        src = Path(src)
-        # Read under the lock, so never while a delete is at work: that delete
-        # may be removing this very archive, and must fall before or after.
-        with self._lock:
-            started = time.time()
-        if not src.exists():
-            raise IndexRegistryError(f"Archive not found: {src}")
-
-        import json
-
-        with zipfile.ZipFile(src, "r") as zf:
-            # Guard against zip-slip: no member may escape the extraction root.
-            for member in zf.namelist():
-                if member.startswith("/") or ".." in Path(member).parts:
-                    raise IndexRegistryError(f"Unsafe path in archive: {member!r}")
-            try:
-                profile_data = json.loads(zf.read(PROFILE_ARCHIVE_NAME).decode("utf-8"))
-            except KeyError as exc:
-                raise IndexRegistryError(
-                    f"Archive missing {PROFILE_ARCHIVE_NAME}; not an index export of the RAG Observatory"
-                ) from exc
-
-            profile = IndexProfile.from_dict(profile_data)
-            if name is not None:
-                profile.name = name
-            validate_index_name(profile.name)
-
-            if self.registry.exists(profile.name) and not overwrite:
-                raise IndexRegistryError(f"Index {profile.name!r} already exists")
-
-            target = self.index_dir(profile.name)
-            self._start_writing(profile.name, overwrite=overwrite)
-            try:
-                if target.exists():
-                    shutil.rmtree(target, ignore_errors=True)
-                target.mkdir(parents=True, exist_ok=True)
-
-                with tempfile.TemporaryDirectory() as tmp:
-                    zf.extractall(tmp)
-                    data_dir = Path(tmp) / "data"
-                    if data_dir.exists():
-                        for file in data_dir.rglob("*"):
-                            if file.is_file():
-                                rel = file.relative_to(data_dir)
-                                out = target / rel
-                                out.parent.mkdir(parents=True, exist_ok=True)
-                                shutil.copy2(file, out)
-
-                profile.touch()
-                # Unknown documents (None) are taken to include any deleted since.
-                self._finish_writing(
-                    profile, self._documents_held(target), started, "imported",
-                    make_active=make_active, overwrite=overwrite,
-                )
-            except BaseException:
-                # A failed or refused import leaves no half-written text behind.
-                shutil.rmtree(target, ignore_errors=True)
-                self._stop_writing(profile.name)
-                raise
-        logger.info("Imported index %r from %s", profile.name, src)
-        return profile
-
     # ------------------------------------------------------------------ #
     # Forgetting deleted documents
     # ------------------------------------------------------------------ #
 
-    def forget_documents(self, document_ids: Iterable[str]) -> List[str]:
+    def forget_documents(self, document_ids: Iterable[str]) -> Forgotten:
         """Remove every named index holding a passage of these documents.
 
         Call it after the documents left the library. Each index directory, and
         each export kept under ``exports_root``, is judged by the documents it
         records; one whose record cannot be read (half-written, corrupt) is
         removed too, since it may hold the text. An index whose files are
-        already gone holds nothing and is left alone. A build or import still
-        running is left to finish: it refuses to register if it holds any of
-        these documents. Returns the names of the indexes removed.
+        already gone holds nothing and is left alone. A build still running is
+        left to finish: it refuses to register if it holds any of these
+        documents. Returns the names of the indexes removed, and how many could
+        not be removed whole.
         """
         # One id passed bare would otherwise be read as its characters.
         wanted = {document_ids} if isinstance(document_ids, str) else set(document_ids)
         if not wanted:
-            return []
+            return Forgotten()
         with self._lock:
             now = time.time()
             for doc in wanted:
                 self._forgotten[doc] = now
             return self._forget(wanted)
 
-    def forget_all(self) -> List[str]:
+    def forget_all(self) -> Forgotten:
         """Remove every named index and export: the library was replaced or emptied.
 
         Builds still running from the old library refuse to register.
-        Returns the names of the indexes removed.
+        Returns what :meth:`forget_documents` does.
         """
         with self._lock:
             self._forgot_all_at = time.time()
             return self._forget(None)
 
     def remove_condemned_folders(self) -> List[str]:
-        """Remove the folder of every write that a forget passed over and that
-        never finished, and return their names. Call it when the server starts.
+        """Remove the folders that a stop half-way left behind, or a delete that
+        could not remove them, and return the names of their indexes. Call it
+        when the server starts.
 
-        Only names with a marker (see ``FORGOTTEN_MARKER_SUFFIX``) are touched,
-        registered or not: a registered one is a rebuild cut short, whose folder
-        is the unfinished rebuild (the old files went when it began), so the
-        entry stays and reads as missing. A folder without a marker is never
-        touched, nor a name being written now. A marker is kept, and tried
-        again next time, if its folder could not be fully removed.
+        Those are the folders aside, and the folder of each name with a marker
+        (see ``FORGOTTEN_MARKER_SUFFIX``), whose entry, if it has one, stays and
+        reads as missing. No other index folder is ever touched, registered or
+        not, nor one being written now. A marker is kept, and tried again next
+        time, if its folder could not be fully removed.
         """
         removed: List[str] = []
         with self._lock:
-            try:
-                markers = sorted(p for p in self.indices_root.iterdir() if p.is_file())
-            except FileNotFoundError:
-                return []
-            for marker in markers:
-                name = _marked_name(marker.name)
-                if name is None or name in self._building:
+            for folder, name in self._left_aside().items():
+                if self._remove_tree(folder):  # else logged, and tried again at the next start
+                    removed.append(name)
+            for marker in sorted(self.indices_root.glob(f".*{FORGOTTEN_MARKER_SUFFIX}")):
+                marked = _marked_name(marker.name)
+                if marked is None:
                     continue
-                folder = self.indices_root / name
+                folder = self.indices_root / marked
                 if folder.exists():
                     self._remove_tree(folder)
                     if folder.exists():
                         continue  # logged; the marker stays for the next start
-                    removed.append(name)
+                    removed.append(marked)
                 try:
                     marker.unlink(missing_ok=True)
                 except OSError as exc:
-                    logger.error("Could not remove the marker of index %r: %s", name, exc)
+                    logger.error("Could not remove the marker of index %r: %s", marked, why_not(exc))
         if removed:
-            logger.info("Removed %d index folders left by writes cut short after a delete: %s",
-                        len(removed), ", ".join(removed))
+            logger.info("Removed %d index folders left by writes and deletes cut short: %s", len(removed), ", ".join(removed))
         return removed
 
-    def _forget(self, wanted: Optional[Set[str]]) -> List[str]:
+    def _forget(self, wanted: Optional[Set[str]]) -> Forgotten:
         """Remove indexes and exports holding any ``wanted`` document, or all
-        of them when ``None``. The caller holds ``self._lock``."""
-        # Left to their writers, which check themselves; marked first, so that
-        # a writer stopped before it can clean up is still found at next start.
-        for name in sorted(self._building):
-            self._mark_forgotten(name)
+        of them when ``None``. The caller holds ``self._lock``.
+
+        A folder being written is left to its writer, which checks itself. The
+        index it is to replace is judged like any other."""
+        def holds_any(folder: Path) -> bool:
+            if wanted is None:
+                return True
+            held = self._documents_held(folder)
+            return held is None or not held.isdisjoint(wanted)
+
         names = set(self.registry.names())
         if self.indices_root.is_dir():
             names |= {p.name for p in self.indices_root.iterdir() if p.is_dir() and _is_index_name(p.name)}
-
-        entries: List[str] = []
-        directories: List[Path] = []
+        aside = [folder for folder in self._left_aside() if holds_any(folder)]
+        removed = Forgotten()
         for name in sorted(names):
-            directory = self.indices_root / name
-            if name in self._building:
-                # Its directory holds the running build, which checks itself
-                # before registering; an older entry of that name lost its files
-                # when the rebuild began, so only "everything" removes it.
-                if wanted is None and self.registry.exists(name):
-                    entries.append(name)
-                continue
-            if wanted is not None:
-                held = self._documents_held(directory) if directory.exists() else set()
-                if held is not None and not held & wanted:
-                    continue
-            if self.registry.exists(name):
-                entries.append(name)
-            if directory.exists():
-                directories.append(directory)
+            folder = self.indices_root / name
+            # An entry whose files are gone holds nothing: only "everything" removes it.
+            if holds_any(folder) if folder.exists() else wanted is None:
+                removed.append(name)
 
         try:
-            self.registry.remove_many(entries)
+            self.registry.remove_many(removed)
         finally:
             # The text goes even if saving the registry failed.
-            for directory in directories:
-                self._remove_tree(directory)
-            self._forget_exports(wanted)
+            gone = [*map(self._remove_tree, aside), *map(self._remove_folder, removed)]
+            removed.not_cleaned = gone.count(False) + self._forget_exports(wanted)
 
-        removed = sorted(set(entries) | {d.name for d in directories})
         if removed:
             logger.info("Removed %d named indexes holding deleted documents: %s", len(removed), ", ".join(removed))
         return removed
 
-    def _forget_exports(self, wanted: Optional[Set[str]]) -> None:
+    def _forget_exports(self, wanted: Optional[Set[str]]) -> int:
+        """Remove the exports holding any ``wanted`` document, or all of ours when
+        ``None``. Returns how many could not be removed."""
+        left = 0
         if self.exports_root is None or not self.exports_root.is_dir():
-            return
+            return left
         for archive in sorted(self.exports_root.glob("*.zip")):
             held = self._documents_in_archive(archive)
             if held is not None and not (held if wanted is None else held & wanted):
@@ -556,7 +466,9 @@ class IndexManager:
             except FileNotFoundError:
                 pass
             except OSError as exc:
-                logger.error("Could not remove index export %s, which holds deleted text: %s", archive, exc)
+                logger.error("Could not remove index export %s, which holds deleted text: %s", archive, why_not(exc))
+                left += 1
+        return left
 
     def _documents_held(self, directory: Path) -> Optional[Set[str]]:
         """Documents whose passages ``directory`` holds; ``None`` if unknown.
@@ -573,8 +485,6 @@ class IndexManager:
             if sidecar.is_file():  # FAISS
                 held = _sidecar_documents(json.loads(sidecar.read_text(encoding="utf-8")))
             elif (directory / "chroma.sqlite3").is_file():
-                from src.vector_store import make_vector_store
-
                 store = make_vector_store(
                     persist_directory=str(directory), collection_name=INDEX_COLLECTION, backend="chromadb",
                 )
@@ -584,12 +494,12 @@ class IndexManager:
             else:
                 return None
         except Exception as exc:
-            logger.warning("Cannot tell which documents %s holds (%s); treating it as holding any", directory, exc)
+            logger.warning("Cannot tell which documents %s holds (%s); treating it as holding any", directory, why_not(exc))
             return None
         try:
             _write_manifest(directory, held)
         except OSError as exc:
-            logger.warning("Could not record the documents of %s: %s", directory, exc)
+            logger.warning("Could not record the documents of %s: %s", directory, why_not(exc))
         return held
 
     @staticmethod
@@ -612,89 +522,113 @@ class IndexManager:
                 if sidecar in members:
                     return _sidecar_documents(json.loads(zf.read(sidecar)))
         except Exception as exc:
-            logger.warning("Cannot read index export %s (%s); treating it as holding any document", archive, exc)
+            logger.warning("Cannot read index export %s (%s); treating it as holding any document", archive, why_not(exc))
         return None
 
     @staticmethod
-    def _remove_tree(directory: Path) -> None:
+    def _remove_tree(directory: Path) -> bool:
+        """Remove a folder of an index. Returns whether all of it is gone."""
         shutil.rmtree(directory, ignore_errors=True)
+        release_chroma_folder(str(directory))
         if directory.exists():
-            logger.error("Could not fully remove %s, which holds deleted text", directory)
+            logger.error("Could not fully remove %s, which holds the text of passages", directory)
+            return False
+        return True
 
-    def _forgotten_since(self, documents: Optional[Set[str]], since: float) -> bool:
-        """Whether any of ``documents`` (or everything) was forgotten at or after
-        ``since``. ``None`` means the documents are unknown: any forgetting counts."""
+    def _marker(self, name: str) -> Path:
+        return self.indices_root / f".{name}{FORGOTTEN_MARKER_SUFFIX}"
+
+    def _remove_folder(self, name: str) -> bool:
+        """Remove the folder of a deleted index. Returns whether all of it is gone. One
+        that is not, as when another program has a file of it open, is marked, so that
+        the next start tries again. The caller holds ``self._lock``."""
+        gone, marker = self._remove_tree(self.indices_root / name), self._marker(name)
+        try:
+            if gone:
+                marker.unlink(missing_ok=True)
+            else:
+                marker.touch()
+        except OSError as exc:
+            logger.error("Could not note whether the folder of index %r is still to be removed: %s", name, why_not(exc))
+        return gone
+
+    def _forgotten_since(self, documents: Set[str], since: float) -> bool:
+        """Whether any of ``documents`` (or everything) was forgotten at or after ``since``."""
         if self._forgot_all_at is not None and self._forgot_all_at >= since:
             return True
-        if documents is None:
-            return any(at >= since for at in self._forgotten.values())
         return any(self._forgotten.get(doc, -1.0) >= since for doc in documents)
 
-    def _start_writing(self, name: str, *, overwrite: bool) -> None:
-        """Claim ``name`` while its files are written; forgetting leaves them to the writer.
+    # ------------------------------------------------------------------ #
+    # Writing an index aside, and putting it in its place
+    # ------------------------------------------------------------------ #
 
-        Refused if another write of ``name`` is running, or (unless
-        ``overwrite``) ``name`` is registered: checked with the claim, under the
-        lock, since an index of that name may have been registered after the
-        caller last looked.
+    def check_case(self, name: str) -> None:
+        """Refuse a new ``name`` that another index, built or being built, has in
+        other upper and lower case: on macOS and Windows the two would share a
+        folder, and deleting one would take the other's files."""
+        with self._lock:
+            taken = {*self.registry.names(), *self._building}
+        same = sorted(other for other in taken if other.lower() == name.lower())
+        if same and name not in same:
+            raise IndexRegistryError(
+                f"There is an index called {same[0]!r}, and {name!r} differs from it only in upper and lower case. "
+                "Choose another name."
+            )
+
+    def _start_writing(self, name: str, *, overwrite: bool) -> Path:
+        """Claim ``name`` for a build, and return the folder aside to write it in.
+
+        Refused if another build of ``name`` is running, if ``name`` is
+        registered (unless ``overwrite``), or if another index has it but for
+        its case: checked with the claim, under the lock, since another build
+        may have begun or registered after the caller last looked.
         """
         with self._lock:
             if name in self._building:
                 raise IndexBusyError(f"Index {name!r} is already being built. Try again when that has finished.")
             if not overwrite and self.registry.exists(name):
                 raise IndexRegistryError(f"Index {name!r} already exists")
-            self._building.add(name)
+            self.check_case(name)
+            if self._marker(name).exists():
+                # What is left of a deleted index goes aside, to be removed from there: under
+                # its marker the next start would take the new index for it.
+                if self.index_dir(name).exists():
+                    os.replace(self.index_dir(name), self._aside(name))
+                self._marker(name).unlink()
+            self._building[name] = self._aside(name)
+            return self._building[name]
 
     def _stop_writing(self, name: str) -> None:
-        """Give ``name`` up after a write that failed, once its files are gone:
-        its marker goes first (kept if the folder is still there)."""
+        """Give ``name`` up after a build that failed or was called off, once its files are gone."""
         with self._lock:
-            if (self.indices_root / name).exists():
-                logger.error("Index folder %r was not fully removed after a failed write", name)
-            else:
-                try:
-                    self._marker(name).unlink(missing_ok=True)
-                except OSError as exc:
-                    logger.error("Could not remove the marker of index %r: %s", name, exc)
-            self._building.discard(name)
+            self._remove_tree(self._building[name])
+            del self._building[name]
 
-    def _marker(self, name: str) -> Path:
-        return self.indices_root / f".{name}{FORGOTTEN_MARKER_SUFFIX}"
+    def _finish_writing(self, profile: IndexProfile, documents: Set[str], *, overwrite: bool) -> None:
+        """Put a written index in its place, register it and give its name up, as one step.
 
-    def _mark_forgotten(self, name: str) -> None:
-        """Record that a forget passed over ``name`` while it was being written."""
-        try:
-            self.indices_root.mkdir(parents=True, exist_ok=True)
-            self._marker(name).touch()
-        except OSError as exc:
-            logger.error("Could not mark index %r, being written while documents were deleted: %s", name, exc)
-
-    def _finish_writing(
-        self,
-        profile: IndexProfile,
-        documents: Optional[Set[str]],
-        since: float,
-        done: str,
-        *,
-        make_active: bool,
-        overwrite: bool,
-    ) -> None:
-        """Register a written index and give its name up, as one step.
-
-        Forgetting leaves a claimed name to its writer, which checks here. The
-        check, the registration and giving the name up share one hold of the
-        lock: given up any later, a delete landing in between would pass over
-        an index that had already checked, and the deleted text would stay.
-        Refuses if any of ``documents`` was forgotten at or after ``since``.
-        A marker left by a forget it passed is removed before registering: if
-        that fails, it does not register, so a marked folder is never a
-        registered, complete index.
+        Refuses if any of ``documents`` was forgotten since the passages were
+        read: forgetting leaves a folder being written to its writer, which
+        checks here. The check, the registration and giving the name up share
+        one hold of the lock: given up any later, a delete landing in between
+        would pass over an index that had already checked, and the deleted text
+        would stay. If anything goes wrong, the index it was to replace is put back.
         """
         with self._lock:
-            if self._forgotten_since(documents, since):
-                raise IndexRegistryError(
-                    f"Index {profile.name!r} holds documents that were deleted while it was being {done}"
-                )
-            self._marker(profile.name).unlink(missing_ok=True)
-            self.registry.register(profile, make_active=make_active, overwrite=overwrite)
-            self._building.discard(profile.name)
+            if self._forgotten_since(documents, profile.created_at):
+                raise IndexRegistryError(f"Index {profile.name!r} holds documents that were deleted while it was being built")
+            written, place, replaced = self._building[profile.name], self.index_dir(profile.name), self._aside(profile.name)
+            if place.exists():
+                os.replace(place, replaced)
+            release_chroma_folder(str(place))  # what is opened there next is the new index
+            try:
+                os.replace(written, place)
+                self.registry.register(profile, overwrite=overwrite)
+            except BaseException:
+                if place.exists():
+                    os.replace(place, written)  # removed with the failed build
+                if replaced.exists():
+                    os.replace(replaced, place)
+                raise
+            del self._building[profile.name]
+            self._remove_tree(replaced)

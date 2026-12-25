@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Collection, Dict, List, Optional, Protocol, Sequence, Union, runtime_checkable
+from typing import Any, Collection, Dict, List, Mapping, Optional, Protocol, Sequence, Union, runtime_checkable
 
 import numpy as np
 
 Embedding = Union[np.ndarray, Sequence[float]]
 Embeddings = Union[np.ndarray, Sequence[Sequence[float]]]
+
+
+class StoreChanged(Exception):
+    """Another instance changed what is stored since the caller read it, so nothing was written."""
 
 
 @runtime_checkable
@@ -36,6 +40,31 @@ class VectorStoreProtocol(Protocol):
         """Swap in new contents. If this fails, the old contents stay intact."""
         ...
 
+    def exchange(
+        self,
+        gone: Optional[Collection[str]],
+        texts: Sequence[str],
+        embeddings: Embeddings,
+        metadatas: Sequence[Dict[str, Any]],
+        ids: Sequence[str],
+        version: Optional[int] = None,
+    ) -> None:
+        """Put these chunks in the place of the stored ones with the ids ``gone``
+        (``None``: of everything), as one change: a failure half way leaves the old
+        ones, and a search under way never finds a mixture. An id may be in both.
+
+        ``version`` is that of the contents the caller went by, for a store that
+        other instances write to as well. If they have changed since, nothing is
+        written and :class:`StoreChanged` is raised.
+        """
+        ...
+
+    def settle(self) -> bool:
+        """Clear away what a change replaced and this store may have kept, for the
+        searches that had begun before it. Opening the store does so too. Returns
+        what :meth:`delete` does."""
+        ...
+
     def search(
         self, query_embedding: Embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
     ) -> Dict[str, List[Any]]:
@@ -52,8 +81,18 @@ class VectorStoreProtocol(Protocol):
         first. This is what lets a restarted process serve the same corpus."""
         ...
 
-    def delete(self, ids: Sequence[str]) -> None:
-        """Remove the chunks with these ids. Unknown ids are ignored."""
+    def delete(self, ids: Sequence[str], version: Optional[int] = None) -> bool:
+        """Remove the chunks with these ids. Unknown ids are ignored. ``version`` is as
+        in :meth:`exchange`.
+
+        Raises if they may still be stored. Returns whether nothing of them is left in
+        the files either: False if they are gone, but the files could not be cleaned,
+        which the next change or start tries again."""
+        ...
+
+    def annotate(self, notes: Mapping[str, Mapping[str, Any]], version: Optional[int] = None) -> None:
+        """Add fields to the metadata of the chunks with these ids, and change nothing
+        else. ``version`` is as in :meth:`exchange`."""
         ...
 
     def get_embeddings(self, ids: Sequence[str]) -> Optional[np.ndarray]:
@@ -62,7 +101,9 @@ class VectorStoreProtocol(Protocol):
         then recompute). Never returns approximate or mis-ordered vectors."""
         ...
 
-    def delete_collection(self, name: Optional[str] = None) -> None: ...
+    def delete_collection(self, name: Optional[str] = None) -> bool:
+        """Remove everything. Raises and returns as :meth:`delete` does."""
+        ...
 
     def get_stats(self) -> Dict[str, Any]: ...
 

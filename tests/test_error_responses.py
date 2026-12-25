@@ -37,13 +37,13 @@ def client(pipeline) -> Iterator[TestClient]:
 
 @pytest.mark.parametrize("raw, path, plain", [
     (
-        "LoaderError: Could not open PDF /private/var/folders/ab/T/vfr_upload_x1/Broken scan.pdf: Stream has ended unexpectedly",
-        "/private/var/folders/ab/T/vfr_upload_x1/Broken scan.pdf",
+        "LoaderError: Could not open PDF /private/var/folders/ab/T/rag_upload_x1/Broken scan.pdf: Stream has ended unexpectedly",
+        "/private/var/folders/ab/T/rag_upload_x1/Broken scan.pdf",
         "Could not open PDF Broken scan.pdf: Stream has ended unexpectedly",
     ),
     # A folder with a space in its name is only caught because the file is known.
     ("LoaderError: Could not read /srv/My Files/tmp 7/notes.txt: bad", "/srv/My Files/tmp 7/notes.txt", "Could not read notes.txt: bad"),
-    ("LoaderError: No loader registered for /tmp/vfr_upload_9/upload.bin", None, "No loader registered for upload.bin"),
+    ("LoaderError: No loader registered for /tmp/rag_upload_9/upload.bin", None, "No loader registered for upload.bin"),
     ("ValueError: Could not open C:\\Users\\app\\uploads\\report.docx: locked", None, "Could not open report.docx: locked"),
     ("zipfile.BadZipFile: File is not a zip file", None, "zipfile.BadZipFile: File is not a zip file"),  # not an Error by name: left
     ("docx.opc.exceptions.PackageNotFoundError: Package not found at '/tmp/u/a.docx'", None, "Package not found at 'a.docx'"),
@@ -58,15 +58,17 @@ def test_a_reason_is_given_without_the_servers_paths_or_class_names(raw, path, p
 def test_a_file_that_cannot_be_read_is_named_without_saying_where_the_server_put_it(client):
     sent = client.post(f"{API}/ingest/files", files=[("files", ("Broken scan.pdf", b"%PDF-1.7 not really", "application/pdf"))])
     assert sent.status_code == 200
-    [failure] = sent.json()["failures"]
-    assert failure["path"] == "Broken scan.pdf"
-    assert "/" not in failure["reason"] and "\\" not in failure["reason"] and "Error:" not in failure["reason"]
-    assert "Broken scan.pdf" in failure["reason"]  # still says which file and what went wrong
+    [failure], [technical] = sent.json()["failures"], sent.json()["technical"]
+    for told in (failure, technical):  # in words for people, and in the program's own for who runs the server
+        assert told["path"] == "Broken scan.pdf"
+        assert "/" not in told["reason"] and "\\" not in told["reason"] and "Error:" not in told["reason"]
+    assert failure["reason"].startswith("It could not be read as a PDF.")
+    assert technical["reason"].startswith("Could not open PDF Broken scan.pdf: ")
 
 
 def test_an_unexpected_failure_says_nothing_about_the_server(client, pipeline, monkeypatch):
     def broken(*args, **kwargs):
-        raise RuntimeError("could not read /srv/rag-observatory/indices/rag_system/secret.bin with key hunter2")
+        raise RuntimeError("could not read /srv/app/indices/rag_system/secret.bin with key hunter2")
 
     monkeypatch.setattr(pipeline, "search", broken)
     failed = client.post(f"{API}/search", json={"query": "penguins"})

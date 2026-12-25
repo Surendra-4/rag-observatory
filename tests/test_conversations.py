@@ -2,7 +2,7 @@
 
 A browser hands in the turns the server does not have and is told what it is
 missing; what it does with that is tested in the frontend. How often it may ask
-is in ``test_ratelimit.py``. Postgres too with ``VFR_TEST_DATABASE_URL``.
+is in ``test_ratelimit.py``. Postgres too with ``RAG_TEST_DATABASE_URL``.
 """
 
 from __future__ import annotations
@@ -56,6 +56,9 @@ class Library:
     def passages(self, viewer, chunk_ids):
         return {chunk_id: self.stored[chunk_id] for chunk_id in chunk_ids if chunk_id in self.stored}
 
+    def document_passages(self, viewer, doc_id):
+        return {}, [record for record in self.stored.values() if record["metadata"]["document_id"] == doc_id]
+
 
 @pytest.fixture
 def start(tmp_path, monkeypatch, database_url) -> Iterator[Start]:
@@ -65,13 +68,13 @@ def start(tmp_path, monkeypatch, database_url) -> Iterator[Start]:
     def _start(pipeline: bool = False, **env: str) -> TestClient:
         for name, value in {
             "DATABASE_URL": database_url,
-            "VFR_STORAGE": "database",
-            "VFR_EMBEDDER__ENGINE": "onnx",
-            "VFR_AUTH__REQUIRED": "true",
-            "VFR_AUTH__JWT_SECRET": "t" * 48,
-            "VFR_SECRET_KEY": SERVER_WORD,
-            "VFR_APP__PROJECT_ROOT": str(tmp_path),
-            "VFR_LIMITS__ENABLED": "false",
+            "RAG_STORAGE": "database",
+            "RAG_EMBEDDER__ENGINE": "onnx",
+            "RAG_AUTH__REQUIRED": "true",
+            "RAG_AUTH__JWT_SECRET": "t" * 48,
+            "RAG_SECRET_KEY": SERVER_WORD,
+            "RAG_APP__PROJECT_ROOT": str(tmp_path),
+            "RAG_LIMITS__ENABLED": "false",
             **env,
         }.items():
             monkeypatch.setenv(name, value)
@@ -240,7 +243,7 @@ def test_each_account_has_its_own(start):
 
 
 def test_it_takes_an_account_even_where_nobody_has_to_sign_in(start):
-    c = start(VFR_AUTH__REQUIRED="false")
+    c = start(RAG_AUTH__REQUIRED="false")
     assert c.post(f"{API}/conversations/sync", json={}).status_code == 401
     assert c.delete(f"{API}/conversations").status_code == 401
     assert c.delete(f"{API}/conversations/c1").status_code == 401
@@ -326,6 +329,18 @@ def test_of_a_long_conversation_the_latest_turns_are_kept(start):
     assert [(t["id"], len(t["answer"])) for t in now["turns"]] == [("t4", 100_000)]
 
 
+def test_of_a_long_conversation_the_passages_of_the_first_answers_go_first(start):
+    c = start()
+    ann = _sign_up(c)
+    turns = [_turn(f"t{i}", answer="x" * 24_500, sources=[_passage(f"p{i}-{n}") for n in range(10)]) for i in range(4)]
+    _sync(c, ann, _talk("c1", *turns))  # 98,000 characters, and about 1,300 more with the passages of each
+    [now] = _sync(c, ann)["conversations"]
+    assert [(t["id"], len(t["sources"])) for t in now["turns"]] == [("t0", 0), ("t1", 0), ("t2", 0), ("t3", 10)]
+    _sync(c, ann, _talk("c1", _turn("t4", answer="y" * 24_500, sources=[_passage("p4")])), have={"c1": now["rev"]})
+    [now] = _sync(c, ann)["conversations"]
+    assert [(t["id"], len(t["sources"])) for t in now["turns"]] == [("t1", 0), ("t2", 0), ("t3", 0), ("t4", 1)]
+
+
 def test_more_than_fits_in_one_answer_comes_in_parts(start, monkeypatch):
     c = start()
     ann = _sign_up(c)
@@ -349,7 +364,7 @@ def test_more_than_fits_in_one_answer_comes_in_parts(start, monkeypatch):
 
 @pytest.mark.parametrize("room, answers", [(50_000, 6), (1_000, 12)])
 def test_an_answer_with_its_passages_stays_within_what_a_host_sends(start, monkeypatch, room, answers):
-    """Text without sentence ends is stored as one passage, however long. Part of
+    """A passage stored by an earlier version can be as long as its file. Part of
     it goes along, and what does not fit into one answer comes with the next:
     one conversation at least, or a browser would never have them all."""
     c = start()
@@ -374,7 +389,20 @@ def test_an_answer_with_its_passages_stays_within_what_a_host_sends(start, monke
     assert (len(have), len(sizes)) == (12, answers) and max(sizes) < max(room, one) + 500
 
 
-def test_passages_come_from_the_library_and_only_the_last_turn_has_any(start):
+def test_a_long_conversation_with_all_its_passages_stays_within_what_a_host_sends(start):
+    """All of it goes at once, or a browser would never get it: the earlier answers share what one answer may take."""
+    c = start()
+    ann = _sign_up(c)
+    c.app.state.pipeline.add("long", "x" * 200_000)
+    _sync(c, ann, _talk("c1", *(_turn(f"t{i}", sources=[_passage("long")] * 8) for i in range(40))))
+    answer = c.post(f"{API}/conversations/sync", headers=ann, json={"have": {}, "changed": []})
+    lengths = [[len(p["text"]) for p in turn["sources"]] for turn in answer.json()["conversations"][0]["turns"]]
+    assert len(answer.content) < 2_100_000
+    assert lengths[-1] == [routes.PASSAGE_CHARS] * 8 and all(len(of) == 8 and min(of) > 2_000 for of in lengths[:-1])
+    assert all(p["chars"] == 200_000 for turn in answer.json()["conversations"][0]["turns"] for p in turn["sources"])
+
+
+def test_passages_come_from_the_library_and_every_turn_has_its_own(start):
     c = start()
     ann = _sign_up(c)
     library: Library = c.app.state.pipeline  # type: ignore[attr-defined]
@@ -383,7 +411,9 @@ def test_passages_come_from_the_library_and_only_the_last_turn_has_any(start):
     have = _sync(c, ann, _talk("c1", _turn("t1", sources=[_passage("p1")])))["saved"]
     _sync(c, ann, _talk("c1", _turn("t2", sources=[_passage("p1"), _passage("p2")])), have=have)
     [talk] = _sync(c, ann)["conversations"]
-    assert [len(t["sources"]) for t in talk["turns"]] == [0, 2]
+    assert [[p["text"] for p in t["sources"]] for t in talk["turns"]] == [
+        ["Guests may stay for three weeks."], ["Guests may stay for three weeks.", "Pets need written consent."],
+    ]
     first = talk["turns"][1]["sources"][0]
     assert (first["text"], first["document_name"], first["page_number"], first["chunk_index"], first["vector_rank"]) == (
         "Guests may stay for three weeks.", "Lease.pdf", 2, 4, 1,
@@ -395,6 +425,23 @@ def test_passages_come_from_the_library_and_only_the_last_turn_has_any(start):
     # Its place stays, so that "[2]" is still the second.
     assert [(p["text"], p["document_name"], p["doc_id"]) for p in talk["turns"][1]["sources"]] == [
         ("", None, "doc"), ("Pets need written consent.", "Lease.pdf", "doc"),
+    ]
+
+
+def test_an_answer_says_which_of_its_passages_were_cut_anew(start):
+    """What the library gives for a passage that is gone: the one with its text, or the one at its place."""
+    c = start()
+    ann = _sign_up(c)
+    library: Library = c.app.state.pipeline  # type: ignore[attr-defined]
+    for chunk_id, text in {"doc:0:aaaaaaaa": "As it was.", "doc:5:bbbbbbbb": "Moved.", "doc:2:dddddddd": "Another text now."}.items():
+        library.add(chunk_id, text)
+    library.stored.update({"doc:1:bbbbbbbb": library.stored["doc:5:bbbbbbbb"], "doc:2:cccccccc": library.stored["doc:2:dddddddd"]})
+    cited = ["doc:0:aaaaaaaa", "doc:1:bbbbbbbb", "doc:2:cccccccc", "doc:9:eeeeeeee"]
+    unnamed = {**_passage(""), "chunk_id": None}
+    _sync(c, ann, _talk("c1", _turn("t1", sources=[*map(_passage, cited), unnamed])))
+    [talk] = _sync(c, ann)["conversations"]
+    assert [(p["text"], p["cut_since"]) for p in talk["turns"][0]["sources"]] == [
+        ("As it was.", False), ("Moved.", False), ("Another text now.", True), ("", False), ("", False),
     ]
 
 
@@ -448,7 +495,7 @@ def test_what_was_said_is_not_readable_in_the_database(start):
 
 
 def test_without_a_key_it_is_kept_as_it_is_and_still_opens_once_there_is_one(start):
-    c = start(VFR_SECRET_KEY="")
+    c = start(RAG_SECRET_KEY="")
     ann = _sign_up(c)
     have = _sync(c, ann, _talk("c1", _turn("t1", "Quince?")))["saved"]
     assert b"Quince?" in (_bodies()["c1"] or b"")
@@ -463,12 +510,12 @@ def test_one_that_does_not_open_is_left_alone_and_does_not_hold_up_the_others(st
     ann = _sign_up(c)
     have = _sync(c, ann, _talk("c1", _turn("t1")))["saved"]
 
-    other = start(VFR_SECRET_KEY=OTHER_WORD)
+    other = start(RAG_SECRET_KEY=OTHER_WORD)
     before = _bodies()["c1"]
     with caplog.at_level(logging.ERROR, logger="src.conversations"):
         told = _sync(other, ann, _talk("c1", _turn("t2")), _talk("c2", _turn("t3")), have=have)
     assert (told["unreadable"], list(told["saved"]), told["conversations"], told["dropped"]) == (True, ["c2"], [], [])
-    assert "1 saved conversations of account" in caplog.text and "VFR_SECRET_KEY" in caplog.text
+    assert "1 saved conversations of account" in caplog.text and "RAG_SECRET_KEY" in caplog.text
     assert _sync(other, ann)["unreadable"] is True and _all(other, ann) == {"c2": ["t3"]}
     assert _bodies()["c1"] == before
 
@@ -496,7 +543,7 @@ def test_ones_sealed_with_another_key_make_no_room_and_are_not_counted(start, mo
     _sync(c, ann, *(_talk(f"old{i}", _turn(f"t{i}"), at=1_000 + i) for i in range(3)))
     before = _bodies()
 
-    other = start(VFR_SECRET_KEY=OTHER_WORD)
+    other = start(RAG_SECRET_KEY=OTHER_WORD)
     for i in range(4):
         told = _sync(other, ann, _talk(f"new{i}", _turn(f"n{i}"), at=5_000 + i))
         assert (told["unreadable"], told["dropped"], list(told["saved"])) == (True, [], [f"new{i}"])
@@ -636,7 +683,7 @@ def test_a_database_that_cannot_be_asked_is_not_taken_for_a_sign_out(start, monk
             assert answer.json()["message"] == "The server could not check your sign-in just now. Try again in a moment."
         assert c.get(f"{API}/documents").status_code == 401  # nobody is still nobody
         # Where nobody has to sign in, a request that says who it is from does not go ahead as nobody's.
-        assert start(VFR_AUTH__REQUIRED="false").get(f"{API}/documents", headers=ann).status_code == 503
+        assert start(RAG_AUTH__REQUIRED="false").get(f"{API}/documents", headers=ann).status_code == 503
     assert _sync(c, ann, _talk("c1", _turn("t1")))["saved"]  # the same sign-in, once the database is back
 
 

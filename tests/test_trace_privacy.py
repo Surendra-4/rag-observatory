@@ -72,9 +72,9 @@ def _server(root: Path, monkeypatch: pytest.MonkeyPatch, *, required: bool) -> I
     """A fresh server whose searches are reworded and imagined by ``_Model``."""
     root.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{root}/accounts.db")
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true" if required else "false")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(root))
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true" if required else "false")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(root))
     reset_settings_cache()
     reset_engine()
     reset_metrics()
@@ -165,8 +165,21 @@ def test_the_admin_reads_their_own_searches_in_full(signed_in):
     assert [t["original_query"] for t in own] == [QUESTION, QUESTION, RESTATED, RESTATED]
     assert VARIANTS.splitlines()[0] in own[0]["expanded_queries"]
     assert any(IMAGINED[:40] in s["source_query"] for s in own[0]["per_strategy"])
-    assert "Bad request" in own[2]["expansion_errors"][0]  # the admin's own model's error, in full
+    assert own[2]["expansion_errors"] == ["hyde: ProviderError"]  # what kind it was: its text repeats the prompt
     assert "original_query" not in anns and "quince" not in json.dumps(anns)
+
+
+def test_a_search_keeps_its_id_when_newer_ones_arrive(signed_in):
+    """By its place in the list, an opened one would turn into another."""
+    c, (admin, _), (ann, _) = signed_in
+    _add(c, admin, ANNS_TEXT, ANNS_FILE)
+    for who in (admin, ann, admin):
+        assert c.post(f"{API}/search", headers=who, json={"query": QUESTION, "k": 3}).status_code == 200
+    _, before = _traces(c, admin)
+    assert c.post(f"{API}/search", headers=ann, json={"query": QUESTION, "k": 3}).status_code == 200
+    _, after = _traces(c, admin)
+    ids = [t["id"] for t in after]
+    assert ids[:3] == [t["id"] for t in before] and len(set(ids)) == 4
 
 
 def test_members_cannot_read_the_list_at_all(signed_in):

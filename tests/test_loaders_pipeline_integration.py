@@ -250,7 +250,7 @@ class TestIngestionSettings:
         assert s.ingestion.max_file_size_bytes == 100 * 1024 * 1024
 
     def test_settings_env_override(self, monkeypatch):
-        monkeypatch.setenv("VFR_INGESTION__MAX_FILE_SIZE_BYTES", "1024")
+        monkeypatch.setenv("RAG_INGESTION__MAX_FILE_SIZE_BYTES", "1024")
         reset_settings_cache()
         try:
             s = Settings()

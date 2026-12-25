@@ -2,7 +2,7 @@
 
 No account exists until the code is typed in the browser that signed up. The
 mail itself is tested in ``test_reset_mail.py``, the limits in
-``test_ratelimit.py``. Postgres too with ``VFR_TEST_DATABASE_URL``.
+``test_ratelimit.py``. Postgres too with ``RAG_TEST_DATABASE_URL``.
 """
 
 from __future__ import annotations
@@ -46,6 +46,14 @@ def mails(monkeypatch) -> Mails:
     return sent
 
 
+@pytest.fixture(autouse=True)
+def told(monkeypatch) -> List[str]:
+    """The addresses that were told by mail that they have an account."""
+    addresses: List[str] = []
+    monkeypatch.setattr("src.api.routes.auth.send_account_exists", lambda email, *, deadline: addresses.append(email) or True)
+    return addresses
+
+
 @pytest.fixture
 def start(temp_dir, monkeypatch, database_url, mails) -> Iterator[Start]:
     """Start a server people sign in to, with a mail server set up; ``env`` on top."""
@@ -54,11 +62,11 @@ def start(temp_dir, monkeypatch, database_url, mails) -> Iterator[Start]:
     def _start(**env: str) -> TestClient:
         for name, value in {
             "DATABASE_URL": database_url,
-            "VFR_AUTH__REQUIRED": "true",
-            "VFR_AUTH__JWT_SECRET": "t" * 48,
-            "VFR_AUTH__SMTP_HOST": "mail.example.com",
-            "VFR_APP__PROJECT_ROOT": str(temp_dir),
-            "VFR_LIMITS__ENABLED": "false",
+            "RAG_AUTH__REQUIRED": "true",
+            "RAG_AUTH__JWT_SECRET": "t" * 48,
+            "RAG_AUTH__SMTP_HOST": "mail.example.com",
+            "RAG_APP__PROJECT_ROOT": str(temp_dir),
+            "RAG_LIMITS__ENABLED": "false",
             **env,
         }.items():
             monkeypatch.setenv(name, value)
@@ -127,8 +135,8 @@ def test_the_code_makes_the_account_and_nothing_does_before_it(start, mails):
 
 
 @pytest.mark.parametrize("env", [
-    {"VFR_AUTH__SMTP_HOST": ""},  # no way to send a code
-    {"VFR_AUTH__REQUIRED": "false"},  # one trusted person
+    {"RAG_AUTH__SMTP_HOST": ""},  # no way to send a code
+    {"RAG_AUTH__REQUIRED": "false"},  # one trusted person
 ])
 def test_elsewhere_signing_up_makes_the_account_at_once_as_before(start, mails, env):
     c = start(**env)
@@ -283,12 +291,14 @@ def test_signing_in_before_confirming_says_what_is_missing(start, mails):
     _waiting(c)
     r = _sign_in(c)
     assert (r.status_code, r.json()["code"]) == (403, "unconfirmed")
-    assert r.json()["message"] == "You haven't confirmed your email address yet. Sign up again to get a new code."
+    assert r.json()["message"] == (
+        "You haven't finished signing up yet. Read the email we sent you, or sign up again to get a new one."
+    )
     # Only to whoever knows the password: anyone else learns nothing.
     assert (_sign_in(c, word=THEIRS).status_code, _sign_in(c, "bob@example.com").status_code) == (401, 401)
 
 
-def test_signing_in_takes_one_password_check_whatever_is_there(start, mails, monkeypatch):
+def test_a_wrong_password_takes_as_many_checks_whatever_is_there(start, mails, monkeypatch):
     c = start()
     _confirm(c, _waiting(c), mails[0][1])
     _waiting(c, "bob@example.com")
@@ -297,16 +307,45 @@ def test_signing_in_takes_one_password_check_whatever_is_there(start, mails, mon
     monkeypatch.setattr(service, "verify_password", lambda word, kept: checks.append(kept) or real(word, kept))
     for email in (ANN, "bob@example.com", "nobody@example.com"):
         checks.clear()
-        _sign_in(c, email, THEIRS)
-        assert len(checks) == 1, email
+        assert _sign_in(c, email, THEIRS).status_code == 401
+        assert len(checks) == 2, email
 
 
-def test_an_address_with_an_account_is_sent_nothing(start, mails):
+def _plain(r):
+    """An answer without what is made up anew each time, or says who asked."""
+    body = {key: value for key, value in r.json().items() if key not in ("request_id", "signup_id", "email")}
+    return r.status_code, sorted(r.json()), body
+
+
+def test_signing_up_does_not_tell_whether_the_address_has_an_account(start, mails, told, monkeypatch):
+    monkeypatch.setattr("src.api.ratelimit._now", lambda: 1_800_000_000)  # a refusal says how many seconds are left
+    c = start(RAG_LIMITS__ENABLED="true", RAG_LIMITS__SIGN_UP_CODE_PER_ADDRESS_AND_CALLER="[2, 3600]")
+    with session_scope() as db:  # a while ago, so that no code of this hour is used up
+        service.create_local_user(db, email="owner@example.com", password=MINE)
+    seen = []
+    for email in ("OWNER@example.com", "nobody@example.com"):
+        first = _sign_up(c, email, THEIRS)
+        assert len(first.json()["signup_id"]) == 43 and first.json()["email"] == email.lower()
+        answers = [first, _sign_in(c, email, THEIRS), _sign_in(c, email, "-".join([THEIRS, "not"]))]
+        answers += [_confirm(c, first.json()["signup_id"], f"{n:08d}") for n in range(6)]  # until there are no tries left
+        answers += [_sign_up(c, email, THEIRS) for _ in range(2)]  # and until there are no codes left
+        seen.append([_plain(r) for r in answers])
+    assert seen[0] == seen[1]
+    assert [status for status, _, _ in seen[0]] == [202, 403, 401] + [400] * 6 + [202, 429]
+    # Only whoever reads the mail of that address learns more, and no code went there.
+    assert told == ["owner@example.com"] * 2
+    assert [to for to, _ in mails] == ["nobody@example.com"] * 2
+    assert _sign_in(c, "owner@example.com").status_code == 200 and _count(User) == 1
+
+
+def test_a_mail_that_cannot_be_sent_does_not_tell_it_either(start, mails, monkeypatch):
     c = start()
-    _confirm(c, _waiting(c), mails[0][1])
-    r = _sign_up(c, "ANN@example.com", THEIRS)
-    assert (r.status_code, r.json()["code"]) == (409, "email_taken")
-    assert len(mails) == 1 and _count(PendingSignup) == 0
+    _confirm(c, _waiting(c, "owner@example.com"), mails[0][1])
+    monkeypatch.setattr("src.api.routes.auth.send_signup_code", lambda email, code, **how: False)
+    monkeypatch.setattr("src.api.routes.auth.send_account_exists", lambda email, **how: False)
+    known, unknown = (_plain(_sign_up(c, email)) for email in ("owner@example.com", "nobody@example.com"))
+    assert known == unknown and known[0] == 503
+    assert _count(PendingSignup) == 0
 
 
 @pytest.mark.parametrize("word, code", [(" " * 9, "password_blank"), ("é" * 40, "password_too_long")])
@@ -390,9 +429,9 @@ def test_the_same_code_is_kept_differently_for_each_sign_up(start):
     assert signups._code_digest("a" * 64, "12345678") != signups._code_digest("b" * 64, "12345678")
 
 
-def test_the_new_address_is_logged_when_the_account_is_made(start, mails, caplog):
+def test_a_new_account_is_logged_without_its_address(start, mails, caplog):
     c = start()
     signup_id = _waiting(c)
     with caplog.at_level(logging.INFO):
         _confirm(c, signup_id, mails[0][1])
-    assert f"Created local user {ANN}" in caplog.text
+    assert "Created local user " in caplog.text and ANN not in caplog.text

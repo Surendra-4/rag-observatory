@@ -2,7 +2,7 @@
 Sealing stored passages and conversations, so that a copy of the database cannot
 be read on its own.
 
-AES-256-GCM, with a key derived (HKDF-SHA256) from ``VFR_SECRET_KEY`` under a
+AES-256-GCM, with a key derived (HKDF-SHA256) from ``RAG_SECRET_KEY`` under a
 label of its own: the provider-key store uses that secret as well, and the two
 must not share a key. A sealed value is::
 
@@ -33,8 +33,12 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from src.config import secret_key
+
 VERSION = 2  # 2: bound to the row id as stored, which is keyed
 HEADER_BYTES = 5  # the version and the key id, in front of every sealed value
+# These three texts must never change, whatever the product is called. The keys are
+# derived from them, so everything a server has sealed so far would stop opening.
 _KEY_LABEL = b"vectorflow-rag stored passages: key"
 _KEY_ID_LABEL = b"vectorflow-rag stored passages: key id"
 _ROW_ID_LABEL = b"vectorflow-rag stored passages: row id"
@@ -96,6 +100,6 @@ class Sealer:
 
 
 def passage_sealer() -> Optional[Sealer]:
-    """A sealer for this server's ``VFR_SECRET_KEY``, or ``None`` when it has none."""
-    secret = os.environ.get("VFR_SECRET_KEY")
+    """A sealer for this server's ``RAG_SECRET_KEY``, or ``None`` when it has none."""
+    secret = secret_key()
     return Sealer(secret) if secret else None

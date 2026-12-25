@@ -48,13 +48,13 @@ def _make_record(level=logging.INFO, message="hello", logger_name="test"):
 
 class TestGetLogger:
     def test_returns_logger_instance(self):
-        log = get_logger("vfr.test")
+        log = get_logger("app.test")
         assert isinstance(log, logging.Logger)
-        assert log.name == "vfr.test"
+        assert log.name == "app.test"
 
     def test_same_name_returns_same_logger(self):
-        a = get_logger("vfr.test.shared")
-        b = get_logger("vfr.test.shared")
+        a = get_logger("app.test.shared")
+        b = get_logger("app.test.shared")
         assert a is b
 
 
@@ -79,9 +79,9 @@ class TestConfigureLogging:
         assert all(h not in first_handlers for h in logging.getLogger().handlers)
 
     def test_file_handler_created(self, tmp_path):
-        log_file = tmp_path / "nested" / "dir" / "vfr.log"
+        log_file = tmp_path / "nested" / "dir" / "app.log"
         configure_logging(level="INFO", file=log_file, force=True)
-        get_logger("vfr.test").info("written")
+        get_logger("app.test").info("written")
         for h in logging.getLogger().handlers:
             h.flush()
         assert log_file.exists()
@@ -138,9 +138,9 @@ class TestTextFormatter:
     def test_includes_level_name_and_logger(self, monkeypatch):
         monkeypatch.setattr(sys.stderr, "isatty", lambda: False, raising=False)
         fmt = TextFormatter(use_color=False)
-        out = fmt.format(_make_record(level=logging.WARNING, message="hello", logger_name="vfr.x"))
+        out = fmt.format(_make_record(level=logging.WARNING, message="hello", logger_name="app.x"))
         assert "WARNING" in out
-        assert "vfr.x" in out
+        assert "app.x" in out
         assert "hello" in out
 
 

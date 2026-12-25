@@ -19,8 +19,8 @@ from src.providers import (
     list_provider_capabilities,
     make_chat_provider,
 )
-from src.providers.base import CutShort, ModelKind, NoAnswerError
-from src.providers.ollama import OllamaProvider
+from src.providers.base import ChatNote, CutShort, ModelKind, NoAnswerError
+from src.providers.ollama import OllamaProvider, full_name
 from src.providers.registry import get_provider_capabilities
 
 # --------------------------------------------------------------------------- #
@@ -152,16 +152,23 @@ def test_list_models_failure_raises_provider_error(provider, fake_requests):
 
 
 def test_list_catalog_marks_installed(provider, fake_requests):
-    fake_requests.get_resp = FakeResp(json_data={
-        "models": [{"name": "tinyllama", "details": {}}]
-    })
-    catalog = provider.list_catalog()
-    ids = {m.id for m in catalog}
-    assert "tinyllama" in ids
-    assert "mistral" in ids
-    installed = {m.id: m.installed for m in catalog}
+    """Ollama lists a model pulled as "tinyllama" as "tinyllama:latest"."""
+    fake_requests.get_resp = FakeResp(json_data=_TAGS)
+    installed = {m.id: m.installed for m in provider.list_catalog()}
     assert installed["tinyllama"] is True
+    assert installed["nomic-embed-text"] is True
     assert installed["mistral"] is False
+
+
+@pytest.mark.parametrize("one, other, same", [
+    ("tinyllama", "tinyllama:latest", True),
+    ("TinyLlama", "tinyllama:latest", True),
+    ("llama3.2", "llama3.2:1b", False),
+    ("hf.co/bartowski/Llama-3.2-1B-GGUF", "hf.co/bartowski/llama-3.2-1b-gguf:latest", True),
+    ("localhost:5000/library/mistral", "localhost:5000/library/mistral:latest", True),  # a port, not a tag
+])
+def test_two_names_that_mean_one_model(one, other, same):
+    assert (full_name(one) == full_name(other)) is same
 
 
 def test_list_catalog_survives_server_down(provider, fake_requests):
@@ -254,7 +261,8 @@ def test_stream_generate_yields_tokens_and_skips_blank_lines(provider, fake_requ
 def test_generate_degrades_to_message_but_stream_raises(provider, fake_requests):
     fake_requests.raise_on.add("post")
     assert provider.generate("Q").startswith("[Error communicating with Ollama")
-    with pytest.raises(ProviderUnavailableError, match="not reachable"):
+    # To the letter: where it was looked for is the server's own business.
+    with pytest.raises(ProviderUnavailableError, match="^Ollama not reachable.$"):
         list(provider.stream_generate("Q"))
 
 
@@ -276,7 +284,7 @@ def test_every_chat_failure_is_a_provider_error(provider, fake_requests):
     with pytest.raises(ProviderError, match="out of memory"):
         list(provider.stream_generate("Q"))
     fake_requests.post_resp = _DropsPartway()
-    with pytest.raises(ProviderUnavailableError, match="partway"):
+    with pytest.raises(ProviderUnavailableError, match="^Ollama stopped sending partway through the answer.$"):
         list(provider.stream_generate("Q"))
 
 
@@ -339,6 +347,43 @@ def test_an_answer_that_ran_out_of_room_is_marked(provider, fake_requests):
     assert provider.generate("Q").startswith("Ollama ran out of room before it wrote an answer")
 
 
+def test_a_note_holds_the_prompt_as_it_went_out_and_how_the_answer_ended(provider, fake_requests):
+    last = {"model": "tinyllama:latest", "response": "", "done": True, "done_reason": "stop", "prompt_eval_count": 25, "eval_count": 15}
+    for streamed in (False, True):
+        fake_requests.post_resp = FakeResp(lines=[b'{"response": "Fish."}', json.dumps(last).encode()])
+        note = ChatNote()
+        if streamed:
+            assert list(provider.stream_generate("What do they eat?", ["Penguins eat fish."], note=note)) == ["", "Fish."]
+        else:
+            assert provider.generate("What do they eat?", ["Penguins eat fish."], note=note) == "Fish."
+        body = fake_requests.calls[-1][2]["json"]
+        assert note.messages == [{"role": "user", "content": body["prompt"]}]
+        assert note.settings == {"options": body["options"], "stream": True}
+        assert (note.model, note.stop_reason, note.error) == ("tinyllama:latest", "stop", None)
+        assert note.tokens == {"prompt": 25, "answer": 15}  # it does not count the thinking apart
+
+
+def test_a_note_changes_nothing_that_is_sent(provider, fake_requests):
+    for note in ({}, {"note": ChatNote()}):
+        fake_requests.post_resp = _tokens("Fish.")
+        provider.generate("Q", ["a"], **note)
+    plain, noted = fake_requests.calls
+    assert noted == plain
+
+
+def test_a_note_keeps_why_there_is_no_answer(provider, fake_requests):
+    for resp, error, says in (
+        (_tokens(""), NoAnswerError, "Ollama returned an empty answer."),
+        (_tokens("", why="length"), NoAnswerError, "Ollama ran out of room"),
+        (FakeResp(status_code=500, json_data={"error": "out of memory"}), ProviderUnavailableError, "out of memory"),
+    ):
+        fake_requests.post_resp = resp
+        note = ChatNote()
+        provider.generate("Q", note=note)
+        assert isinstance(note.error, error) and says in str(note.error)
+        assert note.messages == [{"role": "user", "content": "Q"}]
+
+
 # --------------------------------------------------------------------------- #
 # Registry / factory
 # --------------------------------------------------------------------------- #
@@ -368,3 +413,17 @@ def test_ollama_capabilities_flags():
     assert caps.requires_api_key is False
     assert caps.supports_install is True
     assert caps.location.value == "offline"
+
+
+@pytest.mark.parametrize("said, told", [
+    ("unable to load model: /home/owner/.ollama/models/blobs/sha256-dde5aa3fc5ff", "unable to load model: sha256-dde5aa3fc5ff"),
+    ('Post "http://127.0.0.1:41233/completion": EOF', 'Post "[address]": EOF'),
+    (r"open C:\Users\owner\.ollama\models\x: denied", "open x: denied"),
+])
+def test_no_place_on_the_server_is_told(provider, fake_requests, said, told):
+    fake_requests.post_resp = FakeResp(status_code=500, json_data={"error": said})
+    assert provider.generate("Q") == f"[Error communicating with Ollama: Ollama: {told}]"
+    fake_requests.post_resp = FakeResp(lines=[b'{"response": "Hel"}', json.dumps({"error": said}).encode()])
+    with pytest.raises(ProviderError) as info:
+        list(provider.stream_generate("Q"))
+    assert str(info.value) == f"Ollama: {told}"

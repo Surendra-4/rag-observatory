@@ -375,24 +375,28 @@ def test_two_database_stores_agree_after_either_writes(database, corpus):
 
 
 # --------------------------------------------------------------------------- #
-# FAISS: indexes that cannot read vectors back losslessly
+# FAISS: indexes built from a recipe
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("factory,nprobe,exact", [("IVF8,Flat", 8, True), ("HNSW16", None, False)])
-def test_factory_index_scoped_search_still_works(corpus, tmp_path, factory, nprobe, exact):
-    """A ``factory_string`` index may quantise, so a scoped search filters the
-    index's own ranking. With every IVF list probed that ranking is complete."""
-    store = _faiss_store(tmp_path, "ivf", corpus, factory_string=factory, nprobe=nprobe)
+@pytest.mark.parametrize("factory", ["Flat", "HNSW16", "IVF8,Flat", "IVF8_HNSW16,Flat", "PQ8x4np,RFlat"])
+def test_a_recipe_that_keeps_whole_vectors_is_exact_within_a_scope(corpus, tmp_path, factory):
+    """However little of the library its own search looks at (here one IVF list)."""
+    _faiss_store(tmp_path, "recipe", corpus, factory_string=factory, nprobe=1)
+    store = FAISSVectorStore(persist_directory=str(tmp_path), collection_name="scoped")
+    assert np.array_equal(store.get_embeddings(corpus.ids[::7]), corpus.emb[::7])
     for kind in ("one", "three", "half"):
         scope = corpus.scope(kind)
         for query in corpus.queries[:3]:
-            got = store.search(query, n_results=10, doc_ids=scope)
-            if exact:
-                _assert_exact(got, corpus, query, scope, k=10)
-            else:
-                assert len(got["ids"]) <= 10
-                assert all(m["document_id"] in scope for m in got["metadatas"])
+            _assert_exact(store.search(query, n_results=10, doc_ids=scope), corpus, query, scope, k=10)
+
+
+def test_an_ivf_recipe_saved_without_its_direct_map_is_read_back_after_loading(corpus, tmp_path):
+    saved = _faiss_store(tmp_path, "ivf", corpus, factory_string="IVF8,Flat", nprobe=1)
+    saved.index.make_direct_map(False)
+    saved._persist()
+    store = FAISSVectorStore(persist_directory=str(tmp_path), collection_name="scoped")
+    _assert_exact(store.search(corpus.queries[0], 10, corpus.scope("three")), corpus, corpus.queries[0], corpus.scope("three"), k=10)
 
 
 # --------------------------------------------------------------------------- #

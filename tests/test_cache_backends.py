@@ -8,8 +8,10 @@ isn't reachable.
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -67,9 +69,9 @@ class TestCacheKeys:
         assert a != b
 
     def test_keys_have_namespace_prefix(self):
-        assert CacheKeys.embedding("m", "t").startswith("vfr:emb:v2:")
-        assert CacheKeys.expansion("m", [], {}, "q").startswith("vfr:exp:v2:")
-        assert CacheKeys.retrieval("fp", {}, "q", 1).startswith("vfr:ret:v2:")
+        assert CacheKeys.embedding("m", "t").startswith("rag:emb:v2:")
+        assert CacheKeys.expansion("m", [], {}, "q").startswith("rag:exp:v2:")
+        assert CacheKeys.retrieval("fp", {}, "q", 1).startswith("rag:ret:v2:")
 
     def test_what_is_cached_for_one_account_is_never_read_for_another(self):
         def keys():
@@ -194,11 +196,11 @@ class TestMemoryCache:
 
     def test_delete_prefix(self):
         c = MemoryCache()
-        for key in ("vfr:emb:v2:ann:1", "vfr:emb:v2:ann:2", "vfr:emb:v2:bob:1", "vfr:ret:v2:ann:1"):
+        for key in ("rag:emb:v2:ann:1", "rag:emb:v2:ann:2", "rag:emb:v2:bob:1", "rag:ret:v2:ann:1"):
             c.set(key, 1)
-        c.delete_prefix("vfr:emb:v2:ann:")
-        assert (c.get("vfr:emb:v2:ann:1"), c.get("vfr:emb:v2:ann:2")) == (None, None)
-        assert (c.get("vfr:emb:v2:bob:1"), c.get("vfr:ret:v2:ann:1")) == (1, 1)
+        c.delete_prefix("rag:emb:v2:ann:")
+        assert (c.get("rag:emb:v2:ann:1"), c.get("rag:emb:v2:ann:2")) == (None, None)
+        assert (c.get("rag:emb:v2:bob:1"), c.get("rag:ret:v2:ann:1")) == (1, 1)
 
     def test_max_entries_must_be_positive(self):
         with pytest.raises(ValueError):
@@ -296,7 +298,7 @@ class TestSafeCache:
     def test_delete_error_counted_and_swallowed(self):
         c = SafeCache(_ExplodingBackend())
         c.delete("k")
-        c.delete_prefix("vfr:")
+        c.delete_prefix("rag:")
         assert c.stats.errors == 2
 
     def test_backend_name_reflects_wrapped(self):
@@ -350,18 +352,32 @@ class TestRedisCacheWithFakeRedis:
         assert redis_cache.get("k") is None
 
     def test_delete_prefix(self, redis_cache):
-        for key in ("vfr:emb:v2:ann:1", "vfr:emb:v2:ann:2", "vfr:emb:v2:bob:1", "vfr:ret:v2:ann:1"):
+        for key in ("rag:emb:v2:ann:1", "rag:emb:v2:ann:2", "rag:emb:v2:bob:1", "rag:ret:v2:ann:1"):
             redis_cache.set(key, 1)
-        redis_cache.delete_prefix("vfr:emb:v2:ann:")
-        assert sorted(redis_cache.client.keys()) == [b"vfr:emb:v2:bob:1", b"vfr:ret:v2:ann:1"]
+        redis_cache.delete_prefix("rag:emb:v2:ann:")
+        assert sorted(redis_cache.client.keys()) == [b"rag:emb:v2:bob:1", b"rag:ret:v2:ann:1"]
 
-    def test_clear_only_wipes_vfr_namespace(self, redis_cache):
-        # Pretend some non-vfr key exists; clear should not touch it.
+    def test_clear_wipes_our_keys_and_no_others(self, redis_cache):
         redis_cache.client.set("other:key", b"keep")
-        redis_cache.set("vfr:emb:v1:k", "to_wipe")
+        for key in ("rag:emb:v1:k", "vfr:emb:v1:k"):  # the second from before the keys were renamed
+            redis_cache.set(key, "to_wipe")
+        assert len(redis_cache) == 2
         redis_cache.clear()
-        assert redis_cache.client.get("other:key") == b"keep"
-        assert redis_cache.get("vfr:emb:v1:k") is None
+        assert redis_cache.client.keys() == [b"other:key"]
+
+    def test_an_account_is_forgotten_under_the_earlier_prefix_too(self, redis_cache):
+        # What a server before the keys were renamed kept for two people, and what this one keeps.
+        ann, bob = (hashlib.sha256(name.encode()).hexdigest()[:16] for name in ("ann", "bob"))
+        for account in (ann, bob):
+            for kind in ("emb", "exp", "ret"):
+                redis_cache.set(f"vfr:{kind}:v2:{account}:k", 1)
+        for name in ("ann", "bob"):
+            with cache_partition(name):
+                redis_cache.set(CacheKeys.embedding("m", "t"), 1)
+        for prefix in CacheKeys.of_account("ann"):
+            redis_cache.delete_prefix(prefix)
+        left = [key.decode() for key in redis_cache.client.keys()]
+        assert len(left) == 4 and all(bob in key for key in left)
 
 
 class TestRedisCacheConnectionFailure:
@@ -440,3 +456,66 @@ class TestRedisAddressStaysOutOfTheLog:
         with caplog.at_level("WARNING"):
             cache = make_cache(CacheSettings(backend="redis", redis_url=url))
         assert cache.backend_name == "memory" and word not in caplog.text
+
+
+def test_a_redis_that_starts_after_the_server_is_used_from_then_on(monkeypatch):
+    """Memory took its place for as long as the server ran."""
+    import fakeredis
+    import redis
+
+    import src.cache.safe as safe
+
+    now, tries, there = [1000.0], [], []
+
+    def from_url(*args, **kwargs):
+        tries.append(now[0])
+        if not there:
+            raise redis.ConnectionError("refused")
+        return fakeredis.FakeRedis()
+
+    monkeypatch.setattr(redis, "from_url", from_url)
+    monkeypatch.setattr(safe, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    cache = make_cache(CacheSettings(backend="redis"))
+    assert cache.backend_name == "memory"
+    cache.set("k", 1)
+    for now[0] in (1059.0, 1061.0, 1062.0):
+        assert cache.get("k") == 1
+    assert tries == [1000.0, 1061.0]  # a minute after the last at the soonest
+
+    there.append(True)
+    now[0] = 1122.0
+    assert cache.get("k") is None and cache.backend_name == "redis"
+    cache.set("k", 2)
+    now[0] = 9999.0
+    assert cache.get("k") == 2 and tries == [1000.0, 1061.0, 1122.0]
+
+
+def test_what_is_deleted_while_the_cache_is_away_is_not_said_to_be_gone(monkeypatch, caplog):
+    """Memory stands in for it then, and emptying that says nothing of what the other still has."""
+    import fakeredis
+    import redis
+
+    import src.cache.safe as safe
+
+    now, there = [1000.0], []
+    kept = fakeredis.FakeRedis()
+    kept.set("ann:search", b"quince")
+
+    def from_url(*args, **kwargs):
+        if not there:
+            raise redis.ConnectionError("refused")
+        return kept
+
+    monkeypatch.setattr(redis, "from_url", from_url)
+    monkeypatch.setattr(safe, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    cache = make_cache(CacheSettings(backend="redis"))
+    cache.set("bob:search", "camels")
+    assert cache.delete_prefix("bob:") is cache.clear() is False
+    assert cache.get("bob:search") is None  # what could be deleted is
+    assert "may still be in the one that cannot be reached" in caplog.text
+
+    there.append(True)
+    now[0] += safe.LOOK_AGAIN_S
+    assert cache.delete_prefix("ann:") is cache.clear() is True and cache.backend_name == "redis"
+    assert not kept.exists("ann:search")
+    assert make_cache(CacheSettings(backend="memory")).clear() is True

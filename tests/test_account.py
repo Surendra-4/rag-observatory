@@ -1,7 +1,7 @@
 """Sessions and the account's own password: sign out on the server, sign out
 everywhere, change password, and who the operator names as admin.
 
-Temp SQLite by default; Postgres with ``VFR_TEST_DATABASE_URL``. No network.
+Temp SQLite by default; Postgres with ``RAG_TEST_DATABASE_URL``. No network.
 """
 
 from __future__ import annotations
@@ -29,10 +29,10 @@ SECRET = "t" * 48
 
 def _client(monkeypatch, database_url, **env: str) -> TestClient:
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", SECRET)
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", SECRET)
     for name, value in env.items():
-        monkeypatch.setenv(f"VFR_AUTH__{name.upper()}", value)
+        monkeypatch.setenv(f"RAG_AUTH__{name.upper()}", value)
     reset_settings_cache()
     reset_engine()
     return TestClient(create_app(init_pipeline=False))
@@ -405,9 +405,9 @@ def test_named_addresses_are_stored_the_way_accounts_are():
 
 
 def test_an_entry_that_is_not_an_address_stops_the_start(monkeypatch):
-    monkeypatch.setenv("VFR_AUTH__ADMIN_EMAILS", "boss@example.com,boss.example.com")
+    monkeypatch.setenv("RAG_AUTH__ADMIN_EMAILS", "boss@example.com,boss.example.com")
     reset_settings_cache()
-    with pytest.raises(ValidationError, match="VFR_AUTH__ADMIN_EMAILS: entry 2 is not an email address"):
+    with pytest.raises(ValidationError, match="RAG_AUTH__ADMIN_EMAILS: entry 2 is not an email address"):
         get_settings()
     reset_settings_cache()
 
@@ -464,15 +464,15 @@ def test_two_first_marks_at_once_both_end_every_session(client, monkeypatch):
 def test_a_setting_that_fails_is_named_but_not_quoted(monkeypatch):
     """The error at start-up must not print the signing secret or the mail password."""
     weak, mail = "short" + "-but-" + "private", "mail-" + "pass-" + "phrase"
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", weak)
-    monkeypatch.setenv("VFR_AUTH__SMTP_PASSWORD", mail)
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", weak)
+    monkeypatch.setenv("RAG_AUTH__SMTP_PASSWORD", mail)
     reset_settings_cache()
     with pytest.raises(ValidationError) as info:
         get_settings()
     reset_settings_cache()
     shown = str(info.value)
-    assert "VFR_AUTH__JWT_SECRET" in shown and weak not in shown and mail not in shown
+    assert "RAG_AUTH__JWT_SECRET" in shown and weak not in shown and mail not in shown
 
 
 def test_signing_out_everywhere_twice_in_a_second_ends_what_was_issued_between(client, clock):

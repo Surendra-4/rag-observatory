@@ -196,7 +196,7 @@ def test_a_scoped_search_is_exact_and_never_asks_the_store_to_search(loaded, cor
     own = corpus.emb[corpus.rows_in(scope)[0]]  # a chunk of the scope finds itself first
     row_of = {cid: r for r, cid in enumerate(corpus.ids)}
     for query in [*corpus.queries, own]:
-        got = retriever.vector_search(query, K, scope)
+        got = retriever.nearest(query, K, scope)[0]
         want_ids, want_distances = _brute_force(corpus, query, scope, K, _space(name))
         assert got["ids"] == want_ids
         assert got["distances"] == pytest.approx(want_distances, abs=1e-5)
@@ -214,7 +214,7 @@ def test_it_returns_what_the_stores_own_scoped_search_returns(loaded, corpus):
     for kind in ("one", "three", "with_unknown", "half", "everything", "duplicates"):
         scope = corpus.scope(kind)
         for query in corpus.queries:
-            ours = retriever.vector_search(query, K, scope)
+            ours = retriever.nearest(query, K, scope)[0]
             want = _brute_force(corpus, query, scope, K, _space(name))[0]
             try:
                 theirs = store.search(query, n_results=K, doc_ids=scope)
@@ -239,7 +239,7 @@ def test_tied_passages_keep_ingestion_order(loaded, corpus):
     name, store = loaded
     retriever = _retriever(store, corpus)
     scope = corpus.scope("duplicates")
-    got = retriever.vector_search(corpus.emb[DUPLICATES[0]], len(DUPLICATES), scope)
+    got = retriever.nearest(corpus.emb[DUPLICATES[0]], len(DUPLICATES), scope)[0]
     assert got["ids"] == [corpus.ids[r] for r in DUPLICATES]
     assert len(set(got["distances"])) == 1  # an exact tie, not a near one
     if name != "chromadb":
@@ -250,8 +250,8 @@ def test_an_empty_or_unknown_scope_finds_nothing(loaded, corpus):
     _, store = loaded
     retriever = _retriever(store, corpus)
     for scope in (set(), [], frozenset({"no-such-document"})):
-        assert retriever.vector_search(corpus.queries[0], K, scope) == {
-            "documents": [], "distances": [], "metadatas": [], "ids": []}
+        assert retriever.nearest(corpus.queries[0], K, scope) == (
+            {"documents": [], "distances": [], "metadatas": [], "ids": []}, False)
 
 
 # --------------------------------------------------------------------------- #
@@ -268,7 +268,7 @@ def test_an_index_that_keeps_no_exact_vectors_answers_as_before(corpus, tmp_path
     searched = _Spy(monkeypatch, store, "search")
     for kind in ("three", "half"):
         scope = corpus.scope(kind)
-        assert retriever.vector_search(corpus.queries[0], K, scope) == store.search(corpus.queries[0], n_results=K, doc_ids=scope)
+        assert retriever.nearest(corpus.queries[0], K, scope) == (store.search(corpus.queries[0], n_results=K, doc_ids=scope), True)
     assert len(searched.calls) == 4 and not retriever._scopes
 
 
@@ -277,7 +277,7 @@ def test_a_store_that_gives_nothing_back_is_searched_itself(corpus, request, mon
     retriever = _retriever(store, corpus)
     _Spy(monkeypatch, store, "get_embeddings", result=None)
     scope = corpus.scope("three")
-    assert retriever.vector_search(corpus.queries[1], K, scope) == store.search(corpus.queries[1], n_results=K, doc_ids=scope)
+    assert retriever.nearest(corpus.queries[1], K, scope) == (store.search(corpus.queries[1], n_results=K, doc_ids=scope), True)
     assert not retriever._scopes and retriever._scope_bytes == 0
 
 
@@ -303,7 +303,7 @@ def test_what_is_kept_never_exceeds_the_cap_and_the_oldest_goes_first(corpus, re
     retriever.scope_vector_bytes = 2 * _scope_bytes(corpus, a)
 
     def search(scope):
-        retriever.vector_search(corpus.queries[0], K, scope)
+        retriever.nearest(corpus.queries[0], K, scope)
         assert retriever._scope_bytes == sum(s.nbytes for s in retriever._scopes.values()) <= retriever.scope_vector_bytes
 
     for scope in (a, b, c):  # the third does not fit beside the first two: the first goes
@@ -324,7 +324,7 @@ def test_a_scope_too_big_to_keep_is_still_answered_exactly_and_never_by_the_stor
     retriever.scope_vector_bytes = _scope_bytes(corpus, scope) - 1
     searched, reads = _Spy(monkeypatch, store, "search"), _Spy(monkeypatch, store, "get_embeddings")
     for query in corpus.queries[:2]:
-        assert retriever.vector_search(query, K, scope)["ids"] == _brute_force(corpus, query, scope, K, "ip")[0]
+        assert retriever.nearest(query, K, scope)[0]["ids"] == _brute_force(corpus, query, scope, K, "ip")[0]
     assert (searched.calls, len(reads.calls), retriever._scope_bytes) == ([], 2, 0)  # read for each search, kept for none
 
 
@@ -338,7 +338,7 @@ def test_parallel_searches_read_each_scope_once_and_agree_with_brute_force(corpu
 
     def run(job):
         scope, query = job
-        return retriever.vector_search(query, K, scope)["ids"] == _brute_force(corpus, query, scope, K, "ip")[0]
+        return retriever.nearest(query, K, scope)[0]["ids"] == _brute_force(corpus, query, scope, K, "ip")[0]
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         assert all(pool.map(run, jobs))
@@ -384,8 +384,8 @@ def test_an_account_is_always_given_a_scope_when_sign_in_is_required():
 @pytest.fixture
 def onnx_env(tmp_path, monkeypatch):
     """Models that need no PyTorch, so FAISS may load in any order with them."""
-    monkeypatch.setenv("VFR_EMBEDDER__ENGINE", "onnx")
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("RAG_EMBEDDER__ENGINE", "onnx")
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(tmp_path))
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/app.db")
     reset_settings_cache()
     reset_engine()
@@ -395,12 +395,12 @@ def onnx_env(tmp_path, monkeypatch):
 
 
 def _pipeline(tmp_path, monkeypatch, backend: str, *, required: bool) -> RAGPipeline:
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true" if required else "false")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true" if required else "false")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
     if backend == "database":
-        monkeypatch.setenv("VFR_STORAGE", "database")
+        monkeypatch.setenv("RAG_STORAGE", "database")
     else:
-        monkeypatch.setenv("VFR_VECTOR_STORE__BACKEND", backend)
+        monkeypatch.setenv("RAG_VECTOR_STORE__BACKEND", backend)
     reset_settings_cache()
     reset_engine()
     if backend == "database":

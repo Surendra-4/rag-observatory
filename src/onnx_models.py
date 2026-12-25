@@ -52,12 +52,15 @@ class _OnnxModel:
 class OnnxSentenceModel(_OnnxModel):
     """Drop-in for the parts of ``SentenceTransformer`` that ``Embedder`` uses."""
 
-    max_length = 256
+    max_length = max_seq_length = 256
+    # The texts of a batch are filled up to the longest of them, which is work for nothing: on one
+    # processor, passages take a tenth less time in batches of 8 than in batches of 32, and less memory.
+    best_batch_size = 8
 
     def get_sentence_embedding_dimension(self) -> int:
         return self._session.get_outputs()[0].shape[-1]
 
-    def encode(self, texts: List[str], batch_size: int = 32, normalize_embeddings: bool = True, **_: Any) -> np.ndarray:
+    def encode(self, texts: List[str], batch_size: int = best_batch_size, normalize_embeddings: bool = True, **_: Any) -> np.ndarray:
         out = np.zeros((len(texts), self.get_sentence_embedding_dimension()), dtype=np.float32)
         for indices, batch in self._batched(texts, batch_size, len):
             mask, hidden = self._run(batch)

@@ -33,7 +33,7 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
 )
-from src.providers.online_base import HTTPChatProvider, Refusable
+from src.providers.online_base import HTTPChatProvider, Refusable, dig
 from src.providers.registry import register_provider
 
 ANTHROPIC_API_VERSION = "2023-06-01"
@@ -70,6 +70,7 @@ class AnthropicProvider(HTTPChatProvider):
     DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
     STATIC_MODELS = _STATIC
     MIN_OUTPUT_TOKENS = 16_000  # thinking and the answer share it
+    NOT_SETTINGS = frozenset({"model", "system", "messages"})
 
     def _auth_headers(self) -> Dict[str, str]:
         return {
@@ -102,6 +103,10 @@ class AnthropicProvider(HTTPChatProvider):
             payload["system"] = self._system_prompt(context)
         return payload
 
+    def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
+        system = [{"role": "system", "content": request["system"]}] if "system" in request else []
+        return system + request["messages"]
+
     def _refusable(self) -> Dict[str, Refusable]:
         return {
             "output_config": (("output_config", "effort"), lambda payload: payload.pop("output_config", None)),
@@ -119,6 +124,21 @@ class AnthropicProvider(HTTPChatProvider):
         if not isinstance(data, dict):
             return None
         return data.get("stop_reason") or (data.get("delta") or {}).get("stop_reason")
+
+    def _answered_by(self, data: Any) -> Any:
+        # A stream names the model as it opens, and again in a block of its own
+        # when another one takes over partway (see ``fallbacks``).
+        return dig(data, "model") or dig(data, "message", "model") or dig(data, "content_block", "to", "model")
+
+    def _token_counts(self, data: Any) -> Dict[str, Any]:
+        # A stream gives them as it opens and, as running totals, at its end.
+        usage = dig(data, "usage") or dig(data, "message", "usage")
+        read = [dig(usage, name) for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")]
+        return {
+            "prompt": None if read[0] is None else sum(count or 0 for count in read),
+            "answer": dig(usage, "output_tokens"),
+            "thinking": dig(usage, "output_tokens_details", "thinking_tokens"),
+        }
 
     def _stream_ends(self, event: Any) -> bool:
         # Every stream closes with this event; since API version 2023-06-01

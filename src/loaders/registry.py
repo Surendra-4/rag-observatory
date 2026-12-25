@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from src.loaders.base import BaseLoader, LoaderError
 from src.loaders.csv_loader import CSVLoader
@@ -42,13 +42,14 @@ class LoaderRegistry:
         return len(self._loaders)
 
 
-def default_registry() -> LoaderRegistry:
-    """Build the canonical registry with every shipped loader."""
+def default_registry(ocr_lang: Optional[str] = None) -> LoaderRegistry:
+    """Build the canonical registry with every shipped loader. ``ocr_lang`` is what
+    pictures are read in, as :class:`ImageOCRLoader` takes it."""
     registry = LoaderRegistry()
     # Markdown precedes plain text so it claims .md first.
-    for loader_cls in (
-        MarkdownLoader, TextLoader, JSONLoader, CSVLoader, XLSXLoader,
-        SQLiteLoader, PDFLoader, DOCXLoader, ImageOCRLoader,
+    for loader in (
+        MarkdownLoader(), TextLoader(), JSONLoader(), CSVLoader(), XLSXLoader(),
+        SQLiteLoader(), PDFLoader(), DOCXLoader(), ImageOCRLoader(ocr_lang),
     ):
-        registry.register(loader_cls())
+        registry.register(loader)
     return registry
