@@ -131,7 +131,7 @@ def _untouched(rag: RAGPipeline, *notes: str) -> None:
             [found] = [r for r in rag.search(text, k=10, viewer=viewer) if r["text"] == text]
             assert found["bm25_rank"] == 1
             by_meaning += found["vector_rank"] == 1
-        # Among many, ChromaDB's index misses some: about one of these notes in twenty before anything was deleted.
+        # Among many, ChromaDB's index can miss one, and a few of these notes have the same vector as another.
         assert by_meaning >= (0.75 if notes else 1) * len(sample)
 
 

@@ -9,8 +9,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from chromadb.segment import VectorReader
 
-from src.vector_store import VectorStore
+from src.vector_store import SEARCH_WIDTH, VectorStore, release_chroma_folder
 
 
 class TestVectorStoreInitialization:
@@ -248,3 +249,22 @@ class TestVectorStoreErrorHandling:
         results = vector_store_for_errors.search(query_embedding, n_results=1)
 
         assert len(results["documents"]) > 0
+
+
+def test_a_search_weighs_up_more_passages_than_it_returns(temp_dir):
+    """ChromaDB weighs up ten unless it is told, and then misses some that are stored: now and then
+    one of a few, about one in twenty of a thousand."""
+
+    def width(store):  # of the index that its searches use
+        return store.client._server._manager.get_segment(store.collection.id, VectorReader)._index.ef
+
+    vectors = np.eye(2, 8, dtype=np.float32)
+    store = VectorStore(str(temp_dir), "one")
+    store.add_documents(["a", "b"], vectors, None, ["a", "b"])
+    assert width(store) == SEARCH_WIDTH > 10
+    store.replace_documents(["a", "c"], vectors, None, ["a", "c"])
+    assert width(store) == SEARCH_WIDTH
+    release_chroma_folder(str(temp_dir))
+    store = VectorStore(str(temp_dir), "one")
+    assert store.search(vectors[0], n_results=2)["ids"] == ["a", "c"]
+    assert width(store) == SEARCH_WIDTH

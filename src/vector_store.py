@@ -28,6 +28,11 @@ from src.logging_setup import get_logger, why_not
 
 logger = get_logger(__name__)
 
+# How many passages a search of Chroma's index weighs up on its way to the nearest, as many as FAISS does here.
+# With Chroma's own 10 a passage that is stored was at times not found by its own words: in a small library where
+# several threads had filled the index at once (they do not see what the others are adding), in a large one often.
+SEARCH_WIDTH = 64
+
 
 def rebuild_without(
     store: VectorStoreProtocol,
@@ -295,7 +300,10 @@ class VectorStore:
         from chromadb.segment import VectorReader
 
         client: Any = self.client
-        return client._server._manager.get_segment(collection.id, VectorReader)
+        vectors = client._server._manager.get_segment(collection.id, VectorReader)
+        if vectors._index is not None:  # there is a vector
+            vectors._index.set_ef(SEARCH_WIDTH)
+        return vectors
 
     def _taken_in(self, collection: Any) -> int:
         """The last line of Chroma's log that both of its indexes of this collection, that of
