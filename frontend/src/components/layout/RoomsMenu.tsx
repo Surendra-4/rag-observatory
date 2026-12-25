@@ -1,0 +1,26 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { icon } from "@/components/ui/icon";
+import { Menu, MenuItem } from "@/components/ui/Menu";
+import { cn } from "@/lib/utils/cn";
+import { ROOMS, isIn } from "./rooms";
+
+const LinesIcon = icon(<path d="M4 6.5h16M4 12h16M4 17.5h16" />);
+
+/** The rooms where there is no space for them side by side: behind one button. */
+export function RoomsMenu({ className }: { className?: string }) {
+  const pathname = usePathname();
+  return (
+    <Menu
+      label="Rooms"
+      trigger={
+        <button type="button" aria-label="Rooms" className={cn("grid h-11 w-11 shrink-0 place-items-center rounded text-xl active:bg-surface-raised", className)}>
+          <LinesIcon strokeWidth={1.75} />
+        </button>
+      }
+    >
+      {ROOMS.map(({ href, label }) => <MenuItem key={href} href={href} current={isIn(href, pathname)}>{label}</MenuItem>)}
+    </Menu>
+  );
+}

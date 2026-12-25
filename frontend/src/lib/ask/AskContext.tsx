@@ -3,14 +3,19 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
+import { notePasted } from "@/components/files/kinds";
 import { ApiError, documentsApi, searchApi, type ConversationTurn, type DocumentSummary, type RetrievalResult } from "@/lib/api";
+import type { SearchSteps } from "@/lib/api/steps";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useStreamingAsk, type CutShort } from "@/lib/hooks/useStreamingAsk";
+import { asError } from "@/lib/utils/asError";
 import {
   BEAT_MS, FORGOTTEN_EVENT, answered, beingWritten, deleteAllConversations as deleteAllSaved, deleteConversation as deleteSaved, doneWriting,
-  forgetConversations, isDeleted, keepOpenHere, markWriting, newId, newTurn, openHere, readConversations, saveTurn, wasForgotten,
+  forgetConversations, isDeleted, keepLookInHere, keepOpenHere, lookInHere, markWriting, newId, newTurn, openHere, readConversations, saveTurn, wasForgotten,
   type Conversation, type SavedTurn,
 } from "./conversations";
+import { bringIn, changePending, forgetPending, pendingQuestion } from "./pendingQuestion";
+import { QUESTION_CHARS } from "./question";
 import { deleteFromAccount, useConversationSync, type SyncProblem } from "./sync";
 
 export type Mode = "answer" | "passages";
@@ -18,14 +23,12 @@ export type Mode = "answer" | "passages";
 /** How many passages to read for an answer, or to show for a plain search. */
 export const COUNTS: Record<Mode, number[]> = { answer: [1, 2, 3, 5, 8], passages: [3, 5, 10, 20] };
 
-/** A question typed on the public home page waits here until its asker has signed up. */
-export const PENDING_QUESTION = "vf_pending_question";
 /**
  * How much of the conversation goes along with a follow-up. These mirror what the
  * server reads (HISTORY_* in src/api/schemas.py): it cuts anything longer itself,
  * so sending more would only make every follow-up after a long answer heavier.
  */
-export const HISTORY_LIMITS = { turns: 4, questionChars: 2000, answerChars: 1500 } as const;
+export const HISTORY_LIMITS = { turns: 4, questionChars: QUESTION_CHARS, answerChars: 1500 } as const;
 
 /** The first `n` characters, counted as the server counts them, so an emoji is not cut in half. */
 function cut(text: string, n: number): string {
@@ -41,7 +44,7 @@ function historyToSend(thread: ConversationTurn[]): ConversationTurn[] {
 }
 
 /** A question already answered in this conversation. */
-export type EarlierTurn = ConversationTurn & { cutShort?: CutShort };
+export type EarlierTurn = ConversationTurn & { mode: Mode; cutShort?: CutShort };
 
 interface Asked {
   question: string;
@@ -51,12 +54,12 @@ interface Asked {
 }
 
 /** Why the last question on screen has no answer: the page that asked it went away, or another tab is still writing it. */
-export type Unfinished = "interrupted" | "elsewhere";
+type Unfinished = "interrupted" | "elsewhere";
 
 /** A search that broke on the way, as opposed to one the server turned down. */
 const brokeOff = (e: Error) => !(e instanceof ApiError) || e.code === "network_error";
 
-const IDLE = { results: null, error: null, busy: false };
+const IDLE = { results: null, steps: null, error: null, busy: false };
 
 /** What a conversation's turns say, to tell whether another tab or device changed it. */
 const turnsOf = (c: Conversation) => JSON.stringify(c.turns.map((t) => [t.id, t.state, t.answer, t.error]));
@@ -64,7 +67,13 @@ const turnsOf = (c: Conversation) => JSON.stringify(c.turns.map((t) => [t.id, t.
 interface AskContextValue {
   draft: string;
   setDraft: (text: string) => void;
+  /** The file the next new question looks in; null for all of them. A follow-up looks where its conversation does. */
   lookIn: string | null;
+  /** The file chosen for new questions, by its name too, which is there before the list of files is. */
+  chosen: Conversation["lookIn"];
+  /** Where new questions look from now on, chosen as such. A reload of this tab keeps it. */
+  chooseLookIn: (docId: string | null) => void;
+  /** "Ask about" a file: the next new question looks in it, and only that one. Null takes it back. */
   setLookIn: (docId: string | null) => void;
   mode: Mode;
   setMode: (mode: Mode) => void;
@@ -79,17 +88,28 @@ interface AskContextValue {
   followUp: (question: string) => void;
   clear: () => void;
   answer: ReturnType<typeof useStreamingAsk>;
-  passages: { results: RetrievalResult[] | null; error: Error | null; busy: boolean };
+  /** `steps`: how the search was done; null for one kept from before. */
+  passages: { results: RetrievalResult[] | null; steps: SearchSteps | null; error: Error | null; busy: boolean };
   busy: boolean;
+  /** The files this person can search, as the server last listed them. Null until it has: that says nothing of whether there are any. */
   library: DocumentSummary[] | null;
-  refreshLibrary: () => void;
+  /** Why the list could not be read the last time. Null once it could, and while it is being read again. */
+  libraryError: Error | null;
+  /** Read it again. Resolves once that is over, with whether it worked. */
+  refreshLibrary: () => Promise<boolean>;
   /** The conversation on screen, as it is saved. */
   conversation: Conversation | null;
+  /** This browser refused to store it, and the account could not be given it either: it lasts as long as the page does. */
+  onlyHere: boolean;
   /** Its last question has no answer, and this page is not writing one. */
   unfinished: Unfinished | null;
   /** It was limited to a file that has since been deleted, so it cannot go on. */
   fileGone: boolean;
-  askAgain: () => void;
+  /**
+   * Ask a question of this conversation once more, as it was asked. The one at place `turn` (from 0) comes after the
+   * others, and its answer from before stays. Without a place: the last one, which was left without an answer.
+   */
+  askAgain: (turn?: number) => void;
   /** Kept with this account, newest first, as far as this browser knows. */
   conversations: Conversation[];
   /** Why that may not be all of them, or the latest. */
@@ -103,6 +123,8 @@ interface AskContextValue {
   deleteAllConversations: () => Promise<void>;
 }
 
+type Listed = Pick<AskContextValue, "library" | "libraryError">;
+
 const AskContext = React.createContext<AskContextValue | null>(null);
 
 /** One conversation at a time, shared by every search bar in the app. */
@@ -115,13 +137,16 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
 function AskState({ userId, children }: { userId: string | null; children: React.ReactNode }) {
   const router = useRouter();
   const [draft, setDraft] = React.useState("");
-  const [lookIn, setLookIn] = React.useState<string | null>(null);
+  const [chosen, setChosen] = React.useState<Conversation["lookIn"]>(null);
+  const [about, setAbout] = React.useState<string | null>(null);
   const [mode, setMode] = React.useState<Mode>("answer");
   const [counts, setCounts] = React.useState<Record<Mode, number>>({ answer: 3, passages: 5 });
   const [conversation, setConversation] = React.useState<Conversation | null>(null);
   const [unfinished, setUnfinished] = React.useState<Unfinished | null>(null);
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
-  const [library, setLibrary] = React.useState<DocumentSummary[] | null>(null);
+  const [{ library, libraryError }, setListed] = React.useState<Listed>({ library: null, libraryError: null });
+  /** How often the list of files was asked for: only what the last request brings counts. */
+  const listings = React.useRef(0);
   const [passages, setPassages] = React.useState<AskContextValue["passages"]>(IDLE);
   const answer = useStreamingAsk();
   const { reset: resetAnswer, restore: restoreAnswer } = answer;
@@ -143,17 +168,37 @@ function AskState({ userId, children }: { userId: string | null; children: React
     return conversation && last ? { question: last.question, mode: last.mode, lookIn: conversation.lookIn?.id ?? null } : null;
   }, [conversation]);
   const thread = React.useMemo<EarlierTurn[]>(
-    () => conversation?.turns.slice(0, -1).map(({ question, answer: shown, cutShort }) => ({ question, answer: shown, cutShort })) ?? [],
+    () => conversation?.turns.slice(0, -1).map((t) => ({ question: t.question, mode: t.mode, answer: t.answer, cutShort: t.cutShort })) ?? [],
     [conversation],
   );
-  const fileGone = !!conversation?.lookIn && !!library && !library.some((d) => d.doc_id === conversation.lookIn?.id);
+  const isGone = (docId: string) => !!library && !library.some((d) => d.doc_id === docId);
+  const fileGone = !!conversation?.lookIn && isGone(conversation.lookIn.id);
+  // One deleted since it was chosen is not looked in any more.
+  const lookIn = [about, chosen?.id ?? null].find((id) => id !== null && !isGone(id)) ?? null;
+  /** A file with its name. Before the list of files is there, the conversation on screen and the choice know what theirs is called. */
+  const named = React.useCallback((docId: string): NonNullable<Conversation["lookIn"]> => ({
+    id: docId,
+    name: library?.find((d) => d.doc_id === docId)?.document_name ?? [conversation?.lookIn, chosen].find((file) => file?.id === docId)?.name ?? null,
+  }), [library, conversation, chosen]);
 
-  const refreshLibrary = React.useCallback(() => {
-    documentsApi.listDocuments().then((d) => setLibrary(d.documents)).catch(() => setLibrary((l) => l ?? []));
+  const refreshLibrary = React.useCallback(async () => {
+    const listing = ++listings.current;
+    const say = (news: Partial<Listed>) => { if (listing === listings.current) setListed((was) => ({ ...was, ...news })); };
+    setListed((was) => (was.libraryError ? { ...was, libraryError: null } : was));
+    try {
+      const { documents } = await documentsApi.listDocuments();
+      notePasted(documents);
+      say({ library: documents });
+      return true;
+    } catch (e) {
+      // The list stays as it was: a failure is no news of any file.
+      say({ libraryError: asError(e) });
+      return false;
+    }
   }, []);
 
   React.useEffect(() => {
-    refreshLibrary();
+    void refreshLibrary();
     if (new URLSearchParams(window.location.search).get("mode") === "passages") setMode("passages");
   }, [refreshLibrary]);
 
@@ -176,17 +221,23 @@ function AskState({ userId, children }: { userId: string | null; children: React
       resetAnswer();
     }
     const searched = last.mode === "passages" && !left;
-    setPassages({ results: searched && failed === null ? last.sources : null, error: searched && failed !== null ? new Error(failed) : null, busy: false });
+    setPassages({ results: searched && failed === null ? last.sources : null, steps: null, error: searched && failed !== null ? new Error(failed) : null, busy: false });
   }, [unfinishedOf, restoreAnswer, resetAnswer]);
 
-  /** The open conversation, and the draft in the search bar, as they are after a reload. */
+  /** The search bar and its switch as `turn` was asked: its words, and what it asked for. Where it looked is its conversation's own. */
+  const setBar = React.useCallback((turn: SavedTurn) => {
+    setDraft(turn.question);
+    setMode(turn.mode);
+  }, []);
+
+  /** The open conversation, with the search bar as its last question was asked, as they are after a reload. */
   const reopen = React.useCallback((c: Conversation) => {
     display(c);
     if (userId) keepOpenHere(userId, c.id);
-    setDraft(c.turns[c.turns.length - 1].question);
-  }, [display, userId]);
+    setBar(c.turns[c.turns.length - 1]);
+  }, [display, userId, setBar]);
 
-  /** Back to the start page. The conversation stays in the list. */
+  /** Back to the start page, with the question they brought along if it still waits. The conversation stays in the list. */
   const close = React.useCallback(() => {
     waiting.current = null;
     resetAnswer();
@@ -194,7 +245,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     setConversation(null);
     setUnfinished(null);
     if (userId) keepOpenHere(userId, null);
-    setDraft("");
+    setDraft((userId && pendingQuestion(userId)) ?? "");
   }, [resetAnswer, userId]);
 
   /** Something else changed what is stored: the list follows, and so does the conversation on screen. */
@@ -210,7 +261,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     else setUnfinished(unfinishedOf(open));
   }, [userId, close, display, unfinishedOf]);
 
-  const { sync, problem: syncProblem } = useConversationSync(userId, forgotten, follow);
+  const { sync, problem: syncProblem, atRisk } = useConversationSync(userId, forgotten, follow);
 
   /**
    * Keep this page's `turn` of `local` in this browser, and hand it in once it is
@@ -229,7 +280,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     }
     setConversations(kept.list);
     if (turn.state !== "asking") void sync();
-    return kept.conversation ?? mine;
+    return kept.conversation;
   }, [userId, close, sync]);
 
   /** On screen after its answer is saved: another tab may have asked after it meanwhile. */
@@ -248,18 +299,20 @@ function AskState({ userId, children }: { userId: string | null; children: React
     return now;
   }, [save, showSaved]);
 
-  /** Ask the last question of `next`; the turns before it are answered already. */
+  /** Ask the last question of `next` in the light of the turns before it, or, when it repeats one, of those before that. */
   const send = React.useCallback((next: Conversation) => {
     const turn = next.turns[next.turns.length - 1];
     const now = save(next, turn);
     if (!now) return; // deleted in another tab meanwhile: it stays deleted
-    const earlier = now.turns.slice(0, now.turns.findIndex((t) => t.id === turn.id));
+    // Where the one it repeats was let go to make room, so was all that came before it.
+    const at = now.turns.findIndex((t) => t.id === (turn.again ?? turn.id));
+    const earlier = now.turns.slice(0, Math.max(at, 0));
     const documentIds = now.lookIn ? [now.lookIn.id] : undefined;
     setConversation(now);
     if (userId) keepOpenHere(userId, now.id);
     waiting.current = { base: now, turn };
     setUnfinished(null);
-    setDraft(turn.question);
+    setBar(turn);
     if (turn.mode === "answer") {
       setPassages(IDLE);
       void answer.start({
@@ -268,12 +321,12 @@ function AskState({ userId, children }: { userId: string | null; children: React
       });
     } else {
       resetAnswer();
-      setPassages({ results: null, error: null, busy: true });
-      searchApi.searchDocuments({ query: turn.question, k: counts.passages, document_ids: documentIds })
-        .then((r) => setPassages({ results: r.results, error: null, busy: false }))
-        .catch((e) => setPassages({ results: null, error: e instanceof Error ? e : new Error(String(e)), busy: false }));
+      setPassages({ ...IDLE, busy: true });
+      searchApi.searchDocuments({ query: turn.question, k: counts.passages, document_ids: documentIds, return_steps: true })
+        .then((r) => setPassages({ ...IDLE, results: r.results, steps: r.steps ?? null }))
+        .catch((e) => setPassages({ ...IDLE, error: asError(e) }));
     }
-  }, [save, userId, answer, counts, resetAnswer]);
+  }, [save, userId, setBar, answer, counts, resetAnswer]);
 
   // Save the answer the moment it is in (written, stopped part-way, or failed). A
   // layout effect, so it is saved before the page can take the next question.
@@ -322,14 +375,37 @@ function AskState({ userId, children }: { userId: string | null; children: React
     };
   }, [busy, userId]);
 
-  // The conversation this tab had open comes back on a reload, before the page is drawn.
+  // The conversation this tab had open comes back on a reload, before the page is drawn. Whoever has just come in with a
+  // question from the home page finds that one instead, and again after each reload until it is asked or emptied.
   React.useLayoutEffect(() => {
     if (!userId) return;
     const saved = readConversations(userId);
     setConversations(saved);
+    setChosen(lookInHere(userId));
+    if (bringIn(userId)) keepOpenHere(userId, null);
     const open = saved.find((c) => c.id === openHere(userId));
+    const waits = pendingQuestion(userId);
     if (open) reopen(open);
+    else if (waits) setDraft(waits);
   }, [userId, reopen]);
+
+  /** What the person types. While it is the question they brought along, that is kept as they change it. */
+  const type = React.useCallback((text: string) => {
+    if (userId && pendingQuestion(userId) === draft) changePending(userId, text);
+    setDraft(text);
+  }, [userId, draft]);
+
+  const choose = React.useCallback((file: Conversation["lookIn"]) => {
+    setChosen(file);
+    if (userId && !forgotten.current) keepLookInHere(userId, file);
+  }, [userId]);
+  const chooseLookIn = React.useCallback((docId: string | null) => {
+    choose(docId === null ? null : named(docId));
+    setAbout(null);
+  }, [choose, named]);
+  // Nothing is kept of a file that was deleted.
+  const chosenIsGone = !!chosen && isGone(chosen.id);
+  React.useEffect(() => { if (chosenIsGone) choose(null); }, [chosenIsGone, choose]);
 
   /** Signed out here or in another tab: drop everything of this account, and keep nothing more. */
   const drop = React.useCallback(() => {
@@ -384,48 +460,62 @@ function AskState({ userId, children }: { userId: string | null; children: React
     const question = (text ?? draft).trim();
     if (!question || busy) return;
     stillHere();
-    const file = lookIn ? { id: lookIn, name: library?.find((d) => d.doc_id === lookIn)?.document_name ?? null } : null;
-    send({ id: newId(), at: Date.now(), lookIn: file, turns: [newTurn(question, mode)] });
+    if (userId && pendingQuestion(userId)?.trim() === question) forgetPending(); // it is in its conversation now
+    setAbout(null);
+    send({ id: newId(), at: Date.now(), lookIn: lookIn ? named(lookIn) : null, turns: [newTurn(question, mode)] });
     router.push("/ask");
-  }, [draft, busy, stillHere, lookIn, library, mode, send, router]);
+  }, [draft, busy, stillHere, lookIn, named, userId, mode, send, router]);
 
-  // Pick up a question someone typed on the home page before signing up.
-  React.useEffect(() => {
-    let pending: string | null = null;
-    try {
-      pending = window.sessionStorage.getItem(PENDING_QUESTION);
-      window.sessionStorage.removeItem(PENDING_QUESTION);
-    } catch { /* storage blocked */ }
-    if (pending) setDraft(pending);
-  }, []);
+  /** One more question in the conversation on screen, or one of its own once more: `again` is the turn it was in then. */
+  const goOn = React.useCallback((question: string, as: Mode, again?: string) => {
+    if (busy || !conversation || fileGone) return;
+    const kept = held.current;
+    const now = stillHere();
+    const base = kept ? now : conversation;
+    if (base) send({ ...base, turns: [...base.turns, newTurn(question, as, again)] });
+  }, [busy, conversation, fileGone, stillHere, send]);
 
   // A follow-up is always written as an answer, whatever the question before it was.
   const followUp = React.useCallback((text: string) => {
     const question = text.trim();
-    if (!question || busy || !conversation || fileGone) return;
-    const kept = held.current;
-    const now = stillHere();
-    const base = kept ? now : conversation;
-    if (base) send({ ...base, turns: [...base.turns, newTurn(question, "answer")] });
-  }, [busy, conversation, fileGone, stillHere, send]);
+    if (question) goOn(question, "answer");
+  }, [goOn]);
 
-  // The same question again, in the same place in the conversation.
-  const askAgain = React.useCallback(() => {
+  const askAgain = React.useCallback((turn?: number) => {
     if (!conversation || busy || fileGone) return;
+    if (turn !== undefined) {
+      // An answered turn is never written over, neither here nor on the server: asked again, it is a turn of its own.
+      const { question, mode, id, again } = conversation.turns[turn];
+      return goOn(question, mode, again ?? id);
+    }
     stillHere();
     const left = unfinishedOf(conversation);
     setUnfinished(left);
     if (left === "interrupted") send(conversation);
-  }, [conversation, busy, fileGone, stillHere, unfinishedOf, send]);
+  }, [conversation, busy, fileGone, goOn, stillHere, unfinishedOf, send]);
 
   const clear = React.useCallback(() => {
     stillHere();
+    if (!conversation) {
+      // At the start already, so it is the start that is cleared.
+      forgetPending();
+      setAbout(null);
+    }
     close();
-  }, [stillHere, close]);
+  }, [stillHere, conversation, close]);
+
+  const setLookIn = React.useCallback((docId: string | null) => {
+    setAbout(docId);
+    // A follow-up would look where the conversation on screen does. An answer on its way is not given up for it.
+    if (docId === null || !conversation || busy) return;
+    stillHere();
+    close();
+  }, [conversation, busy, stillHere, close]);
 
   const openConversation = React.useCallback((id: string) => {
     if (busy) return;
     stillHere();
+    setAbout(null);
     const saved = userId && !forgotten.current ? readConversations(userId).find((c) => c.id === id) : undefined;
     if (saved) reopen(saved);
   }, [busy, stillHere, userId, reopen]);
@@ -448,8 +538,8 @@ function AskState({ userId, children }: { userId: string | null; children: React
   }, [userId, follow, sync]);
 
   const value: AskContextValue = {
-    draft, setDraft, lookIn, setLookIn, mode, setMode, counts, setCount: (m, n) => setCounts((c) => ({ ...c, [m]: n })), asked, ask, thread, followUp, clear, answer, passages, busy, library, refreshLibrary,
-    conversation, unfinished, fileGone, askAgain, conversations, syncProblem, syncConversations: sync, openConversation, deleteConversation, deleteAllConversations,
+    draft, setDraft: type, lookIn, chosen, chooseLookIn, setLookIn, mode, setMode, counts, setCount: (m, n) => setCounts((c) => ({ ...c, [m]: n })), asked, ask, thread, followUp, clear, answer, passages, busy, library, libraryError, refreshLibrary,
+    conversation, onlyHere: !!conversation && atRisk.includes(conversation.id), unfinished, fileGone, askAgain, conversations, syncProblem, syncConversations: sync, openConversation, deleteConversation, deleteAllConversations,
   };
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;
 }

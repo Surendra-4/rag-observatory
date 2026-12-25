@@ -19,6 +19,7 @@ import requests
 from src.logging_setup import get_logger
 from src.providers.base import (
     ChatModelConfig,
+    ChatNote,
     ConnectionStatus,
     CutShort,
     ModelKind,
@@ -30,7 +31,9 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
     ProviderUnavailableError,
+    Unanswered,
     join_answer,
+    without_places,
 )
 from src.providers.registry import register_provider
 
@@ -112,6 +115,13 @@ _CATALOG: List[ProviderModel] = [
 ]
 
 
+def full_name(name: str) -> str:
+    """The name Ollama lists a model under, for comparing two names: without a tag it is
+    the model's ``latest``, and capitals do not count."""
+    name = name.lower()
+    return name if ":" in name.rpartition("/")[2] else f"{name}:latest"
+
+
 class OllamaProvider(ModelProvider):
     """Offline provider backed by a local Ollama server."""
 
@@ -130,16 +140,26 @@ class OllamaProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> str:
         """Complete answer. Degrades to an error string so /ask never 500s."""
+        error: Exception = NoAnswerError("Ollama returned an empty answer.", provider=self.name)
+        sentence = "No response generated."
         try:
-            return join_answer(self.stream_generate(prompt, context, max_tokens, temperature)) or "No response generated."
+            answer = join_answer(self.stream_generate(prompt, context, max_tokens, temperature, note=note))
+            if answer:
+                return answer
         except NoAnswerError as exc:
-            return exc.message
+            error, sentence = exc, exc.message
         except Exception as exc:
             # Not the message: Ollama's error text can repeat the prompt.
             logger.error("Ollama request failed (%s)", type(exc).__name__)
-            return f"[Error communicating with Ollama: {exc}]"
+            error = exc
+            sentence = f"[Error communicating with Ollama: {exc}]" if isinstance(exc, ProviderError) else "Ollama's answer could not be read."
+        if note is not None:
+            note.error = error
+        return Unanswered(sentence, error)
 
     def stream_generate(
         self,
@@ -147,6 +167,8 @@ class OllamaProvider(ModelProvider):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield tokens as they arrive, and an empty ``CutShort`` at the end if
         the model ran out of room. Raises ``ProviderError`` on failure (callers
@@ -154,15 +176,19 @@ class OllamaProvider(ModelProvider):
         without its last line, the one marked ``done``."""
         if context:
             prompt = f"{self._system_prompt(context)}\n\nQuestion: {prompt}\nAnswer:"
+        request = {
+            "model": self.model,
+            "prompt": prompt,
+            "options": {"num_predict": max_tokens, "temperature": temperature},
+            "stream": True,
+        }
+        if note is not None:
+            note.messages = [{"role": "user", "content": prompt}]  # what Ollama makes of a lone prompt
+            note.settings = {name: request[name] for name in ("options", "stream")}
         try:
             response = requests.post(
                 f"{self.base_url}/api/generate",
-                json={
-                    "model": self.model,
-                    "prompt": prompt,
-                    "options": {"num_predict": max_tokens, "temperature": temperature},
-                    "stream": True,
-                },
+                json=request,
                 stream=True,
                 timeout=self.request_timeout_s,
             )
@@ -170,24 +196,27 @@ class OllamaProvider(ModelProvider):
         except requests.exceptions.HTTPError as exc:
             raise self._refused(exc.response) from exc
         except requests.exceptions.RequestException as exc:
-            raise ProviderUnavailableError(
-                f"Ollama not reachable at {self.base_url}: {exc}", provider=self.name
-            ) from exc
+            # Without its address, which the reason names too: whoever asked reads this.
+            raise ProviderUnavailableError("Ollama not reachable.", provider=self.name) from exc
+        if note is not None:
+            yield ""
         wrote = done = cut_short = False
         try:
             for data in self._iter_json_lines(response, strict=True):
                 # A failure partway through comes as one more line.
                 if data.get("error"):
-                    raise ProviderError(f"Ollama: {data['error']}", provider=self.name)
+                    raise ProviderError(f"Ollama: {without_places(str(data['error']))}", provider=self.name)
                 if data.get("response"):
                     wrote = True
                     yield data["response"]
                 done = done or data.get("done") is True
                 cut_short = cut_short or data.get("done_reason") == "length"
+                if note is not None and done:
+                    note.model, note.stop_reason = data.get("model"), data.get("done_reason")
+                    counts = {"prompt": data.get("prompt_eval_count"), "answer": data.get("eval_count")}
+                    note.tokens = {name: count for name, count in counts.items() if count is not None}
         except requests.exceptions.RequestException as exc:
-            raise ProviderUnavailableError(
-                f"Ollama stopped sending partway through the answer: {exc}", provider=self.name
-            ) from exc
+            raise ProviderUnavailableError("Ollama stopped sending partway through the answer.", provider=self.name) from exc
         # Ollama: a stream that ends with neither an error nor ``done`` is incomplete.
         if wrote and not done:
             raise ProviderUnavailableError("Ollama stopped sending partway through the answer.", provider=self.name)
@@ -203,7 +232,7 @@ class OllamaProvider(ModelProvider):
         """The error for a chat request Ollama refused, in its words when it gives them."""
         status = getattr(response, "status_code", 0) or 0
         try:
-            said = response.json().get("error") or ""
+            said = without_places(str(response.json().get("error") or ""))
         except (AttributeError, ValueError):  # no body, or not one Ollama wrote
             said = ""
         message = f"Ollama: {said}" if said else f"Ollama refused the request (HTTP {status})."
@@ -284,17 +313,18 @@ class OllamaProvider(ModelProvider):
         return out
 
     def list_catalog(self) -> List[ProviderModel]:
-        """Curated downloadable models, annotated with which are installed."""
+        """Curated downloadable models, annotated with which are installed. Where
+        Ollama does not say which are, ``list_problem`` says so."""
         import dataclasses
 
-        installed_ids: set = set()
+        installed: set = set()
+        self.list_problem = None
         try:
-            installed_ids = {m.id for m in self.list_models()}
-        except ProviderError:
-            pass  # server down → still show the catalog, just unmarked
-        return [
-            dataclasses.replace(m, installed=(m.id in installed_ids)) for m in _CATALOG
-        ]
+            installed = {full_name(m.id) for m in self.list_models()}
+        except ProviderError as exc:  # server down → still show the catalog, just unmarked
+            logger.warning("The models to download are shown without which are installed: Ollama could not say (%s)", type(exc).__name__)
+            self.list_problem = f"Which of these are installed is not known. {exc.message}"
+        return [dataclasses.replace(m, installed=full_name(m.id) in installed) for m in _CATALOG]
 
     # -- install / delete --------------------------------------------------- #
 
@@ -302,7 +332,8 @@ class OllamaProvider(ModelProvider):
         """Pull a model, yielding normalized progress dicts.
 
         Each yielded dict: ``{"status", "total", "completed", "percent", "digest"}``.
-        The final event has ``status="success"`` and ``percent=100``.
+        The final event has ``status="success"`` and ``percent=100``: a download
+        that ends without it was cut off, and raises ``ProviderUnavailableError``.
         """
         if not name:
             raise ProviderError("model name is required", provider=self.name)
@@ -320,8 +351,17 @@ class OllamaProvider(ModelProvider):
                 f"Failed to start install for {name!r}: {exc}", provider=self.name, retriable=True
             ) from exc
 
+        cut_off = f"The download of {name} stopped before it was complete. Start it again: Ollama goes on from there."
+        status = ""
         # Lenient: a damaged progress line costs one step of the progress bar, not a word.
-        for data in self._iter_json_lines(resp):
+        lines = self._iter_json_lines(resp)
+        while True:
+            try:
+                data = next(lines, None)
+            except requests.exceptions.RequestException as exc:
+                raise ProviderUnavailableError(cut_off, provider=self.name) from exc
+            if data is None:
+                break
             if "error" in data:
                 raise ProviderError(
                     f"Ollama install error: {data['error']}", provider=self.name
@@ -341,6 +381,8 @@ class OllamaProvider(ModelProvider):
                 "percent": percent,
                 "digest": data.get("digest"),
             }
+        if status != "success":
+            raise ProviderUnavailableError(cut_off, provider=self.name)
 
     def delete_model(self, name: str) -> None:
         if not name:

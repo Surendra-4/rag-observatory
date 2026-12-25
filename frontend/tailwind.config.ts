@@ -5,6 +5,8 @@ const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   darkMode: "class",
+  // A tap on a phone leaves no hover look behind.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       // Values live in globals.css, once per theme.
@@ -26,18 +28,21 @@ const config: Config = {
         "accent-text": token("accent-text"),
         marker: token("marker"),
         "marker-fg": token("marker-fg"),
+        success: token("success"),
+        "success-fg": token("success-fg"),
         warning: token("warning"),
         danger: token("danger"),
+        "danger-fg": token("danger-fg"),
+        gold: token("gold"),
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        // Titles, a question as it was asked, titles of files and posts, numerals.
+        display: ["var(--font-display)", "Georgia", "serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
-      borderRadius: { DEFAULT: "0.75rem", card: "1.25rem", panel: "1.5rem" },
-      boxShadow: {
-        card: "0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.16)",
-        float: "0 2px 6px rgb(0 0 0 / 0.06), 0 16px 36px -14px rgb(0 0 0 / 0.24)",
-      },
+      borderRadius: { DEFAULT: "0.375rem", card: "0.75rem", panel: "1rem" },
+      boxShadow: { card: "var(--shadow-card)", float: "var(--shadow-float)" },
     },
   },
   plugins: [],

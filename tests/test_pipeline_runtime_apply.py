@@ -82,14 +82,11 @@ def test_apply_live_toggles_reranker_and_rebuilds_on_model_change():
 
     live = LiveQuerySettings.from_settings(s)
     live.reranker_enabled = True
-    live.reranker.enabled = True
     live.reranker.model = "BAAI/bge-reranker-v2-m3"  # changed → invalidate
-    live.reranker.top_n = 7
 
     pipe.apply_live_settings(live)
     assert pipe.enable_reranker is True
     assert pipe.settings.reranker.model_name == "BAAI/bge-reranker-v2-m3"
-    assert pipe.settings.reranker.top_n == 7
     assert pipe._reranker is None  # invalidated for lazy rebuild
 
 
@@ -125,12 +122,10 @@ def test_apply_live_retrieval_knobs():
     s = Settings()
     pipe = _stub_pipeline(s)
     live = LiveQuerySettings.from_settings(s)
-    live.retrieval_k_default = 8
     live.retrieval_candidates_per_modality = 25
     live.retrieval_rrf_k = 90
 
     pipe.apply_live_settings(live)
-    assert pipe.settings.retrieval.k_default == 8
     assert pipe.settings.retrieval.candidates_per_modality == 25
     assert pipe.settings.retrieval.rrf_k == 90
 
@@ -147,15 +142,13 @@ def test_set_chat_provider_swaps_llm_and_updates_settings():
     cfg = ChatModelConfig(
         provider="ollama", model="llama3.2:1b",
         base_url="http://localhost:11434", request_timeout_s=60,
-        max_tokens=256, temperature=0.2,
     )
     pipe.set_chat_provider(cfg)
 
     assert isinstance(pipe.llm, OllamaProvider)
     assert pipe.llm.model == "llama3.2:1b"
     assert pipe.settings.llm.model == "llama3.2:1b"
-    assert pipe.settings.llm.max_tokens == 256
-    assert pipe.settings.llm.temperature == 0.2
+    assert pipe.settings.llm.request_timeout_s == 60
     # Singleton not touched.
     assert s.llm.model != "llama3.2:1b"
 

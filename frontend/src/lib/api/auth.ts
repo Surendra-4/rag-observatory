@@ -11,60 +11,41 @@ export function getProviders(signal?: AbortSignal): Promise<AuthProvidersInfo> {
 }
 
 /** A new account's session or, where addresses are confirmed, what the code sent to this one is for. */
-export function signup(
-  body: { email: string; password: string; name?: string },
-  signal?: AbortSignal
-): Promise<TokenResponse | CodeSent> {
-  return apiFetch("/api/v1/auth/signup", { method: "POST", body, signal });
+export function signup(body: { email: string; password: string; name?: string }): Promise<TokenResponse | CodeSent> {
+  return apiFetch("/api/v1/auth/signup", { method: "POST", body });
 }
 
-export function confirmSignup(
-  body: { signup_id: string; code: string },
-  signal?: AbortSignal
-): Promise<TokenResponse> {
-  return apiFetch("/api/v1/auth/signup/confirm", { method: "POST", body, signal });
+export function confirmSignup(body: { signup_id: string; code: string }): Promise<TokenResponse> {
+  return apiFetch("/api/v1/auth/signup/confirm", { method: "POST", body });
 }
 
-export function login(
-  body: { email: string; password: string },
-  signal?: AbortSignal
-): Promise<TokenResponse> {
-  return apiFetch("/api/v1/auth/login", { method: "POST", body, signal });
+export function login(body: { email: string; password: string }): Promise<TokenResponse> {
+  return apiFetch("/api/v1/auth/login", { method: "POST", body });
 }
 
-export function me(signal?: AbortSignal): Promise<MeResponseShape> {
-  return apiFetch("/api/v1/auth/me", { signal });
+export function me(): Promise<MeResponseShape> {
+  return apiFetch("/api/v1/auth/me");
 }
 
-export function logout(signal?: AbortSignal): Promise<{ message: string }> {
-  return apiFetch("/api/v1/auth/logout", { method: "POST", signal });
+export function resetRequest(email: string): Promise<{ message: string }> {
+  return apiFetch("/api/v1/auth/reset/request", { method: "POST", body: { email } });
 }
 
-export function resetRequest(
-  email: string,
-  signal?: AbortSignal
-): Promise<{ message: string }> {
-  return apiFetch("/api/v1/auth/reset/request", { method: "POST", body: { email }, signal });
+export function resetConfirm(token: string, password: string): Promise<TokenResponse> {
+  return apiFetch("/api/v1/auth/reset/confirm", { method: "POST", body: { token, password } });
 }
 
-export function resetConfirm(
-  token: string,
-  password: string,
-  signal?: AbortSignal
-): Promise<TokenResponse> {
-  return apiFetch("/api/v1/auth/reset/confirm", { method: "POST", body: { token, password }, signal });
+export function getMyStats(): Promise<{ stats: UserStats; request_id: string }> {
+  return apiFetch("/api/v1/auth/me/stats");
 }
 
-export function getMyStats(signal?: AbortSignal): Promise<{ stats: UserStats; request_id: string }> {
-  return apiFetch("/api/v1/auth/me/stats", { signal });
-}
-
-export function resetMyStats(signal?: AbortSignal): Promise<{ stats: UserStats; request_id: string }> {
-  return apiFetch("/api/v1/auth/me/stats/reset", { method: "POST", signal });
+export function resetMyStats(): Promise<{ stats: UserStats; request_id: string }> {
+  return apiFetch("/api/v1/auth/me/stats/reset", { method: "POST" });
 }
 
 /** Full URL to kick off an OAuth provider (used as an <a href> — a real
- * top-level navigation, so the provider redirect + state cookie work). */
-export function oauthStartUrl(provider: "google" | "github"): string {
-  return `${resolveBaseUrl()}/api/v1/auth/${provider}`;
+ * top-level navigation, so the provider redirect + state cookie work).
+ * `tab` comes back with the answer: see @/lib/auth/oauthTab. */
+export function oauthStartUrl(provider: "google" | "github", tab: string): string {
+  return `${resolveBaseUrl()}/api/v1/auth/${provider}?tab=${encodeURIComponent(tab)}`;
 }

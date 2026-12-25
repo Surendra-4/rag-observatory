@@ -1,0 +1,2590 @@
+{
+ "model": "all-MiniLM-L6-v2",
+ "dimension": 384,
+ "count": 281,
+ "normalized": true,
+ "vectors": "/example/vectors.f32",
+ "chunk_size": 500,
+ "overlap": 50,
+ "documents": [
+  {
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "kind": "notes",
+   "title": "The Sidereal Messenger",
+   "author": "Galileo Galilei",
+   "year": 1610,
+   "edition": "Translated by Edward Stafford Carlos, London 1880. Project Gutenberg 46036.",
+   "source": "https://www.gutenberg.org/cache/epub/46036/pg46036.txt",
+   "extract": "The paragraphs on the telescope, the Moon, the Milky Way and the first nights at Jupiter. Footnotes, side notes and drawings are left out.",
+   "chunk_count": 92
+  },
+  {
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "kind": "book",
+   "title": "From the Earth to the Moon",
+   "author": "Jules Verne",
+   "year": 1865,
+   "edition": "Translated by Lewis Mercier and Eleanor E. King, 1873. Project Gutenberg 83.",
+   "source": "https://www.gutenberg.org/cache/epub/83/pg83.txt",
+   "extract": "Chapters 4, 23 and 25. Three misprints are corrected.",
+   "chunk_count": 66
+  },
+  {
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "kind": "report",
+   "title": "Apollo 11 Mission Report",
+   "author": "NASA, Manned Spacecraft Center",
+   "year": 1971,
+   "edition": "NASA SP-238",
+   "source": "https://ntrs.nasa.gov/citations/19710015566",
+   "extract": "Sections 1 to 3 and parts of section 4, the pilots' report, read from the scanned pages. Tables, figures and footnotes are left out.",
+   "chunk_count": 82
+  },
+  {
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "kind": "table",
+   "title": "Space missions, 1957 to 2026",
+   "author": "The RAG Observatory",
+   "year": 2026,
+   "edition": "Written for this example from public facts.",
+   "source": "https://nssdc.gsfc.nasa.gov/nmc/",
+   "extract": "120 launches. Every fact was checked on NASA's own pages: its spacecraft catalog, its mission pages and its news. Dates are in universal time, so a few are a day off the local date.",
+   "chunk_count": 41
+  }
+ ],
+ "passages": [
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:0:8bacc9fc",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 0,
+   "page_number": null,
+   "chars": 389,
+   "text": "# The Sidereal Messenger\n\nIn the present small treatise I set forth some matters of great interest for all observers of natural phenomena to look at and consider. They are of great interest, I think, first, from their intrinsic excellence; secondly, from their absolute novelty; and lastly, also on account of the instrument by the aid of which they have been presented to my apprehension."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:1:e3b0b784",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 1,
+   "page_number": null,
+   "chars": 426,
+   "text": "which they have been presented to my apprehension. The number of the Fixed Stars which observers have been able to see without artificial powers of sight up to this day can be counted. It is therefore decidedly a great feat to add to their number, and to set distinctly before the eyes other stars in myriads, which have never been seen before, and which surpass the old, previously known, stars in number more than ten times."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:2:f46b09db",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 2,
+   "page_number": null,
+   "chars": 544,
+   "text": "known, stars in number more than ten times.\nAgain, it is a most beautiful and delightful sight to behold the body of the Moon, which is distant from us nearly sixty semi-diameters of the Earth, as near as if it was at a distance of only two of the same measures; so that the diameter of this same Moon appears about thirty times larger, its surface about nine hundred times, and its solid mass nearly 27,000 times larger than when it is viewed only with the naked eye; and consequently any one may know with the certainty that is due to the use"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:3:565a689e",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 3,
+   "page_number": null,
+   "chars": 276,
+   "text": "know with the certainty that is due to the use of our senses, that the Moon certainly does not possess a smooth and polished surface, but one rough and uneven, and, just like the face of the Earth itself, is everywhere full of vast protuberances, deep chasms, and sinuosities."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:4:01598d40",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 4,
+   "page_number": null,
+   "chars": 278,
+   "text": "vast protuberances, deep chasms, and sinuosities. Then to have got rid of disputes about the Galaxy or Milky Way, and to have made its nature clear to the very senses, not to say to the understanding, seems by no means a matter which ought to be considered of slight importance."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:5:f7f7f011",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 5,
+   "page_number": null,
+   "chars": 321,
+   "text": "which ought to be considered of slight importance. In addition to this, to point out, as with one’s finger, the nature of those stars which every one of the astronomers up to this time has called nebulous, and to demonstrate that it is very different from what has hitherto been believed, will be pleasant, and very fine."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:6:b0982dee",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 6,
+   "page_number": null,
+   "chars": 548,
+   "text": "been believed, will be pleasant, and very fine. But that which will excite the greatest astonishment by far, and which indeed especially moved me to call the attention of all astronomers and philosophers, is this, namely, that I have discovered four planets, neither known nor observed by any one of the astronomers before my time, which have their orbits round a certain bright star, one of those previously known, like Venus and Mercury round the Sun, and are sometimes in front of it, sometimes behind it, though they never depart from it beyond"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:7:e3f3c9fe",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 7,
+   "page_number": null,
+   "chars": 209,
+   "text": "it, though they never depart from it beyond certain limits. All which facts were discovered and observed a few days ago by the help of a telescope devised by me, through God’s grace first enlightening my mind."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:8:a04a9dbc",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 8,
+   "page_number": null,
+   "chars": 369,
+   "text": "through God’s grace first enlightening my mind. Perchance other discoveries still more excellent will be made from time to time by me or by other observers, with the assistance of a similar instrument, so I will first briefly record its shape and preparation, as well as the occasion of its being devised, and then I will give an account of the observations made by me."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:9:003a5bb3",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 9,
+   "page_number": null,
+   "chars": 387,
+   "text": "give an account of the observations made by me. About ten months ago a report reached my ears that a Dutchman had constructed a telescope, by the aid of which visible objects, although at a great distance from the eye of the observer, were seen distinctly as if near; and some proofs of its most wonderful performances were reported, which some gave credence to, but others contradicted."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:10:35e3c346",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 10,
+   "page_number": null,
+   "chars": 546,
+   "text": "some gave credence to, but others contradicted. A few days after, I received confirmation of the report in a letter written from Paris by a noble Frenchman, Jaques Badovere, which finally determined me to give myself up first to inquire into the principle of the telescope, and then to consider the means by which I might compass the invention of a similar instrument, which a little while after I succeeded in doing, through deep study of the theory of Refraction; and I prepared a tube, at first of lead, in the ends of which I fitted two glass"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:11:6bd7cde2",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 11,
+   "page_number": null,
+   "chars": 473,
+   "text": "of lead, in the ends of which I fitted two glass lenses, both plane on one side, but on the other side one spherically convex, and the other concave. Then bringing my eye to the concave lens I saw objects satisfactorily large and near, for they appeared one-third of the distance off and nine times larger than when they are seen with the natural eye alone. I shortly afterwards constructed another telescope with more nicety, which magnified objects more than sixty times."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:12:24a39cec",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 12,
+   "page_number": null,
+   "chars": 488,
+   "text": "which magnified objects more than sixty times. At length, by sparing neither labour nor expense, I succeeded in constructing for myself an instrument so superior that objects seen through it appear magnified nearly a thousand times, and more than thirty times nearer than if viewed by the natural powers of sight alone. It would be altogether a waste of time to enumerate the number and importance of the benefits which this instrument may be expected to confer, when used by land or sea."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:13:5ca5417f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 13,
+   "page_number": null,
+   "chars": 276,
+   "text": "be expected to confer, when used by land or sea. But without paying attention to its use for terrestrial objects, I betook myself to observations of the heavenly bodies; and first of all, I viewed the Moon as near as if it was scarcely two semi-diameters of the Earth distant."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:14:a5bc53a2",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 14,
+   "page_number": null,
+   "chars": 456,
+   "text": "scarcely two semi-diameters of the Earth distant. After the Moon, I frequently observed other heavenly bodies, both fixed stars and planets, with incredible delight; and, when I saw their very great number, I began to consider about a method by which I might be able to measure their distances apart, and at length I found one. And here it is fitting that all who intend to turn their attention to observations of this kind should receive certain cautions."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:15:59de4290",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 15,
+   "page_number": null,
+   "chars": 338,
+   "text": "of this kind should receive certain cautions. For, in the first place, it is absolutely necessary for them to prepare a most perfect telescope, one which will show very bright objects distinct and free from any mistiness, and will magnify them at least 400 times, for then it will show them as if only one-twentieth of their distance off."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:16:61cf956a",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 16,
+   "page_number": null,
+   "chars": 445,
+   "text": "as if only one-twentieth of their distance off. For unless the instrument be of such power, it will be in vain to attempt to view all the things which have been seen by me in the heavens, or which will be enumerated hereafter. Now let me review the observations made by me during the two months just past, again inviting the attention of all who are eager for true philosophy to the beginnings which led to the sight of most important phenomena."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:17:d1a8c608",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 17,
+   "page_number": null,
+   "chars": 435,
+   "text": "led to the sight of most important phenomena. Let me speak first of the surface of the Moon, which is turned towards us. For the sake of being understood more easily, I distinguish two parts in it, which I call respectively the brighter and the darker. The brighter part seems to surround and pervade the whole hemisphere; but the darker part, like a sort of cloud, discolours the Moon’s surface and makes it appear covered with spots."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:18:2c2c88ed",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 18,
+   "page_number": null,
+   "chars": 394,
+   "text": "surface and makes it appear covered with spots. Now these spots, as they are somewhat dark and of considerable size, are plain to every one, and every age has seen them, wherefore I shall call them great or ancient spots, to distinguish them from other spots, smaller in size, but so thickly scattered that they sprinkle the whole surface of the Moon, but especially the brighter portion of it."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:19:3ff3b78d",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 19,
+   "page_number": null,
+   "chars": 549,
+   "text": "Moon, but especially the brighter portion of it. These spots have never been observed by any one before me; and from my observations of them, often repeated, I have been led to that opinion which I have expressed, namely, that I feel sure that the surface of the Moon is not perfectly smooth, free from inequalities and exactly spherical, as a large school of philosophers considers with regard to the Moon and the other heavenly bodies, but that, on the contrary, it is full of inequalities, uneven, full of hollows and protuberances, just like the"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:20:c7496448",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 20,
+   "page_number": null,
+   "chars": 141,
+   "text": "full of hollows and protuberances, just like the surface of the Earth itself, which is varied everywhere by lofty mountains and deep valleys."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:21:4577c143",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 21,
+   "page_number": null,
+   "chars": 546,
+   "text": "everywhere by lofty mountains and deep valleys.\nThe appearances from which we may gather these conclusions are of the following nature:—On the fourth or fifth day after new-moon, when the Moon presents itself to us with bright horns, the boundary which divides the part in shadow from the enlightened part does not extend continuously in an ellipse, as would happen in the case of a perfectly spherical body, but it is marked out by an irregular, uneven, and very wavy line, as represented in the figure given, for several bright excrescences, as"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:22:ab07bb8e",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 22,
+   "page_number": null,
+   "chars": 475,
+   "text": "figure given, for several bright excrescences, as they may be called, extend beyond the boundary of light and shadow into the dark part, and on the other hand pieces of shadow encroach upon the light:—nay, even a great quantity of small blackish spots, altogether separated from the dark part, sprinkle everywhere almost the whole space which is at the time flooded with the Sun’s light, with the exception of that part alone which is occupied by the great and ancient spots."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:23:9a7489da",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 23,
+   "page_number": null,
+   "chars": 326,
+   "text": "which is occupied by the great and ancient spots. I have noticed that the small spots just mentioned have this common characteristic always and in every case, that they have the dark part towards the Sun’s position, and on the side away from the Sun they have brighter boundaries, as if they were crowned with shining summits."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:24:50856564",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 24,
+   "page_number": null,
+   "chars": 480,
+   "text": "as if they were crowned with shining summits. Now we have an appearance quite similar on the Earth about sunrise, when we behold the valleys, not yet flooded with light, but the mountains surrounding them on the side opposite to the Sun already ablaze with the splendour of his beams; and just as the shadows in the hollows of the Earth diminish in size as the Sun rises higher, so also these spots on the Moon lose their blackness as the illuminated part grows larger and larger."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:25:27978054",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 25,
+   "page_number": null,
+   "chars": 548,
+   "text": "as the illuminated part grows larger and larger. Again, not only are the boundaries of light and shadow in the Moon seen to be uneven and sinuous, but—and this produces still greater astonishment—there appear very many bright points within the darkened portion of the Moon, altogether divided and broken off from the illuminated tract, and separated from it by no inconsiderable interval, which, after a little while, gradually increase in size and brightness, and after an hour or two become joined on to the rest of the bright portion, now become"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:26:be93b68f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 26,
+   "page_number": null,
+   "chars": 337,
+   "text": "on to the rest of the bright portion, now become somewhat larger; but in the meantime others, one here and another there, shooting up as if growing, are lighted up within the shaded portion, increase in size, and at last are linked on to the same luminous surface, now still more extended. An example of this is given in the same figure."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:27:f61e8bad",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 27,
+   "page_number": null,
+   "chars": 462,
+   "text": "An example of this is given in the same figure. Now, is it not the case on the Earth before sunrise, that while the level plain is still in shadow, the peaks of the most lofty mountains are illuminated by the Sun’s rays? After a little while does not the light spread further, while the middle and larger parts of those mountains are becoming illuminated; and at length, when the Sun has risen, do not the illuminated parts of the plains and hills join together?"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:28:0cbf4c8f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 28,
+   "page_number": null,
+   "chars": 452,
+   "text": "parts of the plains and hills join together? The grandeur, however, of such prominences and depressions in the Moon seems to surpass both in magnitude and extent the ruggedness of the Earth’s surface, as I shall hereafter show. And here I cannot refrain from mentioning what a remarkable spectacle I observed while the Moon was rapidly approaching her first quarter, a representation of which is given in the same illustration, placed opposite page 16."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:29:355985b3",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 29,
+   "page_number": null,
+   "chars": 499,
+   "text": "in the same illustration, placed opposite page 16. A protuberance of the shadow, of great size, indented the illuminated part in the neighbourhood of the lower cusp; and when I had observed this indentation longer, and had seen that it was dark throughout, at length, after about two hours, a bright peak began to arise a little below the middle of the depression; this by degrees increased, and presented a triangular shape, but was as yet quite detached and separated from the illuminated surface."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:30:0685ce72",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 30,
+   "page_number": null,
+   "chars": 403,
+   "text": "and separated from the illuminated surface. Soon around it three other small points began to shine, until, when the Moon was just about to set, that triangular figure, having now extended and widened, began to be connected with the rest of the illuminated part, and, still girt with the three bright peaks already mentioned, suddenly burst into the indentation of shadow like a vast promontory of light."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:31:4df5a7e4",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 31,
+   "page_number": null,
+   "chars": 291,
+   "text": "of shadow like a vast promontory of light. In both horns also, but especially in the lower one, there was a great quantity of dark spots, of which those which are nearer the boundary of light and shadow appear larger and darker, but those which are more remote less dark and more indistinct."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:32:3e1c3d5a",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 32,
+   "page_number": null,
+   "chars": 302,
+   "text": "are more remote less dark and more indistinct. In all cases, however, just as I have mentioned before, the dark portion of the spot faces the position of the Sun’s illumination, and a brighter edge surrounds the darkened spot on the side away from the Sun, and towards the region of the Moon in shadow."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:33:a5ce86f7",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 33,
+   "page_number": null,
+   "chars": 375,
+   "text": "Sun, and towards the region of the Moon in shadow. This part of the surface of the Moon, where it is marked with spots like a peacock’s tail with its azure eyes, is rendered like those glass vases which, through being plunged while still hot from the kiln into cold water, acquire a crackled and wavy surface, from which circumstance they are commonly called frosted glasses."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:34:3dda66c6",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 34,
+   "page_number": null,
+   "chars": 519,
+   "text": "they are commonly called frosted glasses. Now the great spots of the Moon observed at the same time are not seen to be at all similarly broken, or full of depressions and prominences, but rather to be even and uniform; for only here and there some spaces, rather brighter than the rest, crop up; so that if any one wishes to revive the old opinion of the Pythagoreans, that the Moon is another Earth, so to say, the brighter portion may very fitly represent the surface of the land, and the darker the expanse of water."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:35:9a698656",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 35,
+   "page_number": null,
+   "chars": 301,
+   "text": "of the land, and the darker the expanse of water. Indeed, I have never doubted that if the sphere of the Earth were seen from a distance, when flooded with the Sun’s rays, that part of the surface which is land would present itself to view as brighter, and that which is water as darker in comparison."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:36:c90cdb22",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 36,
+   "page_number": null,
+   "chars": 540,
+   "text": "and that which is water as darker in comparison. Moreover, the great spots in the Moon are seen to be more depressed than the brighter tracts; for in the Moon, both when crescent and when waning, on the boundary between the light and shadow, which projects in some places round the great spots, the adjacent regions are always brighter, as I have noticed in drawing my illustrations, and the edges of the spots referred to are not only more depressed than the brighter parts, but are more even, and are not broken by ridges or ruggednesses."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:37:e2e5ca44",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 37,
+   "page_number": null,
+   "chars": 393,
+   "text": "and are not broken by ridges or ruggednesses. But the brighter part stands out most near the spots, so that both before the first quarter and about the third quarter also, around a certain spot in the upper part of the figure, that is, occupying the northern region of the Moon, some vast prominences on the upper and lower sides of it rise to an enormous elevation, as the illustrations show."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:38:2978c1aa",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 38,
+   "page_number": null,
+   "chars": 465,
+   "text": "an enormous elevation, as the illustrations show. This same spot before the third quarter is seen to be walled round with boundaries of a deeper shade, which just like very lofty mountain summits appear darker on the side away from the Sun, and brighter on the side where they face the Sun; but in the case of the cavities the opposite happens, for the part of them away from the Sun appears brilliant, and that part which lies nearer to the Sun dark and in shadow."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:39:d95a0383",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 39,
+   "page_number": null,
+   "chars": 465,
+   "text": "which lies nearer to the Sun dark and in shadow. After a time, when the enlightened portion of the Moon’s surface has diminished in size, as soon as the whole or nearly so of the spot already mentioned is covered with shadow, the brighter ridges of the mountains mount high above the shade. These two appearances are shown in the illustrations which are given. There is one other point which I must on no account forget, which I have noticed and rather wondered at."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:40:cb3cf2d7",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 40,
+   "page_number": null,
+   "chars": 339,
+   "text": "which I have noticed and rather wondered at. It is this:—The middle of the Moon, as it seems, is occupied by a certain cavity larger than all the rest, and in shape perfectly round. I have looked at this depression near both the first and third quarters, and I have represented it as well as I can in the second illustration already given."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:41:073fceec",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 41,
+   "page_number": null,
+   "chars": 527,
+   "text": "as I can in the second illustration already given. It produces the same appearance as to effects of light and shade as a tract like Bohemia would produce on the Earth, if it were shut in on all sides by very lofty mountains arranged on the circumference of a perfect circle; for the tract in the Moon is walled in with peaks of such enormous height that the furthest side adjacent to the dark portion of the Moon is seen bathed in sunlight before the boundary between light and shade reaches half-way across the circular space."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:42:7936fec8",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 42,
+   "page_number": null,
+   "chars": 397,
+   "text": "shade reaches half-way across the circular space. But according to the characteristic property of the rest of the spots, the shaded portion of this too faces the Sun, and the bright part is towards the dark side of the Moon, which for the third time I advise to be carefully noticed as a most solid proof of the ruggednesses and unevennesses spread over the whole of the bright region of the Moon."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:43:c54567ec",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 43,
+   "page_number": null,
+   "chars": 428,
+   "text": "over the whole of the bright region of the Moon. Of these spots, moreover, the darkest are always those which are near to the boundary-line between the light and the shadow, but those further off appear both smaller in size and less decidedly dark; so that at length, when the Moon at opposition becomes full, the darkness of the cavities differs from the brightness of the prominences with a subdued and very slight difference."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:44:8afc0679",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 44,
+   "page_number": null,
+   "chars": 427,
+   "text": "with a subdued and very slight difference. When the Moon, both before and after conjunction, is found not far from the Sun, not only does its orb show itself to our sight on the side where it is furnished with shining horns, but a slight and faint circumference is also seen to mark out the circle of the dark part, that part, namely, which is turned away from the Sun, and to separate it from the darker background of the sky."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:45:e6b7b97b",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 45,
+   "page_number": null,
+   "chars": 351,
+   "text": "separate it from the darker background of the sky. But if we examine the matter more closely, we shall see that not only is the extreme edge of the part in shadow shining with a faint brightness, but that the entire face of the Moon, that side, that is, which does not feel the Sun’s glare, is illuminated with a pale light of considerable brightness."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:46:ed573838",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 46,
+   "page_number": null,
+   "chars": 323,
+   "text": "with a pale light of considerable brightness. At the first glance only a fine circumference appears shining, on account of the darker part of the sky adjacent to it; whereas, on the contrary, the rest of the surface appears dark, on account of the contiguity of the shining horns, which destroys the clearness of our sight."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:47:a4567aa0",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 47,
+   "page_number": null,
+   "chars": 549,
+   "text": "horns, which destroys the clearness of our sight. But if any one chooses such a position for himself, that by the interposition of a roof, or a chimney, or some other object between his sight and the Moon, but at a considerable distance from his eye, the shining horns are hidden, and the rest of the Moon’s orb is left exposed to his view, then he will find that this tract of the Moon also, although deprived of sunlight, gleams with considerable light, and particularly so if the gloom of the night has already deepened through the absence of the"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:48:e8b372cf",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 48,
+   "page_number": null,
+   "chars": 114,
+   "text": "has already deepened through the absence of the Sun; for with a darker background the same light appears brighter."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:49:3de127a9",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 49,
+   "page_number": null,
+   "chars": 550,
+   "text": "darker background the same light appears brighter. Moreover, it is found that this secondary brightness of the Moon, as I may call it, is greater in proportion as the Moon is less distant from the Sun; for it abates more and more in proportion to the Moon’s distance from that body, so much so that after the first quarter, and before the end of the second, it is found to be weak and very faint, although it be observed in a darker sky; whereas, at an angular distance of 60° or less, even during twilight, it is wonderfully bright, so bright indeed"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:50:2370320d",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 50,
+   "page_number": null,
+   "chars": 292,
+   "text": "it is wonderfully bright, so bright indeed that, with the help of a good telescope, the great spots may be distinguished in it. This strange brightness has afforded no small perplexity to philosophical minds; and some have published one thing, some another, as the cause to be alleged for it."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:51:88b3d8fb",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 51,
+   "page_number": null,
+   "chars": 452,
+   "text": "some another, as the cause to be alleged for it. Some have said that it is the inherent and natural brightness of the Moon; some that it is imparted to that body by the planet Venus; or, as others maintain, by all the stars; while some have said that it comes from the Sun, whose rays, they say, find a way through the solid mass of the Moon. But statements of this kind are disproved without much difficulty, and convincingly demonstrated to be false."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:52:fe6dae08",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 52,
+   "page_number": null,
+   "chars": 271,
+   "text": "and convincingly demonstrated to be false. For if this kind of light were the Moon’s own, or were contributed by the stars, the Moon would retain it, particularly in eclipses, and would show it then, when left in an unusually dark sky, but this is contrary to experience."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:53:84b3426f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 53,
+   "page_number": null,
+   "chars": 486,
+   "text": "dark sky, but this is contrary to experience. For the brightness which is seen on the Moon in eclipses is far less intense, being somewhat reddish, and almost copper-coloured, whereas this is brighter and whiter; besides, the brightness seen during an eclipse is changeable and shifting, for it wanders over the face of the Moon, so that that part which is near the circumference of the circle of shadow thrown by the Earth is bright, but the rest of the Moon is always seen to be dark."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:54:febf9fca",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 54,
+   "page_number": null,
+   "chars": 508,
+   "text": "the rest of the Moon is always seen to be dark. From which circumstance we understand without hesitation that this brightness is due to the proximity of the Sun’s rays coming into contact with some denser region which surrounds the Moon as an envelope; owing to which contact a sort of dawn-light is diffused over the neighbouring regions of the Moon, just as the twilight spreads in the morning and evening on the Earth: but I will treat more fully of this matter in my book upon the System of the Universe."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:55:a9b80982",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 55,
+   "page_number": null,
+   "chars": 392,
+   "text": "matter in my book upon the System of the Universe. Again, to assert that this sort of light is imparted to the Moon by the planet Venus is so childish as to be undeserving of an answer; for who is so ignorant as not to understand that at conjunction and within an angular distance of 60° it is quite impossible for the part of the Moon turned away from the Sun to be seen by the planet Venus?"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:56:36b21b48",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 56,
+   "page_number": null,
+   "chars": 197,
+   "text": "away from the Sun to be seen by the planet Venus? But that this light is derived from the Sun penetrating with its light the solid mass of the Moon, and rendering it luminous, is equally untenable."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:57:7410ad9b",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 57,
+   "page_number": null,
+   "chars": 355,
+   "text": "and rendering it luminous, is equally untenable. For then this light would never lessen, since the hemisphere of the Moon is always illumined by the Sun, except at the moment of a lunar eclipse, yet really it quickly decreases while the Moon is drawing near to the end of her first quarter, and when she has passed her first quarter it becomes quite dull."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:58:fce4a384",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 58,
+   "page_number": null,
+   "chars": 498,
+   "text": "passed her first quarter it becomes quite dull. Since, therefore, this kind of secondary brightness is not inherent and the Moon’s own, nor borrowed from any of the stars, nor from the Sun, and since there now remains in the whole universe no other body whatever except the Earth, what, pray, must we conclude? What must we assert? Shall we assert that the body of the Moon, or some other dark and sunless orb, receives light from the Earth? Why should it not be the Moon? And most certainly it is."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:59:47d39bd3",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 59,
+   "page_number": null,
+   "chars": 266,
+   "text": "it not be the Moon? And most certainly it is. The Earth, with fair and grateful exchange, pays back to the Moon an illumination like that which it receives from the Moon nearly the whole time during the darkest gloom of night. Let me explain the matter more clearly."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:60:a1be3781",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 60,
+   "page_number": null,
+   "chars": 368,
+   "text": "of night. Let me explain the matter more clearly. At conjunction, when the Moon occupies a position between the Sun and the Earth, the Moon is illuminated by the Sun’s rays on her half towards the Sun which is turned away from the Earth, and the other half, with which she regards the Earth, is covered with darkness, and so in no degree illumines the Earth’s surface."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:61:17faa0d6",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 61,
+   "page_number": null,
+   "chars": 550,
+   "text": "and so in no degree illumines the Earth’s surface. When the Moon has slightly separated from the Sun, straightway she is partly illumined on the half directed towards us; she turns towards us a slender silvery crescent, and slightly illumines the Earth; the Sun’s illumination increases upon the Moon as she approaches her first quarter, and the reflexion of that light increases on the Earth; the brightness in the Moon next extends beyond the semicircle, and our nights grow brighter; at length the entire face of the Moon looking towards the Earth"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:62:58eb9075",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 62,
+   "page_number": null,
+   "chars": 490,
+   "text": "entire face of the Moon looking towards the Earth is irradiated with the most intense brightness by the Sun, which happens when the Sun and Moon are on opposite sides of the Earth; then far and wide the surface of the Earth shines with the flood of moonlight; after this the Moon, now waning, sends out less powerful beams, and the Earth is illumined less powerfully; at length the Moon draws near her first position of conjunction with the Sun, and forthwith black night invades the Earth."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:63:938c977f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 63,
+   "page_number": null,
+   "chars": 150,
+   "text": "Sun, and forthwith black night invades the Earth. In such a cycle the moonlight gives us each month alternations of brighter and fainter illumination."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:64:450958f8",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 64,
+   "page_number": null,
+   "chars": 426,
+   "text": "alternations of brighter and fainter illumination. But the benefit of her light to the Earth is balanced and repaid by the benefit of the light of the Earth to her; for while the Moon is found near the Sun about the time of conjunction, she has in front of her the entire surface of that hemisphere of the Earth which is exposed to the Sun, and vividly illumined with his beams, and so receives light reflected from the Earth."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:65:966b19e2",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 65,
+   "page_number": null,
+   "chars": 178,
+   "text": "and so receives light reflected from the Earth. Owing to such reflexion, the hemisphere of the Moon nearer to us, though deprived of sunlight, appears of considerable brightness."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:66:b8f5a62a",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 66,
+   "page_number": null,
+   "chars": 382,
+   "text": "of sunlight, appears of considerable brightness. Again, when removed from the Sun through a quadrant, the Moon sees only one-half of the Earth’s hemisphere illuminated, namely the western half, for the other, the eastern, is covered with the shades of night; the Moon is, therefore, less brightly enlightened by the Earth, and accordingly that secondary light appears fainter to us."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:67:2342c63f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 67,
+   "page_number": null,
+   "chars": 422,
+   "text": "that secondary light appears fainter to us. But if you imagine the Moon to be set on the opposite side of the Earth to the Sun, she will see the hemisphere of the Earth, now between the Moon and the Sun, quite dark, and steeped in the gloom of night; if, therefore, an eclipse should accompany such a position of the Moon, she will receive no light at all, being deprived of the illumination of the Sun and Earth together."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:68:5d0157ce",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 68,
+   "page_number": null,
+   "chars": 504,
+   "text": "of the illumination of the Sun and Earth together. In any other position, with regard to the Earth and the Sun, the Moon receives more or less light by reflexion from the Earth, according as she sees a greater or smaller portion of the hemisphere of the Earth illuminated by the Sun; for such a law is observed between these two orbs, that at whatever times the Earth is most brightly enlightened by the Moon, at those times, on the contrary, the Moon is least enlightened by the Earth; and contrariwise."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:69:3f8dbd82",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 69,
+   "page_number": null,
+   "chars": 550,
+   "text": "least enlightened by the Earth; and contrariwise. Let these few words on this subject suffice in this place; for I will consider it more fully in my System of the Universe, where, by very many arguments and experimental proofs, there is shown to be a very strong reflexion of the Sun’s light from the Earth, for the benefit of those who urge that the Earth must be separated from the starry host, chiefly for the reason that it has neither motion nor light, for I will prove that the Earth has motion, and surpasses the Moon in brightness, and is not"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:70:0deeec0a",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 70,
+   "page_number": null,
+   "chars": 288,
+   "text": "and surpasses the Moon in brightness, and is not the place where the dull refuse of the universe has settled down; and I will support my demonstration by a thousand arguments taken from natural phenomena. The next object which I have observed is the essence or substance of the Milky Way."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:71:63ebff0c",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 71,
+   "page_number": null,
+   "chars": 438,
+   "text": "is the essence or substance of the Milky Way. By the aid of a telescope any one may behold this in a manner which so distinctly appeals to the senses that all the disputes which have tormented philosophers through so many ages are exploded at once by the irrefragable evidence of our eyes, and we are freed from wordy disputes upon this subject, for the Galaxy is nothing else but a mass of innumerable stars planted together in clusters."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:72:df1833e2",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 72,
+   "page_number": null,
+   "chars": 416,
+   "text": "of innumerable stars planted together in clusters. Upon whatever part of it you direct the telescope straightway a vast crowd of stars presents itself to view; many of them are tolerably large and extremely bright, but the number of small ones is quite beyond determination. I have now finished my brief account of the observations which I have thus far made with regard to the Moon, the Fixed Stars, and the Galaxy."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:73:1d2aaba5",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 73,
+   "page_number": null,
+   "chars": 544,
+   "text": "to the Moon, the Fixed Stars, and the Galaxy. There remains the matter, which seems to me to deserve to be considered the most important in this work, namely, that I should disclose and publish to the world the occasion of discovering and observing four PLANETS, never seen from the very beginning of the world up to our own times, their positions, and the observations made during the last two months about their movements and their changes of magnitude; and I summon all astronomers to apply themselves to examine and determine their periodic"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:74:a08288a7",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 74,
+   "page_number": null,
+   "chars": 351,
+   "text": "to examine and determine their periodic times, which it has not been permitted me to achieve up to this day, owing to the restriction of my time. I give them warning however again, so that they may not approach such an inquiry to no purpose, that they will want a very accurate telescope, and such as I have described in the beginning of this account."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:75:09db1873",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 75,
+   "page_number": null,
+   "chars": 548,
+   "text": "I have described in the beginning of this account.\nOn the 7th day of January in the present year, 1610, in the first hour of the following night, when I was viewing the constellations of the heavens through a telescope, the planet Jupiter presented itself to my view, and as I had prepared for myself a very excellent instrument, I noticed a circumstance which I had never been able to notice before, owing to want of power in my other telescope, namely, that three little stars, small but very bright, were near the planet; and although I believed"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:76:bec9c70b",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 76,
+   "page_number": null,
+   "chars": 457,
+   "text": "were near the planet; and although I believed them to belong to the number of the fixed stars, yet they made me somewhat wonder, because they seemed to be arranged exactly in a straight line, parallel to the ecliptic, and to be brighter than the rest of the stars, equal to them in magnitude. The position of them with reference to one another and to Jupiter was as follows (Fig. 1). On the east side there were two stars, and a single one towards the west."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:77:0167b4dc",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 77,
+   "page_number": null,
+   "chars": 157,
+   "text": "were two stars, and a single one towards the west. The star which was furthest towards the east, and the western star, appeared rather larger than the third."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:78:80020317",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 78,
+   "page_number": null,
+   "chars": 537,
+   "text": "star, appeared rather larger than the third. I scarcely troubled at all about the distance between them and Jupiter, for, as I have already said, at first I believed them to be fixed stars; but when on January 8th, led by some fatality, I turned again to look at the same part of the heavens, I found a very different state of things, for there were three little stars all west of Jupiter, and nearer together than on the previous night, and they were separated from one another by equal intervals, as the accompanying illustration (Fig."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:79:76fded4e",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 79,
+   "page_number": null,
+   "chars": 59,
+   "text": "intervals, as the accompanying illustration (Fig. 2) shows."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:80:3db5b69f",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 80,
+   "page_number": null,
+   "chars": 498,
+   "text": "as the accompanying illustration (Fig. 2) shows. At this point, although I had not turned my thoughts at all upon the approximation of the stars to one another, yet my surprise began to be excited, how Jupiter could one day be found to the east of all the aforesaid fixed stars when the day before it had been west of two of them; and forthwith I became afraid lest the planet might have moved differently from the calculation of astronomers, and so had passed those stars by its own proper motion."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:81:6c1d707d",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 81,
+   "page_number": null,
+   "chars": 418,
+   "text": "had passed those stars by its own proper motion. I therefore waited for the next night with the most intense longing, but I was disappointed of my hope, for the sky was covered with clouds in every direction. But on January 10th the stars appeared in the following position with regard to Jupiter; there were two only, and both on the east side of Jupiter, the third, as I thought, being hidden by the planet (Fig. 3)."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:82:7c0bc77c",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 82,
+   "page_number": null,
+   "chars": 155,
+   "text": "as I thought, being hidden by the planet (Fig. 3). They were situated just as before, exactly in the same straight line with Jupiter, and along the Zodiac."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:83:09db9c29",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 83,
+   "page_number": null,
+   "chars": 549,
+   "text": "straight line with Jupiter, and along the Zodiac.\nWhen I had seen these phenomena, as I knew that corresponding changes of position could not by any means belong to Jupiter, and as, moreover, I perceived that the stars which I saw had been always the same, for there were no others either in front or behind, within a great distance, along the Zodiac,—at length, changing from doubt into surprise, I discovered that the interchange of position which I saw belonged not to Jupiter, but to the stars to which my attention had been drawn, and I thought"
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:84:4c19d335",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 84,
+   "page_number": null,
+   "chars": 215,
+   "text": "which my attention had been drawn, and I thought therefore that they ought to be observed henceforward with more attention and precision. Accordingly, on January 11th I saw an arrangement of the following kind (Fig."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:85:04ea8a4c",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 85,
+   "page_number": null,
+   "chars": 354,
+   "text": "I saw an arrangement of the following kind (Fig. 4), namely, only two stars to the east of Jupiter, the nearer of which was distant from Jupiter three times as far as from the star further to the east; and the star furthest to the east was nearly twice as large as the other one; whereas on the previous night they had appeared nearly of equal magnitude."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:86:3bda62e6",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 86,
+   "page_number": null,
+   "chars": 297,
+   "text": "night they had appeared nearly of equal magnitude. I therefore concluded, and decided unhesitatingly, that there are three stars in the heavens moving about Jupiter, as Venus and Mercury round the Sun; which at length was established as clear as daylight by numerous other subsequent observations."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:87:96ec2c2a",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 87,
+   "page_number": null,
+   "chars": 410,
+   "text": "by numerous other subsequent observations. These observations also established that there are not only three, but four, erratic sidereal bodies performing their revolutions round Jupiter, observations of whose changes of position made with more exactness on succeeding nights the following account will supply. I have measured also the intervals between them with the telescope in the manner already explained."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:88:a5ea7dee",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 88,
+   "page_number": null,
+   "chars": 380,
+   "text": "the telescope in the manner already explained. Besides this, I have given the times of observation, especially when several were made in the same night, for the revolutions of these planets are so swift that an observer may generally get differences of position every hour. Jan. 12.—At the first hour of the next night I saw these heavenly bodies arranged in this manner (Fig. 5)."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:89:0a3fd650",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 89,
+   "page_number": null,
+   "chars": 465,
+   "text": "heavenly bodies arranged in this manner (Fig. 5). The satellite furthest to the east was greater than the satellite furthest to the west; but both were very conspicuous and bright; the distance of each one from Jupiter was two minutes. A third satellite, certainly not in view before, began to appear at the third hour; it nearly touched Jupiter on the east side, and was exceedingly small. They were all arranged in the same straight line, along the ecliptic. Jan."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:90:7cd91fd5",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 90,
+   "page_number": null,
+   "chars": 350,
+   "text": "the same straight line, along the ecliptic. Jan. 13.—For the first time four satellites were in view in the following position with regard to Jupiter (Fig. 6). There were three to the west, and one to the east; they made a straight line nearly, but the middle satellite of those to the west deviated a little from the straight line towards the north."
+  },
+  {
+   "chunk_id": "doc_8c6541b06fe97d11:91:763a41b9",
+   "doc_id": "doc_8c6541b06fe97d11",
+   "document_name": "galileo-notes.md",
+   "chunk_index": 91,
+   "page_number": null,
+   "chars": 399,
+   "text": "a little from the straight line towards the north. The satellite furthest to the east was at a distance of 2´ from Jupiter; there were intervals of 1´ only between Jupiter and the nearest satellite, and between the satellites themselves, west of Jupiter. All the satellites appeared of the same size, and though small they were very brilliant, and far outshone the fixed stars of the same magnitude."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:0:a9097bb5",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 0,
+   "page_number": null,
+   "chars": 384,
+   "text": "FROM THE EARTH TO THE MOON\n\nCHAPTER IV. REPLY FROM THE OBSERVATORY OF CAMBRIDGE\n\nBarbicane, however, lost not one moment amid all the enthusiasm of which he had become the object. His first care was to reassemble his colleagues in the board-room of the Gun Club. There, after some discussion, it was agreed to consult the astronomers regarding the astronomical part of the enterprise."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:1:ac0166af",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 1,
+   "page_number": null,
+   "chars": 476,
+   "text": "regarding the astronomical part of the enterprise. Their reply once ascertained, they could then discuss the mechanical means, and nothing should be wanting to ensure the success of this great experiment. A note couched in precise terms, containing special interrogatories, was then drawn up and addressed to the Observatory of Cambridge in Massachusetts. This city, where the first university of the United States was founded, is justly celebrated for its astronomical staff."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:2:f6369a6c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 2,
+   "page_number": null,
+   "chars": 476,
+   "text": "is justly celebrated for its astronomical staff. There are to be found assembled all the most eminent men of science. Here is to be seen at work that powerful telescope which enabled Bond to resolve the nebula of Andromeda, and Clarke to discover the satellite of Sirius. This celebrated institution fully justified on all points the confidence reposed in it by the Gun Club. So, after two days, the reply so impatiently awaited was placed in the hands of President Barbicane."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:3:5c1fc5e4",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 3,
+   "page_number": null,
+   "chars": 497,
+   "text": "was placed in the hands of President Barbicane. It was couched in the following terms:\n\nThe Director of the Cambridge Observatory to the President of the Gun Club at Baltimore. CAMBRIDGE, October 7. On the receipt of your favor of the 6th instant, addressed to the Observatory of Cambridge in the name of the members of the Baltimore Gun Club, our staff was immediately called together, and it was judged expedient to reply as follows:\n\nThe questions which have been proposed to it are these—\n\n“1."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:4:4bfbea16",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 4,
+   "page_number": null,
+   "chars": 406,
+   "text": "which have been proposed to it are these—\n\n“1. Is it possible to transmit a projectile up to the moon? “2. What is the exact distance which separates the earth from its satellite? “3. What will be the period of transit of the projectile when endowed with sufficient initial velocity? and, consequently, at what moment ought it to be discharged in order that it may touch the moon at a particular point? “4."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:5:54aa64d8",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 5,
+   "page_number": null,
+   "chars": 278,
+   "text": "it may touch the moon at a particular point? “4. At what precise moment will the moon present herself in the most favorable position to be reached by the projectile? “5. What point in the heavens ought the cannon to be aimed at which is intended to discharge the projectile? “6."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:6:4eb5dd40",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 6,
+   "page_number": null,
+   "chars": 356,
+   "text": "which is intended to discharge the projectile? “6. What place will the moon occupy in the heavens at the moment of the projectile’s departure?”\n\nRegarding the first question, “Is it possible to transmit a projectile up to the moon?”\n\nAnswer.—Yes; provided it possess an initial velocity of 12,000 yards per second; calculations prove that to be sufficient."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:7:f0e41c24",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 7,
+   "page_number": null,
+   "chars": 469,
+   "text": "second; calculations prove that to be sufficient. In proportion as we recede from the earth the action of gravitation diminishes in the inverse ratio of the square of the distance; that is to say, at three times a given distance the action is nine times less. Consequently, the weight of a shot will decrease, and will become reduced to zero at the instant that the attraction of the moon exactly counterpoises that of the earth; that is to say at 47/52 of its passage."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:8:02da6b5c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 8,
+   "page_number": null,
+   "chars": 359,
+   "text": "the earth; that is to say at 47/52 of its passage. At that instant the projectile will have no weight whatever; and, if it passes that point, it will fall into the moon by the sole effect of the lunar attraction. The theoretical possibility of the experiment is therefore absolutely demonstrated; its success must depend upon the power of the engine employed."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:9:05a3e8dd",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 9,
+   "page_number": null,
+   "chars": 489,
+   "text": "must depend upon the power of the engine employed. As to the second question, “What is the exact distance which separates the earth from its satellite?”\n\nAnswer.—The moon does not describe a circle round the earth, but rather an ellipse, of which our earth occupies one of the foci; the consequence, therefore, is, that at certain times it approaches nearer to, and at others it recedes farther from, the earth; in astronomical language, it is at one time in apogee, at another in perigee."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:10:19ebe8e2",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 10,
+   "page_number": null,
+   "chars": 463,
+   "text": "is at one time in apogee, at another in perigee. Now the difference between its greatest and its least distance is too considerable to be left out of consideration. In point of fact, in its apogee the moon is 247,552 miles, and in its perigee, 218,657 miles only distant; a fact which makes a difference of 28,895 miles, or more than one-ninth of the entire distance. The perigee distance, therefore, is that which ought to serve as the basis of all calculations."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:11:d466e8b9",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 11,
+   "page_number": null,
+   "chars": 453,
+   "text": "ought to serve as the basis of all calculations. To the third question:—\n\nAnswer.—If the shot should preserve continuously its initial velocity of 12,000 yards per second, it would require little more than nine hours to reach its destination; but, inasmuch as that initial velocity will be continually decreasing, it will occupy 300,000 seconds, that is 83hrs. 20m. in reaching the point where the attraction of the earth and moon will be in equilibrio."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:12:822b9c32",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 12,
+   "page_number": null,
+   "chars": 250,
+   "text": "of the earth and moon will be in equilibrio. From this point it will fall into the moon in 50,000 seconds, or 13hrs. 53m. 20sec. It will be desirable, therefore, to discharge it 97hrs. 13m. 20sec. before the arrival of the moon at the point aimed at."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:13:317b34d5",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 13,
+   "page_number": null,
+   "chars": 467,
+   "text": "the arrival of the moon at the point aimed at. Regarding question four, “At what precise moment will the moon present herself in the most favorable position, etc.?”\n\nAnswer.—After what has been said above, it will be necessary, first of all, to choose the period when the moon will be in perigee, and also the moment when she will be crossing the zenith, which latter event will further diminish the entire distance by a length equal to the radius of the earth, i. e."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:14:c32c6c7c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 14,
+   "page_number": null,
+   "chars": 380,
+   "text": "a length equal to the radius of the earth, i. e. 3,919 miles; the result of which will be that the final passage remaining to be accomplished will be 214,976 miles. But although the moon passes her perigee every month, she does not reach the zenith always at exactly the same moment. She does not appear under these two conditions simultaneously, except at long intervals of time."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:15:175ddd50",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 15,
+   "page_number": null,
+   "chars": 436,
+   "text": "simultaneously, except at long intervals of time. It will be necessary, therefore, to wait for the moment when her passage in perigee shall coincide with that in the zenith. Now, by a fortunate circumstance, on the 4th of December in the ensuing year the moon will present these two conditions. At midnight she will be in perigee, that is, at her shortest distance from the earth, and at the same moment she will be crossing the zenith."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:16:971b3f29",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 16,
+   "page_number": null,
+   "chars": 395,
+   "text": "the same moment she will be crossing the zenith. On the fifth question, “At what point in the heavens ought the cannon to be aimed?”\n\nAnswer.—The preceding remarks being admitted, the cannon ought to be pointed to the zenith of the place. Its fire, therefore, will be perpendicular to the plane of the horizon; and the projectile will soonest pass beyond the range of the terrestrial attraction."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:17:33a8caad",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 17,
+   "page_number": null,
+   "chars": 423,
+   "text": "beyond the range of the terrestrial attraction. But, in order that the moon should reach the zenith of a given place, it is necessary that the place should not exceed in latitude the declination of the luminary; in other words, it must be comprised within the degrees 0° and 28° of lat. N. or S. In every other spot the fire must necessarily be oblique, which would seriously militate against the success of the experiment."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:18:6b709872",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 18,
+   "page_number": null,
+   "chars": 489,
+   "text": "militate against the success of the experiment. As to the sixth question, “What place will the moon occupy in the heavens at the moment of the projectile’s departure?”\n\nAnswer.—At the moment when the projectile shall be discharged into space, the moon, which travels daily forward 13° 10′ 35″, will be distant from the zenith point by four times that quantity, i. e. by 52° 41′ 20″, a space which corresponds to the path which she will describe during the entire journey of the projectile."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:19:311699d3",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 19,
+   "page_number": null,
+   "chars": 528,
+   "text": "during the entire journey of the projectile. But, inasmuch as it is equally necessary to take into account the deviation which the rotary motion of the earth will impart to the shot, and as the shot cannot reach the moon until after a deviation equal to 16 radii of the earth, which, calculated upon the moon’s orbit, are equal to about eleven degrees, it becomes necessary to add these eleven degrees to those which express the retardation of the moon just mentioned: that is to say, in round numbers, about sixty-four degrees."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:20:de8c13bc",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 20,
+   "page_number": null,
+   "chars": 497,
+   "text": "say, in round numbers, about sixty-four degrees. Consequently, at the moment of firing the visual radius applied to the moon will describe, with the vertical line of the place, an angle of sixty-four degrees. These are our answers to the questions proposed to the Observatory of Cambridge by the members of the Gun Club:—\n\nTo sum up—\n\n1st. The cannon ought to be planted in a country situated between 0° and 28° of N. or S. lat. 2nd. It ought to be pointed directly toward the zenith of the place."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:21:56b630a0",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 21,
+   "page_number": null,
+   "chars": 392,
+   "text": "pointed directly toward the zenith of the place. 3rd. The projectile ought to be propelled with an initial velocity of 12,000 yards per second. 4th. It ought to be discharged at 10hrs. 46m. 40sec. of the 1st of December of the ensuing year. 5th. It will meet the moon four days after its discharge, precisely at midnight on the 4th of December, at the moment of its transit across the zenith."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:22:aa36678d",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 22,
+   "page_number": null,
+   "chars": 420,
+   "text": "at the moment of its transit across the zenith. The members of the Gun Club ought, therefore, without delay, to commence the works necessary for such an experiment, and to be prepared to set to work at the moment determined upon; for, if they should suffer this 4th of December to go by, they will not find the moon again under the same conditions of perigee and of zenith until eighteen years and eleven days afterward."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:23:ae3946b3",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 23,
+   "page_number": null,
+   "chars": 360,
+   "text": "until eighteen years and eleven days afterward. The staff of the Cambridge Observatory place themselves entirely at their disposal in respect of all questions of theoretical astronomy; and herewith add their congratulations to those of all the rest of America. For the Astronomical Staff, J. M. BELFAST, Director of the Observatory of Cambridge. CHAPTER XXIII."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:24:7764c444",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 24,
+   "page_number": null,
+   "chars": 347,
+   "text": "of the Observatory of Cambridge. CHAPTER XXIII. THE PROJECTILE-VEHICLE\n\nOn the completion of the Columbiad the public interest centered in the projectile itself, the vehicle which was destined to carry the three hardy adventurers into space. The new plans had been sent to Breadwill and Co., of Albany, with the request for their speedy execution."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:25:ebe1b5c1",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 25,
+   "page_number": null,
+   "chars": 494,
+   "text": "with the request for their speedy execution. The projectile was consequently cast on the 2nd of November, and immediately forwarded by the Eastern Railway to Stones Hill, which it reached without accident on the 10th of that month, where Michel Ardan, Barbicane, and Nicholl were waiting impatiently for it. The projectile had now to be filled to the depth of three feet with a bed of water, intended to support a water-tight wooden disc, which worked easily within the walls of the projectile."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:26:aa1dbc38",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 26,
+   "page_number": null,
+   "chars": 249,
+   "text": "worked easily within the walls of the projectile. It was upon this kind of raft that the travelers were to take their place. This body of water was divided by horizontal partitions, which the shock of the departure would have to break in succession."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:27:8ba1de7c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 27,
+   "page_number": null,
+   "chars": 360,
+   "text": "the departure would have to break in succession. Then each sheet of the water, from the lowest to the highest, running off into escape tubes toward the top of the projectile, constituted a kind of spring; and the wooden disc, supplied with extremely powerful plugs, could not strike the lowest plate except after breaking successively the different partitions."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:28:361a4d81",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 28,
+   "page_number": null,
+   "chars": 244,
+   "text": "breaking successively the different partitions. Undoubtedly the travelers would still have to encounter a violent recoil after the complete escapement of the water; but the first shock would be almost entirely destroyed by this powerful spring."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:29:666869fa",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 29,
+   "page_number": null,
+   "chars": 489,
+   "text": "almost entirely destroyed by this powerful spring. The upper parts of the walls were lined with a thick padding of leather, fastened upon springs of the best steel, behind which the escape tubes were completely concealed; thus all imaginable precautions had been taken for averting the first shock; and if they did get crushed, they must, as Michel Ardan said, be made of very bad materials. The entrance into this metallic tower was by a narrow aperture contrived in the wall of the cone."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:30:fce88c6b",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 30,
+   "page_number": null,
+   "chars": 416,
+   "text": "narrow aperture contrived in the wall of the cone. This was hermetically closed by a plate of aluminum, fastened internally by powerful screw-pressure. The travelers could therefore quit their prison at pleasure, as soon as they should reach the moon. Light and view were given by means of four thick lenticular glass scuttles, two pierced in the circular wall itself, the third in the bottom, the fourth in the top."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:31:d80e8a16",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 31,
+   "page_number": null,
+   "chars": 416,
+   "text": "the third in the bottom, the fourth in the top. These scuttles then were protected against the shock of departure by plates let into solid grooves, which could easily be opened outward by unscrewing them from the inside. Reservoirs firmly fixed contained water and the necessary provisions; and fire and light were procurable by means of gas, contained in a special reservoir under a pressure of several atmospheres."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:32:e28f4d0f",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 32,
+   "page_number": null,
+   "chars": 461,
+   "text": "reservoir under a pressure of several atmospheres. They had only to turn a tap, and for six hours the gas would light and warm this comfortable vehicle. There now remained only the question of air; for allowing for the consumption of air by Barbicane, his two companions, and two dogs which he proposed taking with him, it was necessary to renew the air of the projectile. Now air consists principally of twenty-one parts of oxygen and seventy-nine of nitrogen."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:33:646391fe",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 33,
+   "page_number": null,
+   "chars": 456,
+   "text": "parts of oxygen and seventy-nine of nitrogen. The lungs absorb the oxygen, which is indispensable for the support of life, and reject the nitrogen. The air expired loses nearly five per cent. of the former and contains nearly an equal volume of carbonic acid, produced by the combustion of the elements of the blood. In an air-tight enclosure, then, after a certain time, all the oxygen of the air will be replaced by the carbonic acid—a gas fatal to life."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:34:37db7ba5",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 34,
+   "page_number": null,
+   "chars": 468,
+   "text": "replaced by the carbonic acid—a gas fatal to life. There were two things to be done then—first, to replace the absorbed oxygen; secondly, to destroy the expired carbonic acid; both easy enough to do, by means of chlorate of potassium and caustic potash. The former is a salt which appears under the form of white crystals; when raised to a temperature of 400 degrees it is transformed into chlorure of potassium, and the oxygen which it contains is entirely liberated."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:35:628dbdfe",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 35,
+   "page_number": null,
+   "chars": 478,
+   "text": "oxygen which it contains is entirely liberated. Now twenty-eight pounds of chlorate of potassium produces seven pounds of oxygen, or 2,400 litres—the quantity necessary for the travelers during twenty-four hours. Caustic potash has a great affinity for carbonic acid; and it is sufficient to shake it in order for it to seize upon the acid and form bicarbonate of potassium. By these two means they would be enabled to restore to the vitiated air its life-supporting properties."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:36:1e267ea0",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 36,
+   "page_number": null,
+   "chars": 327,
+   "text": "the vitiated air its life-supporting properties. It is necessary, however, to add that the experiments had hitherto been made in anima vili. Whatever its scientific accuracy was, they were at present ignorant how it would answer with human beings. The honor of putting it to the proof was energetically claimed by J. T. Maston."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:37:849c4713",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 37,
+   "page_number": null,
+   "chars": 361,
+   "text": "proof was energetically claimed by J. T. Maston. “Since I am not to go,” said the brave artillerist, “I may at least live for a week in the projectile.”\n\nIt would have been hard to refuse him; so they consented to his wish. A sufficient quantity of chlorate of potassium and of caustic potash was placed at his disposal, together with provisions for eight days."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:38:9b9c94f6",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 38,
+   "page_number": null,
+   "chars": 493,
+   "text": "disposal, together with provisions for eight days. And having shaken hands with his friends, on the 12th of November, at six o’clock A.M., after strictly informing them not to open his prison before the 20th, at six o’clock P.M., he slid down the projectile, the plate of which was at once hermetically sealed. What did he do with himself during that week? They could get no information. The thickness of the walls of the projectile prevented any sound reaching from the inside to the outside."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:39:6b4400a8",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 39,
+   "page_number": null,
+   "chars": 420,
+   "text": "any sound reaching from the inside to the outside. On the 20th of November, at six P.M. exactly, the plate was opened. The friends of J. T. Maston had been all along in a state of much anxiety; but they were promptly reassured on hearing a jolly voice shouting a boisterous hurrah. Presently afterward the secretary of the Gun Club appeared at the top of the cone in a triumphant attitude. He had grown fat! CHAPTER XXV."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:40:976ed70f",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 40,
+   "page_number": null,
+   "chars": 482,
+   "text": "attitude. He had grown fat! CHAPTER XXV. FINAL DETAILS\n\nIt was the 22nd of November; the departure was to take place in ten days. One operation alone remained to be accomplished to bring all to a happy termination; an operation delicate and perilous, requiring infinite precautions, and against the success of which Captain Nicholl had laid his third bet. It was, in fact, nothing less than the loading of the Columbiad, and the introduction into it of 400,000 pounds of gun-cotton."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:41:666962be",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 41,
+   "page_number": null,
+   "chars": 351,
+   "text": "into it of 400,000 pounds of gun-cotton. Nicholl had thought, not perhaps without reason, that the handling of such formidable quantities of pyroxyle would, in all probability, involve a grave catastrophe; and at any rate, that this immense mass of eminently inflammable matter would inevitably ignite when submitted to the pressure of the projectile."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:42:994d892c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 42,
+   "page_number": null,
+   "chars": 386,
+   "text": "when submitted to the pressure of the projectile. There were indeed dangers accruing as before from the carelessness of the Americans, but Barbicane had set his heart on success, and took all possible precautions. In the first place, he was very careful as to the transportation of the gun-cotton to Stones Hill. He had it conveyed in small quantities, carefully packed in sealed cases."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:43:31fbfa4b",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 43,
+   "page_number": null,
+   "chars": 482,
+   "text": "quantities, carefully packed in sealed cases. These were brought by rail from Tampa Town to the camp, and from thence were taken to the Columbiad by barefooted workmen, who deposited them in their places by means of cranes placed at the orifice of the cannon. No steam-engine was permitted to work, and every fire was extinguished within two miles of the works. Even in November they feared to work by day, lest the sun’s rays acting on the gun-cotton might lead to unhappy results."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:44:ee513b37",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 44,
+   "page_number": null,
+   "chars": 455,
+   "text": "on the gun-cotton might lead to unhappy results. This led to their working at night, by light produced in a vacuum by means of Ruhmkorff’s apparatus, which threw an artificial brightness into the depths of the Columbiad. There the cartridges were arranged with the utmost regularity, connected by a metallic thread, destined to communicate to them all simultaneously the electric spark, by which means this mass of gun-cotton was eventually to be ignited."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:45:91a88c75",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 45,
+   "page_number": null,
+   "chars": 485,
+   "text": "mass of gun-cotton was eventually to be ignited. By the 28th of November eight hundred cartridges had been placed in the bottom of the Columbiad. So far the operation had been successful! But what confusion, what anxieties, what struggles were undergone by President Barbicane! In vain had he refused admission to Stones Hill; every day the inquisitive neighbors scaled the palisades, some even carrying their imprudence to the point of smoking while surrounded by bales of gun-cotton."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:46:484dbf10",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 46,
+   "page_number": null,
+   "chars": 375,
+   "text": "smoking while surrounded by bales of gun-cotton. Barbicane was in a perpetual state of alarm. J. T. Maston seconded him to the best of his ability, by giving vigorous chase to the intruders, and carefully picking up the still lighted cigar ends which the Yankees threw about. A somewhat difficult task! seeing that more than 300,000 persons were gathered round the enclosure."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:47:3cd7ad9e",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 47,
+   "page_number": null,
+   "chars": 442,
+   "text": "300,000 persons were gathered round the enclosure. Michel Ardan had volunteered to superintend the transport of the cartridges to the mouth of the Columbiad; but the president, having surprised him with an enormous cigar in his mouth, while he was hunting out the rash spectators to whom he himself offered so dangerous an example, saw that he could not trust this fearless smoker, and was therefore obliged to mount a special guard over him."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:48:ff6d9632",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 48,
+   "page_number": null,
+   "chars": 410,
+   "text": "obliged to mount a special guard over him. At last, Providence being propitious, this wonderful loading came to a happy termination, Captain Nicholl’s third bet being thus lost. It remained now to introduce the projectile into the Columbiad, and to place it on its soft bed of gun-cotton. But before doing this, all those things necessary for the journey had to be carefully arranged in the projectile vehicle."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:49:75d1677b",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 49,
+   "page_number": null,
+   "chars": 501,
+   "text": "be carefully arranged in the projectile vehicle. These necessaries were numerous; and had Ardan been allowed to follow his own wishes, there would have been no space remaining for the travelers. It is impossible to conceive of half the things this charming Frenchman wished to convey to the moon. A veritable stock of useless trifles! But Barbicane interfered and refused admission to anything not absolutely needed. Several thermometers, barometers, and telescopes were packed in the instrument case."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:50:2bab8b75",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 50,
+   "page_number": null,
+   "chars": 402,
+   "text": "and telescopes were packed in the instrument case. The travelers being desirous of examining the moon carefully during their voyage, in order to facilitate their studies, they took with them Boeer and Moeller’s excellent Mappa Selenographica, a masterpiece of patience and observation, which they hoped would enable them to identify those physical features in the moon, with which they were acquainted."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:51:52d6b82f",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 51,
+   "page_number": null,
+   "chars": 401,
+   "text": "in the moon, with which they were acquainted. This map reproduced with scrupulous fidelity the smallest details of the lunar surface which faces the earth; the mountains, valleys, craters, peaks, and ridges were all represented, with their exact dimensions, relative positions, and names; from the mountains Doerfel and Leibnitz on the eastern side of the disc, to the Mare frigoris of the North Pole."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:52:b0e50075",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 52,
+   "page_number": null,
+   "chars": 270,
+   "text": "the disc, to the Mare frigoris of the North Pole. They took also three rifles and three fowling-pieces, and a large quantity of balls, shot, and powder. “We cannot tell whom we shall have to deal with,” said Michel Ardan. “Men or beasts may possibly object to our visit."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:53:a3701114",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 53,
+   "page_number": null,
+   "chars": 299,
+   "text": "“Men or beasts may possibly object to our visit. It is only wise to take all precautions.”\n\nThese defensive weapons were accompanied by pickaxes, crowbars, saws, and other useful implements, not to mention clothing adapted to every temperature, from that of polar regions to that of the torrid zone."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:54:07b0dada",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 54,
+   "page_number": null,
+   "chars": 276,
+   "text": "that of polar regions to that of the torrid zone. Ardan wished to convey a number of animals of different sorts, not indeed a pair of every known species, as he could not see the necessity of acclimatizing serpents, tigers, alligators, or any other noxious beasts in the moon."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:55:c5e5cb92",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 55,
+   "page_number": null,
+   "chars": 373,
+   "text": "or any other noxious beasts in the moon. “Nevertheless,” he said to Barbicane, “some valuable and useful beasts, bullocks, cows, horses, and donkeys, would bear the journey very well, and would also be very useful to us.”\n\n“I dare say, my dear Ardan,” replied the president, “but our projectile-vehicle is no Noah’s ark, from which it differs both in dimensions and object."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:56:5c8c10a2",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 56,
+   "page_number": null,
+   "chars": 486,
+   "text": "which it differs both in dimensions and object. Let us confine ourselves to possibilities.”\n\nAfter a prolonged discussion, it was agreed that the travelers should restrict themselves to a sporting-dog belonging to Nicholl, and to a large Newfoundland. Several packets of seeds were also included among the necessaries. Michel Ardan, indeed, was anxious to add some sacks full of earth to sow them in; as it was, he took a dozen shrubs carefully wrapped up in straw to plant in the moon."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:57:96170bf8",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 57,
+   "page_number": null,
+   "chars": 411,
+   "text": "wrapped up in straw to plant in the moon. The important question of provisions still remained; it being necessary to provide against the possibility of their finding the moon absolutely barren. Barbicane managed so successfully, that he supplied them with sufficient rations for a year. These consisted of preserved meats and vegetables, reduced by strong hydraulic pressure to the smallest possible dimensions."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:58:d8fc17f6",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 58,
+   "page_number": null,
+   "chars": 424,
+   "text": "pressure to the smallest possible dimensions. They were also supplied with brandy, and took water enough for two months, being confident, from astronomical observations, that there was no lack of water on the moon’s surface. As to provisions, doubtless the inhabitants of the earth would find nourishment somewhere in the moon. Ardan never questioned this; indeed, had he done so, he would never have undertaken the journey."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:59:5fd00169",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 59,
+   "page_number": null,
+   "chars": 318,
+   "text": "so, he would never have undertaken the journey. “Besides,” he said one day to his friends, “we shall not be completely abandoned by our terrestrial friends; they will take care not to forget us.”\n\n“No, indeed!” replied J. T. Maston. “Nothing would be simpler,” replied Ardan; “the Columbiad will be always there. Well!"
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:60:05dcaa5d",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 60,
+   "page_number": null,
+   "chars": 436,
+   "text": "Ardan; “the Columbiad will be always there. Well! whenever the moon is in a favorable condition as to the zenith, if not to the perigee, that is to say about once a year, could you not send us a shell packed with provisions, which we might expect on some appointed day?”\n\n“Hurrah! hurrah!” cried J. T. Maston; “what an ingenious fellow! what a splendid idea! Indeed, my good friends, we shall not forget you!”\n\n“I shall reckon upon you!"
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:61:a61bf62c",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 61,
+   "page_number": null,
+   "chars": 322,
+   "text": "shall not forget you!”\n\n“I shall reckon upon you! Then, you see, we shall receive news regularly from the earth, and we shall indeed be stupid if we hit upon no plan for communicating with our good friends here!”\n\nThese words inspired such confidence, that Michel Ardan carried all the Gun Club with him in his enthusiasm."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:62:d3747ba4",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 62,
+   "page_number": null,
+   "chars": 439,
+   "text": "all the Gun Club with him in his enthusiasm. What he said seemed so simple and so easy, so sure of success, that none could be so sordidly attached to this earth as to hesitate to follow the three travelers on their lunar expedition. All being ready at last, it remained to place the projectile in the Columbiad, an operation abundantly accompanied by dangers and difficulties. The enormous shell was conveyed to the summit of Stones Hill."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:63:581edddd",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 63,
+   "page_number": null,
+   "chars": 301,
+   "text": "shell was conveyed to the summit of Stones Hill. There, powerful cranes raised it, and held it suspended over the mouth of the cylinder. It was a fearful moment! What if the chains should break under its enormous weight? The sudden fall of such a body would inevitably cause the gun-cotton to explode!"
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:64:012389a4",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 64,
+   "page_number": null,
+   "chars": 460,
+   "text": "would inevitably cause the gun-cotton to explode! Fortunately this did not happen; and some hours later the projectile-vehicle descended gently into the heart of the cannon and rested on its couch of pyroxyle, a veritable bed of explosive eider-down. Its pressure had no result, other than the more effectual ramming down of the charge in the Columbiad. “I have lost,” said the captain, who forthwith paid President Barbicane the sum of three thousand dollars."
+  },
+  {
+   "chunk_id": "doc_b829f49a9ef53cf6:65:121b9d9e",
+   "doc_id": "doc_b829f49a9ef53cf6",
+   "document_name": "verne-moon-novel.txt",
+   "chunk_index": 65,
+   "page_number": null,
+   "chars": 472,
+   "text": "Barbicane the sum of three thousand dollars. Barbicane did not wish to accept the money from one of his fellow-travelers, but gave way at last before the determination of Nicholl, who wished before leaving the earth to fulfill all his engagements. “Now,” said Michel Ardan, “I have only one thing more to wish for you, my brave captain.”\n\n“What is that?” asked Nicholl. “It is that you may lose your two other bets! Then we shall be sure not to be stopped on our journey!”"
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:0:864f28c9",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 0,
+   "page_number": null,
+   "chars": 397,
+   "text": "APOLLO 11 MISSION REPORT\n\n1. SUMMARY\n\nThe purpose of the Apollo 11 mission was to land men on the lunar surface and to return them safely to earth. The members of the crew were Neil A. Armstrong, Commander; Michael Collins, Command Module Pilot; and Edwin E. Aldrin, Jr., Lunar Module Pilot. The space vehicle was launched from Kennedy Space Center, Florida, at 8:32:00 a.m. e.s.t., July 16, 1969."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:1:52a5c919",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 1,
+   "page_number": null,
+   "chars": 375,
+   "text": "Florida, at 8:32:00 a.m. e.s.t., July 16, 1969. The activities during earth orbit checkout, translunar injection, transposition and docking, spacecraft ejection, and translunar coast were similar to those of the previous mission, a lunar orbit rendezvous flight. Only one midcourse correction, performed at approximately 27 hours g.e.t., was required during translunar coast."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:2:359744f6",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 2,
+   "page_number": null,
+   "chars": 376,
+   "text": "g.e.t., was required during translunar coast. The spacecraft was inserted into lunar orbit at approximately 76 hours g.e.t., and the circularization maneuver was performed two revolutions later. Initial checkout of the lunar module systems was satisfactory, and after a planned rest period, the Commander and Lunar Module Pilot entered the lunar module to prepare for descent."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:3:b4b48cce",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 3,
+   "page_number": null,
+   "chars": 419,
+   "text": "entered the lunar module to prepare for descent. The two spacecraft were undocked at approximately 100 hours g.e.t., followed by separation of the command and service modules from the lunar module. Descent orbit insertion was performed at approximately 101-1/2 hours g.e.t., and powered descent to the lunar surface began approximately 1 hour later. Operation of the guidance and descent propulsion systems was nominal."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:4:d1baf9f0",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 4,
+   "page_number": null,
+   "chars": 472,
+   "text": "and descent propulsion systems was nominal. The lunar module was maneuvered manually to a landing approximately 1100 feet down range from the nominal landing point during the final 2-1/2 minutes of descent. The spacecraft landed in the Sea of Tranquility at 102:45:40 g.e.t. The landing coordinates were latitude 0°41'15\" N and longitude 23°26' E. During the first 2 hours on the lunar surface, the two crewmen performed a postlanding checkout of all lunar module systems."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:5:3d24459f",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 5,
+   "page_number": null,
+   "chars": 405,
+   "text": "postlanding checkout of all lunar module systems. Afterward, they ate their first meal on the moon and elected to perform the surface operations earlier than planned. Considerable time was deliberately devoted to checkout and donning of the back-mounted portable life support and oxygen purge systems. The Commander egressed through the forward hatch and deployed an equipment module in the descent stage."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:6:7a5f4b13",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 6,
+   "page_number": null,
+   "chars": 429,
+   "text": "deployed an equipment module in the descent stage. A camera in this module provided live television coverage of the Commander descending the ladder to the surface, with first contact made at 109:24:15 g.e.t. (9:56:15 p.m. e.s.t., July 20, 1969). The Lunar Module Pilot egressed soon thereafter, and both crewmen used the initial period on the surface to become acclimated to the reduced gravity and unfamiliar surface conditions."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:7:25692ddb",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 7,
+   "page_number": null,
+   "chars": 465,
+   "text": "reduced gravity and unfamiliar surface conditions. A contingency sample was taken from the surface, and the television camera was deployed so that most of the lunar module was included in its view field. The crew activated the scientific experiments, which included a solar wind detector, a passive seismometer, and a laser retroreflector. The Lunar Module Pilot evaluated his ability to operate and move about and was able to translate rapidly and with confidence."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:8:155fe63e",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 8,
+   "page_number": null,
+   "chars": 477,
+   "text": "was able to translate rapidly and with confidence. Forty-seven pounds of lunar surface material were collected to be returned for analysis. The surface exploration was concluded in the allotted time of 2-1/2 hours, and the crew reentered the lunar module at 111-1/2 hours g.e.t. Ascent preparation was conducted efficiently, and the ascent stage lifted off the surface at 124-1/4 hours g.e.t. A nominal firing of the ascent engine placed the vehicle into a 48- by 9-mile orbit."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:9:b6e86990",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 9,
+   "page_number": null,
+   "chars": 437,
+   "text": "placed the vehicle into a 48- by 9-mile orbit. After a rendezvous sequence similar to that of Apollo 10, the two spacecraft were docked at 128 hours g.e.t. Following transfer of the crew, the ascent stage was jettisoned, and the command and service modules were prepared for transearth injection. The return flight started with a 150-second firing of the service propulsion engine during the 31st lunar revolution at 135-1/2 hours g.e.t."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:10:15090099",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 10,
+   "page_number": null,
+   "chars": 493,
+   "text": "the 31st lunar revolution at 135-1/2 hours g.e.t. As in the translunar flight, only one midcourse correction was required, and passive thermal control was exercised for most of the transearth coast. Inclement weather necessitated moving the landing point 215 miles down range. The entry phase was normal, and the command module landed in the Pacific Ocean at 195-1/4 hours g.e.t. The landing coordinates, as determined from the onboard computer, were latitude 13°19' N and longitude 169°09' W."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:11:cdf8ae45",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 11,
+   "page_number": null,
+   "chars": 450,
+   "text": "were latitude 13°19' N and longitude 169°09' W. After landing, the crew donned biological isolation garments. The crew was then retrieved by helicopter and taken to the primary recovery ship, U.S.S. Hornet. The crew and the lunar material samples were placed in the Mobile Quarantine Facility for transport to the Lunar Receiving Laboratory in Houston, Texas. The command module was taken aboard the U.S.S. Hornet approximately 3 hours after landing."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:12:6d955459",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 12,
+   "page_number": null,
+   "chars": 399,
+   "text": "U.S.S. Hornet approximately 3 hours after landing. With the completion of the Apollo 11 mission, the national objective, landing men on the moon and returning them safely to earth before the end of the decade, had been accomplished. 2. INTRODUCTION\n\nThe Apollo 11 mission was the 11th in a series of flights using Apollo flight hardware and was the first lunar landing mission of the Apollo Program."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:13:d0d3902c",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 13,
+   "page_number": null,
+   "chars": 498,
+   "text": "first lunar landing mission of the Apollo Program. It was also the fifth manned flight of the command and service modules and the third manned flight of the lunar module. The purpose of the mission was to perform a manned lunar landing and to return the men safely to earth. A history of the Apollo flights is presented in appendix A. Because of the excellent performance of the entire spacecraft, only the systems performance that significantly differed from that of previous missions is reported."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:14:b26d24f3",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 14,
+   "page_number": null,
+   "chars": 459,
+   "text": "from that of previous missions is reported. The ascent, descent, and landing portions of the mission are reported in section 5, and the lunar surface activities are reported in section 11. In this report, all actual times are given as elapsed time from range zero (g.e.t.), which is established as the integral second before lift-off. Range zero for this mission was 13:32:00 G.m.t., July 16, 1969. All references to mileage distance are in nautical miles. 3."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:15:0f0a5736",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 15,
+   "page_number": null,
+   "chars": 382,
+   "text": "to mileage distance are in nautical miles. 3. MISSION DESCRIPTION\n\nThe Apollo 11 mission accomplished the basic mission of the Apollo Program, that is, to land two men on the lunar surface and return them safely to earth. As a part of this first lunar landing, three basic experiment packages were deployed, lunar material samples were collected, and surface photographs were taken."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:16:0ffc62ba",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 16,
+   "page_number": null,
+   "chars": 491,
+   "text": "collected, and surface photographs were taken. Two of the experiments were a part of the early Apollo scientific experiment package that was developed for deployment on the lunar surface. The sequence of events and the flight plan of the Apollo 11 mission are shown in table 3-I and figure 3-1, respectively. The Apollo 11 space vehicle was launched on July 16, 1969, at 8:32 a.m. e.s.t., as planned. The spacecraft and the S-IVB were inserted into a 100.7- by 99.2-mile earth parking orbit."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:17:1751a019",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 17,
+   "page_number": null,
+   "chars": 403,
+   "text": "into a 100.7- by 99.2-mile earth parking orbit. After a 2-1/2-hour checkout period, the spacecraft/S-IVB combination was injected into the translunar phase of the mission. Trajectory parameters after the translunar injection firing were nearly perfect, with the velocity within 1.6 ft/sec of that planned. Only one of the four options for midcourse corrections during the translunar phase was exercised."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:18:10fec83a",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 18,
+   "page_number": null,
+   "chars": 326,
+   "text": "during the translunar phase was exercised. This correction, which was made with the service propulsion system at approximately 26-1/2 hours, provided a 20.9-ft/sec velocity change. During the remaining periods of free-attitude flight, passive thermal control was used to maintain spacecraft temperatures within desired limits."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:19:88cbba4f",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 19,
+   "page_number": null,
+   "chars": 459,
+   "text": "spacecraft temperatures within desired limits. The Commander and Lunar Module Pilot transferred to the lunar module during the translunar phase to make an initial inspection and to prepare the lunar module for a systems check in lunar orbit. The spacecraft was inserted into a 60- by 169.7-mile lunar orbit at approximately 76 hours. Four hours later, a lunar orbit circularization maneuver was performed to place the spacecraft in a 65.7- by 53.8-mile orbit."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:20:6dc5c1a8",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 20,
+   "page_number": null,
+   "chars": 416,
+   "text": "the spacecraft in a 65.7- by 53.8-mile orbit. The Lunar Module Pilot entered the lunar module at approximately 81 hours for the initial power-up and systems checks. After the planned sleep period was completed at 93-1/2 hours, the crew donned their suits, transferred to the lunar module, and made final preparations for descent to the lunar surface. The lunar module was undocked on time at approximately 100 hours."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:21:c99ce5c4",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 21,
+   "page_number": null,
+   "chars": 440,
+   "text": "was undocked on time at approximately 100 hours. After the exterior of the lunar module had been inspected from the command module, a separation maneuver was performed with the service module reaction control system. A descent orbit insertion maneuver was performed by the descent propulsion system at 101-1/2 hours. Trajectory parameters following this maneuver were as planned, and powered descent initiation was on time at 102-1/2 hours."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:22:ad3d120d",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 22,
+   "page_number": null,
+   "chars": 477,
+   "text": "descent initiation was on time at 102-1/2 hours. The descent maneuver lasted approximately 12 minutes, with engine shutdown occurring almost simultaneously with touchdown in the Sea of Tranquility. The coordinates of the actual landing point were latitude 0°41'15\" N and longitude 23°26' E, compared with the planned landing point of latitude 0°43'53\" N and longitude 23°38'51\" E. These coordinates are referenced to Lunar Map ORB-II-6(100), first edition, dated December 1967."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:23:a278d725",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 23,
+   "page_number": null,
+   "chars": 447,
+   "text": "ORB-II-6(100), first edition, dated December 1967. A 2-hour postlanding checkout was completed, followed by a partial power-down of the spacecraft. A crew rest period was planned to precede the extravehicular activity for exploration of the lunar surface. However, the crew elected to perform the extravehicular portion of the mission prior to the sleep period because they were not overly tired and were adjusting easily to the 1/6-g environment."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:24:15f3a2c8",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 24,
+   "page_number": null,
+   "chars": 456,
+   "text": "were adjusting easily to the 1/6-g environment. After the crew donned their portable life support systems and completed the required checkouts, the Commander egressed at approximately 109 hours. Prior to descending the ladder, the Commander deployed an equipment module in the descent stage. The television camera located in the equipment module operated satisfactorily and provided live television coverage of the Commander's descent to the lunar surface."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:25:50f0ae2f",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 25,
+   "page_number": null,
+   "chars": 413,
+   "text": "of the Commander's descent to the lunar surface. The Commander collected the contingency lunar material samples. Approximately 20 minutes later, the Lunar Module Pilot egressed, and dual exploration of the lunar surface began. During the exploration period, the television camera was deployed, and the American flag was raised on the lunar surface. The solar wind experiment also was deployed for later retrieval."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:26:74cad892",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 26,
+   "page_number": null,
+   "chars": 484,
+   "text": "experiment also was deployed for later retrieval. Both crewmen evaluated their mobility on the lunar surface, deployed the passive seismic and laser retroreflector experiments, collected approximately 47 pounds of lunar material, and obtained photographic documentation of their activities and the conditions around them. The crewmen reentered the lunar module after approximately 2 hours 14 minutes of exploration. After an 8-hour rest period, the crew began preparations for ascent."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:27:766fa4af",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 27,
+   "page_number": null,
+   "chars": 389,
+   "text": "period, the crew began preparations for ascent. Lift-off from the lunar surface occurred on time at 124:22:00.8. The spacecraft was inserted into a 48.0- by 9.4-mile orbit, from which a rendezvous sequence similar to that for the previous mission was successfully performed. Approximately 4-1/2 hours after lunar module ascent, the command and service modules completed a docking maneuver."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:28:68884f16",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 28,
+   "page_number": null,
+   "chars": 407,
+   "text": "and service modules completed a docking maneuver. The ascent stage was jettisoned in lunar orbit, and the command and service modules were prepared for transearth injection at 135-1/2 hours. The activities during transearth coast were similar to those during translunar flight. The service module was separated from the command module 15 minutes before reaching the entry interface altitude of 400 000 feet."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:29:87e45bed",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 29,
+   "page_number": null,
+   "chars": 381,
+   "text": "the entry interface altitude of 400 000 feet. After an automatic entry sequence and landing system deployment, the command module landed in the Pacific Ocean at 195-1/2 hours. The postlanding procedures that involved the primary recovery ship U.S.S. Hornet included precautions to avoid back-contamination by any lunar organisms, and the crew and samples were placed in quarantine."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:30:48262b2b",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 30,
+   "page_number": null,
+   "chars": 440,
+   "text": "the crew and samples were placed in quarantine. After reaching the NASA Manned Spacecraft Center, the spacecraft, crew, and samples entered the Lunar Receiving Laboratory quarantine area for continuation of the postlanding observation and analyses. No evidence of abnormal medical reactions was observed, and the crew and spacecraft were released from quarantine on August 10, 1969. 4. PILOTS' REPORT\n\nLunar Module Descent\n\nPowered descent."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:31:9c6802ec",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 31,
+   "page_number": null,
+   "chars": 483,
+   "text": "REPORT\n\nLunar Module Descent\n\nPowered descent. Ignition for powered descent occurred on time at the minimum thrust level, and the engine was automatically advanced to the fixed-throttle point (maximum thrust) after 26 seconds. Visual position checks indicated the spacecraft was 2 or 3 seconds early over a known landmark, but with little cross-range error. A yaw maneuver to a faceup position was initiated at an altitude of about 45 900 feet approximately 4 minutes after ignition."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:32:25c5399c",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 32,
+   "page_number": null,
+   "chars": 331,
+   "text": "900 feet approximately 4 minutes after ignition. The landing radar began receiving altitude data immediately. The altitude difference, as displayed from the radar and the computer, was approximately 2800 feet. At 5 minutes 16 seconds after ignition, the first of a series of computer alarms indicated a computer overload condition."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:33:f15726b4",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 33,
+   "page_number": null,
+   "chars": 409,
+   "text": "alarms indicated a computer overload condition. These alarms continued intermittently for more than 4 minutes, and although continuation of the trajectory was permissible, monitoring of the computer information display was occasionally precluded. (See \"Computer Alarms During Descent\" in section 16.)\n\nAttitude-thruster firings were heard during each major attitude maneuver and intermittently at other times."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:34:e4563a4e",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 34,
+   "page_number": null,
+   "chars": 439,
+   "text": "maneuver and intermittently at other times. Thrust reduction of the descent propulsion system occurred nearly on time (planned at 6 minutes 24 seconds after ignition) and contributed to the prediction that the landing would probably be down range of the intended point, inasmuch as the computer had not been corrected for the observed down-range error. The transfer to the final-approach-phase program (P64) occurred at the predicted time."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:35:d3f419ee",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 35,
+   "page_number": null,
+   "chars": 326,
+   "text": "program (P64) occurred at the predicted time. After the pitch maneuver and the radar antenna position change, the control system was transferred from the automatic to the attitude hold mode, and control response checked in pitch and roll. Automatic control was restored after the pitch and yaw errors had been reduced to zero."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:36:2bf44546",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 36,
+   "page_number": null,
+   "chars": 456,
+   "text": "the pitch and yaw errors had been reduced to zero. After it became clear that an automatic descent would terminate in a boulder field surrounding a large sharp-rimmed crater, manual control was again assumed, and the range was extended to avoid the unsatisfactory landing area. The rate-of-descent throttle control mode (program P66) was entered in the computer to reduce the altitude rate so as to maintain sufficient height for landing-site surveillance."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:37:ef8b2d06",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 37,
+   "page_number": null,
+   "chars": 382,
+   "text": "sufficient height for landing-site surveillance. Both the down-range and the cross-range positions were adjusted to permit final descent in a small, relatively level area bounded by a boulder field to the north and by sizable craters to the east and south. Surface obscuration caused by blowing dust was apparent at 100 feet and became increasingly severe as the altitude decreased."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:38:b37e43bd",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 38,
+   "page_number": null,
+   "chars": 358,
+   "text": "increasingly severe as the altitude decreased. Although visual determination of horizontal velocity, attitude, and altitude rate were degraded, cues for these variables were adequate for landing. Landing conditions are estimated to have been 1 or 2 ft/sec left, 0 ft/sec forward, and 1 ft/sec down; no evidence of vehicle instability at landing was observed."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:39:99f99ee3",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 39,
+   "page_number": null,
+   "chars": 490,
+   "text": "of vehicle instability at landing was observed. Command Module Solo Activities\n\nThe Command Module Pilot consolidated all known documentation requirements for a single volume, known as the Command Module Pilot Solo Book, which was very useful and took the place of a flight plan, a rendezvous book, an updates book, a contingency extravehicular checklist, and so forth. Normally, this book was anchored to the Command Module Pilot by a clip attached to the end of his helmet tie-down strap."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:40:f25a7065",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 40,
+   "page_number": null,
+   "chars": 487,
+   "text": "attached to the end of his helmet tie-down strap. The sleep period was timed to coincide with that of the lunar module crew so that radio silence could be observed. The Command Module Pilot had complete trust in the various systems experts on duty in the Mission Control Center and therefore was able to sleep soundly. The method used for target acquisition (program P22) while the lunar module was on the surface varied considerably from the method used when the spacecraft were docked."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:41:cb7ab527",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 41,
+   "page_number": null,
+   "chars": 498,
+   "text": "the method used when the spacecraft were docked. The optical alinement sight reticle was placed on the horizon image, and the resulting spacecraft attitude was maintained manually at the orbital rate in the minimum-impulse control mode. Once stabilized, the spacecraft maintained this attitude long enough to allow the Command Module Pilot to move to the lower equipment bay and take marks. He could also move from the equipment bay to the hatch window in a few seconds to cross-check the attitude."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:42:2d05e377",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 42,
+   "page_number": null,
+   "chars": 436,
+   "text": "in a few seconds to cross-check the attitude. In general, this method of operation was satisfactory. Despite the fact that the Command Module Pilot had several uninterrupted minutes each time he passed over the lunar module, he could never see the spacecraft on the surface. He was able to scan an area of approximately 1 square mile on each pass, and ground estimates of lunar module position varied by several miles from pass to pass."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:43:69992bf6",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 43,
+   "page_number": null,
+   "chars": 377,
+   "text": "varied by several miles from pass to pass. It is doubtful that the Command Module Pilot was ever looking precisely at the lunar module; he more likely was observing an adjacent area. Although it was not possible to assess the ability to see the lunar module from 60 miles, it was apparent there were no flashes of specular light to attract the Command Module Pilot's attention."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:44:060d11ef",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 44,
+   "page_number": null,
+   "chars": 477,
+   "text": "to attract the Command Module Pilot's attention. The visibility through the sextant was good enough to allow the Command Module Pilot to acquire the lunar module (in flight) at distances of more than 100 miles. However, the lunar module was lost in the sextant field of view just prior to powered descent initiation (120-mile range) and was not regained until after ascent insertion (at an approximate range of 250 miles), when it appeared as a blinking light in the night sky."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:45:55897f1b",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 45,
+   "page_number": null,
+   "chars": 212,
+   "text": "it appeared as a blinking light in the night sky. In general, more than enough time was available to monitor systems and perform all necessary functions in a leisurely fashion, except during the rendezvous phase."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:46:14f896ec",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 46,
+   "page_number": null,
+   "chars": 448,
+   "text": "fashion, except during the rendezvous phase. During that 3-hour period when hundreds of computer entries, as well as numerous marks and other manual operations, were required, the Command Module Pilot had little time to devote to analyzing any off-nominal rendezvous trends as they developed or to cope with any systems malfunctions. Fortunately, no additional attention to these details was required. Lunar Surface Operations\n\nLunar module egress."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:47:e2014a9a",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 47,
+   "page_number": null,
+   "chars": 342,
+   "text": "Lunar Surface Operations\n\nLunar module egress. Simulation work in both the water immersion facility and the 1/6-g environment in an airplane was reasonably accurate in preparing the crew for lunar module egress. Body positioning and arching-the-back techniques were performed in exiting the hatch, and no unexpected problems were experienced."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:48:e5cd8bf3",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 48,
+   "page_number": null,
+   "chars": 407,
+   "text": "and no unexpected problems were experienced. The forward platform was more than adequate to allow changing the body position from that used in egressing the hatch to that required for getting on the ladder. The first ladder step was somewhat difficult to see and required caution and forethought. In general, the hatch, porch, and ladder operations were not particularly difficult and caused little concern."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:49:7aa1cc98",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 49,
+   "page_number": null,
+   "chars": 407,
+   "text": "particularly difficult and caused little concern. Operations on the platform could be performed without losing body balance, and adequate maneuvering room was available. The initial operation of the lunar equipment conveyor in lowering the camera was satisfactory, but after the straps had become covered with lunar surface material, a problem arose in transporting the equipment back into the lunar module."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:50:0a267e26",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 50,
+   "page_number": null,
+   "chars": 482,
+   "text": "the equipment back into the lunar module. Dust from this equipment fell back onto the lower crewmember and into the cabin and seemed to bind the conveyor so that considerable force was required in order to operate the conveyor. Alternatives in transporting equipment into the lunar module had been suggested before flight, and although no opportunity was available to evaluate these techniques, the alternatives might have been an improvement over the conveyor. Surface exploration."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:51:e85ddddf",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 51,
+   "page_number": null,
+   "chars": 425,
+   "text": "over the conveyor. Surface exploration. Work in the 1/6-g environment was a pleasant experience. Adaptation to movement was not difficult, and movement seemed to be natural. Certain specific peculiarities, such as the effect of the mass as compared to the lack of traction, can be anticipated; but complete familiarization need not be pursued. The most effective means of walking seemed to be the lope that evolved naturally."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:52:b283288f",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 52,
+   "page_number": null,
+   "chars": 437,
+   "text": "seemed to be the lope that evolved naturally. The fact that both feet were occasionally off the ground at the same time, plus the fact that the feet did not return to the surface as rapidly as on earth, required some anticipation before an attempt to stop. Noticeable resistance was provided by the suit, although movement was not difficult. On future flights, crewmembers may want to consider kneeling in order to work with their hands."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:53:b686b3e3",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 53,
+   "page_number": null,
+   "chars": 500,
+   "text": "kneeling in order to work with their hands. Getting to and from the kneeling position would be no problem, and being able to do more work with the hands would increase productive capability. Photography with the Hasselblad cameras on the remote control unit mounts produced no problems. The first panorama was taken while the camera was hand-held; however, the camera was much easier to operate while on the mount. The handle on the camera was adequate, and few pictures were triggered inadvertently."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:54:8b594f3c",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 54,
+   "page_number": null,
+   "chars": 422,
+   "text": "and few pictures were triggered inadvertently. The solar wind experiment was easily deployed. As with the other operations involving lunar surface penetration, it was possible to penetrate the lunar surface material only approximately 4 or 5 inches. The experiment mount was not quite as stable as desired, but it stayed erect. The television system presented no difficulty except that the cord was continually in the way."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:55:9f83613c",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 55,
+   "page_number": null,
+   "chars": 394,
+   "text": "except that the cord was continually in the way. At first, the white cord showed up well, but it soon became covered with dust and was therefore more difficult to see. The cable had a \"set\" from being coiled around the reel, and it would not lie completely flat on the surface. Even when it was flat, however, a foot could still slide under it, and the Commander became entangled several times."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:56:f5452f9d",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 56,
+   "page_number": null,
+   "chars": 452,
+   "text": "and the Commander became entangled several times. (See \"Television Cable Retained Coiled Shape\" in section 16.)\n\nCollecting the bulk sample required more time than anticipated because the modular-equipment-stowage-assembly table was in deep shadow, and collecting samples in that area was far less desirable than taking those in the sunlight. It was also desirable to take samples as far as possible from the exhaust plume and propellant contamination."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:57:f56b13fa",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 57,
+   "page_number": null,
+   "chars": 482,
+   "text": "the exhaust plume and propellant contamination. An attempt was made to include a hard rock in each sample, and approximately 20 trips were required to fill the box. As in simulations, the difficulty of scooping up the material without throwing it out as the scoop became free created some problem. It was almost impossible to collect a full scoop of material, and the task required approximately double the planned time. Several of the operations would have been easier in sunlight."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:58:cdfcd076",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 58,
+   "page_number": null,
+   "chars": 499,
+   "text": "the operations would have been easier in sunlight. Although it was possible to see in the shadows, time had to be allowed for dark adaptation when walking from the sunlight into the shadow. On future missions, a yaw maneuver just prior to landing would be advantageous so that the descent stage work area would be in sunlight. The scientific experiment package was easily deployed manually, and some time was saved as a result. The package was easy to manage, but finding a level area was difficult."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:59:3fe33120",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 59,
+   "page_number": null,
+   "chars": 450,
+   "text": "to manage, but finding a level area was difficult. A good horizon reference was not available, and in the 1/6-g environment, physical cues were not as effective as in a one-g environment. Therefore, the selection of a deployment site for the experiments caused some problems. The experiments were placed in an area between shallow craters in surface material which had the same consistency as the surrounding area and which was expected to be stable."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:60:3060c902",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 60,
+   "page_number": null,
+   "chars": 497,
+   "text": "area and which was expected to be stable. Considerable effort was required to change the slope of one of the experiments. It was not possible to lower the equipment by merely forcing it down, and it was necessary to move the experiment back and forth to scrape away the excess surface material. No abnormal conditions were noted during the lunar module inspection. The insulation on the secondary struts had been damaged from the heat, but the primary struts were only singed or covered with soot."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:61:517db568",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 61,
+   "page_number": null,
+   "chars": 461,
+   "text": "struts were only singed or covered with soot. There was much less damage than on the examples that had been seen before flight. Obtaining the core tube sample presented some difficulty. It was impossible to force the tube more than 4 or 5 inches into the surface material, yet the material provided insufficient resistance to hold the extension handle in the upright position. Since the handle had to be held upright, both hands could not be used on the hammer."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:62:bfd8aa90",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 62,
+   "page_number": null,
+   "chars": 434,
+   "text": "both hands could not be used on the hammer. In addition, the resistance of the suit made it difficult to steady the core tube and swing the hammer with any great force. The hammer actually missed several times. The amount of force used was sufficient to make dents in the handle, but the core tube could be driven only to a depth of approximately 6 inches. Extraction offered little or virtually no resistance. Two samples were taken."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:63:c47f68d4",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 63,
+   "page_number": null,
+   "chars": 381,
+   "text": "virtually no resistance. Two samples were taken. Insufficient time remained to take the documented sample, although as wide a variety of rocks as possible was selected in the remaining time. The performance of the extravehicular mobility unit was excellent. Neither crewman felt any thermal discomfort. The Commander used the minimum cooling mode for most of the surface operation."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:64:a253cba4",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 64,
+   "page_number": null,
+   "chars": 472,
+   "text": "cooling mode for most of the surface operation. The Lunar Module Pilot switched to the maximum diverter valve position immediately after sublimator startup and operated at maximum position for 42 minutes before switching to the intermediate position. The Lunar Module Pilot's switch remained in the intermediate position for the duration of the extravehicular activity. The thermal effect of shadowed areas in comparison to sunlit areas was not detectable inside the suit."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:65:04d1a3d7",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 65,
+   "page_number": null,
+   "chars": 486,
+   "text": "sunlit areas was not detectable inside the suit. The crewmen were kept physically cool and comfortable, and the ease of performing in the 1/6-g environment indicated that tasks requiring greater physical exertion may be undertaken on future flights. The Commander experienced some physical exertion while transporting the sample return container to the lunar module, but his physical limit had not been approached. Lunar module ingress. Ingress to the lunar module produced no problems."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:66:f61cd59c",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 66,
+   "page_number": null,
+   "chars": 463,
+   "text": "Ingress to the lunar module produced no problems. The capability to do a vertical jump was used to an advantage in making the first step up the ladder. By doing a deep knee bend, then springing up the ladder, the Commander was able to guide his feet to the third step. Movements in the 1/6-g environment were slow enough to allow deliberate foot placement after the jump. The ladder was somewhat slippery from the powdery surface material, but not dangerously so."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:67:d9b618d8",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 67,
+   "page_number": null,
+   "chars": 472,
+   "text": "powdery surface material, but not dangerously so. As previously stated, mobility on the platform was adequate for developing alternate methods of transferring equipment from the surface. The hatch opened easily, and the ingress technique developed before flight was satisfactory. At a point about halfway through the hatch, a concerted effort to arch the back was required in order to keep the forward end of the portable life support system low enough to clear the hatch."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:68:f405ec48",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 68,
+   "page_number": null,
+   "chars": 384,
+   "text": "life support system low enough to clear the hatch. Little exertion was associated with transition to a standing position. Because of the bulk of the extravehicular mobility unit, caution had to be exercised to avoid bumping into switches, circuit breakers, and other controls while moving around the cockpit. One circuit breaker was in fact broken as a result of contact (section 16)."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:69:dfa99c38",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 69,
+   "page_number": null,
+   "chars": 497,
+   "text": "fact broken as a result of contact (section 16). Equipment jettison was performed as planned, and the time taken before flight in determining the items not required for lift-off was well spent. Considerable weight reduction and increase in space was realized. Discarding the equipment through the hatch was not difficult, and only one item remained on the platform. The post-ingress checklist procedures were performed without difficulty; the checklist was well-planned and was followed precisely."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:70:2f5cd643",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 70,
+   "page_number": null,
+   "chars": 391,
+   "text": "was well-planned and was followed precisely. Lunar rest period. The rest period was almost completely unsatisfactory. The helmets and gloves were worn to relieve subconscious anxiety about a loss of cabin pressure, and they presented no problem. But noise, lighting, and a lower-than-desired temperature were annoying. The suits were uncomfortably cool, even with the waterflow disconnected."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:71:fc3186ea",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 71,
+   "page_number": null,
+   "chars": 469,
+   "text": "cool, even with the waterflow disconnected. Oxygen flow was finally cut off, and the helmets were removed, but the noise from the glycol pumps was then loud enough to interrupt sleep. The window shades did not completely block out light, and the cabin was illuminated by a combination of light passing through the shades, warning lights, and display lighting. The Commander rested on the ascent engine cover and was bothered by the light entering through the telescope."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:72:fa7c43dc",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 72,
+   "page_number": null,
+   "chars": 450,
+   "text": "by the light entering through the telescope. The Lunar Module Pilot estimated that he slept fitfully for perhaps 2 hours, and the Commander did not sleep at all, even though body positioning was not a problem. Because of the reduced gravity, the positions on the floor and on the engine cover were both quite comfortable. Transearth Coast\n\nDuring transearth coast, faint spots or scintillations of light were observed within the command module cabin."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:73:acc1f4fb",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 73,
+   "page_number": null,
+   "chars": 379,
+   "text": "were observed within the command module cabin. These phenomena became apparent after the Commander and the Lunar Module Pilot became dark-adapted and relaxed. Editor's note: The source or cause of the light scintillations is as yet unknown. One explanation involves primary cosmic rays with energies in the range of billions of electron volts bombarding an object in outer space."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:74:27e01804",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 74,
+   "page_number": null,
+   "chars": 439,
+   "text": "volts bombarding an object in outer space. The theory assumes that numerous heavy and high-energy cosmic particles penetrate the command module structure, causing heavy ionization inside the spacecraft. When liberated electrons recombine with ions, photons in the visible portion of the spectrum are emitted. If a sufficient number of photons is emitted, a dark-adapted observer can detect the photons as a small spot or a streak of light."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:75:0f0d3f5e",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 75,
+   "page_number": null,
+   "chars": 465,
+   "text": "the photons as a small spot or a streak of light. Two simple laboratory experiments were conducted to substantiate the theory, but no positive results were obtained in a 5-psi pressure environment because a high enough energy source was not available to create the radiation at that pressure. This level of radiation does not present a crew hazard. Only one midcourse correction, a reaction control system firing of 4.8 ft/sec, was required during transearth coast."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:76:4e2464da",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 76,
+   "page_number": null,
+   "chars": 303,
+   "text": "4.8 ft/sec, was required during transearth coast. In general, the transearth coast period was characterized by a general relaxation on the part of the crew, with plenty of time available to sample the excellent variety of food packets and to take photographs of the shrinking moon and the growing earth."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:77:27531896",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 77,
+   "page_number": null,
+   "chars": 443,
+   "text": "of the shrinking moon and the growing earth. Entry\n\nBecause of the presence of thunderstorms in the primary recovery area (1285 miles down range from the entry interface of 400 000 feet), the targeted landing point was moved to a range of 1500 miles from the entry interface. This change required the use of computer program P65 (skip-up control routine) in the computer, in addition to those programs used for the planned shorter range entry."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:78:f54ae427",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 78,
+   "page_number": null,
+   "chars": 402,
+   "text": "programs used for the planned shorter range entry. This change caused the crew some apprehension because such entries had rarely been practiced in preflight simulations. However, during the entry, these parameters remained within acceptable limits. The entry was guided automatically and was nominal in all respects. The first acceleration pulse reached approximately 6.5g, and the second reached 6.0g."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:79:299ec246",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 79,
+   "page_number": null,
+   "chars": 499,
+   "text": "approximately 6.5g, and the second reached 6.0g. Recovery\n\nUpon landing, the 18-knot surface wind filled the parachutes and immediately rotated the command module into the apex down (stable II) flotation position prior to parachute release. Moderate wave-induced oscillations accelerated the uprighting sequence, which was completed in less than 8 minutes. No difficulties were encountered in completing the postlanding checklist. The biological isolation garments were donned inside the spacecraft."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:80:b250f15f",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 80,
+   "page_number": null,
+   "chars": 358,
+   "text": "garments were donned inside the spacecraft. Crew transfer into the raft was followed by hatch closure and by decontamination of the spacecraft and crewmembers by means of germicidal scrubdown. Helicopter pickup was performed as planned, but visibility was substantially degraded because of moisture condensation on the biological isolation garment faceplate."
+  },
+  {
+   "chunk_id": "doc_c8e09913a31811e7:81:102ccd51",
+   "doc_id": "doc_c8e09913a31811e7",
+   "document_name": "apollo-11-report.txt",
+   "chunk_index": 81,
+   "page_number": null,
+   "chars": 305,
+   "text": "on the biological isolation garment faceplate. The helicopter transfer to the aircraft carrier was performed as quickly as could be expected, but the temperature increase inside the suit was uncomfortable. Transfer from the helicopter into the mobile quarantine facility completed the voyage of Apollo 11."
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:0:eec0a273",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 0,
+   "page_number": null,
+   "chars": 423,
+   "text": "Mission | Launched | Rocket | Country or agency | Destination | Outcome\nSputnik 1 | 4 October 1957 | R-7 | Soviet Union | Earth orbit | First artificial satellite\nSputnik 2 | 3 November 1957 | R-7 | Soviet Union | Earth orbit | Carried the dog Laika, the first animal to orbit the Earth\nExplorer 1 | 1 February 1958 | Juno I | United States | Earth orbit | First American satellite, discovered the Van Allen radiation belts"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:1:1ad25106",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 1,
+   "page_number": null,
+   "chars": 410,
+   "text": "discovered the Van Allen radiation belts\nLuna 2 | 12 September 1959 | R-7 | Soviet Union | Moon | First spacecraft to reach the Moon, which it hit on 13 September 1959\nTIROS 1 | 1 April 1960 | Thor | United States | Earth orbit | First weather satellite, sent pictures of clouds until 15 June 1960\nVostok 1 | 12 April 1961 | Vostok | Soviet Union | Earth orbit | Carried Yuri Gagarin, the first person in space"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:2:88d2952b",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 2,
+   "page_number": null,
+   "chars": 438,
+   "text": "| Carried Yuri Gagarin, the first person in space\nFreedom 7 | 5 May 1961 | Redstone | United States | Suborbital flight | Alan Shepard became the first American in space, for 15 minutes\nFriendship 7 | 20 February 1962 | Atlas D | United States | Earth orbit | John Glenn flew three times around the Earth\nTelstar 1 | 10 July 1962 | Delta | United States | Earth orbit | First satellite to carry television between Europe and North America"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:3:27f1b60e",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 3,
+   "page_number": null,
+   "chars": 432,
+   "text": "carry television between Europe and North America\nMariner 1 | 22 July 1962 | Atlas-Agena B | United States | Venus | Veered off course after liftoff and was destroyed\nMariner 2 | 27 August 1962 | Atlas-Agena B | United States | Venus | First spacecraft to reach another planet, passed Venus on 14 December 1962\nRanger 7 | 28 July 1964 | Atlas-Agena B | United States | Moon | Sent 4,308 photographs before it hit the Moon as planned"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:4:def071e7",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 4,
+   "page_number": null,
+   "chars": 435,
+   "text": "photographs before it hit the Moon as planned\nMariner 4 | 28 November 1964 | Atlas-Agena D | United States | Mars | Passed Mars on 15 July 1965 and sent the first pictures of its surface\nGemini 4 | 3 June 1965 | Titan II | United States | Earth orbit | Ed White made the first American spacewalk\nGemini 8 | 16 March 1966 | Titan II | United States | Earth orbit | First docking in space, ended early when the spacecraft began to tumble"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:5:b8b5a2b1",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 5,
+   "page_number": null,
+   "chars": 458,
+   "text": "ended early when the spacecraft began to tumble\nSurveyor 1 | 30 May 1966 | Atlas-Centaur | United States | Moon | First American soft landing on the Moon, on 2 June 1966\nLunar Orbiter 1 | 10 August 1966 | Atlas-Agena D | United States | Moon | Photographed possible landing sites for Apollo from orbit\nSurveyor 3 | 17 April 1967 | Atlas-Centaur | United States | Moon | Landed on 20 April 1967 and dug trenches. Apollo 12 later took parts of it back to Earth"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:6:74670a47",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 6,
+   "page_number": null,
+   "chars": 416,
+   "text": "Apollo 12 later took parts of it back to Earth\nSurveyor 7 | 7 January 1968 | Atlas-Centaur | United States | Moon | Last of the Surveyors, landed near the crater Tycho on 10 January 1968\nZond 5 | 14 September 1968 | Proton | Soviet Union | Moon | Flew around the Moon and back to Earth with two tortoises on board\nApollo 7 | 11 October 1968 | Saturn IB | United States | Earth orbit | First Apollo flight with a crew"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:7:8bc87287",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 7,
+   "page_number": null,
+   "chars": 498,
+   "text": "| Earth orbit | First Apollo flight with a crew\nApollo 8 | 21 December 1968 | Saturn V | United States | Moon | First crew to reach the Moon, circled it ten times\nMariner 6 | 25 February 1969 | Atlas-Centaur | United States | Mars | Passed Mars on 31 July 1969\nApollo 9 | 3 March 1969 | Saturn V | United States | Earth orbit | First flight of the lunar module with a crew\nApollo 10 | 18 May 1969 | Saturn V | United States | Moon | Flew the lunar module to within 14 km of the Moon without landing"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:8:febb6b73",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 8,
+   "page_number": null,
+   "chars": 419,
+   "text": "to within 14 km of the Moon without landing\nLuna 15 | 13 July 1969 | Proton | Soviet Union | Moon | Crashed on the Moon on 21 July 1969, during the flight of Apollo 11\nApollo 11 | 16 July 1969 | Saturn V | United States | Moon | First people on the Moon, landed in the Sea of Tranquility on 20 July 1969\nApollo 12 | 14 November 1969 | Saturn V | United States | Moon | Second landing with a crew, in the Ocean of Storms"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:9:5d378fe6",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 9,
+   "page_number": null,
+   "chars": 391,
+   "text": "landing with a crew, in the Ocean of Storms\nApollo 13 | 11 April 1970 | Saturn V | United States | Moon | Turned back without landing after an oxygen tank exploded. The crew returned safely\nApollo 14 | 31 January 1971 | Saturn V | United States | Moon | Third landing with a crew, near the crater Fra Mauro\nSalyut 1 | 19 April 1971 | Proton | Soviet Union | Earth orbit | First space station"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:10:8546df4b",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 10,
+   "page_number": null,
+   "chars": 419,
+   "text": "Soviet Union | Earth orbit | First space station\nMariner 9 | 30 May 1971 | Atlas-Centaur | United States | Mars | First spacecraft to orbit another planet, from 14 November 1971\nApollo 15 | 26 July 1971 | Saturn V | United States | Moon | Fourth landing with a crew, the first with a lunar rover\nPioneer 10 | 3 March 1972 | Atlas-Centaur | United States | Jupiter | First spacecraft to reach Jupiter, on 4 December 1973"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:11:58ff6bfe",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 11,
+   "page_number": null,
+   "chars": 392,
+   "text": "spacecraft to reach Jupiter, on 4 December 1973\nApollo 16 | 16 April 1972 | Saturn V | United States | Moon | Fifth landing with a crew, in the Descartes highlands\nLandsat 1 | 23 July 1972 | Delta | United States | Earth orbit | First Landsat satellite, took pictures of the land\nApollo 17 | 7 December 1972 | Saturn V | United States | Moon | Sixth and last Apollo landing, at Taurus-Littrow"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:12:129dffa3",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 12,
+   "page_number": null,
+   "chars": 463,
+   "text": "Sixth and last Apollo landing, at Taurus-Littrow\nPioneer 11 | 6 April 1973 | Atlas-Centaur | United States | Jupiter and Saturn | First spacecraft to reach Saturn, on 1 September 1979\nSkylab | 14 May 1973 | Saturn V | United States | Earth orbit | First American space station, home to three crews until February 1974\nMariner 10 | 3 November 1973 | Atlas-Centaur | United States | Venus and Mercury | First spacecraft to reach Mercury, which it passed three times"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:13:6ed400cc",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 13,
+   "page_number": null,
+   "chars": 458,
+   "text": "to reach Mercury, which it passed three times\nHelios 1 | 10 December 1974 | Titan IIIE-Centaur | West Germany and United States | Sun | Passed closer to the Sun than any spacecraft before it, on 15 March 1975\nApollo-Soyuz | 15 July 1975 | Saturn IB | United States | Earth orbit | An Apollo spacecraft docked with a Soviet Soyuz on 17 July 1975\nViking 1 | 20 August 1975 | Titan IIIE-Centaur | United States | Mars | Landed at Chryse Planitia on 20 July 1976"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:14:424e6d3a",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 14,
+   "page_number": null,
+   "chars": 493,
+   "text": "Mars | Landed at Chryse Planitia on 20 July 1976\nViking 2 | 9 September 1975 | Titan IIIE-Centaur | United States | Mars | Landed at Utopia Planitia on 3 September 1976\nVoyager 2 | 20 August 1977 | Titan IIIE-Centaur | United States | Jupiter, Saturn, Uranus and Neptune | Passed Jupiter in 1979, Saturn in 1981, Uranus in 1986 and Neptune in 1989\nVoyager 1 | 5 September 1977 | Titan IIIE-Centaur | United States | Jupiter and Saturn | Passed Jupiter in March 1979 and Saturn in November 1980"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:15:61096589",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 15,
+   "page_number": null,
+   "chars": 457,
+   "text": "Jupiter in March 1979 and Saturn in November 1980\nPioneer Venus Orbiter | 20 May 1978 | Atlas-Centaur | United States | Venus | Orbited Venus from December 1978 to October 1992\nSTS-1 | 12 April 1981 | Space Shuttle Columbia | United States | Earth orbit | First flight of the Space Shuttle, with John Young and Robert Crippen\nMir | 19 February 1986 | Proton | Soviet Union | Earth orbit | Space station with crews on board for 13 years, brought down in 2001"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:16:ab28139a",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 16,
+   "page_number": null,
+   "chars": 411,
+   "text": "crews on board for 13 years, brought down in 2001\nMagellan | 4 May 1989 | Space Shuttle Atlantis | United States | Venus | Mapped 98 percent of Venus by radar\nGalileo | 18 October 1989 | Space Shuttle Atlantis | United States | Jupiter | Orbited Jupiter from December 1995 to September 2003\nCOBE | 18 November 1989 | Delta | United States | Earth orbit | Measured the faint background radiation of the whole sky"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:17:de01c8a9",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 17,
+   "page_number": null,
+   "chars": 411,
+   "text": "the faint background radiation of the whole sky\nHubble Space Telescope | 24 April 1990 | Space Shuttle Discovery | United States and European Space Agency | Earth orbit | Sent blurred pictures until astronauts corrected its optics in December 1993\nUlysses | 6 October 1990 | Space Shuttle Discovery | European Space Agency and United States | Sun | First spacecraft to study the space above the poles of the Sun"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:18:ff3aff41",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 18,
+   "page_number": null,
+   "chars": 431,
+   "text": "to study the space above the poles of the Sun\nMars Observer | 25 September 1992 | Titan III | United States | Mars | Lost contact on 22 August 1993, before it could enter orbit\nClementine | 25 January 1994 | Titan IIG | United States | Moon | Mapped the Moon from orbit for 71 days\nSOHO | 2 December 1995 | Atlas IIAS | European Space Agency and United States | Sun | Sent to watch the Sun, and had found 5,000 comets by March 2024"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:19:dd17dc66",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 19,
+   "page_number": null,
+   "chars": 443,
+   "text": "the Sun, and had found 5,000 comets by March 2024\nNEAR Shoemaker | 17 February 1996 | Delta II | United States | Asteroid Eros | Orbited Eros for a year and came down on it on 12 February 2001\nMars Global Surveyor | 7 November 1996 | Delta II | United States | Mars | Mapped Mars from orbit until contact was lost on 2 November 2006\nMars Pathfinder | 4 December 1996 | Delta II | United States | Mars | Landed on 4 July 1997 with a small rover"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:20:a6e12c51",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 20,
+   "page_number": null,
+   "chars": 356,
+   "text": "| Mars | Landed on 4 July 1997 with a small rover\nCassini-Huygens | 15 October 1997 | Titan IVB-Centaur | United States, European Space Agency and Italy | Saturn | Orbited Saturn from 2004 to 2017. The Huygens probe landed on the moon Titan in January 2005\nLunar Prospector | 7 January 1998 | Athena II | United States | Moon | Searched for ice from orbit."
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:21:374d1e81",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 21,
+   "page_number": null,
+   "chars": 416,
+   "text": "States | Moon | Searched for ice from orbit. Crashed on purpose near the south pole on 31 July 1999, but no water vapor was seen\nNozomi | 3 July 1998 | M-V | Japan | Mars | Never reached an orbit around Mars. Its main thruster failed in December 2003\nDeep Space 1 | 24 October 1998 | Delta II | United States | Asteroid Braille and comet Borrelly | Tested an ion engine and passed comet Borrelly on 22 September 2001"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:22:e6e7d943",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 22,
+   "page_number": null,
+   "chars": 478,
+   "text": "and passed comet Borrelly on 22 September 2001\nZarya | 20 November 1998 | Proton | Russia and United States | Earth orbit | First piece of the International Space Station\nMars Climate Orbiter | 11 December 1998 | Delta II | United States | Mars | Lost on arrival in September 1999, because some commands were in English units instead of metric\nMars Polar Lander | 3 January 1999 | Delta II | United States | Mars | Not heard from again after its landing began on 3 December 1999"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:23:6fc89d8e",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 23,
+   "page_number": null,
+   "chars": 429,
+   "text": "again after its landing began on 3 December 1999\nStardust | 7 February 1999 | Delta II | United States | Comet Wild 2 | Brought dust from the comet back to Earth on 15 January 2006\nChandra X-ray Observatory | 23 July 1999 | Space Shuttle Columbia | United States | Earth orbit | Telescope that observes the sky in X-rays\nMars Odyssey | 7 April 2001 | Delta II | United States | Mars | Entered orbit around Mars on 24 October 2001"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:24:5dc48abf",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 24,
+   "page_number": null,
+   "chars": 490,
+   "text": "| Entered orbit around Mars on 24 October 2001\nGenesis | 8 August 2001 | Delta II | United States | 1.5 million km from Earth | Collected particles from the Sun, but its capsule crashed in Utah on 8 September 2004 when the parachute did not open\nHayabusa | 9 May 2003 | M-V | Japan | Asteroid Itokawa | Brought grains of the asteroid back to Earth on 13 June 2010\nMars Express | 2 June 2003 | Soyuz | European Space Agency | Mars | Entered orbit on 25 December 2003, but its lander was lost"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:25:c4b29f3c",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 25,
+   "page_number": null,
+   "chars": 469,
+   "text": "on 25 December 2003, but its lander was lost\nSpirit | 10 June 2003 | Delta II | United States | Mars | Rover, landed on 4 January 2004 and was last heard from on 22 March 2010\nOpportunity | 8 July 2003 | Delta II | United States | Mars | Rover, landed on 25 January 2004 and drove farther than a marathon\nSpitzer Space Telescope | 25 August 2003 | Delta II | United States | Orbit around the Sun | Observed the sky in infrared for 16 years, shut down on 30 January 2020"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:26:b3a0f152",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 26,
+   "page_number": null,
+   "chars": 489,
+   "text": "for 16 years, shut down on 30 January 2020\nSMART-1 | 27 September 2003 | Ariane 5 | European Space Agency | Moon | First European spacecraft to orbit the Moon, crashed on it on purpose on 3 September 2006\nRosetta | 2 March 2004 | Ariane 5 | European Space Agency | Comet Churyumov-Gerasimenko | Its probe Philae landed on the comet on 12 November 2014\nMESSENGER | 3 August 2004 | Delta II | United States | Mercury | Orbited Mercury from March 2011 until it hit the planet on 30 April 2015"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:27:94e52f45",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 27,
+   "page_number": null,
+   "chars": 461,
+   "text": "2011 until it hit the planet on 30 April 2015\nDeep Impact | 12 January 2005 | Delta II | United States | Comet Tempel 1 | Struck the comet with a projectile on 4 July 2005\nMars Reconnaissance Orbiter | 12 August 2005 | Atlas V | United States | Mars | Entered orbit on 10 March 2006 with a high-resolution camera\nVenus Express | 9 November 2005 | Soyuz | European Space Agency | Venus | First European spacecraft to orbit Venus, from April 2006 to November 2014"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:28:bbd7ce23",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 28,
+   "page_number": null,
+   "chars": 417,
+   "text": "to orbit Venus, from April 2006 to November 2014\nNew Horizons | 19 January 2006 | Atlas V | United States | Pluto | Passed Pluto on 14 July 2015 and Arrokoth on 1 January 2019\nPhoenix | 4 August 2007 | Delta II | United States | Mars | Landed in the far north on 25 May 2008 and was last heard from on 2 November 2008\nKaguya | 14 September 2007 | H-IIA | Japan | Moon | Orbited the Moon from October 2007 to June 2009"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:29:102e70f0",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 29,
+   "page_number": null,
+   "chars": 435,
+   "text": "| Orbited the Moon from October 2007 to June 2009\nDawn | 27 September 2007 | Delta II | United States | Asteroid Vesta and dwarf planet Ceres | Orbited Vesta from July 2011 and Ceres from March 2015\nChandrayaan-1 | 22 October 2008 | PSLV | India | Moon | Found small amounts of water on the surface of the Moon\nKepler | 7 March 2009 | Delta II | United States | Orbit around the Sun | Searched for planets of other stars for nine years"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:30:49cbb133",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 30,
+   "page_number": null,
+   "chars": 406,
+   "text": "for planets of other stars for nine years\nLunar Reconnaissance Orbiter | 18 June 2009 | Atlas V | United States | Moon | Sent to map the Moon from orbit\nLCROSS | 18 June 2009 | Atlas V | United States | Moon | Hit a dark crater near the south pole on 9 October 2009 and uncovered water there\nAkatsuki | 20 May 2010 | H-IIA | Japan | Venus | Missed its orbit in December 2010 and entered it in December 2015"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:31:b307e385",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 31,
+   "page_number": null,
+   "chars": 408,
+   "text": "in December 2010 and entered it in December 2015\nJuno | 5 August 2011 | Atlas V | United States | Jupiter | Entered an orbit over the poles of Jupiter on 5 July 2016\nGRAIL | 10 September 2011 | Delta II | United States | Moon | Two spacecraft measured the gravity of the Moon until 17 December 2012\nCuriosity | 26 November 2011 | Atlas V | United States | Mars | Rover, landed in Gale crater on 6 August 2012"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:32:a0a5a62e",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 32,
+   "page_number": null,
+   "chars": 436,
+   "text": "| Rover, landed in Gale crater on 6 August 2012\nLADEE | 7 September 2013 | Minotaur V | United States | Moon | Studied the thin atmosphere and the dust of the Moon until 18 April 2014\nMars Orbiter Mission | 5 November 2013 | PSLV | India | Mars | First Indian spacecraft to Mars, entered orbit in September 2014\nMAVEN | 18 November 2013 | Atlas V | United States | Mars | Entered orbit on 22 September 2014 to study the upper atmosphere"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:33:110f04a1",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 33,
+   "page_number": null,
+   "chars": 450,
+   "text": "22 September 2014 to study the upper atmosphere\nGaia | 19 December 2013 | Soyuz | European Space Agency | 1.5 million km from Earth | Measured the stars for a map of the Milky Way\nExoMars Trace Gas Orbiter | 14 March 2016 | Proton | European Space Agency and Russia | Mars | Entered orbit on 19 October 2016\nOSIRIS-REx | 8 September 2016 | Atlas V | United States | Asteroid Bennu | Brought a sample of the asteroid back to Earth on 24 September 2023"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:34:0e83b459",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 34,
+   "page_number": null,
+   "chars": 461,
+   "text": "the asteroid back to Earth on 24 September 2023\nInSight | 5 May 2018 | Atlas V | United States | Mars | Landed on 26 November 2018 and listened for quakes until December 2022\nParker Solar Probe | 12 August 2018 | Delta IV Heavy | United States | Sun | Built to fly within 6.2 million km of the Sun\nBepiColombo | 20 October 2018 | Ariane 5 | European Space Agency and Japan | Mercury | Passed Mercury for the first time on 1 October 2021, on the way to its orbit"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:35:576979a9",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 35,
+   "page_number": null,
+   "chars": 420,
+   "text": "time on 1 October 2021, on the way to its orbit\nBeresheet | 22 February 2019 | Falcon 9 | Israel | Moon | Lost as it tried to land on 11 April 2019\nSolar Orbiter | 10 February 2020 | Atlas V | European Space Agency and United States | Sun | Took the first pictures of the poles of the Sun\nTianwen-1 | 23 July 2020 | Long March 5 | China | Mars | Entered orbit on 10 February 2021 and landed the rover Zhurong in May 2021"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:36:615da01c",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 36,
+   "page_number": null,
+   "chars": 453,
+   "text": "2021 and landed the rover Zhurong in May 2021\nPerseverance | 30 July 2020 | Atlas V | United States | Mars | Rover, landed in Jezero crater on 18 February 2021 with a small helicopter\nChang'e 5 | 23 November 2020 | Long March 5 | China | Moon | Brought samples from the Ocean of Storms back to Earth\nLucy | 16 October 2021 | Atlas V | United States | Asteroids on the orbit of Jupiter | Passed the small asteroid Dinkinesh on the way, on 1 November 2023"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:37:9c038059",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 37,
+   "page_number": null,
+   "chars": 472,
+   "text": "asteroid Dinkinesh on the way, on 1 November 2023\nDART | 24 November 2021 | Falcon 9 | United States | Asteroid Dimorphos | Hit the asteroid on purpose on 26 September 2022 and changed its orbit\nJames Webb Space Telescope | 25 December 2021 | Ariane 5 | United States, European Space Agency and Canada | 1.5 million km from Earth | Sent its first pictures in July 2022\nDanuri | 4 August 2022 | Falcon 9 | South Korea | Moon | Entered orbit around the Moon in December 2022"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:38:03d58853",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 38,
+   "page_number": null,
+   "chars": 470,
+   "text": "| Entered orbit around the Moon in December 2022\nArtemis I | 16 November 2022 | Space Launch System | United States | Moon | Flew around the Moon and back without a crew\nChandrayaan-3 | 14 July 2023 | LVM3 | India | Moon | Landed near the south pole on 23 August 2023\nSLIM | 6 September 2023 | H-IIA | Japan | Moon | Landed close to its target in January 2024\nPsyche | 13 October 2023 | Falcon Heavy | United States | Asteroid Psyche | Due at the asteroid in August 2029"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:39:6b407ceb",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 39,
+   "page_number": null,
+   "chars": 457,
+   "text": "Psyche | Due at the asteroid in August 2029\nOdysseus | 15 February 2024 | Falcon 9 | United States | Moon | Landed near the south pole on 22 February 2024, the first American landing since Apollo 17\nEuropa Clipper | 14 October 2024 | Falcon Heavy | United States | Europa, a moon of Jupiter | Due at Jupiter in April 2030\nBlue Ghost Mission 1 | 15 January 2025 | Falcon 9 | United States | Moon | Commercial lander, came down in Mare Crisium on 2 March 2025"
+  },
+  {
+   "chunk_id": "doc_5da70d1c9e7ecc17:40:6fc10024",
+   "doc_id": "doc_5da70d1c9e7ecc17",
+   "document_name": "space-missions.csv",
+   "chunk_index": 40,
+   "page_number": null,
+   "chars": 187,
+   "text": "lander, came down in Mare Crisium on 2 March 2025\nArtemis II | 1 April 2026 | Space Launch System | United States | Moon | Carried four astronauts around the far side of the Moon and back"
+  }
+ ]
+}

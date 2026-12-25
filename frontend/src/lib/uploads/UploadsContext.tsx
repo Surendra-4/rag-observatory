@@ -3,7 +3,7 @@
 import * as React from "react";
 import { statusApi } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
-import { holdsWork, uploadsFor, type Batch, type UploadsManager } from "./manager";
+import { holdsWork, untilAnswered, uploadsFor, type Batch, type UploadsManager } from "./manager";
 
 const UploadsContext = React.createContext<UploadsManager | null>(null);
 
@@ -21,9 +21,16 @@ export function UploadsProvider({ account, children }: { account: string | null;
   React.useEffect(() => {
     if (!manager) return;
     manager.start();
-    // Only a server that runs jobs has any to show after a reload.
-    statusApi.getStatus().then((s) => { if (!s.hosted) void manager.restore(); }).catch(() => {});
-    return () => { void manager.stop(); };
+    const left = new AbortController();
+    // Only a server that runs jobs has any to show after a reload. Nothing is said while it does not answer: it is asked again.
+    untilAnswered(() => statusApi.getStatus(left.signal), left.signal).then(
+      (s) => { if (!s.hosted && !left.signal.aborted) void manager.restore(); },
+      () => {}, // left, or refused: then there is nothing that this person may see
+    );
+    return () => {
+      left.abort();
+      void manager.stop();
+    };
   }, [manager]);
 
   const holding = batches.some(holdsWork);

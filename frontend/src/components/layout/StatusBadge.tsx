@@ -14,7 +14,7 @@ export function StatusBadge() {
   }, []);
   return (
     <span role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
-      <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-full", online === null ? "bg-border" : online ? "bg-[#1E9E6A]" : "bg-danger")} />
+      <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", online === null ? "bg-border" : online ? "bg-success" : "bg-danger")} />
       {online === null ? "Checking the server" : online ? "Server is running" : "Server can't be reached"}
     </span>
   );

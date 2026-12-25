@@ -3,7 +3,7 @@
 import * as React from "react";
 import { conversationsApi } from "@/lib/api";
 import { getToken, tokenAccount } from "@/lib/auth/token";
-import { isDeleted, takeIn, toSend } from "./conversations";
+import { isDeleted, onlyHere, takeIn, toSend } from "./conversations";
 
 /** Why this browser's list may differ from the account's: the exchange failed, or the server could not open some of them. */
 export type SyncProblem = "failed" | "unreadable";
@@ -57,10 +57,12 @@ export async function bringTogether(userId: string, wanted: () => boolean, onCha
  * Keeps this browser's conversations and the account's together: when the page opens or
  * is come back to, when the connection returns, and when `sync` is called because an
  * answer is in. One exchange at a time; what comes up during one is done right after it.
- * `sync` resolves when there is nothing left to do, or it failed.
+ * `sync` resolves when there is nothing left to do, or it failed. `atRisk` are the conversations
+ * of which, after the last exchange, still only this page has all.
  */
 export function useConversationSync(userId: string | null, forgotten: React.RefObject<boolean>, onChange: () => void) {
   const [problem, setProblem] = React.useState<SyncProblem | null>(null);
+  const [atRisk, setAtRisk] = React.useState<string[]>([]);
   const at = React.useRef({ open: false, running: false, run: Promise.resolve(), again: false, started: 0, failures: 0, timer: 0 });
 
   const sync = React.useCallback((): Promise<void> => {
@@ -77,12 +79,15 @@ export function useConversationSync(userId: string | null, forgotten: React.RefO
           found = await bringTogether(userId, wanted, onChange);
         }
         now.failures = 0;
-      } catch {
+      } catch (cause) {
+        console.warn("This browser’s conversations and the account’s could not be brought together:", cause);
         found = "failed";
       }
       now.running = false;
       if (!wanted()) return;
       setProblem(found);
+      const left = onlyHere(userId);
+      setAtRisk((was) => (was.join() === left.join() ? was : left));
       if (found === "failed" && now.failures < RETRY_MS.length) now.timer = window.setTimeout(sync, RETRY_MS[now.failures++]);
     };
     now.running = true;
@@ -108,5 +113,5 @@ export function useConversationSync(userId: string | null, forgotten: React.RefO
     };
   }, [sync]);
 
-  return { sync, problem };
+  return { sync, problem, atRisk };
 }

@@ -17,10 +17,12 @@ Concurrency model:
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
+from urllib.parse import urlsplit
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import BackgroundTasks, Depends, HTTPException, Request, status
 
+from src import usage
 from src.api.auth_schemas import UserPublic
 from src.auth.service import is_admin
 from src.config import get_settings
@@ -64,6 +66,22 @@ def get_ingest_lock(request: Request) -> threading.Lock:
 def get_request_id(request: Request) -> str:
     """Correlation ID set by ``CorrelationIdMiddleware``."""
     return getattr(request.state, "request_id", "unknown")
+
+
+def count_later(background: BackgroundTasks) -> usage.Count:
+    """For writing down that the site was used (:func:`src.usage.record`), once the
+    thing is done and the answer has gone: nobody waits for it.
+
+    A host that may stop a server's work once its answer has gone would lose it.
+    There (``reset_mail_before_response``) it is one short write before the answer.
+    """
+    if get_settings().auth.reset_mail_before_response:
+        return usage.record
+
+    def later(user_id: Optional[str], name: str, **facts: Any) -> None:
+        background.add_task(usage.record, user_id, name, **facts)
+
+    return later
 
 
 def get_started_at(request: Request) -> float:
@@ -179,11 +197,38 @@ def require_user_if_enabled(
 
     When it is False (local use) the API stays open, and a token only serves to
     attribute usage stats. A token that could not be checked is turned away
-    there too: its request is not to go ahead as if it were nobody's.
+    there too: its request is not to go ahead as if it were nobody's. And so is
+    a change that another website asks for: an open server lets in whoever reaches
+    it, and the browser of its owner reaches it from any page they have open.
     """
-    if user is None and (get_settings().auth.required or _sign_in_unknown(request)):
-        raise not_let_in(request)
+    if user is None:
+        if get_settings().auth.required or _sign_in_unknown(request):
+            raise not_let_in(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and _from_another_site(request):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="This came from another website, so nothing was changed.",
+            )
     return user
+
+
+def _from_another_site(request: Request) -> bool:
+    """Whether a page of another website sent this, one that ``api.cors_origins`` does not name.
+
+    CORS alone does not stop that. It keeps such a page from reading the answer, and
+    makes a browser ask first about most requests, but not about a form: a plain
+    ``<form>`` can post files, or nothing at all, to any address.
+
+    A browser says where a request comes from in ``Sec-Fetch-Site``, which no page can
+    set, and to an address without TLS only in ``Origin``. What says neither is no
+    browser: curl, or a program of the owner's.
+    """
+    site, origin = request.headers.get("sec-fetch-site"), request.headers.get("origin")
+    if site in ("same-origin", "none") or site is None and origin is None:
+        return False
+    allowed = get_settings().api.cors_origins
+    if origin in allowed or "*" in allowed:
+        return False
+    return site is not None or urlsplit(origin or "").netloc != request.headers.get("host")
 
 
 def can_administer(user: "Optional[User]") -> bool:
@@ -197,7 +242,7 @@ def may_be_deleted(administers: bool) -> bool:
     """Whether an account may be deleted in the app, given ``can_administer`` of it.
 
     Not the admin's, where people sign in: the role would pass to whoever has
-    the next oldest account or, where ``VFR_AUTH__ADMIN_EMAILS`` names the
+    the next oldest account or, where ``RAG_AUTH__ADMIN_EMAILS`` names the
     address, to whoever signs up with it next (without a mail server, sign-up
     does not prove an address). An open server has no such role to pass on.
     """

@@ -8,10 +8,11 @@ const mocks = vi.hoisted(() => ({
   confirmSignup: vi.fn(),
   replace: vi.fn(),
 }));
+const address = vi.hoisted(() => ({ query: "" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: mocks.replace }),
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -30,6 +31,7 @@ import { AuthCard } from "@/components/auth/AuthCard";
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  address.query = "";
   Object.values(mocks).forEach((m) => m.mockReset());
   mocks.getProviders.mockResolvedValue({ google: true, github: true, password: true, auth_required: true });
 });
@@ -65,16 +67,108 @@ describe("AuthCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/invalid email or password/i);
   });
 
+  it("says so when it could not find out whether Google and GitHub can be used, and asks again", async () => {
+    mocks.getProviders.mockRejectedValueOnce(new Error("offline"));
+    render(<AuthCard mode="login" />);
+    expect(await screen.findByText(/We could not check whether you can use Google or GitHub here\./)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument(); // signing in with a password goes on working
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+    expect(screen.queryByText(/We could not check/)).toBeNull();
+  });
+
+  it("puts a mistake of its own in the console, and says only that something went wrong", async () => {
+    const [logged, mistake] = [vi.spyOn(console, "error").mockImplementation(() => {}), new TypeError("x is not a function")];
+    mocks.login.mockRejectedValue(mistake);
+    render(<AuthCard mode="login" />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Please try again.");
+    expect(logged.mock.calls).toEqual([[mistake]]);
+  });
+
   it("signup mode shows the name field and a create button", async () => {
     render(<AuthCard mode="signup" />);
     expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
   });
+
+  it("tells whoever signs up that the site counts how it is used, unless the server says that it does not", async () => {
+    const line = () => screen.queryByText(/^The site counts how it is used, to improve it\. You can turn that off in Account\./);
+    mocks.getProviders.mockResolvedValue({ google: true, github: false, password: true, auth_required: true, usage_counted: true });
+    const { unmount } = render(<AuthCard mode="signup" />);
+    expect(line()).toBeInTheDocument(); // before the server has said anything too
+    await screen.findByRole("button", { name: /continue with google/i });
+    expect(line()).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "What is counted" })).toHaveAttribute("href", "/privacy#usage");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    unmount();
+
+    mocks.getProviders.mockResolvedValue({ google: true, github: false, password: true, auth_required: true, usage_counted: false });
+    render(<AuthCard mode="signup" />);
+    await screen.findByRole("button", { name: /continue with google/i });
+    expect(line()).toBeNull();
+  });
+
+  it("says the same under Google and GitHub on the sign-in page, where they make an account too, and only there", async () => {
+    const line = () => screen.queryByText(/^The site counts how it is used, to improve it\./);
+    const comesBefore = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    mocks.getProviders.mockResolvedValue({ google: true, github: true, password: true, auth_required: true, usage_counted: true });
+    const { unmount } = render(<AuthCard mode="login" />);
+    const github = await screen.findByRole("button", { name: /continue with github/i });
+    expect(comesBefore(github, line()!)).toBe(true);
+    expect(comesBefore(line()!, screen.getByLabelText("Email"))).toBe(true);
+    unmount();
+
+    for (const says of [{ google: false, github: false, usage_counted: true }, { google: true, github: false, usage_counted: false }]) {
+      mocks.getProviders.mockResolvedValue({ password: true, auth_required: true, ...says });
+      const { unmount } = render(<AuthCard mode="login" />);
+      await act(async () => {});
+      expect(line()).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe("where they were going", () => {
+  const ways = () => Object.fromEntries(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]));
+
+  it("goes along from one sign-in page to the next", () => {
+    address.query = `next=${encodeURIComponent("/files?type=PDF#top")}`;
+    const { unmount } = render(<AuthCard mode="login" />);
+    const next = "?next=%2Ffiles%3Ftype%3DPDF%23top";
+    expect(ways()).toEqual({ "Create an account": `/signup${next}`, "Forgot your password?": `/reset${next}` });
+    unmount();
+    render(<AuthCard mode="signup" />);
+    expect(ways()).toMatchObject({ "Sign in": `/login${next}` });
+  });
+
+  it.each(["", "https://evil.example/", "//evil.example", "/\\evil.example", "/\t/evil.example", "/.//evil.example", "/login?next=/files", "/reset?token=theirs", "/auth/callback#access_token=theirs"])(
+    "does not go along when it is no place on this site to go to (%j)", (next) => {
+      address.query = `next=${encodeURIComponent(next)}`;
+      const { unmount } = render(<AuthCard mode="login" />);
+      expect(ways()).toEqual({ "Create an account": "/signup", "Forgot your password?": "/reset" });
+      unmount();
+      render(<AuthCard mode="signup" />);
+      expect(ways()).toMatchObject({ "Sign in": "/login" });
+    });
+});
+
+it("the Tab key leads through the sign-in form in the order it is filled in", () => {
+  render(<AuthCard mode="login" />);
+  const stops = [...document.querySelectorAll<HTMLElement>("a[href], button, input")];
+  expect(stops.every((stop) => stop.tabIndex === 0)).toBe(true); // so it goes by their order in the page
+  const from = stops.indexOf(screen.getByLabelText("Email"));
+  expect(stops.slice(from)).toEqual([
+    screen.getByLabelText("Email"), screen.getByLabelText("Password"), screen.getByRole("button", { name: "Sign in" }),
+    screen.getByRole("link", { name: "Forgot your password?" }), screen.getByRole("link", { name: "Create an account" }),
+  ]);
 });
 
 describe("signing up where addresses are confirmed", () => {
-  const KEY = "vf_waiting_signup";
+  const KEY = "rag_waiting_signup";
   const sent = (n = 1) => ({ signup_id: `id-${n}`, email: "a@b.com", expires_in: 3600, request_id: "r" });
   const typeIn = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -110,7 +204,7 @@ describe("signing up where addresses are confirmed", () => {
     const code = screen.getByLabelText("Code");
     expect(code).toHaveFocus();
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
-    expect(code).toHaveAccessibleDescription(/We sent a code to a@b\.com ?\. Type it here to finish signing up\./);
+    expect(code).toHaveAccessibleDescription(/We sent an email to a@b\.com ?\. Type the code in it here to finish signing up\. If you have an account already, the email says so instead\./);
     typeIn("Code", "1234 5678");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-1", "1234 5678"));
@@ -140,6 +234,14 @@ describe("signing up where addresses are confirmed", () => {
     press("Confirm");
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leads on to the place they wanted once the code is right", async () => {
+    address.query = "next=%2Ffiles";
+    await toTheCode();
+    typeIn("Code", "12345678");
+    press("Confirm");
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/files"));
   });
 
   it("keeps the step, but never the password, through a reload", async () => {
@@ -202,6 +304,21 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Code", "87654321");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-3", "87654321"));
+  });
+
+  it("does not say that a new code was sent when the server refused to send it, also after one that was", async () => {
+    const { ApiError } = await import("@/lib/api");
+    await toTheCode();
+    mocks.signup.mockResolvedValue(sent(2));
+    press("send a new code");
+    expect(await screen.findByText(/^We sent a new code/)).toBeInTheDocument();
+    mocks.signup.mockRejectedValue(new ApiError({ status: 429, code: "rate_limited", message: "Too many sign-up codes were asked for. Try again in 40 minutes." }));
+    press("send a new code");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many sign-up codes were asked for. Try again in 40 minutes.");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    typeIn("Code", "87654321"); // the last one that did go out still works
+    press("Confirm");
+    await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-2", "87654321"));
   });
 
   it("leaves the first code working when no second one could be sent", async () => {

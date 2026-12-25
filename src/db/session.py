@@ -20,18 +20,21 @@ connection pooler in transaction mode.
 from __future__ import annotations
 
 import os
-from contextlib import contextmanager
+import sqlite3
+import threading
+import time
+from contextlib import closing, contextmanager
 from pathlib import Path, PureWindowsPath
-from typing import TYPE_CHECKING, Iterator, Optional, cast
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional, cast
 
-from sqlalchemy import Table, create_engine
+from sqlalchemy import Table, create_engine, event
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import ArgumentError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema
 
 from src.config import data_path, get_settings
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, why_not
 
 if TYPE_CHECKING:
     from src.db.models import Base
@@ -40,6 +43,18 @@ logger = get_logger(__name__)
 
 _engine: Optional[Engine] = None
 _SessionLocal: Optional[sessionmaker] = None
+
+# What makes the database ready for this release and has not succeeded yet: see :func:`prepare`.
+_undone: Optional[Callable[[], None]] = None
+_next_try = 0.0  # by time.monotonic
+_trying = threading.RLock()
+#: How long after a try that failed the next one may be. A database that is away then
+#: costs one request in that time a second look at it, and the others nothing.
+PREPARE_EVERY_S = 5.0
+#: How long the requests that come while one of them is trying wait for it.
+PREPARE_WAIT_S = 5.0
+#: How long a database that does not answer at all is waited for, for each connection.
+CONNECT_TIMEOUT_S = 10
 
 
 def _under_project_root(url: str) -> str:
@@ -67,19 +82,38 @@ def resolve_database_url() -> str:
     return raw
 
 
+def accounts_left_aside() -> Optional[str]:
+    """The SQLite file of the settings, if there are accounts in it and ``DATABASE_URL``
+    names another database: to those who made them they seem to be gone."""
+    if not os.environ.get("DATABASE_URL"):
+        return None
+    try:
+        aside, used = make_url(_under_project_root(get_settings().database.url)), get_engine().url
+        if aside.get_backend_name() != "sqlite" or not aside.database or not Path(aside.database).is_file():
+            return None
+        file = Path(aside.database).resolve()
+        if used.get_backend_name() == "sqlite" and used.database and Path(used.database).resolve() == file:
+            return None
+        with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)) as db:
+            return str(file) if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else None
+    except (ArgumentError, OSError, sqlite3.Error):  # not a file of ours: nothing to tell
+        return None
+
+
 def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
         url = resolve_database_url()
         schema = get_settings().database.schema_name
-        kwargs: dict = {"pool_pre_ping": True, "echo": get_settings().database.echo}
+        # An error quotes the values of its statement otherwise: for a sign-up, the address and the password's hash.
+        kwargs: dict = {"pool_pre_ping": True, "echo": get_settings().database.echo, "hide_parameters": True}
         if schema:
             # Tables are declared without a schema (None): put each one in ours.
             kwargs["execution_options"] = {"schema_translate_map": {None: schema}}
         if url.startswith("sqlite"):
             if schema:
                 raise RuntimeError(
-                    "VFR_DATABASE__SCHEMA_NAME needs Postgres: SQLite has no schemas. "
+                    "RAG_DATABASE__SCHEMA_NAME needs Postgres: SQLite has no schemas. "
                     "Unset it, or point DATABASE_URL at Postgres."
                 )
             kwargs["connect_args"] = {"check_same_thread": False}
@@ -88,18 +122,63 @@ def get_engine() -> Engine:
                 db_path = url.split(":///", 1)[1]
                 if db_path and db_path != ":memory:":
                     Path(db_path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+        elif url.startswith("postgresql") and "connect_timeout" not in make_url(url).query and "PGCONNECT_TIMEOUT" not in os.environ:
+            kwargs["connect_args"] = {"connect_timeout": CONNECT_TIMEOUT_S}  # the driver waits for minutes
         _engine = create_engine(url, **kwargs)
+        if url.startswith("sqlite"):
+            event.listen(_engine, "connect", _wipe_what_is_deleted)
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
-        logger.info(
-            "DB engine ready (%s%s)", url.split("@")[-1] if "@" in url else url, f", schema {schema}" if schema else ""
-        )
+        # Not where a database server is, nor what else is in its address: a password can be.
+        where = f" in {_engine.url.database}" if _engine.dialect.name == "sqlite" else ""
+        logger.info("DB engine ready (%s%s%s)", _engine.dialect.name, where, f", schema {schema}" if schema else "")
     return _engine
+
+
+def _wipe_what_is_deleted(connection: Any, _record: Any) -> None:
+    """Have SQLite write zeros over what it deletes: passages, files that came in parts,
+    conversations. Most builds of it leave all that in the file until the room is needed."""
+    connection.execute("PRAGMA secure_delete = ON")
 
 
 def get_sessionmaker() -> sessionmaker:
     get_engine()
+    if _undone is not None:
+        _try_to_prepare()
     assert _SessionLocal is not None
     return _SessionLocal
+
+
+def prepare(work: Callable[[], None]) -> None:
+    """Do ``work``, which makes the database ready for this release (its tables).
+
+    If the database is away at that moment, what ``work`` does would be missing for as
+    long as this process lives. So whatever asks for a session next tries again, until it
+    has been done once: at most every PREPARE_EVERY_S, and never two at a time.
+    """
+    global _undone, _next_try
+    with _trying:
+        _undone, _next_try = work, 0.0
+        _try_to_prepare()
+        _next_try = 0.0  # the first request need not wait
+
+
+def _try_to_prepare() -> None:
+    global _undone, _next_try
+    if not _trying.acquire(timeout=PREPARE_WAIT_S):
+        return  # this one may find a table missing, but is not held up any longer
+    try:
+        if _undone is None or time.monotonic() < _next_try:
+            return
+        _next_try = float("inf")  # the work opens sessions itself, on this thread, which the lock lets in
+        try:
+            _undone()
+        except Exception as exc:
+            _next_try = time.monotonic() + PREPARE_EVERY_S
+            logger.error("The database could not be prepared. The next request that needs it tries again: %s", why_not(exc))
+        else:
+            _undone = None
+    finally:
+        _trying.release()
 
 
 def _schema(engine: Engine) -> Optional[str]:
@@ -184,8 +263,9 @@ def session_scope() -> Iterator[Session]:
 
 def reset_engine() -> None:
     """Drop the cached engine — for tests that switch databases."""
-    global _engine, _SessionLocal
+    global _engine, _SessionLocal, _undone
     if _engine is not None:
         _engine.dispose()
     _engine = None
     _SessionLocal = None
+    _undone = None

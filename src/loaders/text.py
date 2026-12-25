@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.loaders.base import BaseLoader, LoadedDocument
+from src.loaders.base import Allowance, BaseLoader, LoadedDocument
 
 
 class TextLoader(BaseLoader):
@@ -12,9 +12,10 @@ class TextLoader(BaseLoader):
     extensions = (".txt", ".log", ".text")
     mime_types = ("text/plain",)
 
-    def load(self, path: Path) -> LoadedDocument:
-        path = self._resolve(path)
-        return self._document(path, [self._page(path, self._read_text(path))])
+    def read(self, path: Path, allowance: Allowance) -> LoadedDocument:
+        text = self._read_text(path)
+        allowance.take(len(text))
+        return self._document(path, [self._page(path, text)])
 
 
 class MarkdownLoader(TextLoader):

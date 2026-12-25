@@ -3,15 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
-import { ApiError, authApi } from "@/lib/api";
+import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { signInPage } from "@/lib/auth/signInPage";
 import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
 import { safeNext } from "@/lib/utils/paths";
+import { SheetFoot, SheetTitle } from "./AuthShell";
 import { ConfirmEmail } from "./ConfirmEmail";
+import { CountsLine } from "./CountsLine";
 import { SocialButtons } from "./SocialButtons";
+import { whyNot } from "./whyNot";
 
 type Mode = "login" | "signup";
 
@@ -20,8 +24,12 @@ export function AuthCard({ mode }: { mode: Mode }) {
   const params = useSearchParams();
   const { login, signup, confirmSignup } = useAuth();
   const isSignup = mode === "signup";
+  const next = params.get("next");
 
-  const [providers, setProviders] = React.useState({ google: false, github: false, confirms: false });
+  // Until the server has said that it does not count how it is used, whoever signs up is told that it does.
+  const [providers, setProviders] = React.useState({ google: false, github: false, confirms: false, counts: true });
+  /** The server did not say which of them there are. */
+  const [unsaid, setUnsaid] = React.useState(false);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -33,12 +41,14 @@ export function AuthCard({ mode }: { mode: Mode }) {
   const [sending, setSending] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    authApi
-      .getProviders()
-      .then((p) => setProviders({ google: p.google, github: p.github, confirms: p.confirm_email === true }))
-      .catch(() => {});
+  const askForProviders = React.useCallback(() => {
+    setUnsaid(false);
+    authApi.getProviders().then(
+      (p) => setProviders({ google: p.google, github: p.github, confirms: p.confirm_email === true, counts: p.usage_counted === true }),
+      () => setUnsaid(true),
+    );
   }, []);
+  React.useEffect(askForProviders, [askForProviders]);
 
   // A reload while the code was being looked up in the mail.
   React.useEffect(() => { if (isSignup) setWaiting(readWaitingSignup()); }, [isSignup]);
@@ -55,15 +65,15 @@ export function AuthCard({ mode }: { mode: Mode }) {
     setError(null);
     setNote(null);
     try {
-      if (await step()) router.replace(safeNext(params.get("next")));
+      if (await step()) router.replace(safeNext(next));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      setError(whyNot(e, "Something went wrong. Please try again."));
     } finally {
       setBusy(false);
     }
   };
 
-  const waitFor = (next: WaitingSignup | null) => { keepWaitingSignup(next); setWaiting(next); };
+  const waitFor = (code: WaitingSignup | null) => { keepWaitingSignup(code); setWaiting(code); };
 
   const create = () => attempt(async () => {
     const sent = await signup(email, password, name || undefined);
@@ -91,6 +101,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
       setNote(why);
     };
     const sendAgain = async () => {
+      setSentAgain(false); // and not said of this one before it has gone out
       setSending(true);
       await create();
       setSending(false);
@@ -108,17 +119,25 @@ export function AuthCard({ mode }: { mode: Mode }) {
 
   return (
     <div>
-      <h1 className="text-3xl font-extrabold tracking-[-0.02em]">{isSignup ? "Create your account" : "Welcome back"}</h1>
+      <SheetTitle>{isSignup ? "Create your account" : "Welcome back"}</SheetTitle>
       <p className="mt-2 text-fg-muted">
         {isSignup
           ? "Files you add are private: only you can search them."
           : "Sign in to ask a question."}
       </p>
 
-      <div className="mt-8 space-y-5">
-        <SocialButtons google={providers.google} github={providers.github} />
+      <div className="mt-6 space-y-5">
+        <SocialButtons google={providers.google} github={providers.github} next={next}>
+          {/* Whoever has no account yet gets one with these on either page. The sign-up page says it under its form, for every way to sign up. */}
+          {!isSignup && providers.counts && <CountsLine />}
+        </SocialButtons>
+        {unsaid && (
+          <p role="status" className="text-sm text-fg-muted">
+            We could not check whether you can use Google or GitHub here. <button type="button" onClick={askForProviders} className="link">Try again</button>
+          </p>
+        )}
 
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="space-y-4">
           {isSignup && (
             <Field label="Name" htmlFor="name">
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -127,10 +146,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
           <Field label="Email" htmlFor="email" hint={isSignup && providers.confirms ? "We’ll send a code there to confirm it’s yours." : undefined}>
             <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </Field>
-          <Field
-            label="Password" htmlFor="password" hint={isSignup ? "At least 8 characters." : undefined}
-            aside={!isSignup && <Link href="/reset" className="link text-sm">Forgot it?</Link>}
-          >
+          <Field label="Password" htmlFor="password" hint={isSignup ? "At least 8 characters." : undefined}>
             <Input
               id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete={isSignup ? "new-password" : "current-password"}
@@ -138,14 +154,18 @@ export function AuthCard({ mode }: { mode: Mode }) {
           </Field>
           {note && <p role="status" className="font-medium">{note}</p>}
           {error && <FormError>{error}</FormError>}
-          <Button type="submit" loading={busy} className="w-full">{isSignup ? "Create account" : "Sign in"}</Button>
+          <Button type="submit" loading={busy} className="!mt-6 w-full">{isSignup ? "Create account" : "Sign in"}</Button>
+          {/* After the button, so that the Tab key leads through the form as it is filled in. */}
+          {!isSignup && <p className="text-center text-[0.9375rem]"><Link href={signInPage("/reset", next)} className="link relative before:absolute before:-inset-x-3 before:-inset-y-2.5">Forgot your password?</Link></p>}
         </form>
+        {isSignup && providers.counts && <CountsLine />}
       </div>
 
-      <p className="mt-8 text-fg-muted">
+      {/* The header has only the way to sign in, so the way to an account is a button here. */}
+      <SheetFoot>
         {isSignup ? "Already have an account? " : "New to the RAG Observatory? "}
-        <Link href={isSignup ? "/login" : "/signup"} className="link whitespace-nowrap">{isSignup ? "Sign in" : "Create an account"}</Link>
-      </p>
+        <Link href={signInPage(isSignup ? "/login" : "/signup", next)} className={isSignup ? "link whitespace-nowrap" : buttonClass({ variant: "secondary" }, "mt-3 w-full")}>{isSignup ? "Sign in" : "Create an account"}</Link>
+      </SheetFoot>
     </div>
   );
 }

@@ -1,0 +1,30 @@
+/* The chart goes by its own width, not by the window's: it stands in columns of any size. */
+.chart { container-type: inline-size; }
+
+/* Narrow: the places of a passage stand beside it as figures. Lines in the little room left between them could not be
+   followed. The passages are in one column, and a name takes two lines. `--row` is the height of one passage. */
+.body { --row: 3.25rem; }
+.ranking, .lines { display: none; }
+.headings { display: flex; column-gap: 0.75rem; }
+.row { gap: 0.5rem; }
+.press { gap: 0.5rem; padding-inline: 0.25rem 0.5rem; }
+.words { font-size: 0.9375rem; }
+
+/* Wide: each ranking is a column of its own, in its own order, and lines run from it to the passages. */
+@container (min-width: 40rem) {
+  .body { --row: 2.75rem; display: grid; grid-template-columns: 1.75rem 9rem minmax(0, 1fr); }
+  .body.two { grid-template-columns: 1.75rem minmax(3rem, 1fr) minmax(0, 28rem) minmax(3rem, 1fr) 1.75rem; }
+  .ranking, .lines { display: block; }
+  .place { display: none; }
+  .headings { display: contents; }
+  .headings > :first-child { grid-column: span 2; }
+  .press { gap: 0.75rem; padding-inline: 0.5rem; }
+  .words { display: flex; align-items: baseline; column-gap: 0.5rem; font-size: 1rem; }
+}
+@container (max-width: 39.99rem) { .open { display: none; } }
+
+/* The lines run from the rankings to the passages once, when the chart appears. */
+.fromLeft { animation: from-left 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fromRight { animation: from-right 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes from-left { from { clip-path: inset(0 100% 0 0); } }
+@keyframes from-right { from { clip-path: inset(0 0 0 100%); } }

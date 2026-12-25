@@ -10,6 +10,7 @@ from __future__ import annotations
 import pickle
 from typing import Any, Optional
 
+from src.cache.keys import PREFIXES
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
@@ -21,7 +22,7 @@ def _host(url: str) -> str:
 
 
 class RedisCache:
-    """Cache shared across processes, scoped to the ``vfr:`` key namespace."""
+    """Cache shared across processes, scoped to the key prefixes of ``CacheKeys``."""
 
     backend_name = "redis"
 
@@ -64,9 +65,9 @@ class RedisCache:
             self.client.delete(key)
 
     def clear(self) -> None:
-        # Pattern-scoped wipe — only our namespace, never the whole DB.
-        for key in self.client.scan_iter(match="vfr:*"):
-            self.client.delete(key)
+        # Only our keys, never the whole database.
+        for prefix in PREFIXES:
+            self.delete_prefix(prefix)
 
     def __len__(self) -> int:
-        return sum(1 for _ in self.client.scan_iter(match="vfr:*"))
+        return sum(1 for prefix in PREFIXES for _ in self.client.scan_iter(match=f"{prefix}*"))

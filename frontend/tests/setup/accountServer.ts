@@ -122,5 +122,5 @@ function merged(here: SentTurn[], sent: SentTurn[]): SentTurn[] {
     const place = turns.findIndex((t) => t.id === one.before);
     turns.splice(place < 0 ? turns.length : place, 0, one);
   }
-  return turns.map((t, i) => (i < turns.length - 1 ? { ...t, sources: [] } : t));
+  return turns;
 }

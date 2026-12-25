@@ -273,8 +273,12 @@ def test_a_history_that_is_wrong_is_still_refused(client, rag, history):
 def test_the_limits_agree_across_server_and_browser():
     """The schema, the pipeline and the browser read the same amount of a conversation."""
     assert (schemas.HISTORY_TURNS, schemas.HISTORY_ANSWER_CHARS) == (HISTORY_TURNS, HISTORY_ANSWER_CHARS)
-    query_chars = next(m.max_length for m in schemas.AskRequest.model_fields["query"].metadata if hasattr(m, "max_length"))
-    assert schemas.HISTORY_QUESTION_CHARS == query_chars  # an earlier question is cut to what a question may be
+    # An earlier question is cut to what a question may be.
+    asked = schemas.AskRequest.model_json_schema()["properties"]["query"]
+    assert schemas.HISTORY_QUESTION_CHARS == schemas.QUESTION_CHARS == asked["maxLength"]
     source = FRONTEND_LIMITS.read_text(encoding="utf-8")
+    question = re.search(r"\bQUESTION_CHARS = ([\d_]+);", (FRONTEND_LIMITS.parent / "question.ts").read_text(encoding="utf-8"))
+    assert question is not None
+    source = source.replace("questionChars: QUESTION_CHARS", f"questionChars: {question[1]}")
     browser = {k: int(v.replace("_", "")) for k, v in re.findall(r"\b(turns|questionChars|answerChars):\s*([\d_]+)", source)}
     assert browser == {"turns": HISTORY_TURNS, "questionChars": schemas.HISTORY_QUESTION_CHARS, "answerChars": HISTORY_ANSWER_CHARS}

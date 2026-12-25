@@ -117,6 +117,15 @@ def _make_xlsx(path: Path, sheets: dict[str, list[list]]) -> Path:
     return path
 
 
+def _run_sqlite(path: Path, *statements: str) -> Path:
+    conn = sqlite3.connect(str(path))
+    for statement in statements:
+        conn.execute(statement)
+    conn.commit()
+    conn.close()
+    return path
+
+
 def _make_sqlite(path: Path, schema: dict[str, list[tuple]]) -> Path:
     conn = sqlite3.connect(str(path))
     cursor = conn.cursor()
@@ -126,9 +135,10 @@ def _make_sqlite(path: Path, schema: dict[str, list[tuple]]) -> Path:
             continue
         col_count = len(rows[0])
         cols = ", ".join(f"col{i} TEXT" for i in range(col_count))
-        cursor.execute(f"CREATE TABLE {table} ({cols})")
+        quoted = table.replace('"', '""')
+        cursor.execute(f'CREATE TABLE "{quoted}" ({cols})')
         placeholders = ", ".join("?" for _ in range(col_count))
-        cursor.executemany(f"INSERT INTO {table} VALUES ({placeholders})", rows)
+        cursor.executemany(f'INSERT INTO "{quoted}" VALUES ({placeholders})', rows)
     conn.commit()
     conn.close()
     return path
@@ -343,6 +353,47 @@ class TestSQLiteLoader:
         assert "TABLE t" in doc.pages[0].text
         assert "COLUMNS:" in doc.pages[0].text
 
+    @pytest.mark.parametrize("table", ["sea birds", "order", 'a "quoted" name', "ann's birds", "1st", "sqlite3data"])
+    def test_a_table_may_have_any_name(self, tmp_path, table):
+        p = _make_sqlite(tmp_path / "data.db", {table: [("puffin", "auk")], "trees": [("oak", "ash")]})
+        pages = {page.metadata["table_name"]: page.text for page in SQLiteLoader().load(p).pages}
+        assert set(pages) == {table, "trees"}
+        assert pages[table] == f"TABLE {table}\nCOLUMNS: col0 TEXT, col1 TEXT\n\npuffin | auk"
+
+    @pytest.mark.parametrize("name", ["sea birds.db", "birds #1.db", "what?.db", "100%41.db"])
+    def test_a_file_may_have_any_name(self, tmp_path, name):
+        """What follows a ``#`` or a ``?`` was cut off: an empty file was made next
+        to the real one, and read."""
+        doc = SQLiteLoader().load(_make_sqlite(tmp_path / name, {"birds": [("puffin", "auk")]}))
+        assert [page.metadata["table_name"] for page in doc.pages] == ["birds"]
+        assert [p.name for p in tmp_path.iterdir()] == [name]
+
+    def test_columns_worked_out_from_others_are_named(self, tmp_path):
+        """Their values were in the rows, with no name for them above."""
+        p = _run_sqlite(
+            tmp_path / "eggs.db",
+            "CREATE TABLE eggs (laid INTEGER, hatched INTEGER, lost INTEGER AS (laid - hatched), full TEXT AS (laid = hatched) STORED)",
+            "INSERT INTO eggs VALUES (5, 3)",
+        )
+        [page] = SQLiteLoader().load(p).pages
+        assert page.text == "TABLE eggs\nCOLUMNS: laid INTEGER, hatched INTEGER, lost INTEGER, full TEXT\n\n5 | 3 | 2 | 0"
+        assert page.metadata["column_count"] == 4
+
+    def test_the_tables_a_full_text_index_keeps_for_itself_are_left_out(self, tmp_path):
+        """They hold the index in pieces, as numbers and bytes that mean nothing to a reader."""
+        p = _run_sqlite(
+            tmp_path / "birds.db",
+            "CREATE VIRTUAL TABLE birds USING fts5(name, food)",
+            "INSERT INTO birds VALUES ('puffin', 'sand eels')",
+            "CREATE TABLE birds_seen (name TEXT, day TEXT)",  # a person's own, whatever its name starts with
+            "INSERT INTO birds_seen VALUES ('puffin', '2026-06-01')",
+        )
+        pages = {page.metadata["table_name"]: page.text for page in SQLiteLoader().load(p).pages}
+        assert pages == {
+            "birds": "TABLE birds\nCOLUMNS: name ANY, food ANY\n\npuffin | sand eels",
+            "birds_seen": "TABLE birds_seen\nCOLUMNS: name TEXT, day TEXT\n\npuffin | 2026-06-01",
+        }
+
     def test_empty_database_returns_no_pages(self, tmp_path):
         p = tmp_path / "empty.db"
         sqlite3.connect(str(p)).close()
@@ -447,7 +498,7 @@ class TestImageOCRLoader:
 
 
 class TestImageOCRMissingBinary:
-    def test_missing_binary_raises_helpful_error(self, tmp_path, monkeypatch):
+    def test_missing_binary_raises_helpful_error(self, tmp_path, monkeypatch, read_here):
         # Force shutil.which to return None, simulating no tesseract installed.
         monkeypatch.setattr(
             "src.loaders.image_ocr_loader.shutil.which",
@@ -461,3 +512,36 @@ class TestImageOCRMissingBinary:
         with pytest.raises(LoaderError) as exc_info:
             ImageOCRLoader().load(p)
         assert "tesseract" in str(exc_info.value).lower()
+
+
+# --------------------------------------------------------------------------- #
+# Halves of characters
+# --------------------------------------------------------------------------- #
+
+
+def _with_an_emoji_in_two_halves(path: Path) -> Path:
+    """A PDF whose font says its two letters are the halves of one emoji, as some programs write it."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
+
+    writer = PdfWriter(clone_from=PdfReader(_make_pdf(path, ["ab"])))
+    letters = DecodedStreamObject()
+    letters.set_data(b"""/CIDInit /ProcSet findresource begin 12 dict begin begincmap
+/CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange
+2 beginbfchar <61> <D83D> <62> <DE00> endbfchar endcmap end end""")
+    writer.pages[0]["/Resources"]["/Font"]["/F1"][NameObject("/ToUnicode")] = writer._add_object(letters)
+    writer.write(path)
+    return path
+
+
+@pytest.mark.parametrize("make, holds", [
+    (lambda folder: _with_an_emoji_in_two_halves(folder / "smile.pdf"), "\U0001f600"),
+    (lambda folder: _write_text(folder / "cut.json", '{"mood": "\\ud83d"}'), "?"),
+], ids=["pdf", "json"])
+def test_a_file_that_holds_halves_of_characters_is_stored_and_found(tmp_path, make, holds):
+    from src.rag_pipeline import RAGPipeline
+
+    library = RAGPipeline(index_dir=str(tmp_path / "library"), enable_cache=False)
+    assert library.ingest_files([make(tmp_path)])["failures"] == []
+    [found] = library.search("mood", k=1)
+    assert holds in found["text"] and found["text"].encode("utf-8")

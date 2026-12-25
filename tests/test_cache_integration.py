@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import time
 
+import numpy as np
+
 from src.cache.memory import MemoryCache
 from src.cache.safe import CacheStats, SafeCache
 from src.query_expansion.base import ExpansionResult
@@ -51,6 +53,11 @@ def _build_pipeline_with_memory_cache(tmp_path) -> RAGPipeline:
 # --------------------------------------------------------------------------- #
 # Full-retrieval cache
 # --------------------------------------------------------------------------- #
+
+
+class _KeepsTheOrder:
+    def rerank(self, query, candidates, top_n=None):
+        return [{**candidate, "rerank_score": 1.0} for candidate in candidates][:top_n]
 
 
 class TestFullRetrievalCache:
@@ -99,6 +106,32 @@ class TestFullRetrievalCache:
         assert "cache_stats" not in first.to_dict()
         assert (first.to_dict()["from_cache"], again.to_dict()["from_cache"]) == (False, True)
 
+    def test_a_search_whose_steps_are_wanted_runs_and_leaves_the_same_behind(self, tmp_path):
+        rag = _build_pipeline_with_memory_cache(tmp_path)
+        stored = rag.search("BM25", k=3)
+        steps = rag.new_steps("BM25", 3)
+        results, trace = rag.search("BM25", k=3, return_trace=True, steps=steps)
+        # A stored answer has no steps to show, so there was a search, with the same outcome.
+        assert trace.from_cache is False and results == stored
+        assert [p["chunk_id"] for p in steps.part("sent_on")["sent_on"]["passages"]] == [r["chunk_id"] for r in stored]
+
+    def test_a_search_with_its_steps_puts_nothing_more_in_the_cache(self, tmp_path):
+        """Not under a key of its own either: the steps hold passages that no result has, all those of a second reading."""
+        rag = _build_pipeline_with_memory_cache(tmp_path)
+        rag.enable_reranker, rag._reranker = True, _KeepsTheOrder()
+        rag.cache.clear()
+        left_behind = []
+        for steps in (None, rag.new_steps("mitochondria", 3)):
+            rag.search("mitochondria", k=3, steps=steps)
+            left_behind.append({
+                key: value.tolist() if isinstance(value, np.ndarray) else value
+                for key, (_, value) in rag.cache._backend._store.items()
+            })
+            rag.cache.clear()
+        plain, with_steps = left_behind
+        assert with_steps == plain and len(plain) == 2  # the results, and the question as a vector
+        assert 3 in map(len, plain.values()) and len(steps.to_dict(timings=True)["passages"]) == len(GOLDEN_DOCS)
+
 
 # --------------------------------------------------------------------------- #
 # Embedding cache
@@ -128,7 +161,7 @@ class TestCorpusFingerprintInvalidation:
     def test_re_ingest_changes_fingerprint(self, tmp_path):
         rag = _build_pipeline_with_memory_cache(tmp_path)
         fp1 = rag.corpus_fingerprint
-        rag.ingest_documents(GOLDEN_DOCS + ["A novel sentence about elephants."])
+        rag.ingest_documents(GOLDEN_DOCS + ["A novel sentence about elephants."], reset=True)
         fp2 = rag.corpus_fingerprint
         assert fp1 != fp2
 
@@ -138,7 +171,7 @@ class TestCorpusFingerprintInvalidation:
         # First call populated the cache.
         rag.cache.stats = CacheStats()
         # Re-ingest with different docs.
-        rag.ingest_documents(["Completely different content about quantum tunneling."])
+        rag.ingest_documents(["Completely different content about quantum tunneling."], reset=True)
         # Same query → new fingerprint → new key → must be a miss.
         rag.search("photosynthesis", k=3)
         assert rag.cache.stats.misses >= 1
@@ -159,8 +192,8 @@ class TestCorpusFingerprintInvalidation:
 class TestRedisFallbackAtPipeline:
     def test_pipeline_with_unreachable_redis_still_works(self, tmp_path, monkeypatch):
         """Pipeline boots cleanly with Redis backend pointing at nothing."""
-        monkeypatch.setenv("VFR_CACHE__BACKEND", "redis")
-        monkeypatch.setenv("VFR_CACHE__REDIS_URL", "redis://127.0.0.1:65535/0")
+        monkeypatch.setenv("RAG_CACHE__BACKEND", "redis")
+        monkeypatch.setenv("RAG_CACHE__REDIS_URL", "redis://127.0.0.1:65535/0")
         from src.config import reset_settings_cache
 
         reset_settings_cache()
@@ -209,6 +242,23 @@ class TestExpansionPathCache:
         # On the second call, the retrieval cache short-circuits before
         # expansion even runs, so the strategy is not re-invoked.
         assert strat.expand_calls == calls_after_first
+
+    def test_a_search_made_while_the_chat_model_was_down_is_not_kept(self, tmp_path):
+        """It went without rewording, and would be the answer for an hour after the model is back."""
+        class DownAtFirst(_ScriptedMultiQuery):
+            def expand(self, query):
+                reworded = super().expand(query)
+                return reworded if self.expand_calls > 1 else ExpansionResult(strategy=self.name, error="ConnectionError: no chat model")
+
+        rag = RAGPipeline(
+            index_dir=str(tmp_path / "exp_cache"), cache=SafeCache(MemoryCache()), enable_cache=True,
+            expansion_pipeline=QueryExpansionPipeline(strategies=[DownAtFirst(["keyword retrieval"])]), enable_expansion=True,
+        )
+        rag.ingest_documents(GOLDEN_DOCS)
+        without, reworded, kept = [rag.search("BM25", k=3, return_trace=True)[1] for _ in range(3)]
+        assert without.expansion_errors and without.expanded_queries == ["BM25"]
+        assert reworded.expanded_queries == ["BM25", "keyword retrieval"]
+        assert (reworded.from_cache, kept.from_cache) == (False, True)
 
 
 # --------------------------------------------------------------------------- #

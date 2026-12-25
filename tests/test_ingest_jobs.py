@@ -60,7 +60,7 @@ class FakePipeline:
             time.sleep(self.pause)
             self.folders.append(paths[0].parent)
             self.added.update({p.name: p.read_bytes() for p in paths})
-            return self.outcome(paths)
+            return {"replaced": 0, **self.outcome(paths)}
         finally:
             with self._count:
                 self._busy -= 1
@@ -76,10 +76,10 @@ def serve(temp_dir, monkeypatch, database_url):
 
     def _serve(pipeline, *, auth: bool = True, storage: str = "local") -> TestClient:
         monkeypatch.setenv("DATABASE_URL", database_url)
-        monkeypatch.setenv("VFR_AUTH__REQUIRED", str(auth).lower())
-        monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-        monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
-        monkeypatch.setenv("VFR_STORAGE", storage)
+        monkeypatch.setenv("RAG_AUTH__REQUIRED", str(auth).lower())
+        monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+        monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
+        monkeypatch.setenv("RAG_STORAGE", storage)
         reset_settings_cache()
         reset_engine()
         client = TestClient(create_app(init_pipeline=False))
@@ -160,8 +160,9 @@ def test_in_the_background_or_not_the_answer_is_the_same(serve, temp_dir):
         ("Plants.md", b"# Plants\n\nCacti store water in their stems."),
         ("Notes.xyz", b"Nothing reads this."),
     )
-    direct = _add(client, None, *files, background=False, reset=True)
-    assert direct.status_code == 200, direct.text
+    for _ in range(2):  # twice, so that what it replaces is there already, as it is for the job
+        direct = _add(client, None, *files, background=False, reset=True)
+        assert direct.status_code == 200, direct.text
 
     started = _add(client, None, *files, reset=True)
     assert started.status_code == 202, started.text
@@ -172,10 +173,11 @@ def test_in_the_background_or_not_the_answer_is_the_same(serve, temp_dir):
     assert job["result"]["request_id"] == started.json()["request_id"]
     same = lambda answer: {k: v for k, v in answer.items() if k != "request_id"}  # noqa: E731
     assert same(job["result"]) == same(direct.json())
-    assert job["result"]["successes"] == ["Animals.txt", "Plants.md"] and job["result"]["chunks"] > 0
+    assert job["result"]["successes"] == ["Animals.txt", "Plants.md"]
+    assert job["result"]["chunks"] == job["result"]["chunks_replaced"] > 0
     # Said as plainly: about the file by its own name, never the folder it waited in.
     [failure] = job["result"]["failures"]
-    assert failure["path"] == "Notes.xyz" and "vfr_upload_" not in failure["reason"]
+    assert failure["path"] == "Notes.xyz" and "_upload_" not in failure["reason"]
 
 
 def test_a_job_waits_for_the_lock_and_never_adds_alongside_anything_else(serve):
@@ -227,13 +229,17 @@ def test_only_whoever_started_a_job_sees_it_or_its_outcome(serve):
         assert client.get(JOBS, headers=someone_else).json()["jobs"] == []
     assert client.get(JOBS).status_code == 401
 
-    # The admin's list of every job shows they ran, but not what they added or why one failed.
-    for path in ["/jobs", f"/jobs/{added}", f"/jobs/{added}/stream", f"/jobs/{refused}", f"/jobs/{refused}/stream"]:
-        r = client.get(API + path, headers=admin)
-        assert r.status_code == 200
-        assert "Diary" not in r.text and "Secret" not in r.text and "passages" not in r.text
-    shown = client.get(f"{API}/jobs/{refused}", headers=admin).json()["job"]
-    assert (shown["label"], shown["status"], shown["result"], shown["error"]) == ("Add files", "failed", None, None)
+    # The admin's list of jobs is of the work on indexes: not even that somebody was adding files at that time is in it.
+    build = client.app.state.job_registry.submit("index_build", lambda ctx: {"index_name": "x"})
+    hers = _started(client, admin)
+    _finished(client, admin, hers)
+    for query in ("", "?type=ingest_files", "?limit=1"):
+        jobs = client.get(f"{API}/jobs{query}", headers=admin).json()["jobs"]
+        assert [job["id"] for job in jobs] == ([] if "type" in query else [build.id])
+    for job_id in (added, refused, hers):
+        for path in (f"/jobs/{job_id}", f"/jobs/{job_id}/stream"):
+            r = client.get(API + path, headers=admin)
+            assert (r.status_code, r.json()["message"]) == (404, f"No such job: {job_id}")
 
 
 def test_the_admin_cannot_stop_someone_elses_job(serve):
@@ -244,7 +250,7 @@ def test_the_admin_cannot_stop_someone_elses_job(serve):
         first = _started(client, ann)
         waiting = _started(client, ann, ("Later.txt", b"later"))
         for job_id in (first, waiting):
-            assert client.post(f"{API}/jobs/{job_id}/cancel", headers=admin).json()["job"]["cancel_requested"] is False
+            assert client.post(f"{API}/jobs/{job_id}/cancel", headers=admin).status_code == 404
     assert [_finished(client, ann, j)["status"] for j in (first, waiting)] == ["succeeded", "succeeded"]
     assert sorted(pipeline.added) == ["Diary.txt", "Later.txt"]
     assert not any(folder.exists() for folder in pipeline.folders)

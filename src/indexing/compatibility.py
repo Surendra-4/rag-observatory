@@ -70,41 +70,33 @@ def check_compatibility(
     if profile.embedding_model != embedding_model:
         issues.append(CompatibilityIssue(
             "embedding_model", Severity.BLOCKING,
-            f"Index was built with embedding model '{profile.embedding_model}', "
-            f"but the selected configuration uses '{embedding_model}'. "
-            "Different models produce incompatible vector spaces.",
+            f"The index was built with the model '{profile.embedding_model}', and vectors are now made "
+            f"with '{embedding_model}'. Vectors of two models cannot be compared.",
             profile.embedding_model, embedding_model,
         ))
     if vector_dimension and profile.vector_dimension and profile.vector_dimension != vector_dimension:
         issues.append(CompatibilityIssue(
             "vector_dimension", Severity.BLOCKING,
-            f"Index dimension is {profile.vector_dimension}; the selected "
-            f"embedding produces {vector_dimension}-d vectors. These "
-            "cannot be searched together.",
+            f"The vectors in the index have {profile.vector_dimension} numbers each, and the model in use "
+            f"makes {vector_dimension}. They cannot be compared.",
             profile.vector_dimension, vector_dimension,
         ))
     if corpus_fingerprint and profile.corpus_fingerprint and profile.corpus_fingerprint != corpus_fingerprint:
         issues.append(CompatibilityIssue(
             "corpus_fingerprint", Severity.REBUILD,
-            "The corpus has changed since this index was built. Rebuild to "
+            "The library has changed since this index was built. Rebuild to "
             "include the current documents.",
             profile.corpus_fingerprint, corpus_fingerprint,
         ))
 
     if any(i.severity is Severity.BLOCKING for i in issues):
         action = Action.CREATE_NEW
-        message = (
-            f"Index '{profile.name}' is incompatible with the selected configuration. "
-            "Create a new index?"
-        )
+        message = f"Index '{profile.name}' cannot be used with the model that makes the vectors now. Create a new index?"
     elif issues:
         action = Action.REBUILD
-        message = (
-            f"Index '{profile.name}' needs to be rebuilt to match the selected "
-            "configuration. Rebuild now?"
-        )
+        message = f"Index '{profile.name}' has to be rebuilt to match the library. Rebuild now?"
     else:
         action = Action.REUSE
-        message = f"Index '{profile.name}' is compatible with the selected configuration."
+        message = f"Index '{profile.name}' can be used as it is."
 
     return CompatibilityReport(profile.name, not issues, action, message, issues)

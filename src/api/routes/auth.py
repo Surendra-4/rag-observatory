@@ -17,13 +17,15 @@ sends a code to the address and ``POST /signup/confirm`` makes the account
 from __future__ import annotations
 
 import asyncio
+import json
 import secrets
 import time
-from typing import Optional, Union
+from typing import Annotated, Optional, Union
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from src.api import ratelimit
@@ -40,19 +42,30 @@ from src.api.auth_schemas import (
     TokenResponse,
     UserStatsResponse,
 )
-from src.api.dependencies import get_current_user, get_db_session, get_request_id, public_account, unauthorized
+from src.api.dependencies import (
+    count_later,
+    get_current_user,
+    get_db_session,
+    get_request_id,
+    public_account,
+    unauthorized,
+)
 from src.auth import oauth, service, signups
-from src.auth.emails import reset_links_reach_people, send_password_reset, send_signup_code
+from src.auth.emails import reset_links_reach_people, send_account_exists, send_password_reset, send_signup_code
 from src.auth.security import generate_state
 from src.config import get_settings
 from src.db.models import User
 from src.logging_setup import get_logger
+from src.usage import Count, counting
 
 logger = get_logger(__name__)
 
 router = APIRouter(tags=["auth"], prefix="/auth")
 
-_OAUTH_STATE_COOKIE = "vfr_oauth_state"
+_OAUTH_STATE_COOKIE = "rag_oauth_state"
+# Its name in the version before. A sign-in that was under way while the server was updated comes back with
+# it. Nobody has one ten minutes after the update: from then on this, and what is done with it, can go.
+_STATE_COOKIE_BEFORE = "vfr_oauth_state"
 
 # Reset work that is sent before the response (see :func:`reset_request`). The
 # loop keeps only a weak reference to a task, so these are held until done.
@@ -63,8 +76,10 @@ _MAIL_MARGIN_SECONDS = 0.2
 SIGN_UP_MAIL_SECONDS = 20
 
 
-def _token_response(user, request_id: str) -> TokenResponse:
+def _token_response(user, request_id: str, count: Count) -> TokenResponse:
+    """Sign ``user``, whose account is committed, in."""
     cfg = get_settings().auth
+    count(user.id, "signed_in", kind="password")
     return TokenResponse(
         access_token=service.issue_token(user),
         expires_in=cfg.jwt_expiry_minutes * 60,
@@ -83,6 +98,7 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
         auth_required=cfg.required,
         password_reset=reset_links_reach_people(),
         confirm_email=signups.code_needed(),
+        usage_counted=counting(),
         request_id=request_id,
     )
 
@@ -96,6 +112,7 @@ def signup(
     request: Request,
     response: Response,
     db: Session = Depends(get_db_session),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> Union[TokenResponse, CodeSent]:
     """Make an account or, where addresses are confirmed, send the code that will."""
@@ -106,20 +123,30 @@ def signup(
     user = service.create_local_user(db, email=req.email, password=req.password, name=req.name)
     db.commit()
     db.refresh(user)
-    return _token_response(user, request_id)
+    return _token_response(user, request_id, count)
 
 
 def _send_code(req: SignupRequest, request: Request, db: Session, request_id: str) -> CodeSent:
-    email = service.check_new_account(db, email=req.email, password=req.password)
+    """The answer, and the time it takes, are the same for an address that has an
+    account: it gets a mail as well, which says so, and only its owner reads that."""
+    email = service.check_new_account(email=req.email, password=req.password)
     # Only now, so that a sign-up refused for what was typed uses up no code.
     counted = ratelimit.enforce(request, "sign_up_code", address=email)
-    counted += ratelimit.enforce(request, "sign_up_codes_today")
+    try:
+        counted += ratelimit.enforce(request, "sign_up_codes_today")
+    except ratelimit.TooManyRequests:
+        ratelimit.give_back(counted)  # no code goes out
+        raise
     waiting = signups.begin(db, email=email, password=req.password, name=req.name)
     db.commit()
     # Before answering: some hosts stop a server's work once its response has gone,
     # and the person has to know if no code is coming.
     deadline = time.monotonic() + SIGN_UP_MAIL_SECONDS
-    if not send_signup_code(waiting.email, waiting.code, minutes=signups.CODE_MINUTES, deadline=deadline):
+    if service.get_user_by_email(db, email) is None:
+        sent = send_signup_code(waiting.email, waiting.code, minutes=signups.CODE_MINUTES, deadline=deadline)
+    else:
+        sent = send_account_exists(waiting.email, deadline=deadline)
+    if not sent:
         signups.drop(db, waiting.id)
         db.commit()
         ratelimit.give_back(counted)  # no code went out
@@ -137,6 +164,7 @@ def confirm_signup(
     req: SignupConfirm,
     request: Request,
     db: Session = Depends(get_db_session),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
     """Make the account of a sign-up, given the code sent to its address."""
@@ -144,7 +172,7 @@ def confirm_signup(
     user = signups.confirm(db, signup_id=req.signup_id, code=req.code)
     db.commit()
     db.refresh(user)
-    return _token_response(user, request_id)
+    return _token_response(user, request_id, count)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -152,13 +180,14 @@ def login(
     req: LoginRequest,
     request: Request,
     db: Session = Depends(get_db_session),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
     ratelimit.enforce(request, "sign_in", address=req.email)  # before bcrypt: refusing must stay cheap
     user = service.authenticate(db, email=req.email, password=req.password)
-    service.record_event(db, user)  # touch last_active
+    service.record_event(db, user.id)  # touch last_active
     db.commit()
-    return _token_response(user, request_id)
+    return _token_response(user, request_id, count)
 
 
 @router.get("/me", response_model=MeResponse)
@@ -237,13 +266,14 @@ def reset_confirm(
     req: ResetConfirm,
     request: Request,
     db: Session = Depends(get_db_session),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> TokenResponse:
     ratelimit.enforce(request, "reset_confirm")
     user = service.complete_password_reset(db, token=req.token, new_password=req.password)
     db.commit()
     db.refresh(user)
-    return _token_response(user, request_id)
+    return _token_response(user, request_id, count)
 
 
 def _attached(db: Session, user: User) -> User:
@@ -275,7 +305,7 @@ def reset_my_stats(
     u = _attached(db, user)
     stats = service.reset_user_stats(db, u)
     db.commit()
-    logger.info("User %s reset their dashboard stats", u.email)
+    logger.info("User %s reset their dashboard stats", u.id)
     return UserStatsResponse(stats=stats.to_dict(), request_id=request_id)
 
 
@@ -285,12 +315,21 @@ def reset_my_stats(
 
 
 @router.get("/{provider}")
-def oauth_start(provider: str, request: Request):
+def oauth_start(
+    provider: str,
+    request: Request,
+    tab: Annotated[Optional[str], Query(pattern=r"^[A-Za-z0-9_-]{16,64}$")] = None,
+):
     """Redirect the browser to the provider's consent screen.
 
     A random ``state`` is set as a SameSite=Lax, HttpOnly cookie and echoed in
     the authorize URL; the callback verifies they match (CSRF protection) and
     clears the cookie whatever the outcome, so each state is good for one try.
+
+    ``tab`` is a value the browser tab made up and keeps to itself. It waits in
+    that cookie, the provider never sees it, and it comes back beside the token.
+    The site's page takes a token only with the value of its own tab, since
+    anyone can write a link to that page with a token of their own in it.
     """
     if not oauth.supported(provider):
         raise HTTPException(status_code=404, detail=f"Unknown provider: {provider}")
@@ -303,12 +342,12 @@ def oauth_start(provider: str, request: Request):
         front = get_settings().auth.frontend_url.rstrip("/")
         return RedirectResponse(f"{front}/login?error=too_many_attempts", status_code=307)
 
-    state = generate_state()
+    state = generate_state()  # has no full stop in it
     url = oauth.authorize_url(provider, state)
     resp = RedirectResponse(url, status_code=307)
     secure = get_settings().auth.public_base_url.startswith("https")
     resp.set_cookie(
-        _OAUTH_STATE_COOKIE, state, max_age=600, httponly=True,
+        _OAUTH_STATE_COOKIE, f"{state}.{tab}" if tab else state, max_age=600, httponly=True,
         secure=secure, samesite="lax", path=f"/api/v1/auth/{provider}/callback",
     )
     return resp
@@ -322,6 +361,7 @@ def oauth_callback(
     state: str | None = None,
     error: str | None = None,
     db: Session = Depends(get_db_session),
+    count: Count = Depends(count_later),
 ):
     """Handle the provider redirect: verify state, exchange code, upsert the
     user, then bounce back to the frontend with a JWT in the URL fragment
@@ -333,13 +373,17 @@ def oauth_callback(
     known = oauth.supported(provider)
     label = provider if known else "unknown"
 
-    def _done(url: str) -> RedirectResponse:
+    def _done(url: str) -> Response:
         resp = RedirectResponse(url, status_code=307)
+        return _forget_state(resp)
+
+    def _forget_state(resp: Response) -> Response:
         if known:
-            resp.delete_cookie(_OAUTH_STATE_COOKIE, path=f"/api/v1/auth/{provider}/callback")
+            for cookie in {_OAUTH_STATE_COOKIE, *({_STATE_COOKIE_BEFORE} & request.cookies.keys())}:
+                resp.delete_cookie(cookie, path=f"/api/v1/auth/{provider}/callback")
         return resp
 
-    def _fail(reason: str, detail: str = "") -> RedirectResponse:
+    def _fail(reason: str, detail: str = "") -> Response:
         logger.warning("OAuth %s failed: %s%s", label, reason, f" ({detail})" if detail else "")
         return _done(f"{front}/login?error={reason}")
 
@@ -347,7 +391,8 @@ def oauth_callback(
         return _fail("access_denied")
     if not oauth.supported(provider) or not oauth.is_configured(provider):
         return _fail("provider_unavailable")
-    cookie_state = request.cookies.get(_OAUTH_STATE_COOKIE)
+    before = _OAUTH_STATE_COOKIE not in request.cookies
+    cookie_state, _, tab = request.cookies.get(_STATE_COOKIE_BEFORE if before else _OAUTH_STATE_COOKIE, "").partition(".")
     if not state or not cookie_state or not secrets.compare_digest(state.encode(), cookie_state.encode()):
         return _fail("state_mismatch")
     if not code:
@@ -366,9 +411,22 @@ def oauth_callback(
     except (oauth.OAuthError, service.AuthError) as exc:
         # Both messages are built without exception text, so they are safe to log.
         return _fail("oauth_error", exc.message)
-    service.record_event(db, user)
+    service.record_event(db, user.id)
     db.commit()
     db.refresh(user)
+    count(user.id, "signed_in", kind=provider)
 
     # Fragment carries the token to the SPA without hitting the server/logs.
-    return _done(f"{front}/auth/callback#access_token={service.issue_token(user)}")
+    answer = {"access_token": service.issue_token(user)}
+    if before:
+        # That page gave its tab no value to know the answer by. The cookie shows that this browser asked, so
+        # the tab gets one now, under the name that frontend/src/lib/auth/oauthTab.ts reads. A page has to put
+        # it there, and only one of the site's own address can: this server's, where the two are the same.
+        answer["tab"] = generate_state()
+        put = f'sessionStorage.setItem("rag_oauth_tab", {json.dumps(answer["tab"])})'
+        go = f"location.replace({json.dumps(f'{front}/auth/callback#{urlencode(answer)}')})"
+        page = f"<!doctype html><title>Signing you in</title><script>try {{ {put} }} catch {{}} {go}</script>"
+        return _forget_state(HTMLResponse(page, headers={"Cache-Control": "no-store"}))
+    if tab:
+        answer["tab"] = tab
+    return _done(f"{front}/auth/callback#{urlencode(answer)}")

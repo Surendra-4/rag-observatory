@@ -1,20 +1,26 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { cn } from "@/lib/utils/cn";
+import { ROOMS } from "./rooms";
+import { WRAP } from "./wrap";
 
 export const REPO = "https://github.com/Surendra-4/rag-observatory";
 
-/** The foot of the public pages: what is kept about you, the code, and the theme. */
+const LINK = "inline-flex min-h-11 items-center rounded hover:text-fg hover:underline";
+
+/** The foot of the pages for visitors: the rooms, what is kept about whom, the code, and the theme. */
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-4 py-8 text-fg-muted sm:px-8">
-        <Logo className="text-fg" />
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/privacy" className="rounded hover:text-fg hover:underline">Privacy</Link>
-          <a href={REPO} className="rounded hover:text-fg hover:underline">Run it on your own computer</a>
-        </nav>
+      <div className={cn(WRAP, "flex flex-wrap items-center justify-between gap-x-4 gap-y-4 py-8 text-[0.9375rem] text-fg-muted")}>
+        <Logo size="text-base sm:text-lg" className="text-fg" />
         <ThemeToggle />
+        <nav aria-label="Footer" className="flex w-full flex-wrap gap-x-7">
+          {ROOMS.map(({ href, label }) => <Link key={href} href={href} className={LINK}>{label}</Link>)}
+          <Link href="/privacy" className={LINK}>Privacy</Link>
+          <a href={REPO} className={cn(LINK, "min-[860px]:ml-auto")}>Run it on your own computer</a>
+        </nav>
       </div>
     </footer>
   );

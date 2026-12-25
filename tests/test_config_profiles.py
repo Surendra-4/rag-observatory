@@ -13,6 +13,8 @@ import pytest
 from src.config import (
     ENGLISH_EMBEDDER_MODEL,
     ENGLISH_RERANKER_MODEL,
+    OLD_PREFIX,
+    PREFIX,
     BM25Settings,
     EmbedderSettings,
     RerankerSettings,
@@ -26,7 +28,7 @@ def _isolate(monkeypatch):
     import os
 
     for key in list(os.environ.keys()):
-        if key.startswith("VFR_"):
+        if key.startswith((PREFIX, OLD_PREFIX)):
             monkeypatch.delenv(key, raising=False)
     reset_settings_cache()
     yield
@@ -96,21 +98,21 @@ class TestExplicitOverridesWin:
 
 class TestProfileViaEnv:
     def test_profile_from_env(self, monkeypatch):
-        monkeypatch.setenv("VFR_PROFILE", "multilingual")
+        monkeypatch.setenv("RAG_PROFILE", "multilingual")
         reset_settings_cache()
         s = Settings()
         assert s.profile == "multilingual"
         assert s.embedder.model_name == "intfloat/multilingual-e5-small"
 
     def test_env_embedder_override_beats_profile(self, monkeypatch):
-        monkeypatch.setenv("VFR_PROFILE", "multilingual")
-        monkeypatch.setenv("VFR_EMBEDDER__MODEL_NAME", "intfloat/multilingual-e5-base")
+        monkeypatch.setenv("RAG_PROFILE", "multilingual")
+        monkeypatch.setenv("RAG_EMBEDDER__MODEL_NAME", "intfloat/multilingual-e5-base")
         reset_settings_cache()
         s = Settings()
         assert s.embedder.model_name == "intfloat/multilingual-e5-base"
 
     def test_invalid_profile_rejected(self, monkeypatch):
-        monkeypatch.setenv("VFR_PROFILE", "klingon")
+        monkeypatch.setenv("RAG_PROFILE", "klingon")
         reset_settings_cache()
         with pytest.raises(Exception):
             Settings()

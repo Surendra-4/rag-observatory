@@ -2,7 +2,7 @@
 Centralized, environment-driven configuration for the RAG Observatory.
 
 All defaults can be overridden via:
-- Environment variables (prefix ``VFR_``, nested delimiter ``__``)
+- Environment variables (prefix ``RAG_``, nested delimiter ``__``)
 - A ``.env`` file at the project root (auto-loaded if present)
 - Programmatic override: ``Settings(embedder=EmbedderSettings(...))``
 
@@ -14,27 +14,45 @@ Example::
 
 Override examples::
 
-    VFR_EMBEDDER__MODEL_NAME=BAAI/bge-large-en
-    VFR_LLM__MODEL=llama3.2:1b
-    VFR_VECTOR_STORE__PERSIST_DIRECTORY=/data/vfr/chroma
-    VFR_LOGGING__LEVEL=DEBUG
+    RAG_EMBEDDER__MODEL_NAME=BAAI/bge-large-en
+    RAG_LLM__MODEL=llama3.2:1b
+    RAG_VECTOR_STORE__BACKEND=faiss
+    RAG_LOGGING__LEVEL=DEBUG
+
+A name that begins with ``VFR_``, as they all did before, still counts where the
+new one is not given (see :data:`OLD_PREFIX`).
 """
 
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Literal, NamedTuple, Optional
+from typing import Dict, List, Literal, NamedTuple, Optional, Tuple, Type, cast
 
+from dotenv import dotenv_values
 from pydantic import BaseModel, Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 # Project root resolves to the directory containing src/ and tests/.
 # This works regardless of whether the package is run from the project root,
 # imported from a notebook, or executed inside a worktree.
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 DEFAULT_INDEX_DIR: Path = PROJECT_ROOT / "indices"
+
+# What the names of the settings begin with, and what they began with before. A
+# server that was set up then has its settings under the old names, and secrets
+# among them that nobody can type again. So all that reads or sets a setting here
+# knows both: ``Settings``, ``secret_key`` and ``set_default``.
+PREFIX = "RAG_"
+OLD_PREFIX = "VFR_"
 
 
 def _to_path(value) -> Path:
@@ -96,8 +114,17 @@ class EmbedderSettings(BaseModel):
 
 
 class ChunkerSettings(BaseModel):
-    chunk_size: int = 500
-    overlap: int = 50
+    """How text is cut into passages, in characters (see src/chunker.py)."""
+
+    chunk_size: int = Field(default=500, ge=1)
+    # The most that is carried over from the passage before, from the first word that starts in it; 0 = nothing.
+    overlap: int = Field(default=50, ge=0)
+
+
+#: The name a library is stored under on this machine's disk, and what that was in
+#: earlier versions: people still have libraries with it (see ``RAGPipeline._open_library``).
+DEFAULT_COLLECTION = "documents"
+EARLIER_COLLECTION = "vectorflow_docs"
 
 
 class VectorStoreSettings(BaseModel):
@@ -105,7 +132,7 @@ class VectorStoreSettings(BaseModel):
 
     backend: Literal["chromadb", "faiss", "database"] = "chromadb"
     persist_directory: Path = DEFAULT_INDEX_DIR / "chroma_db"
-    collection_name: str = "vectorflow_docs"
+    collection_name: str = DEFAULT_COLLECTION
 
     # FAISS backend only.
     faiss_index_type: Literal["hnsw", "flat", "ivf"] = "hnsw"
@@ -130,8 +157,6 @@ class BM25Settings(BaseModel):
 class LLMSettings(BaseModel):
     model: str = "tinyllama"
     base_url: str = "http://localhost:11434"
-    max_tokens: int = 512
-    temperature: float = 0.7
     request_timeout_s: int = 120
     # Other addresses the chat model may be pointed at from Settings on a
     # server that requires sign-in (a proxy, a compatible server of your own).
@@ -140,9 +165,8 @@ class LLMSettings(BaseModel):
 
 
 class RetrievalSettings(BaseModel):
-    """Retrieval-time tunables."""
+    """Retrieval-time tunables. How many passages come back is up to each request."""
 
-    k_default: int = 5
     candidates_per_modality: int = 10
     rrf_k: int = 60
 
@@ -167,8 +191,11 @@ class RerankerSettings(BaseModel):
     """Cross-encoder reranker settings — disabled by default."""
 
     enabled: bool = False
-    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    top_n: int = 3
+    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # see ``Settings.reranker_model``
+    top_n: int = 3  # for code that calls a reranker itself: a search keeps as many as it was asked for
+    # The most passages it reads for one search, the best of the merge first. Each takes a processor up to an
+    # eighth of a second, and a question in many words finds a thousand. No fewer than one search may ask for.
+    max_passages: int = Field(default=200, ge=100)
     device: Optional[str] = None
 
 
@@ -192,22 +219,22 @@ class LoggingSettings(BaseModel):
 
 
 class QueryExpansionSettings(BaseModel):
-    """Query expansion knobs. Off by default: adds 1–7 s per query on a CPU LLM."""
+    """Query expansion knobs. Off by default: with it on, a search waits for the chat model first."""
 
     enabled: bool = False
     # Executed in order.
     strategies: List[Literal["multi_query", "hyde"]] = ["multi_query"]
     multi_query_count: int = 3
     hyde_count: int = 1
-    # Per-strategy wall-clock budget. Strategy returns empty + error on timeout
-    # so retrieval still proceeds with the original query.
+    # How long one call to the chat model may take: one for all the phrasings, and
+    # one for each HyDE answer. What is late is left out, and the search goes on.
     timeout_s: float = 10.0
     # Cap on the user query length sent to the expansion LLM (prompt-injection
     # mitigation — adversarial queries can't grow expansion prompts unbounded).
     max_query_length: int = 500
     # Cap on individual expanded variant / HyDE doc length.
     max_variant_length: int = 1500
-    # Override the LLM model for expansion. ``None`` → use settings.llm.model.
+    # A model on the Ollama server that does only this. ``None``: the chat model in use.
     expansion_model: Optional[str] = None
     # When True, detect the query language and hint the LLM to generate
     # same-language variants. Off by default; advisory only — affects only
@@ -228,11 +255,23 @@ class IngestionSettings(BaseModel):
     # If True, ingest_files() raises on the first failing file; if False
     # (default), it collects failures and continues with the rest.
     fail_fast: bool = False
+    # Read each file in a process of its own, which is stopped when it takes too long or too much
+    # memory, so that one bad file cannot stop the server (see src/loaders/apart.py). Where no process
+    # can be started, the server reads files itself, within the same time as far as it can.
+    read_apart: bool = True
+    # The most one file may take before it is given up on: seconds, and megabytes of memory.
+    read_seconds: float = Field(default=300.0, gt=0, le=24 * 60 * 60)
+    read_memory_mb: int = Field(default=2048, ge=64)
     # Upper bound on the whole corpus. None = unlimited.
     max_chunks: Optional[int] = None
     # Upper bound on one account's private documents, so that a single person
-    # cannot fill a small shared server. The admin is exempt. None = unlimited.
+    # cannot fill a small shared server. The admin is exempt. None = a third of
+    # max_chunks, or unlimited where that is not set either.
     max_chunks_per_user: Optional[int] = None
+    # The most texts one request may add with POST /ingest/text. Each can be of one
+    # word, so its size says little of how many documents it makes. The web form sends
+    # one for each paragraph when it is asked to split a text.
+    max_documents_per_request: int = Field(default=500, ge=1)
 
     # Tesseract OCR language(s), e.g. "eng", "fra", "eng+fra". Language data
     # files (tessdata) are operator-installed; we never auto-download them.
@@ -257,12 +296,14 @@ class APISettings(BaseModel):
 
 
 class DatabaseSettings(BaseModel):
-    """Relational DB for users + per-user stats.
+    """Relational DB for the accounts and what is kept with them: statistics,
+    conversations, sessions, limits and how the site is used. A file sent in parts waits here until the
+    last one is in. With ``storage`` at "database" it also holds the documents,
+    the settings and the API keys.
 
     ``url`` is a SQLAlchemy URL. Defaults to a local SQLite file so the app
     works with zero setup; production sets ``DATABASE_URL`` (Render/Heroku
     style, ``postgres://…``) which the engine normalizes to ``postgresql+psycopg2``.
-    Ingested documents are NEVER stored here — only accounts + statistics.
     """
 
     url: str = "sqlite:///./var/app.db"
@@ -271,7 +312,7 @@ class DatabaseSettings(BaseModel):
     # preview build sharing the live site's database never touches its data.
     schema_name: Optional[str] = None
     # Hosted mode: encrypt the text, metadata and vector of each stored passage
-    # with a key derived from VFR_SECRET_KEY (see src/sealing.py).
+    # with a key derived from RAG_SECRET_KEY (see src/sealing.py).
     encrypt_passages: bool = False
 
     @field_validator("schema_name")
@@ -282,7 +323,7 @@ class DatabaseSettings(BaseModel):
             not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", v) or v in ("public", "information_schema") or v.startswith("pg_")
         ):
             raise ValueError(
-                "VFR_DATABASE__SCHEMA_NAME must be at most 40 lower-case letters, digits and underscores, "
+                "RAG_DATABASE__SCHEMA_NAME must be at most 40 lower-case letters, digits and underscores, "
                 "start with a letter, and not be public, information_schema or start with pg_."
             )
         return v
@@ -326,7 +367,9 @@ class AuthSettings(BaseModel):
     # the reset mail has to be sent before answering. Every reset request then
     # takes exactly the floor, known address or not, so how long it took does
     # not say whether there was a mail to send. The mail server has that long,
-    # less a margin, to take the mail; one slower than that is given up on.
+    # less a margin, to take the mail; one slower than that is given up on. How
+    # the site is used is then counted before answering too (``count_later`` in
+    # src/api/dependencies.py).
     reset_mail_before_response: bool = False
     reset_floor_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 
@@ -348,7 +391,7 @@ class AuthSettings(BaseModel):
             try:
                 addresses.append(normalize_email(entry))
             except ValueError:
-                raise ValueError(f"VFR_AUTH__ADMIN_EMAILS: entry {n} is not an email address.") from None
+                raise ValueError(f"RAG_AUTH__ADMIN_EMAILS: entry {n} is not an email address.") from None
         return ",".join(addresses)
 
     @model_validator(mode="after")
@@ -357,7 +400,7 @@ class AuthSettings(BaseModel):
         known = {type(self).model_fields["jwt_secret"].default, "replace-with-a-long-random-string"}
         if self.required and (self.jwt_secret in known or len(self.jwt_secret) < 32):
             raise ValueError(
-                "VFR_AUTH__REQUIRED=true needs a private VFR_AUTH__JWT_SECRET of at least 32 characters. "
+                "RAG_AUTH__REQUIRED=true needs a private RAG_AUTH__JWT_SECRET of at least 32 characters. "
                 'Generate one: python -c "import secrets; print(secrets.token_urlsafe(48))"'
             )
         return self
@@ -375,7 +418,7 @@ class LimitsSettings(BaseModel):
 
     Counted in the accounts database, so a limit holds across every instance of
     the server. Each rule is set as ``[times, seconds]``, for example
-    ``VFR_LIMITS__QUESTIONS=[20,60]`` for 20 a minute; ``[0,60]`` switches it off.
+    ``RAG_LIMITS__QUESTIONS=[20,60]`` for 20 a minute; ``[0,60]`` switches it off.
     """
 
     # None: on exactly when sign-in is required. An open local server has one
@@ -420,9 +463,31 @@ class LimitsSettings(BaseModel):
     searches: Limit = Limit(60, 60)
     # With query expansion on, every search asks the chat model too.
     searches_per_day: Limit = Limit(2000, 24 * 60 * 60)
+    # The passages of a file, and the vectors of passages. A page of 1,000 vectors takes
+    # 2.4 MB: at 240 a minute, the 10 GB a month of Vercel's free plan would last 18 minutes.
+    readings: Limit = Limit(240, 60)
+    readings_per_day: Limit = Limit(1000, 24 * 60 * 60)
     adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload
     upload_parts: Limit = Limit(400, 10 * 60)
     conversations: Limit = Limit(60, 60)  # bringing a browser's conversations up to date, or deleting them
+    # Bringing them up to date alone: an answer holds up to 3 MB of them. Deleting them is never over for the day.
+    conversations_per_day: Limit = Limit(1000, 24 * 60 * 60)
+    # Trying how a text would be cut: two a second for a whole minute, as a slider
+    # moves. The longest text takes a quarter of a second of processor time, so a day
+    # of them costs about what a day of the longest searches does.
+    previews: Limit = Limit(120, 60)
+    previews_per_day: Limit = Limit(1000, 24 * 60 * 60)
+    # What the pages tell of how they are used: things done, not requests. Per account,
+    # the admin's too, so that nobody fills the database. What is over a limit is not
+    # counted, and nobody is told.
+    usage: Limit = Limit(300, 60)
+    usage_per_day: Limit = Limit(5000, 24 * 60 * 60)
+    # The same of people who are not signed in: for each caller and block, so that one
+    # cannot make up the numbers, and for all together. Counted in the memory of each
+    # running server and nowhere else: no page they open may wake the database.
+    usage_by_visitors_per_caller: Limit = Limit(60, 15 * 60)
+    usage_by_visitors_per_block: Limit = Limit(180, 15 * 60)
+    usage_by_visitors: Limit = Limit(600, 60)
     # Per account, the admin included: each try is a guess at the current password.
     # Trying to delete the account counts here too.
     password_change: Limit = Limit(10, 15 * 60)
@@ -431,8 +496,15 @@ class LimitsSettings(BaseModel):
     def _check_rules(self):
         for name, rule in self:
             if isinstance(rule, Limit) and (rule.times < 0 or rule.seconds < 1):
-                raise ValueError(f"VFR_LIMITS__{name.upper()} needs 0 times or more, in at least 1 second.")
+                raise ValueError(f"RAG_LIMITS__{name.upper()} needs 0 times or more, in at least 1 second.")
         return self
+
+
+class UsageSettings(BaseModel):
+    """Counting how the site is used (see src/usage.py), in the accounts database."""
+
+    # False: nothing is counted, for anyone. What was counted before stays until it is a year old.
+    counted: bool = True
 
 
 # --------------------------------------------------------------------------- #
@@ -468,7 +540,7 @@ class Settings(BaseSettings):
     """Composite settings root — loaded from env, ``.env``, or defaults."""
 
     model_config = SettingsConfigDict(
-        env_prefix="VFR_",
+        env_prefix=PREFIX,
         env_nested_delimiter="__",
         env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
@@ -506,6 +578,33 @@ class Settings(BaseSettings):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
+    usage: UsageSettings = Field(default_factory=UsageSettings)
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: Type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> Tuple[PydanticBaseSettingsSource, ...]:
+        """An old name counts where the new one is given neither in the environment
+        nor in ``.env``.
+
+        By name first, not by place: uvicorn takes ``.env`` into the environment as it
+        starts, and the settings have to be the same before and after that.
+        """
+        env, dotenv = cast(EnvSettingsSource, env_settings), cast(DotEnvSettingsSource, dotenv_settings)
+        env.env_vars, dotenv.env_vars = _ours(env), _ours(dotenv)
+        return (
+            init_settings,
+            env,
+            dotenv,
+            EnvSettingsSource(settings_cls, env_prefix=OLD_PREFIX),
+            DotEnvSettingsSource(settings_cls, env_file=dotenv.env_file, env_prefix=OLD_PREFIX),
+            file_secret_settings,
+        )
 
     @model_validator(mode="after")
     def _apply_storage(self):
@@ -538,6 +637,12 @@ class Settings(BaseSettings):
             self.bm25.use_stemmer = preset["bm25_use_stemmer"]
         return self
 
+    @property
+    def reranker_model(self) -> str:
+        """The model that reads the best passages a second time: the onnx engine
+        has the one it ships with, whatever ``reranker.model_name`` says."""
+        return ENGLISH_RERANKER_MODEL if self.embedder.engine == "onnx" else self.reranker.model_name
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -548,6 +653,59 @@ def get_settings() -> Settings:
 def reset_settings_cache() -> None:
     """Clear the cached singleton — primarily for tests that mutate env."""
     get_settings.cache_clear()
+
+
+_SECTIONS: Dict[str, Type[BaseModel]] = {
+    name: field.annotation
+    for name, field in Settings.model_fields.items()
+    if isinstance(field.annotation, type) and issubclass(field.annotation, BaseModel)
+}
+
+
+def _ours(source: EnvSettingsSource) -> Dict[str, Optional[str]]:
+    """What ``source`` holds, without the likes of ``RAG_LLM=gpt-4o``. Other programs
+    have names that begin with ``RAG_`` too, and this one is that of a whole section
+    here, which takes a JSON object. Anything else must not stop the server."""
+    sections = {f"{PREFIX}{name}".lower() for name in _SECTIONS}
+    return {
+        name: value for name, value in source.env_vars.items()
+        if name not in sections or (value or "").lstrip().startswith("{")
+    }
+
+
+def secret_key() -> Optional[str]:
+    """``RAG_SECRET_KEY``, which provider keys, passages and conversations are
+    encrypted with, or ``None`` where there is none. It is taken from the
+    environment alone, so it is no field of ``Settings``."""
+    return os.environ.get(f"{PREFIX}SECRET_KEY") or os.environ.get(f"{OLD_PREFIX}SECRET_KEY") or None
+
+
+def given_in(name: str) -> Optional[str]:
+    """Where ``name``, which is read from the environment and no field of ``Settings``, is set:
+    "the environment" or ".env", which goes into it at the start. ``None`` where it is not."""
+    value = os.environ.get(name)
+    if not value:
+        return None
+    env_file = PROJECT_ROOT / ".env"
+    return ".env" if env_file.is_file() and dotenv_values(env_file).get(name) == value else "the environment"
+
+
+def set_default(name: str, value: str) -> None:
+    """Give a setting a value in the environment, unless it has one there. One under
+    its old name counts too: a default written beside it would win over it."""
+    if OLD_PREFIX + name.removeprefix(PREFIX) not in os.environ:
+        os.environ.setdefault(name, value)
+
+
+def old_names_in_use() -> List[str]:
+    """The old names that settings still come from. Not what they are set to: there
+    are secrets among them."""
+    settings = {*Settings.model_fields, *(f"{name}__{field}" for name, model in _SECTIONS.items() for field in model.model_fields)}
+    given = {name for source in (EnvSettingsSource(Settings), DotEnvSettingsSource(Settings)) for name in _ours(source)}
+    names = [name for name in settings if f"{OLD_PREFIX}{name}".lower() in given and f"{PREFIX}{name}".lower() not in given]
+    if secret_key() != (os.environ.get(f"{PREFIX}SECRET_KEY") or None):
+        names.append("SECRET_KEY")
+    return sorted(f"{OLD_PREFIX}{name}".upper() for name in names)
 
 
 def data_path(relative, settings: Optional[Settings] = None) -> Path:

@@ -1,13 +1,16 @@
 import type { ConversationSyncRequest, ConversationSyncResponse, KeptConversation, RetrievalResult, SentConversation } from "@/lib/api";
 import type { CutShort } from "@/lib/hooks/useStreamingAsk";
+import { deletedFromOldCopy } from "@/lib/carryOver";
 import type { Mode } from "./AskContext";
+import { forgetPending } from "./pendingQuestion";
 
 /*
  * This browser's copy of the conversations kept with the account, one list per
  * account. The page works from it, so a reload brings a conversation back at once;
  * sync.ts brings it and the account's together, so that every device has the same.
- * Nothing here throws: a browser that will not store anything simply forgets, and
- * the page goes on as before.
+ * Nothing here throws. What the browser refuses to store (it is full, or storage is
+ * blocked) is held by this page instead, and is read, listed and handed in to the account
+ * like the rest: see `held`.
  *
  * Several tabs may have the same conversation open. The rule: a tab only ever puts
  * in its own turn, by its id, into what is stored at that moment, so a turn asked in
@@ -36,6 +39,8 @@ export interface SavedTurn {
   error?: string;
   /** Why the answer is not whole, when it stops early. */
   cutShort?: CutShort;
+  /** Asked once more: the turn it was asked in first, so that it is read in the light of what came before that one. Only this browser knows. */
+  again?: string;
   /** The server has it. */
   kept?: true;
 }
@@ -51,7 +56,7 @@ export interface Conversation {
   rev?: number;
 }
 
-/** How much is kept, here as on the server: whole conversations, characters of stored text in one, and ids of deleted ones. */
+/** How much is kept, here as on the server (src/conversations.py): whole conversations, characters of stored text in one, and ids of deleted ones. */
 export const KEEP = { conversations: 30, chars: 100_000, deleted: 100 } as const;
 /** About how many characters are sent at once. A serverless host takes a few megabytes. */
 const SEND_CHARS = 300_000;
@@ -59,8 +64,16 @@ const SEND_CHARS = 300_000;
 export const BEAT_MS = 3_000;
 const ALIVE_MS = 10_000;
 /** Told within this tab when an account's conversations are forgotten (other tabs hear the storage event). */
-export const FORGOTTEN_EVENT = "vf:conversations-forgotten";
+export const FORGOTTEN_EVENT = "rag:conversations-forgotten";
 const VERSION = 1;
+
+/** The console hears once what this browser refused, and why: it is asked again and again. */
+const heard = new Set<string>();
+function complain(what: string, cause?: unknown): void {
+  if (heard.has(what)) return;
+  heard.add(what);
+  console.warn(what, ...(cause === undefined ? [] : [cause]));
+}
 
 interface Store {
   conversations: Conversation[];
@@ -68,9 +81,16 @@ interface Store {
   deleted: string[];
 }
 
-const listKey = (userId: string) => `vf_conversations_${userId}`;
-const writingKey = (userId: string) => `vf_writing_${userId}`;
-const openKey = (userId: string) => `vf_open_conversation_${userId}`;
+/**
+ * What this browser refused, by account: the whole list as this page has it, and what was in storage beside it then. It
+ * lasts as long as the page, and goes as soon as the browser takes all of it again.
+ */
+const held = new Map<string, { store: Store; beside: string | null }>();
+
+const listKey = (userId: string) => `rag_conversations_${userId}`;
+const writingKey = (userId: string) => `rag_writing_${userId}`;
+const openKey = (userId: string) => `rag_open_conversation_${userId}`;
+const lookInKey = (userId: string) => `rag_look_in_${userId}`;
 
 /** For conversations and turns: unique within one account, on all its devices. */
 export function newId(): string {
@@ -78,8 +98,8 @@ export function newId(): string {
 }
 
 /** A question that waits for its answer. */
-export function newTurn(question: string, mode: Mode): SavedTurn {
-  return { id: newId(), question, mode, answer: "", sources: [], searchQuery: null, state: "asking" };
+export function newTurn(question: string, mode: Mode, again?: string): SavedTurn {
+  return { id: newId(), question, mode, answer: "", sources: [], searchQuery: null, state: "asking", ...(again && { again }) };
 }
 
 /** `turn` answered as it was shown; an error is not an answer. */
@@ -99,40 +119,51 @@ export function isDeleted(userId: string, id: string): boolean {
 
 /**
  * Put `turn` into conversation `c` as stored now (see the rule at the top) and keep
- * the conversation as the newest. Past the limits the oldest go first; when the
- * browser refuses (storage full, private browsing), the oldest go one by one until
- * it takes the rest. `conversation` is what is stored now, or null if nothing could
- * be; `deleted` says the conversation was deleted, so nothing was saved.
+ * the conversation as the newest. Past the limits the oldest go first. `conversation`
+ * is what is kept now; `deleted` says it was deleted, so nothing was saved.
  */
-export function saveTurn(userId: string, c: Conversation, turn: SavedTurn): { list: Conversation[]; conversation: Conversation | null; deleted: boolean } {
+export function saveTurn(userId: string, c: Conversation, turn: SavedTurn): { list: Conversation[]; conversation: Conversation; deleted: false } | { list: Conversation[]; conversation: null; deleted: true } {
   const store = readStore(userId);
   if (store.deleted.includes(c.id)) return { list: store.conversations, conversation: null, deleted: true };
   const base = store.conversations.find((o) => o.id === c.id) ?? c;
   const turns = base.turns.some((t) => t.id === turn.id) ? base.turns.map((t) => (t.id === turn.id ? turn : t)) : [...base.turns, turn];
   const next = fit({ ...base, at: Date.now(), turns });
   const list = keep(userId, { conversations: [next, ...store.conversations.filter((o) => o.id !== c.id)], deleted: store.deleted });
-  return list ? { list, conversation: next, deleted: false } : { list: store.conversations, conversation: null, deleted: false };
+  return { list, conversation: next, deleted: false };
 }
 
-/** Store the most recent of `conversations`, newest first: as many as this browser takes, or null when it takes none. */
-function keep(userId: string, { conversations, deleted }: Store): Conversation[] | null {
-  for (let n = Math.min(conversations.length, KEEP.conversations); n > 0; n--) {
-    if (write(userId, { conversations: conversations.slice(0, n), deleted })) return conversations.slice(0, n);
-  }
-  return null;
+/**
+ * Keep the most recent of `conversations`, newest first, and return them. Storage gets as many as this browser takes, the
+ * page holds all of them if that is not everyone. When not even the newest fits, what was in storage stays there, unless
+ * something was taken out of the list (`shorter`): that must not come back with the next reload.
+ */
+function keep(userId: string, { conversations, deleted }: Store, shorter = false): Conversation[] {
+  const store: Store = { conversations: conversations.slice(0, KEEP.conversations), deleted };
+  deletedFromOldCopy(userId, deleted);
+  const all = store.conversations.length;
+  let n = all;
+  while (n >= (shorter ? 0 : 1) && !write(userId, { conversations: store.conversations.slice(0, n), deleted })) n--;
+  if (n === all) held.delete(userId);
+  else held.set(userId, { store, beside: storedList(userId) });
+  return store.conversations;
 }
 
-export function deleteConversation(userId: string, id: string): Conversation[] {
+/** The conversations with an answer that only this page has: the browser refused it, and the account does not have it. */
+export function onlyHere(userId: string): string[] {
+  if (!held.has(userId)) return [];
+  const there = new Set(storeFrom(storedList(userId)).conversations.flatMap((c) => c.turns.filter(({ state }) => state !== "asking").map((t) => t.id)));
+  return readConversations(userId).filter((c) => c.turns.some((t) => t.state !== "asking" && !t.kept && !there.has(t.id))).map((c) => c.id);
+}
+
+export function deleteConversation(userId: string, id: string): void {
   const store = readStore(userId);
-  write(userId, { conversations: store.conversations.filter((c) => c.id !== id), deleted: [id, ...store.deleted].slice(0, KEEP.deleted) });
-  return readConversations(userId);
+  keep(userId, { conversations: store.conversations.filter((c) => c.id !== id), deleted: [id, ...store.deleted].slice(0, KEEP.deleted) }, true);
 }
 
 /** "Delete all": the list stays, empty, remembering what was in it so no other tab writes it back. */
-export function deleteAllConversations(userId: string): Conversation[] {
+export function deleteAllConversations(userId: string): void {
   const store = readStore(userId);
-  write(userId, { conversations: [], deleted: [...store.conversations.map((c) => c.id), ...store.deleted].slice(0, KEEP.deleted) });
-  return readConversations(userId);
+  keep(userId, { conversations: [], deleted: [...store.conversations.map((c) => c.id), ...store.deleted].slice(0, KEEP.deleted) }, true);
 }
 
 /**
@@ -205,29 +236,58 @@ export function takeIn(userId: string, sent: ConversationSyncRequest, got: Conve
     deleted: [...new Set([...got.deleted, ...store.deleted])].slice(0, KEEP.deleted),
   };
   if (JSON.stringify(next) === JSON.stringify(store)) return false; // other tabs hear of every write
-  if (!keep(userId, next)) write(userId, { ...next, conversations: [] });
+  keep(userId, next, true);
   return true;
 }
 
 /**
  * The server's copy with what only this browser has: turns the server has yet to get,
- * where they were asked, and the passages of an answer as they were shown. Of the turns
- * it has `read`, those missing from its copy made room for later ones.
+ * where they were asked, and the passages of an answer as they were shown, as long as it
+ * has them. Of the turns the server has `read`, those missing from its copy made room for later ones.
  */
 function joined(theirs: Conversation, mine: Conversation | undefined, read: Set<string> | undefined): Conversation {
   if (!mine) return theirs;
   if ((mine.rev ?? -1) >= (theirs.rev ?? 0)) return mine; // another tab was told something newer meanwhile
   const turns = theirs.turns.map((t) => {
     const own = mine.turns.find((m) => m.id === t.id && m.state !== "asking");
-    return own ? { ...own, kept: true as const } : t;
+    return own ? { ...own, sources: own.sources.length ? own.sources : t.sources, kept: true as const } : t;
   });
+  putIn(turns, mine.turns, (t) => !t.kept && !read?.has(t.id));
+  return { ...theirs, at: turns.every((t) => t.kept) ? theirs.at : Math.max(theirs.at, mine.at), turns };
+}
+
+/** Put the turns of `from` that `turns` does not have where they were asked, as far as they are `wanted`. */
+function putIn(turns: SavedTurn[], from: readonly SavedTurn[], wanted: (t: SavedTurn) => boolean): void {
   const has = (id: string) => turns.some((t) => t.id === id);
-  mine.turns.forEach((t, i) => {
-    if (t.kept || read?.has(t.id) || has(t.id)) return;
-    const next = mine.turns.slice(i + 1).find((later) => has(later.id));
+  from.forEach((t, i) => {
+    if (!wanted(t) || has(t.id)) return;
+    const next = from.slice(i + 1).find((later) => has(later.id));
     turns.splice(next ? turns.findIndex((o) => o.id === next.id) : turns.length, 0, t);
   });
-  return { ...theirs, at: turns.every((t) => t.kept) ? theirs.at : Math.max(theirs.at, mine.at), turns };
+}
+
+/** What another tab has stored since, with what this page holds. */
+function together(there: Store, here: Store): Store {
+  const deleted = [...new Set([...there.deleted, ...here.deleted])].slice(0, KEEP.deleted);
+  const all = new Map(there.conversations.map((c) => [c.id, c]));
+  for (const c of here.conversations) {
+    const other = all.get(c.id);
+    all.set(c.id, other ? ofBoth(other, c) : c);
+  }
+  const conversations = [...all.values()].filter((c) => !deleted.includes(c.id)).sort((a, b) => b.at - a.at).slice(0, KEEP.conversations);
+  return { conversations, deleted };
+}
+
+/** One conversation from two copies in this browser: the one that knows more of the account's, with the other's answers put in. */
+function ofBoth(a: Conversation, b: Conversation): Conversation {
+  const [base, other] = (b.rev ?? -1) > (a.rev ?? -1) ? [b, a] : [a, b];
+  const turns = base.turns.map((t) => {
+    const twin = other.turns.find((o) => o.id === t.id);
+    if (!twin || t.kept) return t;
+    return twin.kept || t.state === "asking" ? twin : t;
+  });
+  putIn(turns, other.turns, (t) => !t.kept);
+  return fit({ ...base, at: Math.max(a.at, b.at), turns });
 }
 
 const fromServer = (c: KeptConversation): Conversation | null => conversation({
@@ -240,11 +300,12 @@ const fromServer = (c: KeptConversation): Conversation | null => conversation({
  * it is left in this tab, and every tab of this browser drops what it holds of it.
  */
 export function forgetConversations(userId: string): void {
+  held.delete(userId);
   attempt(() => window.localStorage.removeItem(listKey(userId)));
   attempt(() => window.localStorage.removeItem(writingKey(userId)));
-  // The question list an earlier version kept.
-  attempt(() => window.localStorage.removeItem(`vf_recent_${userId}`));
   attempt(() => window.sessionStorage.removeItem(openKey(userId)));
+  attempt(() => window.sessionStorage.removeItem(lookInKey(userId)));
+  forgetPending();
   window.dispatchEvent(new CustomEvent(FORGOTTEN_EVENT, { detail: userId }));
 }
 
@@ -264,6 +325,19 @@ export function openHere(userId: string): string | null {
 
 export function keepOpenHere(userId: string, id: string | null): void {
   attempt(() => (id ? window.sessionStorage.setItem(openKey(userId), id) : window.sessionStorage.removeItem(openKey(userId))));
+}
+
+/** The file chosen under "Look in" in this tab, so that a reload keeps the choice. Null: all files. */
+export function lookInHere(userId: string): Conversation["lookIn"] {
+  try {
+    return fileIn(JSON.parse(window.sessionStorage.getItem(lookInKey(userId)) ?? "null")) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function keepLookInHere(userId: string, file: Conversation["lookIn"]): void {
+  attempt(() => (file ? window.sessionStorage.setItem(lookInKey(userId), JSON.stringify(file)) : window.sessionStorage.removeItem(lookInKey(userId))));
 }
 
 /** This page is still writing the answer to `turnId`. Said every BEAT_MS while it is. */
@@ -298,17 +372,38 @@ function readWriting(userId: string): Record<string, number> {
   }
 }
 
-function readStore(userId: string): Store {
+/** The list as it lies in this browser's storage; null when there is none, or it is blocked. */
+function storedList(userId: string): string | null {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(listKey(userId)) ?? "null");
+    return window.localStorage.getItem(listKey(userId));
+  } catch (cause) {
+    complain("This browser does not let the page read its storage.", cause);
+    return null;
+  }
+}
+
+function readStore(userId: string): Store {
+  const list = storedList(userId);
+  const mine = held.get(userId);
+  if (!mine) return storeFrom(list);
+  if (list === mine.beside) return mine.store;
+  if (list !== null) return together(storeFrom(list), mine.store);
+  held.delete(userId); // it was there, and another tab has forgotten this account
+  return storeFrom(null);
+}
+
+function storeFrom(list: string | null): Store {
+  try {
+    const stored: unknown = JSON.parse(list ?? "null");
     if (!isRecord(stored) || stored.version !== VERSION || !Array.isArray(stored.conversations)) return { conversations: [], deleted: [] };
-    const conversations = stored.conversations
-      .map(conversation)
-      .filter((c): c is Conversation => c !== null)
+    const whole = stored.conversations.map(conversation).filter((c): c is Conversation => c !== null);
+    if (whole.length < stored.conversations.length) complain("Some of the conversations in this browser are not as they were written, and are left out.");
+    const conversations = whole
       .sort((a, b) => b.at - a.at)
       .slice(0, KEEP.conversations);
     return { conversations, deleted: Array.isArray(stored.deleted) ? stored.deleted.filter(isText) : [] };
-  } catch {
+  } catch (cause) {
+    complain("The conversations in this browser could not be read. Those of the account come back with the next sync.", cause);
     return { conversations: [], deleted: [] };
   }
 }
@@ -317,7 +412,8 @@ function write(userId: string, store: Store): boolean {
   try {
     window.localStorage.setItem(listKey(userId), JSON.stringify({ version: VERSION, ...store }));
     return true;
-  } catch {
+  } catch (cause) {
+    complain("This browser refused to store a conversation.", cause);
     return false;
   }
 }
@@ -331,9 +427,9 @@ function attempt(f: () => void): void {
 }
 
 /**
- * One conversation within KEEP.chars. Only the last answer shows its passages, so
- * the passages of earlier turns go first, then whole turns, oldest first. The last
- * turn always stays.
+ * One conversation within KEEP.chars. The passages of the earliest answers go first,
+ * which the page says where they were, then whole turns, oldest first. The last turn
+ * always stays.
  */
 function fit(c: Conversation): Conversation {
   const turns = c.turns.map((t) => ({ ...t, sources: t.sources.map(slim) }));
@@ -352,9 +448,11 @@ function fit(c: Conversation): Conversation {
 /** What a passage card and its citation need, and no more: not where the file sits on the server. */
 function slim(p: RetrievalResult): RetrievalResult {
   return {
-    text: p.text, chunk_id: p.chunk_id ?? null, doc_id: p.doc_id ?? null, document_name: p.document_name ?? null,
+    text: p.text, chars: p.chars ?? null, chunk_id: p.chunk_id ?? null, doc_id: p.doc_id ?? null, document_name: p.document_name ?? null,
     page_number: p.page_number ?? null, chunk_index: p.chunk_index ?? null, hybrid_score: p.hybrid_score, rrf_score: p.rrf_score,
     vector_rank: p.vector_rank ?? null, bm25_rank: p.bm25_rank ?? null, rerank_score: p.rerank_score ?? null, metadata: {},
+    ...(p.begins_mid_word === true && { begins_mid_word: true }),
+    ...(p.cut_since === true && { cut_since: true }),
   };
 }
 
@@ -372,7 +470,7 @@ const orNull = <T,>(x: unknown, is: (y: unknown) => y is T): x is T | null | und
 function passage(x: unknown): RetrievalResult | null {
   if (!isRecord(x) || !isText(x.text) || !isNumber(x.hybrid_score)) return null;
   const texts = [x.chunk_id, x.doc_id, x.document_name].every((v) => orNull(v, isText));
-  const numbers = [x.rrf_score, x.page_number, x.chunk_index, x.vector_rank, x.bm25_rank, x.rerank_score].every((v) => orNull(v, isNumber));
+  const numbers = [x.chars, x.rrf_score, x.page_number, x.chunk_index, x.vector_rank, x.bm25_rank, x.rerank_score].every((v) => orNull(v, isNumber));
   return texts && numbers ? slim(x as unknown as RetrievalResult) : null;
 }
 
@@ -384,13 +482,17 @@ function turn(x: unknown): SavedTurn | null {
   return {
     id: x.id, question: x.question, mode: x.mode, answer: x.answer, sources: sources as RetrievalResult[], searchQuery: x.searchQuery ?? null, state: x.state,
     ...(isText(x.error) && { error: x.error }), ...((x.cutShort === "room" || x.cutShort === "stopped") && { cutShort: x.cutShort }),
-    ...(x.kept === true && { kept: true }),
+    ...(isText(x.again) && { again: x.again }), ...(x.kept === true && { kept: true }),
   };
 }
 
+/** The file that a conversation or a choice is limited to. Undefined where it is not one. */
+const fileIn = (x: unknown): NonNullable<Conversation["lookIn"]> | undefined =>
+  isRecord(x) && isText(x.id) && orNull(x.name, isText) ? { id: x.id, name: x.name ?? null } : undefined;
+
 function conversation(x: unknown): Conversation | null {
   if (!isRecord(x) || !isText(x.id) || !isNumber(x.at) || !Array.isArray(x.turns) || !x.turns.length) return null;
-  const lookIn = x.lookIn === null ? null : isRecord(x.lookIn) && isText(x.lookIn.id) && orNull(x.lookIn.name, isText) ? { id: x.lookIn.id, name: x.lookIn.name ?? null } : undefined;
+  const lookIn = x.lookIn === null ? null : fileIn(x.lookIn);
   const turns = x.turns.map(turn);
   if (lookIn === undefined || turns.includes(null)) return null;
   return { id: x.id, at: x.at, lookIn, turns: turns as SavedTurn[], ...(isNumber(x.rev) && { rev: x.rev }) };

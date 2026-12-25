@@ -4,10 +4,13 @@ index deleted while it was being measured. Synthetic vectors; no models."""
 from __future__ import annotations
 
 import json
+import time
 
+import faiss
 import numpy as np
 import pytest
 
+from src.faiss_store import FAISSVectorStore
 from src.indexing import IndexManager, IndexProfile, IndexRegistry, benchmark_recipes, exact_neighbors
 from src.indexing.benchmark import evaluate_store
 from src.jobs import index_jobs
@@ -33,8 +36,6 @@ def _ids(n):
 
 
 def _store(path, v, ids, **kwargs):
-    from src.faiss_store import FAISSVectorStore
-
     store = FAISSVectorStore(persist_directory=str(path), collection_name="m", **kwargs)
     store.add_documents(texts=[f"d{i}" for i in range(len(v))], embeddings=v.tolist(), ids=ids)
     return store
@@ -53,10 +54,10 @@ def _profile(name, index_type="flat"):
     return IndexProfile(name=name, backend="faiss", index_type=index_type, embedding_model="synthetic")
 
 
-def _build(manager, name, v, *, index_type="flat", make_active=False):
+def _build(manager, name, v, *, index_type="flat"):
     return index_jobs.build_index_job(
         _ctx(), manager=manager, profile=_profile(name, index_type), texts=[f"d{i}" for i in range(len(v))],
-        embeddings=v, ids=_ids(len(v)), make_active=make_active,
+        embeddings=v, ids=_ids(len(v)),
     )
 
 
@@ -190,6 +191,57 @@ def test_recipe_comparison_unchanged_on_a_corpus_without_ties(temp_dir, monkeypa
 
 
 # --------------------------------------------------------------------------- #
+# What a comparison measures is the index
+# --------------------------------------------------------------------------- #
+
+
+def test_the_build_time_is_what_faiss_took(temp_dir, monkeypatch):
+    """Making lists of the vectors and writing files take longer than a small index does."""
+    now = [100.0]
+    monkeypatch.setattr(time, "perf_counter", lambda: now[0])
+
+    def taking(seconds, function):
+        def slow(*args, **kwargs):
+            now[0] += seconds
+            return function(*args, **kwargs)
+        return slow
+
+    monkeypatch.setattr(faiss.IndexIVFFlat, "train", taking(2.0, faiss.IndexIVFFlat.train))
+    monkeypatch.setattr(faiss.IndexIVFFlat, "add", taking(3.0, faiss.IndexIVFFlat.add))
+    monkeypatch.setattr(FAISSVectorStore, "_to_float32", taking(50.0, FAISSVectorStore._to_float32))
+    monkeypatch.setattr(FAISSVectorStore, "_persist", taking(70.0, FAISSVectorStore._persist))
+    (ivf,) = benchmark_recipes(_corpus(400), ["ivf"], workdir=temp_dir / "wd", params={"ivf": {"nlist": 8, "nprobe": 4}})
+    assert ivf.build_seconds == pytest.approx(5.0)
+    assert ivf.ingest_vectors_per_sec == pytest.approx(400 / 5.0)
+
+
+def test_the_size_is_that_of_the_index_alone(temp_dir):
+    """Not of the placeholder texts a comparison stores beside it."""
+    n, dim = 500, 16
+    (flat,) = benchmark_recipes(_corpus(n, dim), ["flat"], workdir=temp_dir / "wd")
+    assert n * dim * 4 <= flat.index_size_bytes < n * dim * 4 + 200  # the vectors and FAISS's own header
+
+
+def test_a_comparison_asks_what_the_check_after_a_build_asks(temp_dir, monkeypatch):
+    """The first passages all come from one file, and how much an index finds depends on the file."""
+    from src.indexing import benchmark
+
+    asked = []
+    evaluate = benchmark.evaluate_store
+
+    def spy(store, queries, *args, **kwargs):
+        asked.append(queries)
+        return evaluate(store, queries, *args, **kwargs)
+
+    monkeypatch.setattr(benchmark, "evaluate_store", spy)
+    v = _corpus(400)
+    benchmark_recipes(v, ["flat"], workdir=temp_dir / "wd", ids=_ids(400))
+    index_jobs.measure_index(_store(temp_dir / "s", v, _ids(400), index_type="flat"), v, _ids(400))
+    assert len(asked[0]) == 50 and np.array_equal(asked[0], asked[1])
+    assert np.array_equal(asked[0][-1], v[-1])
+
+
+# --------------------------------------------------------------------------- #
 # Tiny corpora, k larger than the corpus
 # --------------------------------------------------------------------------- #
 
@@ -225,28 +277,15 @@ def _delete_while_measuring(monkeypatch, manager, name):
     monkeypatch.setattr(index_jobs, "measure_index", measure)
 
 
-@pytest.mark.parametrize("make_active", [False, True])
-def test_index_deleted_while_measured_stays_deleted(monkeypatch, manager, make_active):
+def test_index_deleted_while_measured_stays_deleted(monkeypatch, manager):
+    _build(manager, "keeper", _corpus(20, seed=5))
     _delete_while_measuring(monkeypatch, manager, "doomed")
     with pytest.raises(Exception, match="deleted while it was being measured"):
-        _build(manager, "doomed", _corpus(30), make_active=make_active)
-
-    assert not manager.registry.exists("doomed")
-    assert manager.registry.active_name is None
-    assert not manager.index_dir("doomed").exists()
-    on_disk = json.loads(manager.registry.path.read_text())
-    assert "doomed" not in on_disk["profiles"] and on_disk["active"] is None
-
-
-def test_deleted_while_measured_never_takes_over_as_active(monkeypatch, manager):
-    _build(manager, "keeper", _corpus(20, seed=5), make_active=True)
-    _delete_while_measuring(monkeypatch, manager, "doomed")
-    with pytest.raises(Exception, match="deleted while it was being measured"):
-        _build(manager, "doomed", _corpus(30), make_active=True)
+        _build(manager, "doomed", _corpus(30))
 
     assert manager.registry.names() == ["keeper"]
-    assert manager.registry.active_name == "keeper"
-    assert IndexRegistry(path=manager.registry.path).active_name == "keeper"
+    assert not manager.index_dir("doomed").exists()
+    assert list(json.loads(manager.registry.path.read_text())["profiles"]) == ["keeper"]
 
 
 def test_replaced_while_measured_keeps_the_new_index_untouched(monkeypatch, manager):

@@ -3,10 +3,11 @@ Cache wrapper around a :class:`QueryExpansionPipeline`.
 
 Cache key is keyed on:
 
+* the account the search is for (see :func:`src.cache.keys.cache_partition`)
 * the LLM model name used for expansion
 * the *sorted* list of strategy names (order-invariant)
 * a stable hash of the strategy params (n_variants, n_docs, etc.)
-* the sanitized query string
+* the query as it came, before it is sanitized
 
 A cache hit returns the :class:`ExpandedQuery` that was produced on the
 first call, so repeat queries retrieve the same way between sessions. Its

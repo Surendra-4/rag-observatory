@@ -11,9 +11,9 @@ gives back what is new or changed since, and what is gone.
   asked on two devices at the same time are both kept.
 * A deleted conversation leaves its row behind, empty, so that a device which
   has not heard of it cannot bring it back.
-* Only the most recent conversations are kept, and of a long one its latest
-  turns. One that made room leaves nothing behind: a browser that goes on with
-  it sends all of it again.
+* Only the most recent conversations are kept. Of a long one the passages of
+  its first answers go first, and then its first turns. One that made room
+  leaves nothing behind: a browser that goes on with it sends all of it again.
 * One sealed with another key does not open. It is left as it is, because the
   right key may come back: it is not counted among the most recent and makes no
   room for them.
@@ -22,7 +22,7 @@ A passage is stored as its id and scores, never its text: that is read from the
 library when a browser asks (``RAGPipeline.passages``), so a deleted file's words
 are not kept here, and nobody is shown a passage they may not read.
 
-With ``VFR_SECRET_KEY`` set, what was asked and answered is sealed (see
+With ``RAG_SECRET_KEY`` set, what was asked and answered is sealed (see
 :mod:`src.sealing`): a copy of the database cannot be read on its own.
 """
 
@@ -152,7 +152,7 @@ def sync(db: Session, user_id: str, have: Mapping[str, int], changed: Sequence[M
     if unreadable:
         answer.unreadable = True
         logger.error(
-            "%d saved conversations of account %s do not open: they were saved with another VFR_SECRET_KEY, or "
+            "%d saved conversations of account %s do not open: they were saved with another RAG_SECRET_KEY, or "
             "changed in the database. They are left as they are.", len(unreadable), user_id,
         )
     return answer
@@ -257,8 +257,7 @@ def _add(db: Session, user_id: str, sent: Mapping[str, Any], row: _Row) -> bool:
 
 
 def _merged(here: Sequence[Turn], sent: Sequence[Mapping[str, Any]]) -> List[Turn]:
-    """``here`` and the turns of ``sent`` it lacks, each before the one it was asked
-    before, or last. Only the last turn's passages are ever shown, so only its are kept."""
+    """``here`` and the turns of ``sent`` it lacks, each before the one it was asked before, or last."""
     turns = list(here)
     for one in sent:
         ids = [turn["id"] for turn in turns]
@@ -266,17 +265,25 @@ def _merged(here: Sequence[Turn], sent: Sequence[Mapping[str, Any]]) -> List[Tur
             continue
         place = ids.index(one["before"]) if one.get("before") in ids else len(turns)
         turns.insert(place, {key: value for key, value in one.items() if key != "before"})
-    return [*({**turn, "sources": []} for turn in turns[:-1]), *turns[-1:]]
+    return turns
 
 
 def _fit(turns: List[Turn]) -> List[Turn]:
-    """The latest of ``turns`` that hold at most KEEP_CHARS. The last always stays."""
-    sizes = [len(_json(turn)) for turn in turns]
+    """``turns`` within KEEP_CHARS, as the browser does it (``fit`` in conversations.ts): the passages of the
+    earliest answers go first, then the earliest turns. The last always stays as it is."""
+    kept = list(turns)
+    sizes = [len(_json(turn)) for turn in kept]
     first, total = 0, sum(sizes)
-    while total > KEEP_CHARS and first < len(turns) - 1:
+    for i, turn in enumerate(kept[:-1]):
+        if total <= KEEP_CHARS:
+            break
+        kept[i] = {**turn, "sources": []}
+        total -= sizes[i] - len(_json(kept[i]))
+        sizes[i] = len(_json(kept[i]))
+    while total > KEEP_CHARS and first < len(kept) - 1:
         total -= sizes[first]
         first += 1
-    return turns[first:]
+    return kept[first:]
 
 
 def _make_room(db: Session, user_id: str, rows: Dict[str, _Row]) -> None:

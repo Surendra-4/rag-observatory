@@ -70,7 +70,10 @@ def _digits(typed: str) -> str:
 
 def begin(db: Session, *, email: str, password: str, name: Optional[str]) -> Waiting:
     """Write a sign-up down until its code is typed. ``email`` and ``password``
-    have been through :func:`src.auth.service.check_new_account`."""
+    have been through :func:`src.auth.service.check_new_account`.
+
+    Also for an address that has an account: whoever signs up is told the same, and
+    every try at a code after it goes the same way. That code is sent to nobody."""
     password_hash = hash_password(password)  # slow, so before anything is written
     forget_ended(db)
     signup_id, code = secrets.token_urlsafe(32), f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"

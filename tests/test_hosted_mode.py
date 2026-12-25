@@ -5,17 +5,26 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from typing import List
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
+import src.rag_pipeline as rag_pipeline
 from src.api.app import create_app
 from src.config import PROJECT_ROOT, get_settings, reset_settings_cache
-from src.db.session import reset_engine
+from src.db.models import Chunk
+from src.db.session import reset_engine, session_scope
+from src.embedder import Embedder
 from src.providers import reset_secret_store
+from src.rag_pipeline import CHAT_MODEL_NOT_IN_USE
+from src.state import SECRETS, DatabaseState
 
 API = "/api/v1"
+SAVED = "-".join(["gsk", "made", "up", "1234"])
 PENGUINS = "Penguins live in Antarctica."
 CAMELS = "Camels live in deserts."
 
@@ -29,11 +38,11 @@ needs_models = pytest.mark.skipif(
 def hosted_env(tmp_path, monkeypatch, database_url):
     for name, value in {
         "DATABASE_URL": database_url,
-        "VFR_STORAGE": "database",
-        "VFR_EMBEDDER__ENGINE": "onnx",
-        "VFR_INGESTION__MAX_CHUNKS": "5",
-        "VFR_SECRET_KEY": "0" * 43 + "=",
-        "VFR_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
+        "RAG_STORAGE": "database",
+        "RAG_EMBEDDER__ENGINE": "onnx",
+        "RAG_INGESTION__MAX_CHUNKS": "5",
+        "RAG_SECRET_KEY": "0" * 43 + "=",
+        "RAG_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
     }.items():
         monkeypatch.setenv(name, value)
     reset_settings_cache()
@@ -96,18 +105,108 @@ def test_running_instances_see_each_others_changes(start):
 @needs_models
 def test_settings_and_keys_are_shared_and_survive(start):
     a, b = start(), start()
-    a.put(f"{API}/models/online/groq/key", json={"api_key": "gsk-secret-1234"})
+    a.put(f"{API}/models/online/groq/key", json={"api_key": SAVED})
     assert a.post(f"{API}/models/select", json={"provider": "groq", "model": "llama"}).status_code == 200
     a.patch(f"{API}/config/runtime/live", json={"retrieval_rrf_k": 42})
 
     for client in (b, start()):
         assert client.get(f"{API}/status").json()["rrf_k"] == 42
         assert client.app.state.pipeline.llm.name == "groq"
-        assert client.app.state.pipeline.llm._api_key == "gsk-secret-1234"
+        assert client.app.state.pipeline.llm._api_key == SAVED
 
     a.put(f"{API}/models/online/groq/key", json={"api_key": "gsk-rotated-9999"})
     b.get(f"{API}/status")
     assert b.app.state.pipeline.llm._api_key == "gsk-rotated-9999"
+
+
+@needs_models
+def test_an_instance_that_starts_without_the_keys_says_so_and_takes_them_later(start, monkeypatch):
+    """It went on without a chat model for as long as it ran, and told everyone that none was set up."""
+    a = start()
+    _ingest(a, PENGUINS)
+    a.put(f"{API}/models/online/groq/key", json={"api_key": SAVED})
+    assert a.post(f"{API}/models/select", json={"provider": "groq", "model": "llama"}).status_code == 200
+
+    read = DatabaseState.read
+
+    def away(state):
+        if state.key == SECRETS:
+            raise OperationalError("SELECT value FROM app_state", {}, Exception("the server closed the connection"))
+        return read(state)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(DatabaseState, "read", away)
+        reset_secret_store()
+        b = start()
+        told = b.get(f"{API}/models/active").json()
+        assert told["provider"] == "ollama"
+        assert told["problem"].startswith("The model saved here, llama from Groq, is not in use. The saved API keys")
+        asked = b.post(f"{API}/ask", json={"query": "Where do penguins live?"})
+        assert (asked.status_code, asked.json()["message"]) == (503, CHAT_MODEL_NOT_IN_USE)
+        reasons = {left["step"]: left["reason"] for left in b.get(f"{API}/study/setup").json()["left_out"]}
+        assert reasons["answer"] == "chat_model_not_in_use"
+        assert _top(b, "penguins") == PENGUINS  # what needs no key works
+
+    told = b.get(f"{API}/models/active").json()
+    assert (told["provider"], told["model"], told["problem"]) == ("groq", "llama", None)
+    assert b.app.state.pipeline.llm._api_key == SAVED
+
+
+@pytest.fixture
+def embedded(monkeypatch) -> List[List[str]]:
+    """The passages that were embedded, call by call."""
+    encode, calls = Embedder.encode, []
+
+    def noted(self, texts, *args, **how):
+        if how.get("input_type") == "passage":
+            calls.append(list(texts))
+        return encode(self, texts, *args, **how)
+
+    monkeypatch.setattr(Embedder, "encode", noted)
+    return calls
+
+
+def _add_as_the_release_before(monkeypatch, client, *texts):
+    """Passages that do not say which model made their vectors."""
+    with monkeypatch.context() as patch:
+        patch.setattr(rag_pipeline, "EMBEDDED_BY", "_nothing_that_is_read")
+        assert _ingest(client, *texts, reset=False).status_code == 200
+
+
+@needs_models
+@pytest.mark.parametrize("sealed", ["false", "true"])
+def test_only_the_first_start_finds_out_which_model_made_the_stored_vectors(start, monkeypatch, embedded, sealed):
+    """Every start embedded up to eight passages again, a quarter of its processor time."""
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", sealed)
+    reset_settings_cache()
+    _add_as_the_release_before(monkeypatch, start(), PENGUINS, CAMELS)
+    embedded.clear()
+    assert _top(start(), "penguins") == PENGUINS
+    assert [sorted(call) for call in embedded] == [sorted([PENGUINS, CAMELS])]
+    embedded.clear()
+    again = start()
+    assert _top(again, "camels") == CAMELS and embedded == []
+    assert not any(doc["words_only"] for doc in again.get(f"{API}/documents").json()["documents"])
+
+    # One that the release before adds later is not taken for tried.
+    _add_as_the_release_before(monkeypatch, again, "Otters float on their backs.")
+    embedded.clear()
+    start()
+    assert len(embedded) == 1
+    start()
+    assert len(embedded) == 1
+
+
+@needs_models
+def test_vectors_of_another_model_are_found_out_at_every_start(start, monkeypatch, embedded):
+    _add_as_the_release_before(monkeypatch, start(), PENGUINS, CAMELS)
+    with session_scope() as db:
+        row = db.scalars(select(Chunk).order_by(Chunk.position)).first()
+        row.embedding = (-np.frombuffer(row.embedding, dtype=np.float32)).tobytes()
+    for _ in range(2):
+        embedded.clear()
+        listed = start().get(f"{API}/documents").json()["documents"]
+        assert sorted(doc["words_only"] for doc in listed) == [False, True] and embedded
 
 
 @needs_models
@@ -142,9 +241,27 @@ def test_hosted_entry_point_never_imports_the_heavy_stack(hosted_env):
         "heavy = {'torch', 'sentence_transformers', 'chromadb', 'faiss', 'transformers'} & set(sys.modules)\n"
         "assert not heavy, heavy"
     )
-    env = {k: v for k, v in os.environ.items() if k != "VFR_AUTH__REQUIRED"}  # let the hosted default apply
-    env["VFR_AUTH__JWT_SECRET"] = "x" * 40
+    env = {k: v for k, v in os.environ.items() if k != "RAG_AUTH__REQUIRED"}  # let the hosted default apply
+    env["RAG_AUTH__JWT_SECRET"] = "x" * 40
     subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env)
+
+
+@needs_models
+def test_the_hosted_start_is_not_searched_for_garbage(hosted_env):
+    """That took a seventh of its time. Afterwards the server collects as any other, and a library it no longer serves goes."""
+    code = (
+        "import gc, weakref\n"
+        "from fastapi.testclient import TestClient; from src.api.hosted import app\n"
+        "assert not gc.isenabled()\n"
+        "with TestClient(app):\n"
+        "    assert gc.isenabled()\n"
+        "    pipeline = app.state.pipeline\n"
+        "    pipeline.ingest_documents(['Penguins live in Antarctica.'])\n"
+        "    before = weakref.ref(pipeline._library)\n"
+        "    pipeline.ingest_documents(['Camels live in deserts.'])\n"
+        "    assert before() is None\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env={**os.environ, "RAG_AUTH__JWT_SECRET": "x" * 40})
 
 
 def test_hosted_entry_point_mails_a_reset_link_before_it_answers():
@@ -158,16 +275,48 @@ def test_hosted_entry_point_mails_a_reset_link_before_it_answers():
         "reset_settings_cache()\n"
         "assert get_settings().auth.reset_mail_before_response is True\n"
     )
-    env = {k: v for k, v in os.environ.items() if k != "VFR_AUTH__RESET_MAIL_BEFORE_RESPONSE"}
+    env = {k: v for k, v in os.environ.items() if k != "RAG_AUTH__RESET_MAIL_BEFORE_RESPONSE"}
     subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env)
+
+
+def test_the_hosted_defaults_leave_what_was_set_under_an_old_name():
+    """Written beside it under the new name, a default would win over it."""
+    code = (
+        "import src.api.app as real\n"
+        "real.create_app = lambda: None  # the settings are what is checked here\n"
+        "import src.api.hosted\n"
+        "from src.config import Settings\n"
+        "s = Settings()\n"
+        "print(s.storage, s.ingestion.max_chunks, s.ingestion.max_chunks_per_user, s.logging.format)"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("RAG_", "VFR_"))}
+    env |= {"VFR_AUTH__JWT_SECRET": "x" * 40, "VFR_INGESTION__MAX_CHUNKS": "7", "VFR_LOGGING__FORMAT": "text"}
+    done = subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env, capture_output=True, text=True)
+    assert done.stdout.split() == ["database", "7", "1000", "text"]
 
 
 def test_database_keys_need_an_explicit_encryption_key(hosted_env, monkeypatch):
     from src.providers import SecretStore
 
-    monkeypatch.delenv("VFR_SECRET_KEY")
-    with pytest.raises(RuntimeError, match="VFR_SECRET_KEY"):
+    monkeypatch.delenv("RAG_SECRET_KEY")
+    with pytest.raises(RuntimeError, match="RAG_SECRET_KEY"):
         SecretStore()
+
+
+@needs_models
+def test_choosing_a_model_without_an_encryption_key_says_what_is_missing(start, monkeypatch):
+    """The page shows the message, so whoever runs the server reads there what to set and where."""
+    monkeypatch.delenv("RAG_SECRET_KEY")
+    client = start()
+    for answer in (
+        client.get(f"{API}/models/providers"),
+        client.put(f"{API}/models/online/groq/key", json={"api_key": SAVED}),
+        client.post(f"{API}/models/select", json={"provider": "groq", "model": "llama"}),
+        client.patch(f"{API}/config/runtime/live", json={"chat": {"provider": "groq", "model": "llama"}}),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (503, "service_unavailable"), answer.text
+        assert answer.json()["message"].startswith("RAG_SECRET_KEY is not set on this server")
+    assert client.get(f"{API}/config/runtime").json()["live"]["chat"]["provider"] == "ollama"  # nothing was saved
 
 
 @needs_models

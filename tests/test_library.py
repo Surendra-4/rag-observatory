@@ -12,11 +12,13 @@ import re
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 import src.rag_pipeline as rag_pipeline
 from src.api.app import create_app
 from src.config import PROJECT_ROOT, Settings, reset_settings_cache
-from src.db.session import init_db, reset_engine, resolve_database_url
+from src.db.models import Chunk
+from src.db.session import init_db, reset_engine, resolve_database_url, session_scope
 from src.identity import compute_doc_id
 from src.providers import CutShort, reset_secret_store
 from src.providers.base import join_answer
@@ -55,7 +57,7 @@ def test_the_library_is_kept_under_the_project_root_not_the_working_directory(tm
 
 def test_the_accounts_file_is_kept_under_the_project_root_too(tmp_path, monkeypatch):
     monkeypatch.delenv("DATABASE_URL")
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(tmp_path / "project"))
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(tmp_path / "project"))
     monkeypatch.chdir(tmp_path)
     reset_settings_cache()
     try:
@@ -120,6 +122,21 @@ def database(tmp_path, monkeypatch):
     reset_settings_cache()
 
 
+def test_a_library_that_lost_its_vectors_does_not_pass_for_an_empty_one(tmp_path):
+    first = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    first.ingest_documents([PENGUINS], metadatas=[{"document_name": "Ann's penguins"}], owner_id="ann")
+    [vectors] = (tmp_path / "idx").rglob("*.faiss")
+    [texts] = (tmp_path / "idx").rglob("*.json")
+    vectors.unlink()
+    held = texts.read_bytes()
+
+    halved = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
+    assert halved.library_problem and halved.library_problem.startswith("The stored library could not be read")
+    with pytest.raises(ValueError, match="could not be opened"):
+        halved.ingest_documents([CAMELS], reset=False, owner_id="bob")
+    assert texts.read_bytes() == held  # what was added would have been written over Ann's file
+
+
 def test_a_damaged_faiss_file_is_not_served_as_an_empty_library(tmp_path):
     first = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings("faiss"))
     first.ingest_documents([PENGUINS], metadatas=[{"document_name": "Ann's penguins"}], owner_id="ann")
@@ -169,7 +186,7 @@ def test_a_library_that_cannot_be_read_back_is_not_served_as_an_empty_one(tmp_pa
     assert [d["document_name"] for d in back.documents("ann")] == ["Ann's penguins"] and back.document_count == 1
 
     # Replacing the library is a way out.
-    again.ingest_documents([OTTERS], metadatas=[{"document_name": "Otters"}])
+    again.ingest_documents([OTTERS], metadatas=[{"document_name": "Otters"}], reset=True)
     assert again.library_problem is None and _names(again.search("stones as tools", k=1)) == ["Otters"]
 
 
@@ -252,6 +269,37 @@ def test_a_scoped_search_reads_nothing_else_and_ranks_within_the_scope(tmp_path,
     assert rag.search("anything", k=3, document_ids=["doc_unknown"]) == []
 
 
+def test_the_same_passage_in_two_files_is_found_in_both(tmp_path):
+    rag = RAGPipeline(index_dir=str(tmp_path / "idx"))
+    rag.ingest_documents([PENGUINS], metadatas=[{"document_name": "Handbook"}])
+    rag.ingest_documents([PENGUINS], metadatas=[{"document_name": "My copy"}], reset=False, owner_id="ann")
+    assert sorted(_names(rag.search("penguins", k=5, viewer="ann"))) == ["Handbook", "My copy"]
+
+    # Also by a question that shares no word with them, so that only their meaning finds them.
+    found = rag.search("does a bird swim", k=5, viewer="ann")
+    assert sorted(_names(found)) == ["Handbook", "My copy"]
+    assert [(r["vector_rank"], r["bm25_rank"], r["rrf_score"]) for r in found] == [(1, None, 1 / 61), (2, None, 1 / 62)]
+
+
+@pytest.mark.parametrize("backend", ["chromadb", "faiss"])
+def test_the_steps_show_how_alike_the_meanings_are_whatever_the_store_calls_distance(tmp_path, backend):
+    rag = RAGPipeline(index_dir=str(tmp_path / "idx"), settings=_settings(backend))
+    animals, question = [PENGUINS, CAMELS, OTTERS], "which animal eats fish"
+    rag.ingest_documents(animals)
+    asked = rag.embedder.encode(question, show_progress=False, input_type="query")[0]
+    cosine = dict(zip(animals, rag.embedder.encode(animals, show_progress=False) @ asked))
+
+    everything = [d["doc_id"] for d in rag.documents()]
+    for document_ids, method in ((None, "index"), (everything, "scan")):
+        steps = rag.new_steps(question, 3)
+        rag.search(question, k=3, document_ids=document_ids, steps=steps)
+        shown = steps.to_dict(timings=True)
+        (found,) = shown["meaning_search"]["lists"]
+        assert shown["meaning_search"]["method"] == method
+        alike = {shown["passages"][p["chunk_id"]]["text"]: p["score"] for p in found["passages"]}
+        assert alike == pytest.approx(cosine, abs=1e-5)
+
+
 def test_the_owner_is_part_of_what_makes_a_document(tmp_path):
     assert compute_doc_id(PENGUINS) == compute_doc_id(PENGUINS, owner=None)
     assert len({compute_doc_id(PENGUINS), compute_doc_id(PENGUINS, owner="ann"), compute_doc_id(PENGUINS, owner="bob")}) == 3
@@ -279,6 +327,23 @@ def test_nothing_is_filtered_when_everything_is_visible(tmp_path):
     assert len(rag.visible_document_ids("bob") or ()) == 2
 
 
+def test_looking_up_a_passage_goes_through_no_other_even_the_first_time(tmp_path):
+    """The time of a member's request would otherwise follow how much everyone has stored."""
+    rag = RAGPipeline(index_dir=str(tmp_path / "idx"))
+    rag.ingest_documents([PENGUINS], owner_id="ann")
+    rag.ingest_documents([CAMELS], reset=False, owner_id="bob")
+    library = rag._library
+    [anns] = [record["chunk_id"] for record in library.records if record["text"] == PENGUINS]
+
+    class _Unread(list):
+        def __iter__(self):
+            raise AssertionError("every passage was gone through")
+
+    object.__setattr__(library, "records", _Unread(library.records))
+    assert [record["text"] for record in rag.passages("ann", [anns, "gone"]).values()] == [PENGUINS]
+    assert rag.passages("bob", [anns]) == {}
+
+
 def test_each_account_has_its_own_allowance(tmp_path):
     rag = RAGPipeline(index_dir=str(tmp_path / "idx"))
     rag.ingest_documents([PENGUINS, CAMELS], owner_id="ann", owner_cap=2)
@@ -296,10 +361,10 @@ def test_each_account_has_its_own_allowance(tmp_path):
 @pytest.fixture
 def client(temp_dir, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/accounts.db")
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
-    monkeypatch.setenv("VFR_INGESTION__MAX_CHUNKS_PER_USER", "2")
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
+    monkeypatch.setenv("RAG_INGESTION__MAX_CHUNKS_PER_USER", "2")
     reset_settings_cache()
     reset_engine()
     app = create_app(init_pipeline=False)
@@ -430,9 +495,10 @@ def test_someone_with_nothing_to_read_gets_nothing(client, people):
     _add(client, ann, PENGUINS, "Ann's penguins")
     assert _search(client, bob, "penguins") == []
     answer = client.post(f"{API}/ask", headers=bob, json={"query": "penguins"}).json()
-    assert (answer["answer"], answer["sources"]) == ("No documents have been ingested yet.", [])
+    nothing = "There is nothing to search. Add a file first."
+    assert (answer["answer"], answer["sources"]) == (nothing, [])
     streamed = client.post(f"{API}/ask", headers=bob, json={"query": "penguins", "stream": True}).text
-    assert "No documents ingested" in streamed and "Antarctica" not in streamed
+    assert nothing in streamed and "Antarctica" not in streamed
 
 
 def test_the_admin_is_told_why_the_library_is_not_there(client, people, temp_dir, monkeypatch):
@@ -449,7 +515,7 @@ def test_the_admin_is_told_why_the_library_is_not_there(client, people, temp_dir
     assert "could not be opened" in notice and "locked" not in notice
     assert _library(client, ann) == {} and _search(client, ann, "penguins") == []
     asked = client.post(f"{API}/ask", headers=ann, json={"query": "penguins"}).json()
-    assert asked["answer"] == notice  # not "No documents have been ingested yet.": hers are still there
+    assert asked["answer"] == notice  # not that there is nothing to search: hers are still there
     streamed = client.post(f"{API}/ask", headers=ann, json={"query": "penguins", "stream": True}).text
     assert "could not be opened" in streamed and "locked" not in streamed
 
@@ -478,7 +544,7 @@ def test_replacing_the_library_stays_with_the_admin_and_clears_everything(client
 
 def test_an_open_instance_shares_what_is_added_without_a_login(temp_dir, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/accounts.db")
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
     reset_settings_cache()
     reset_engine()
     app = create_app(init_pipeline=False)
@@ -513,12 +579,12 @@ needs_models = pytest.mark.skipif(
 def hosted(tmp_path, monkeypatch):
     for name, value in {
         "DATABASE_URL": f"sqlite:///{tmp_path}/hosted.db",
-        "VFR_STORAGE": "database",
-        "VFR_EMBEDDER__ENGINE": "onnx",
-        "VFR_AUTH__REQUIRED": "true",
-        "VFR_AUTH__JWT_SECRET": "t" * 48,
-        "VFR_SECRET_KEY": "0" * 43 + "=",
-        "VFR_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
+        "RAG_STORAGE": "database",
+        "RAG_EMBEDDER__ENGINE": "onnx",
+        "RAG_AUTH__REQUIRED": "true",
+        "RAG_AUTH__JWT_SECRET": "t" * 48,
+        "RAG_SECRET_KEY": "0" * 43 + "=",
+        "RAG_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
     }.items():
         monkeypatch.setenv(name, value)
     reset_settings_cache()
@@ -558,6 +624,78 @@ def test_hosted_files_stay_private_across_instances_and_restarts(hosted):
     assert set(_library(one, ann)) == {"Handbook"}  # the first instance notices
     assert set(_names(_search(one, ann, "penguins"))) == {"Handbook"}
     assert one.get(f"{API}/status", headers=admin).json()["documents_ingested"] == 2
+
+
+@needs_models
+def test_a_table_with_no_room_is_refused_whole_and_its_owner_is_told_how_much_fits(hosted, monkeypatch):
+    """Earlier versions stored a table of any size as two or three passages, so people have some that are large."""
+    monkeypatch.setenv("RAG_INGESTION__MAX_CHUNKS_PER_USER", "10")
+    server = hosted()
+    _signup(server, "admin@example.com")
+    ann = _signup(server, "ann@example.com")
+    _add(server, ann, PENGUINS, "Ann's penguins")
+    rows = [f"{n},station {n % 7},2026-01-{n % 28 + 1:02d},The gauge was read at noon. It was found dry." for n in range(100, 200)]
+
+    def add(lines):
+        sent = [("files", ("Readings.csv", "\n".join(lines).encode()))]
+        return server.post(f"{API}/ingest/files", headers=ann, files=sent, data={"reset": "false"}).json()
+
+    def stored():
+        with session_scope() as db:
+            return sorted(row.chunk_id for row in db.query(Chunk))
+
+    before = stored()
+    refused = add(rows)
+    # Said of the request, or of the file where each is answered for on its own.
+    assert (refused.get("message") or refused["failures"][0]["reason"]) == (
+        "There is not enough room for this table. It would add 19 passages (roughly 500 characters each), and your account has "
+        "room for 9 more: each account can hold 10 passages on this server, or fewer while the server is full. None of it was added. "
+        "Add a smaller part of the table (about 46% of it fits), or delete a file first."
+    )
+    assert stored() == before and set(_library(server, ann)) == {"Ann's penguins"}
+    assert _names(_search(server, ann, "penguins")) == ["Ann's penguins"]
+
+    assert add(rows[:46])["chunks"] == 9  # as it was told
+
+
+def test_files_that_go_in_together_or_not_at_all_are_told_which_is_the_largest(tmp_path):
+    rag = RAGPipeline(index_dir=str(tmp_path / "idx"))
+    for name, lines in ("a.csv", 3), ("Readings.csv", 100):
+        (tmp_path / name).write_text("\n".join(f"{n},The gauge was read at noon and found dry." for n in range(lines)), encoding="utf-8")
+    with pytest.raises(ValueError) as refused:
+        rag.ingest_files([tmp_path / "a.csv", tmp_path / "Readings.csv"], fail_fast=True, owner_id="ann", owner_cap=5)
+    count = len(rag.chunker.cut("\n".join(f"{n} | The gauge was read at noon and found dry." for n in range(100))))
+    assert str(refused.value) == (
+        f"There is not enough room for these 2 files. Together they would add {count + 1} passages (roughly 500 characters each), "
+        f"{count} of them from Readings.csv, and your account has room for 5 more: each account can hold 5 passages on this server, or "
+        "fewer while the server is full. Nothing was added. Add fewer files, or smaller parts of them, or delete a file first."
+    )
+    assert rag.document_count == 0
+
+
+@needs_models
+def test_hosted_steps_are_the_same_and_say_that_there_is_no_chat_model(hosted, monkeypatch):
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "true")  # as on the live site
+    server = hosted()
+    admin, ann, bob = (_signup(server, f"{name}@example.com") for name in ("admin", "ann", "bob"))
+    _add(server, ann, PENGUINS, "Ann's penguins")
+    _add(server, bob, CAMELS, "Bob's camels")
+    _add(server, admin, OTTERS, "Handbook", share=True)
+
+    asked = {"query": "And what do they eat?", "k_docs": 1, "stream": True, "return_steps": True,
+             "history": [{"question": "Where do penguins live?", "answer": "In Antarctica [1]."}]}
+    events = server.post(f"{API}/ask", headers=ann, json=asked).text.strip().split("\n\n")
+    assert [event.split("\n")[0] for event in events] == [f"event: {n}" for n in ("sources", "steps", "error", "steps", "done")]
+    search, answer = (json.loads(events[i].split("data: ")[1])["steps"] for i in (1, 3))
+
+    assert {p["document_name"]: p["text"] for p in search["passages"].values()} == {"Ann's penguins": PENGUINS, "Handbook": OTTERS}
+    with session_scope() as db:
+        rows = "".join(repr(tuple(row)) for row in db.execute(select(Chunk.__table__)))
+    assert PENGUINS not in rows and "Handbook" not in rows  # the steps came from what is sealed
+    assert search["timings"] == "withheld" and search["meaning_search"]["method"] == "scan"
+    assert [search[step]["ran"] for step in ("word_search", "meaning_search", "merge", "sent_on")] == [True] * 4
+    assert search["question"]["restated"]["reason"] == "no_chat_model"
+    assert {step: did["reason"] for step, did in answer.items()} == {"prompt": "no_chat_model", "answer": "no_chat_model"}
 
 
 # --------------------------------------------------------------------------- #

@@ -2,21 +2,22 @@
 
 import { cn } from "@/lib/utils/cn";
 
-export function Toggle({ checked, onChange, label, disabled, id }: {
-  checked: boolean; onChange: (checked: boolean) => void; label?: string; disabled?: boolean; id?: string;
+export function Toggle({ checked, onChange, label, disabled }: {
+  checked: boolean; onChange: (checked: boolean) => void; label?: string; disabled?: boolean;
 }) {
   return (
     <button
-      type="button" role="switch" id={id} aria-checked={checked} aria-label={label} disabled={disabled}
+      type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "border-ink bg-ink" : "border-border-strong bg-surface",
+        // Seven units high to the eye, eleven to a thumb.
+        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150 before:absolute before:-inset-x-1 before:-inset-y-2.5 disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "border-ink bg-ink hover:opacity-90 forced-colors:bg-[Highlight]" : "border-border-strong bg-surface hover:border-fg",
       )}
     >
       <span
         aria-hidden="true"
-        className={cn("h-4 w-4 rounded-full transition-transform duration-150", checked ? "translate-x-[1.5rem] bg-ink-fg" : "translate-x-1 bg-fg-muted")}
+        className={cn("h-5 w-5 rounded-full transition-transform duration-150 forced-colors:bg-[ButtonText]", checked ? "translate-x-[23px] bg-ink-fg rtl:-translate-x-[23px]" : "translate-x-[3px] bg-border-strong rtl:-translate-x-[3px]")}
       />
     </button>
   );

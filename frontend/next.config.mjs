@@ -10,11 +10,12 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // Addresses from before the redesign.
+  // Addresses pages used to have. Each goes straight to today's, in one step.
   redirects: async () => [
+    { source: "/library", destination: "/files", permanent: true },
     { source: "/search", destination: "/ask?mode=passages", permanent: true },
-    { source: "/ingest", destination: "/library", permanent: true },
-    { source: "/documents", destination: "/library", permanent: true },
+    { source: "/ingest", destination: "/files", permanent: true },
+    { source: "/documents", destination: "/files", permanent: true },
     { source: "/activity", destination: "/dashboard", permanent: true },
     { source: "/traces", destination: "/dashboard?tab=traces", permanent: true },
   ],

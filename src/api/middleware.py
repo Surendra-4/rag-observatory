@@ -58,7 +58,7 @@ class TimingMiddleware(BaseHTTPMiddleware):
         metrics = get_metrics()
         try:
             response: Response = await call_next(request)
-        except Exception:
+        except Exception as failure:
             elapsed_ms = (time.perf_counter() - t0) * 1000
             # Record a 500 in metrics so unhandled exceptions still show up
             # in the dashboard — without this, a crashing endpoint would
@@ -76,13 +76,18 @@ class TimingMiddleware(BaseHTTPMiddleware):
                         "elapsed_ms": elapsed_ms,
                     }
                 )
-            except Exception:  # pragma: no cover — metric path must never break the response
-                pass
+            except Exception as exc:  # pragma: no cover — metric path must never break the response
+                logger.warning("A failed request could not be counted (%s)", type(exc).__name__)
             logger.error(
                 "request failed method=%s path=%s elapsed_ms=%.2f request_id=%s",
                 request.method, request.url.path, elapsed_ms, request_id,
             )
-            raise
+            answer = request.app.exception_handlers.get(Exception)
+            if answer is None:
+                raise
+            # Answered here (see src/api/errors.py) and not passed on: whatever runs the app would write the
+            # error to its own log, with its text, which can quote what this person or another one has written.
+            return await answer(request, failure)
 
         elapsed_ms = (time.perf_counter() - t0) * 1000
 
@@ -90,8 +95,8 @@ class TimingMiddleware(BaseHTTPMiddleware):
         try:
             metrics.requests_total.inc(template, str(response.status_code))
             metrics.request_latency_ms.observe(template, value=elapsed_ms)
-        except Exception:  # pragma: no cover
-            pass
+        except Exception as exc:  # pragma: no cover — as above
+            logger.warning("A request could not be counted (%s)", type(exc).__name__)
 
         logger.info(
             "request method=%s path=%s status=%d elapsed_ms=%.2f request_id=%s",

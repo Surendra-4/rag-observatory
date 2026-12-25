@@ -1,0 +1,684 @@
+{
+ "made": {
+  "script": "scripts/findings/which-index.ts",
+  "on": "2026-12-24",
+  "commit": "uncommitted, 2026-12-24",
+  "seconds": 13454,
+  "data": [
+   {
+    "name": "Simple English Wikipedia, with vectors",
+    "what": "Articles of the Simple English Wikipedia, the longer ones in pieces, each with its vector from all-MiniLM-L6-v2. The first 100,000 of its 224,482 passages were used. They are in no particular order.",
+    "license": "MIT for the vectors, CC BY-SA for the texts",
+    "source": "https://huggingface.co/datasets/Supabase/wikipedia-en-embeddings",
+    "version": "a46c85b41829b8c94ec939e1402c3f45133cd717"
+   },
+   {
+    "name": "Natural Questions, open version",
+    "what": "Questions that people typed into Google and that Wikipedia answers. 100 of the 3,610 in its development set were used, evenly spaced.",
+    "license": "CC BY-SA 3.0",
+    "source": "https://github.com/google-research-datasets/natural-questions/tree/master/nq_open",
+    "version": "fb26a3073b1fe636c97302890a27b491d6530130"
+   }
+  ],
+  "models": {
+   "embedding": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "settings": {
+   "nearest": 10,
+   "seed": 1,
+   "enough": 0.95,
+   "build settings": "as the lab suggests for each size"
+  },
+  "machine": "Intel Core Processor (Skylake, IBRS, no TSX), 16 virtual processors, Node v22.24.0, shared with other programs"
+ },
+ "facts": {
+  "fewest": 300,
+  "most": 100000,
+  "questions": 100,
+  "enough": 0.95,
+  "slow_ms": 10,
+  "passes_slow": 18000,
+  "margin": 4,
+  "quiet": 0.5,
+  "times": 204,
+  "crowded": 0,
+  "few": 3000,
+  "few_ms": 1.488,
+  "most_ms": 52.793,
+  "most_a_second": 19,
+  "vectors_bytes": 153600000,
+  "dim": 384,
+  "kinds": 14,
+  "kinds_enough": 5,
+  "best": "Graph + compressed",
+  "best_term": "HNSW-PQ",
+  "best_found": 0.925,
+  "best_ms": 0.88494,
+  "best_times": 59.657,
+  "best_bytes": 18913000,
+  "best_build": 230.72,
+  "graph_found": 0.923,
+  "graph_ms": 1.8851,
+  "graph_times": 28.006,
+  "graph_bytes": 13720000,
+  "graph_build": 199.96,
+  "graph_compared": 1997,
+  "clusters_found": 0.888,
+  "clusters_ms": 16.297,
+  "clusters_times": 3.2395,
+  "clusters_bytes": 886640,
+  "clusters_build": 42.572,
+  "rounded_found": 1,
+  "rounded_ms": 62.823,
+  "rounded_times": 0.84034,
+  "rounded_bytes": 38403000,
+  "rounded_build": 0.4626,
+  "codes_found": 0.987,
+  "codes_ms": 7.2229,
+  "codes_times": 7.3091,
+  "codes_bytes": 5193200,
+  "codes_build": 28.953,
+  "signatures_found": 0.955,
+  "signatures_ms": 5.4703,
+  "signatures_times": 9.6509,
+  "signatures_bytes": 6405600,
+  "signatures_build": 2.0804,
+  "asked": 30000,
+  "asked_typed": 0.862,
+  "asked_passages": 0.955
+ },
+ "sweeps": {
+  "sizes": {
+   "title": "Time to find 95% of the true nearest ten",
+   "x": {
+    "label": "Passages",
+    "unit": "count",
+    "log": true
+   },
+   "y": {
+    "label": "Time per question",
+    "unit": "ms",
+    "log": true
+   },
+   "series": [
+    {
+     "name": "Exact scan",
+     "term": "Flat",
+     "points": [
+      {
+       "x": 300,
+       "y": 0.1563
+      },
+      {
+       "x": 1000,
+       "y": 0.5076
+      },
+      {
+       "x": 3000,
+       "y": 1.488
+      },
+      {
+       "x": 10000,
+       "y": 5.2916
+      },
+      {
+       "x": 30000,
+       "y": 15.652
+      },
+      {
+       "x": 100000,
+       "y": 52.793
+      }
+     ]
+    },
+    {
+     "name": "Clusters",
+     "term": "IVF",
+     "points": [
+      {
+       "x": 300,
+       "y": 0.14557
+      },
+      {
+       "x": 1000,
+       "y": 0.36424
+      },
+      {
+       "x": 3000,
+       "y": 0.85475
+      },
+      {
+       "x": 10000,
+       "y": 2.8612
+      },
+      {
+       "x": 30000,
+       "y": 7.013
+      },
+      {
+       "x": 100000,
+       "y": 16.297
+      }
+     ]
+    },
+    {
+     "name": "Graph",
+     "term": "HNSW",
+     "points": [
+      {
+       "x": 300,
+       "y": 0.14555
+      },
+      {
+       "x": 1000,
+       "y": 0.28333
+      },
+      {
+       "x": 3000,
+       "y": 0.4629
+      },
+      {
+       "x": 10000,
+       "y": 0.69845
+      },
+      {
+       "x": 30000,
+       "y": 1.2343
+      },
+      {
+       "x": 100000,
+       "y": 1.8851
+      }
+     ]
+    },
+    {
+     "name": "Compressed",
+     "term": "PQ",
+     "points": [
+      {
+       "x": 300,
+       "y": 0.10475
+      },
+      {
+       "x": 1000,
+       "y": 0.21662
+      },
+      {
+       "x": 3000,
+       "y": 0.38915
+      },
+      {
+       "x": 10000,
+       "y": 0.88895
+      },
+      {
+       "x": 30000,
+       "y": 2.9746
+      },
+      {
+       "x": 100000,
+       "y": 7.2229
+      }
+     ]
+    },
+    {
+     "name": "Graph + compressed",
+     "term": "HNSW-PQ",
+     "points": [
+      {
+       "x": 300,
+       "y": 0.11576
+      },
+      {
+       "x": 1000,
+       "y": 0.20693
+      },
+      {
+       "x": 3000,
+       "y": 0.28962
+      },
+      {
+       "x": 10000,
+       "y": 0.34451
+      },
+      {
+       "x": 30000,
+       "y": 0.57564
+      },
+      {
+       "x": 100000,
+       "y": 0.88494
+      }
+     ]
+    }
+   ]
+  },
+  "curve": {
+   "title": "What an index finds, and how long it takes, over 100,000 passages",
+   "x": {
+    "label": "Time per question",
+    "unit": "ms",
+    "log": true
+   },
+   "y": {
+    "label": "Share of the true nearest ten found",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Exact scan",
+     "term": "Flat",
+     "points": [
+      {
+       "x": 52.793,
+       "y": 1
+      }
+     ]
+    },
+    {
+     "name": "Clusters",
+     "term": "IVF",
+     "points": [
+      {
+       "x": 0.71354,
+       "y": 0.506
+      },
+      {
+       "x": 1.583,
+       "y": 0.675
+      },
+      {
+       "x": 2.4085,
+       "y": 0.744
+      },
+      {
+       "x": 4.0177,
+       "y": 0.816
+      },
+      {
+       "x": 6.6743,
+       "y": 0.879
+      },
+      {
+       "x": 11.482,
+       "y": 0.932
+      },
+      {
+       "x": 16.297,
+       "y": 0.959
+      },
+      {
+       "x": 19.879,
+       "y": 0.969
+      },
+      {
+       "x": 32.251,
+       "y": 0.99
+      },
+      {
+       "x": 54.728,
+       "y": 0.996
+      }
+     ]
+    },
+    {
+     "name": "Graph",
+     "term": "HNSW",
+     "points": [
+      {
+       "x": 0.25157,
+       "y": 0.73
+      },
+      {
+       "x": 0.35368,
+       "y": 0.79
+      },
+      {
+       "x": 0.56952,
+       "y": 0.863
+      },
+      {
+       "x": 0.87487,
+       "y": 0.915
+      },
+      {
+       "x": 1.3978,
+       "y": 0.94
+      },
+      {
+       "x": 1.8851,
+       "y": 0.954
+      },
+      {
+       "x": 2.2,
+       "y": 0.963
+      },
+      {
+       "x": 3.5137,
+       "y": 0.974
+      },
+      {
+       "x": 5.7648,
+       "y": 0.986
+      },
+      {
+       "x": 9.5666,
+       "y": 0.995
+      }
+     ]
+    },
+    {
+     "name": "Compressed",
+     "term": "PQ",
+     "points": [
+      {
+       "x": 7.1174,
+       "y": 0.677
+      },
+      {
+       "x": 7.1898,
+       "y": 0.914
+      },
+      {
+       "x": 7.2229,
+       "y": 0.965
+      },
+      {
+       "x": 7.2456,
+       "y": 0.97
+      },
+      {
+       "x": 7.3316,
+       "y": 0.987
+      },
+      {
+       "x": 7.4943,
+       "y": 0.993
+      },
+      {
+       "x": 7.7477,
+       "y": 0.999
+      }
+     ]
+    },
+    {
+     "name": "Clusters + compressed",
+     "term": "IVF-PQ",
+     "points": [
+      {
+       "x": 0.61071,
+       "y": 0.643
+      },
+      {
+       "x": 0.71895,
+       "y": 0.722
+      },
+      {
+       "x": 0.8988,
+       "y": 0.785
+      },
+      {
+       "x": 1.1816,
+       "y": 0.839
+      },
+      {
+       "x": 1.6927,
+       "y": 0.887
+      },
+      {
+       "x": 2.5176,
+       "y": 0.923
+      },
+      {
+       "x": 3.9519,
+       "y": 0.94
+      },
+      {
+       "x": 6.3907,
+       "y": 0.946
+      },
+      {
+       "x": 10.551,
+       "y": 0.95
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "bars": {},
+ "tables": {
+  "sizes": {
+   "title": "The fastest index that finds 95%, by size",
+   "columns": [
+    {
+     "key": "passages",
+     "label": "Passages",
+     "unit": "count"
+    },
+    {
+     "key": "scan",
+     "label": "Exact scan",
+     "unit": "ms"
+    },
+    {
+     "key": "best",
+     "label": "Fastest",
+     "unit": "text"
+    },
+    {
+     "key": "ms",
+     "label": "Its time",
+     "unit": "ms"
+    },
+    {
+     "key": "times",
+     "label": "As fast as the scan",
+     "unit": "times"
+    }
+   ],
+   "rows": [
+    {
+     "passages": 300,
+     "scan": 0.1563,
+     "best": "Exact scan",
+     "ms": 0.1563,
+     "times": 1
+    },
+    {
+     "passages": 1000,
+     "scan": 0.5076,
+     "best": "Graph + compressed",
+     "ms": 0.20693,
+     "times": 2.453
+    },
+    {
+     "passages": 3000,
+     "scan": 1.488,
+     "best": "Graph + compressed",
+     "ms": 0.28962,
+     "times": 5.1378
+    },
+    {
+     "passages": 10000,
+     "scan": 5.2916,
+     "best": "Graph + compressed",
+     "ms": 0.34451,
+     "times": 15.36
+    },
+    {
+     "passages": 30000,
+     "scan": 15.652,
+     "best": "Graph + compressed",
+     "ms": 0.57564,
+     "times": 27.19
+    },
+    {
+     "passages": 100000,
+     "scan": 52.793,
+     "best": "Graph + compressed",
+     "ms": 0.88494,
+     "times": 59.657
+    }
+   ]
+  },
+  "all": {
+   "title": "All of them over 100,000 passages",
+   "columns": [
+    {
+     "key": "index",
+     "label": "Index",
+     "unit": "text"
+    },
+    {
+     "key": "found",
+     "label": "Found",
+     "unit": "share"
+    },
+    {
+     "key": "enough",
+     "label": "Time to find 95%",
+     "unit": "ms"
+    },
+    {
+     "key": "bytes",
+     "label": "Added memory",
+     "unit": "bytes"
+    },
+    {
+     "key": "build",
+     "label": "Build time",
+     "unit": "s"
+    }
+   ],
+   "rows": [
+    {
+     "index": "Exact scan (Flat)",
+     "found": 1,
+     "ms": 52.793,
+     "enough": 52.793,
+     "compared": 100000,
+     "bytes": 0,
+     "build": 0.00024248
+    },
+    {
+     "index": "Clusters (IVF)",
+     "found": 0.888,
+     "ms": 7.6419,
+     "enough": 16.297,
+     "compared": 9012.6,
+     "bytes": 886640,
+     "build": 42.572
+    },
+    {
+     "index": "Trees (Annoy)",
+     "found": 0.972,
+     "ms": 24.454,
+     "enough": 17.151,
+     "compared": 27650,
+     "bytes": 126930000,
+     "build": 30.244
+    },
+    {
+     "index": "Two-part clusters (IMI)",
+     "found": 0.894,
+     "ms": 7.4801,
+     "enough": 19.42,
+     "compared": 7446,
+     "bytes": 1057400,
+     "build": 30.344
+    },
+    {
+     "index": "Clusters via a graph (IVF-HNSW)",
+     "found": 0.877,
+     "ms": 4.0805,
+     "enough": 10.879,
+     "compared": 4751.2,
+     "bytes": 2521600,
+     "build": 569.85
+    },
+    {
+     "index": "Graph (HNSW)",
+     "found": 0.923,
+     "ms": 1.13,
+     "enough": 1.8851,
+     "compared": 1183.1,
+     "bytes": 13720000,
+     "build": 199.96
+    },
+    {
+     "index": "Rounded (SQ)",
+     "found": 1,
+     "ms": 62.995,
+     "enough": 62.823,
+     "compared": 100100,
+     "bytes": 38403000,
+     "build": 0.4626
+    },
+    {
+     "index": "Compressed (PQ)",
+     "found": 0.987,
+     "ms": 7.3316,
+     "enough": 7.2229,
+     "compared": 100100,
+     "bytes": 5193200,
+     "build": 28.953
+    },
+    {
+     "index": "Rotated + compressed (OPQ)",
+     "found": 0.991,
+     "ms": 10.065,
+     "enough": 9.7175,
+     "compared": 100100,
+     "bytes": 5783000,
+     "build": 42.802
+    },
+    {
+     "index": "Signatures (LSH)",
+     "found": 0.955,
+     "ms": 5.4703,
+     "enough": 5.4703,
+     "compared": 100100,
+     "bytes": 6405600,
+     "build": 2.0804
+    },
+    {
+     "index": "Clusters + compressed (IVF-PQ)",
+     "found": 0.865,
+     "ms": 1.4331,
+     "enough": 10.551,
+     "compared": 9112.6,
+     "bytes": 6079900,
+     "build": 73.186
+    },
+    {
+     "index": "Graph + compressed (HNSW-PQ)",
+     "found": 0.925,
+     "ms": 0.59864,
+     "enough": 0.88494,
+     "compared": 1817.7,
+     "bytes": 18913000,
+     "build": 230.72
+    },
+    {
+     "index": "Rotated + clusters + compressed (OPQ-IVF-PQ)",
+     "found": 0.884,
+     "ms": 1.6797,
+     "enough": 2.879,
+     "compared": 9112.6,
+     "bytes": 6669700,
+     "build": 87.817
+    },
+    {
+     "index": "Your own (Index factory)",
+     "found": 0.888,
+     "ms": 7.2041,
+     "enough": 15.527,
+     "compared": 9112.6,
+     "bytes": 39290000,
+     "build": 43.471
+    }
+   ]
+  }
+ }
+}

@@ -5,12 +5,14 @@
  * tell each other when one of them signs in or out.
  */
 
-const KEY = "vfr_access_token";
+import { forgetOldNames, OLD_SIGN_IN } from "@/lib/carryOver";
+
+const KEY = "rag_access_token";
 
 let cached: string | null | undefined; // undefined = not yet read
 
 /** `before` is the token that was in use until this change, if any. */
-export type TokenListener = (token: string | null, fromAnotherTab: boolean, before: string | null) => void;
+type TokenListener = (token: string | null, fromAnotherTab: boolean, before: string | null) => void;
 const listeners = new Set<TokenListener>();
 
 // Keep tabs in step. Without this a second tab goes on sending the token it
@@ -41,7 +43,12 @@ export function setToken(token: string | null): void {
   cached = token;
   try {
     if (token) window.localStorage.setItem(KEY, token);
-    else window.localStorage.removeItem(KEY);
+    else {
+      window.localStorage.removeItem(KEY);
+      // So that the next page does not sign the person in again. A tab from before in which someone else signed in keeps what is theirs.
+      const old = window.localStorage.getItem(OLD_SIGN_IN);
+      if (!old || tokenAccount(old) === tokenAccount(before)) forgetOldNames();
+    }
   } catch {
     // private mode / SSR — in-memory mirror still works for the session.
   }
@@ -82,6 +89,13 @@ export function tokenAccount(token: string | null): string | null {
   const sub = claims(token)?.sub;
   return typeof sub === "string" ? sub : null;
 }
+
+/** Calls `fn` when nothing that belongs to the account of before may stay: at a sign-out, and when someone else signs in. Not when the same account's sign-in is renewed. */
+export const onAccountChange = (fn: () => void): (() => void) =>
+  onTokenChange((token, _fromAnotherTab, before) => {
+    const account = tokenAccount(token);
+    if (account === null || account !== tokenAccount(before)) fn();
+  });
 
 /** Whether a token has simply run out, as opposed to being ended on purpose. */
 export function tokenRanOut(token: string | null, now: number = Date.now()): boolean {

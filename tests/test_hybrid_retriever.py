@@ -51,7 +51,7 @@ class TestHybridSearch:
         """Test search returns results"""
         hybrid, _ = hybrid_retriever
 
-        results = hybrid.search("machine learning", k=3)
+        results = hybrid.search_in_full("machine learning", k=3).results
 
         assert len(results) > 0
         assert all("text" in r for r in results)
@@ -61,8 +61,8 @@ class TestHybridSearch:
         """Test search returns correct number of results"""
         hybrid, _ = hybrid_retriever
 
-        results_k1 = hybrid.search("learning", k=1)
-        results_k3 = hybrid.search("learning", k=3)
+        results_k1 = hybrid.search_in_full("learning", k=1).results
+        results_k3 = hybrid.search_in_full("learning", k=3).results
 
         assert len(results_k1) <= 1
         assert len(results_k3) <= 3
@@ -72,7 +72,7 @@ class TestHybridSearch:
         hybrid, _ = hybrid_retriever
 
         query = "neural networks"
-        results = hybrid.search(query, k=5)
+        results = hybrid.search_in_full(query, k=5).results
 
         # Results should include documents mentioning neural networks
         # or related semantic concepts

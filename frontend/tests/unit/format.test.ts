@@ -1,54 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   formatBytes,
-  formatLatencyMs,
   formatNumber,
-  formatPercent,
   formatUptime,
-  truncate,
+  formatWhen,
 } from "@/lib/utils/format";
-
-describe("formatLatencyMs", () => {
-  it("dash for null/undefined", () => {
-    expect(formatLatencyMs(null)).toBe("—");
-    expect(formatLatencyMs(undefined)).toBe("—");
-  });
-  it("<1 ms shortcut", () => {
-    expect(formatLatencyMs(0.5)).toBe("<1 ms");
-  });
-  it("rounds ms under 1s", () => {
-    expect(formatLatencyMs(123.4)).toBe("123 ms");
-  });
-  it("renders seconds with one decimal", () => {
-    expect(formatLatencyMs(1234)).toBe("1.2 s");
-  });
-  it("renders minute+second over 60s", () => {
-    expect(formatLatencyMs(65_000)).toBe("1m 5s");
-  });
-});
 
 describe("formatNumber", () => {
   it("uses locale formatting", () => {
     expect(formatNumber(1234567)).toBe((1234567).toLocaleString());
   });
-  it("returns dash for null", () => {
-    expect(formatNumber(null)).toBe("—");
-  });
 });
 
-describe("formatPercent", () => {
-  it("formats fraction as percent", () => {
-    expect(formatPercent(0.4567)).toBe("45.7%");
-  });
-});
-
-describe("truncate", () => {
-  it("returns the input when under the limit", () => {
-    expect(truncate("hello", 10)).toBe("hello");
-  });
-  it("truncates with ellipsis", () => {
-    expect(truncate("hello world", 8)).toBe("hello w…");
-  });
+it("says a word for what it was not told, since a screen reader passes over a dash", () => {
+  expect([formatNumber(null), formatBytes(undefined)]).toEqual(["unknown", "unknown"]);
+  // As their sentences go on: "Running for", and "built" or "added".
+  expect([formatUptime(null), formatWhen(null)]).toEqual(["an unknown time", "at an unknown time"]);
 });
 
 describe("formatBytes", () => {

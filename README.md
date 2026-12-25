@@ -2,145 +2,190 @@
 
 [![CI](https://github.com/Surendra-4/rag-observatory/actions/workflows/ci.yml/badge.svg)](https://github.com/Surendra-4/rag-observatory/actions/workflows/ci.yml)
 
-A local-first retrieval-augmented generation platform. Ingest your documents, search them with hybrid BM25 + vector retrieval, and get answers with citations from a local or hosted LLM.
+A study platform for retrieval-augmented generation (RAG). You load your own files, ask them questions, and can open every step between a question and its answer. It is a learning guide for people who want to understand RAG by using it: students, developers, anyone curious. You do not need to know the vocabulary to start.
 
-FastAPI backend, Next.js frontend. Runs entirely on your own machine, or online for free on Vercel.
+RAG lets a language model answer from texts it was never trained on: a program finds the passages that fit a question, and hands them to the model together with it. Most tools show you the answer and a list of sources. Here you also see how the passages were found and what exactly the model was sent, and you can change the parts and watch what that does.
 
-## Features
+**Open it at [rag-observatory.vercel.app](https://rag-observatory.vercel.app).** The home page, How it works and Findings can be read by everyone. For files of your own you make an account.
 
-- **Hybrid retrieval.** BM25 and dense vectors, fused with Reciprocal Rank Fusion. Optional cross-encoder reranking and LLM query expansion (multi-query, HyDE).
-- **Citations.** An answer cites the passages it used by number, and every passage carries its document, page, chunk and per-retriever rank.
-- **Follow-up questions.** A follow-up is read in the light of the conversation so far and restated on its own before it is searched for. Conversations are kept with your account: a reload does not lose them, and you can carry on with one on another device.
-- **Private files.** What someone adds is theirs alone to search and delete. The admin can share a file with everyone, and cannot read anyone else's files or questions in the app.
-- **Large files.** The web form sends a big file in parts, so the 4.5 MB request limit of a serverless host is not the limit on a file.
-- **Adding in the background.** Files are sent and read while you carry on; a small dock shows how far each has got and what went wrong.
-- **Nine formats.** PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text, and images through OCR.
-- **Index lab.** Build named FAISS indexes from 11 recipes, benchmark them against exact search on your own corpus, and switch the live index without a restart.
-- **Any chat model.** Ollama locally, or OpenAI, Anthropic, Gemini, Groq and OpenRouter, selectable at runtime. Provider keys are encrypted at rest.
-- **Accounts.** Email/password sign-in (with a mail server, the address is confirmed by a code) and Google/GitHub sign-in, admin and member roles, an Account page to change your password, sign out on every device or delete your account with everything in it, and per-user usage stats.
-- **Limits.** With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited per account or per network.
-- **Observability.** Per-stage retrieval traces, a metrics dashboard and a Prometheus endpoint, for the admin.
-- **Multilingual.** An opt-in profile swaps in multilingual models and leaves the English defaults alone.
+It is open source: a Python server (FastAPI) and a website (Next.js) that you can also run [on your own machine](#run-it-yourself).
 
-## Quickstart
+## What you can do there
 
-You need Python 3.10+ and Node 20.19+. Optional: [Ollama](https://ollama.com) for local answers, Tesseract for OCR.
+**Files.** Add PDF, Word, Excel, CSV, JSON, SQLite, Markdown and text files, or paste a text. Each file has a page that shows what happened to it: what was read, the passages it was cut into, and the vector made of each. You can try there how another passage size would cut a text.
+
+**Ask.** Ask in plain words and get an answer that cites its passages by number. Under it are eight steps to open:
+
+1. the question as it was searched,
+2. meaning search (vectors),
+3. word search (BM25),
+4. the merge of the two (RRF),
+5. the second reading (reranker),
+6. what was sent on,
+7. the exact prompt,
+8. how the answer ended.
+
+Each shows its passages, ranks and scores, and a step that did not run says why. You can ask follow-up questions, and your conversations are kept with your account.
+
+**Indexes.** Build vector indexes over your own passages and measure what each one finds, how long it takes and how much memory it needs. There are fourteen kinds, from the exact scan through clusters, trees and graphs to one you put together yourself. Among a few thousand passages the exact scan is already instant, so a stress test shows on made-up vectors what changes with many more. The indexes are built, searched and measured in your browser and never leave it.
+
+**How it works.** The whole way of a file and of a question, step by step and with drawings, then the kinds of index, experiments to try, and a glossary. A plain name always comes first, with its usual term beside it.
+
+**Findings.** Questions put to the test on this very pipeline, each with its numbers, how they were measured and where they could be wrong:
+
+- [What chunk size should you choose?](https://rag-observatory.vercel.app/findings/chunk-size)
+- [Is reciprocal rank fusion actually useful?](https://rag-observatory.vercel.app/findings/rank-fusion)
+- [Should a second model read the best passages again?](https://rag-observatory.vercel.app/findings/second-reading)
+- [How many passages should you hand to the model?](https://rag-observatory.vercel.app/findings/how-many-passages)
+- [Which index should you build?](https://rag-observatory.vercel.app/findings/which-index)
+- [How small can a vector get before search suffers?](https://rag-observatory.vercel.app/findings/how-small)
+
+The scripts behind them are in [`scripts/findings/`](scripts/findings/README.md), so you can run them again.
+
+## Who can see what you add
+
+Only you can search and open the files you add, and only you see your questions. The app shows them to nobody else, the admin of the site included. The admin can share files of their own with everyone, and can empty the whole library at once. Three things you should know all the same:
+
+- Every question is sent to the chat model that the admin has chosen, together with the passages it is answered from. On the hosted site that is a model of an outside provider.
+- Whoever runs a server can read what is stored on it. Private here means private from the other people who use it.
+- The site counts how it is used: which pages and features each account uses, in which hour, how often and how long it took. It never counts what you typed or added, and sends nothing of it to another company. The admin sees totals over all accounts but their own. This is on by default, and a switch on your Account page turns it off and deletes what was counted for you.
+
+The [Privacy page](https://rag-observatory.vercel.app/privacy) says what is stored, for how long, and how to delete it.
+
+## Run it yourself
+
+You need Node 20.19 or newer, and Python 3.10, 3.11 or 3.12. On 3.12 one package is compiled during the install, which takes a C++ compiler and Python's header files; on the other two nothing is. Newer versions of Python are not supported yet.
 
 ```bash
-# Backend: http://localhost:8000 (API docs at /docs)
-python -m venv .venv && source .venv/bin/activate
+git clone https://github.com/Surendra-4/rag-observatory.git
+cd rag-observatory
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-local.txt
 python -m src.api
 ```
 
+The install is large, because PyTorch is in it: 6.5 GB on Linux. The first start downloads the embedding model as well (about 90 MB). The server is then at http://localhost:8000, needs about 1 GB of memory, and describes its API at http://localhost:8000/docs. In a second terminal, start the site:
+
 ```bash
-# Frontend: http://localhost:3000
-cd frontend
+cd rag-observatory/frontend
 cp .env.example .env.local
-npm install && npm run dev
+npm install
+npm run dev
 ```
 
-The first start downloads an 80 MB embedding model. The web app asks you to create an account, which is stored locally in `var/app.db`. Search works straight away. Asking questions needs a chat model: run `ollama pull llama3.2`, or add a provider key in **Settings**.
+Open http://localhost:3000 and make an account. It stays on your machine, in `var/app.db`, and your files stay in `indices/`. (A `DATABASE_URL` in the environment or in `.env` puts the accounts in that database instead. The log says at the start which one is used.)
+
+Adding files, searching, every step of a search and the Indexes room work at once. Written answers need a chat model: run `ollama pull llama3.2` with [Ollama](https://ollama.com) and choose it in **Settings**, or save a key there for OpenAI, Anthropic, Google Gemini, Groq or OpenRouter. To read text out of images, install Tesseract.
+
+**Which Python.** Take a release with the fix for CVE-2026-3276: 3.10.21, 3.11.16, 3.12.14 or later. Without it, one added file full of combining accents can keep a processor busy for hours. A Linux distribution can have the fix under an older number.
+
+**From the command line.** Everything the site does goes through the API:
 
 ```bash
 curl -X POST localhost:8000/api/v1/ingest/text -H 'Content-Type: application/json' \
-  -d '{"documents": ["The RAG Observatory is a local-first hybrid RAG platform."]}'
+  -d '{"documents": ["The RAG Observatory is a place to study retrieval-augmented generation on your own files."]}'
 curl -X POST localhost:8000/api/v1/search -H 'Content-Type: application/json' \
-  -d '{"query": "What is the RAG Observatory?", "k": 3}'
+  -d '{"query": "What is the RAG Observatory?", "k": 3, "return_steps": true}'
 ```
 
-With Docker (backend only): `docker build -t rag-observatory . && docker run -p 127.0.0.1:8000:8000 rag-observatory`
+The text joins what is in the library. With `"reset": true` beside it, it replaces everything there.
 
-## How retrieval works
-
-```
-query ─ expand (optional) ─┬─ vector search ─┐
-                           └─ BM25 search ───┴─ RRF fusion ─ rerank (optional) ─ results + citations
-```
-
-RRF combines *ranks*, not scores, so unbounded BM25 scores and cosine similarities need no normalization and there is no weight to tune per corpus. The two result lists are joined on a content-derived `chunk_id`, so the same paragraph in two documents keeps two separate citations.
-
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the design in more depth.
-
-## Benchmarks
-
-Measured on Apple Silicon against exact search. Raw results are in [`experiments/artifacts/`](experiments/artifacts/).
-
-**3,489 chunks from two ML textbooks** (384 dimensions, k = 10)
-
-| Index | Recall@10 | p50 latency | Size |
-|---|---|---|---|
-| Flat (exact) | 1.000 | 0.132 ms | 5.5 MB |
-| HNSW | 0.998 | 0.092 ms | 6.5 MB |
-| IVF | 0.954 | 0.045 ms | 5.7 MB |
-| IVF-PQ | 0.536 | 0.041 ms | 0.75 MB |
-
-**100,000 synthetic clustered vectors**
-
-| Index | Recall@10 | NDCG@10 | p95 latency | Size |
-|---|---|---|---|---|
-| Flat (exact) | 1.000 | 1.000 | 3.99 ms | 158 MB |
-| HNSW | 0.974 | 0.984 | 0.14 ms | 185 MB |
-| IVF | 1.000 | 1.000 | 0.37 ms | 159 MB |
-| IVF-PQ, default parameters | 0.060 | 0.050 | 0.07 ms | 6.6 MB |
-
-HNSW is the default: close to exact, and it needs no training. IVF-PQ is far smaller but has to be tuned to the data before it is usable.
-
-A small multilingual check (17 documents, 13 queries) guards against regressions: English recall@5 stays at 1.00 under the multilingual profile. It is too small to say more than that.
-
-## Configuration
-
-Settings come from environment variables or a `.env` file. [`.env.example`](.env.example) lists them all.
+**With Docker**, the server only:
 
 ```bash
-VFR_VECTOR_STORE__BACKEND=faiss     # chromadb (default) | faiss
-VFR_RERANKER__ENABLED=true
-VFR_QUERY_EXPANSION__ENABLED=true
-VFR_CACHE__BACKEND=memory           # none (default) | memory | redis
-VFR_PROFILE=multilingual            # english (default) | multilingual | multilingual_quality
+docker build -t rag-observatory .
+docker run -p 127.0.0.1:8000:8000 -v rag-indices:/app/indices -v rag-var:/app/var rag-observatory
 ```
 
-## Running it online
+The two volumes keep the files and the accounts when the container is replaced. To use an Ollama that runs outside the container, set `RAG_LLM__BASE_URL` to an address the container can reach; with Docker Desktop that is `http://host.docker.internal:11434`.
 
-[DEPLOYMENT.md](DEPLOYMENT.md) puts the frontend and backend on Vercel's free plan, with documents in a free Postgres database. Hosted mode leaves out what needs a lasting disk or a big machine: the index lab, background jobs, local Ollama models, OCR and the multilingual profiles.
+**Online.** [DEPLOYMENT.md](DEPLOYMENT.md) puts the site and the server on Vercel's free plan, as the live site is, or the server on your own machine behind a tunnel. Read it before you share a server with anyone: as installed above there is no sign-in on the API, and everyone who can reach it may administer it.
+
+## How an answer is made
+
+```
+question ─ reword (optional) ─┬─ meaning search (vectors) ─┐
+                              └─ word search (BM25) ───────┴─ merge (RRF) ─ second reading (optional) ─ prompt ─ answer + citations
+```
+
+The merge is Reciprocal Rank Fusion. It combines ranks and not scores, so the unbounded scores of BM25 and the cosine similarities of the vectors need no common scale, and there is no weight to tune for each library. A passage keeps an id made from its content and its document, so the same paragraph in two documents stays two sources.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design: what is stored where, who may see what, how the hosted form works, and the known gaps.
+
+## What else is in it
+
+- **Accounts.** Email and password, Google and GitHub; an admin and members; limits on how often each may ask, search and add.
+- **The FAISS indexes of a server.** On your own machine the admin can also build FAISS indexes from ten recipes, compare them with an exact search, and choose which one answers.
+- **Rewording the question** with the chat model before the search (multi-query and HyDE), off by default.
+- **Many languages.** A setting swaps in multilingual models.
+- **Metrics** for the admin: a dashboard with how the server runs and how the site is used, traces of recent searches, and a Prometheus endpoint.
+
+Those FAISS indexes were measured in June 2026 over 100,000 made-up vectors in clusters (384 numbers each, the nearest 10 asked for, on Apple Silicon):
+
+| Index | Recall@10 | Time for a search (95th percentile) | Size |
+|---|---|---|---|
+| Flat (exact) | 1.000 | 3.99 ms | 158 MB |
+| HNSW | 0.974 | 0.14 ms | 185 MB |
+| IVF | 1.000 | 0.37 ms | 159 MB |
+| IVF-PQ, default settings | 0.060 | 0.07 ms | 6.6 MB |
+
+Recall@10 is the share of the true ten nearest that an index found. IVF-PQ is by far the smallest and has to be tuned to the data before it is of use. The graph was built with FAISS's own `efConstruction` of 40; the default here is now 200, which builds slower and finds more. The raw results are in [`experiments/artifacts/`](experiments/artifacts/), with a second run over 3,489 passages from two textbooks.
+
+## Settings
+
+Settings come from the environment or from a file `.env` in the project folder. [`.env.example`](.env.example) lists every one with its default and what it does. A few to begin with:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `RAG_CHUNKER__CHUNK_SIZE` | `500` | about how many characters go into a passage |
+| `RAG_RERANKER__ENABLED` | `false` | the second reading |
+| `RAG_QUERY_EXPANSION__ENABLED` | `false` | rewording the question before the search |
+| `RAG_VECTOR_STORE__BACKEND` | `chromadb` | where the vectors are kept; the other choice is `faiss` |
+| `RAG_PROFILE` | `english` | the models; `multilingual` and `multilingual_quality` are for many languages |
+| `RAG_USAGE__COUNTED` | `true` | counting how the site is used; `false` turns it off for everyone |
+
+Names that begin with `VFR_`, as they all did before, are still read. Where a setting has both names, the `RAG_` one counts.
 
 ## Development
 
 ```bash
 pip install -r requirements-dev.txt
+python scripts/fetch_models.py      # the models of the hosted form; tests that need them are skipped without
 ruff check . && mypy && pytest -m "not slow"
 cd frontend && npm run typecheck && npm test
 ```
 
+The database tests use SQLite. With `RAG_TEST_DATABASE_URL` set to a Postgres address they run there, as CI does with most of them. Give them a database of their own: every test deletes all that is in it.
+
 ```
 src/
-  rag_pipeline.py   orchestration: ingest, search, ask
-  api/              FastAPI routes, schemas, middleware
-  loaders/          one module per document format
-  query_expansion/  multi-query and HyDE
-  indexing/ jobs/   named FAISS indexes, built in background jobs
-  providers/        chat models and the encrypted key store
-  auth/ db/         accounts and usage stats
+  rag_pipeline.py     orchestration: add, search, ask
+  retrieval_trace.py  the steps of a search and of an answer
+  api/                FastAPI routes, schemas, rate limits
+  loaders/            one module for each file format
+  query_expansion/    multi-query and HyDE
+  indexing/ jobs/     named indexes, and work in the background
+  providers/          chat models and the encrypted store of their keys
+  auth/ db/           accounts, sessions and the database
   cache/ observability/
-frontend/           Next.js app
-experiments/        benchmark script and results
+frontend/             the site; frontend/README.md says how it is laid out
+scripts/              fetch_models.py; build_example.py, which rebuilds the example on
+                      the home page with the real pipeline; findings/, the experiments
+experiments/          the multilingual check, and the results behind the table above
 ```
 
-## Limitations
+[DESIGN.md](DESIGN.md) describes the look of the site, and [PRODUCT.md](PRODUCT.md) what it is for.
 
-- Everyone's documents are held in one index and filtered per person at search time, which suits thousands of passages rather than millions.
-- Adding files never holds the page, but the work is not all in the background everywhere. A full local server reads files in a background job; those jobs live in its memory, so a restart loses any still running, and the app says so. The hosted site has no background jobs: each request waits while the server reads what it carried (a few megabytes at most), so closing the tab during that request can lose that file.
-- The 30 most recent conversations of an account are kept, and of a very long one its latest part. An answer reaches your other devices once it is finished, when they next open the app or come back to it.
-- Private means private from other members, not from whoever runs the server.
-  - The app never shows the admin another person's files or questions. The dashboard shows the admin's own searches in full and, of everyone else's, only counts and timings; the server log holds sizes, counts and ids, and an account's email address when the account is made or its password is reset. It is written never to hold a question, an answer, a passage or a file name; the one exception is an error nothing else handled, which is logged in full and can quote what the request carried.
-  - But the admin chooses the chat model, and every question is sent to that provider together with the passages it is answered from. Where people sign in, the provider's address can only be changed to one the operator has allowed (`VFR_LLM__ALLOWED_BASE_URLS`).
-  - Files are stored unencrypted on the server's disk. In the database of a hosted server they can be encrypted (`VFR_DATABASE__ENCRYPT_PASSAGES`): that keeps a copy of the database from being read, and does nothing against whoever runs the server, who holds the key.
-  - Conversations are stored in the accounts database, encrypted in the same way whenever `VFR_SECRET_KEY` is set, which a hosted server needs. What an answer says of a file stays in the conversation after the file is deleted.
-- Members are sent no exact server timings, and a member's search takes the same time however much other people have stored (under 0.1 ms between none and 20,000 other passages, on every store). Two things still show through to someone timing their own requests: the first search after the library changes is quicker for a member who can read every file, and adding a file takes longer on a fuller server.
-- Without sign-in required (`VFR_AUTH__REQUIRED=false`, the default for a local install) everyone who can reach the server may administer it, including replacing or emptying the library, and reading how every search ran. Turn sign-in on before sharing a server with people you would not hand that to.
-- With sign-in required, sign-in, sign-up, password resets, questions, searches, uploads and saving conversations are limited per account or per network (`VFR_LIMITS__*` in [`.env.example`](.env.example)). Behind a proxy or tunnel, set `VFR_API__TRUSTED_PROXIES`, or everyone counts as one network. Someone who knows an email address can, from enough networks, use up its sign-in attempts for an hour. Read [DEPLOYMENT.md](DEPLOYMENT.md) before putting it online.
-- Confirming the address someone signs up with, and resetting a forgotten password, need a mail server (`VFR_AUTH__SMTP_*`). Without one, anyone can sign up with an address that is not theirs, and a server that requires sign-in cannot reset a password and says so; someone still signed in can change theirs on the Account page.
-- The online chat providers were checked against each provider's documentation in December 2026 but have not been run against the live services. The first question asked with a real key is the real test.
+## Limits to know about
+
+- Everyone's documents are in one index, and each search is limited to those the person may read. That suits thousands of passages, not millions.
+- The indexes you build in your browser go when you reload the page, and so do the steps of an answer: they are shown until you ask the next question, and saved nowhere.
+- The live site takes files of up to 32 MB, and holds 3,000 passages in all and 1,000 for each member. It has no text recognition for images and no local models.
+- Files are stored unencrypted on the disk of a server of your own. In the database of a hosted one they can be encrypted, which protects a copy of the database and hides nothing from whoever holds the key.
+- Without a mail server, nobody can reset a forgotten password by email where sign-in is required, and an account can be made with an address that is not the person's own.
+- No test here asks a live chat provider. The first question asked with a new key is the real test.
+
+The full list, with the reasons, is under [Known gaps](docs/ARCHITECTURE.md#known-gaps).
 
 ## License
 

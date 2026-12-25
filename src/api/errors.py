@@ -19,10 +19,18 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.schemas import ErrorResponse
 from src.loaders.base import LoaderError
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, where_it_failed
 
 logger = get_logger(__name__)
 
+
+# What anyone is told of an error nobody planned for. The log says what it was.
+UNEXPECTED = "Something went wrong on the server. If it keeps happening, tell the admin and quote the reference."
+# How many mistakes in a request are listed. A list of a million numbers where texts belong
+# is a million mistakes, and an answer of 100 MB.
+MISTAKES = 50
+# How much is quoted of the name of a field that a mistake is in.
+FIELD_CHARS = 100
 
 # "LoaderError: " in front of a message.
 _CLASS_NAME = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception|Warning): ")
@@ -71,7 +79,7 @@ def _error(
 
 
 def register_error_handlers(app) -> None:
-    """Attach the three custom handlers to a FastAPI app."""
+    """Attach the custom handlers to a FastAPI app."""
 
     _STATUS_CODE_TO_ERROR = {
         400: "bad_request",
@@ -110,15 +118,16 @@ def register_error_handlers(app) -> None:
         # helps nobody, and a value that cannot be written as JSON (a lone
         # surrogate) would make this handler fail in turn.
         errors = [
-            {"type": e.get("type"), "loc": [str(part) for part in e.get("loc", ())], "msg": str(e.get("msg", ""))}
-            for e in exc.errors()
+            {"type": e.get("type"), "loc": [str(part)[:FIELD_CHARS] for part in e.get("loc", ())], "msg": str(e.get("msg", ""))}
+            for e in exc.errors()[:MISTAKES]
         ]
+        left_out = len(exc.errors()) - len(errors)
         return _error(
             request,
             status_code=422,
             code="validation_error",
             message="Request validation failed",
-            details={"errors": errors},
+            details={"errors": errors, **({"left_out": left_out} if left_out else {})},
         )
 
     @app.exception_handler(LoaderError)
@@ -169,6 +178,7 @@ def register_error_handlers(app) -> None:
     # transient (503); unknown model is 404; anything else is an upstream
     # gateway failure (502).
     from src.auth.service import AuthError
+    from src.providers import SecretKeyMissing, SecretsUnreadable
     from src.providers.base import (
         ModelNotFoundError,
         ProviderAuthError,
@@ -206,8 +216,8 @@ def register_error_handlers(app) -> None:
             get_metrics().provider_errors_total.inc(
                 exc.provider or "unknown", type(exc).__name__
             )
-        except Exception:  # pragma: no cover - metrics must never break errors
-            pass
+        except Exception as uncounted:  # pragma: no cover - metrics must never break errors
+            logger.warning("A provider's failure could not be counted (%s)", type(uncounted).__name__)
         return _error(
             request,
             status_code=status_code,
@@ -216,17 +226,28 @@ def register_error_handlers(app) -> None:
             details={"provider": exc.provider, "retriable": exc.retriable},
         )
 
+    @app.exception_handler(SecretsUnreadable)
+    @app.exception_handler(SecretKeyMissing)
+    async def _secret_key_handler(request: Request, exc: Exception):
+        # Whoever runs the server has to set it right: the message says how.
+        return _error(
+            request,
+            status_code=503,
+            code="service_unavailable",
+            message=str(exc),
+        )
+
     @app.exception_handler(Exception)
     async def _catch_all(request: Request, exc: Exception):
-        logger.exception(
-            "unhandled exception path=%s request_id=%s",
-            request.url.path, _request_id(request),
+        # What it was and where it came from is in the log, under this request's id. Its text is
+        # nowhere: it can quote paths, settings, and what this person or another one has written.
+        logger.error(
+            "unhandled exception path=%s request_id=%s\n%s",
+            request.url.path, _request_id(request), where_it_failed(exc),
         )
-        # The exception is in the log, under this request's id. Its text is not
-        # for whoever sent the request: it can quote paths, queries and settings.
         return _error(
             request,
             status_code=500,
             code="internal_error",
-            message="Something went wrong on the server. If it keeps happening, tell the admin and quote the reference.",
+            message=UNEXPECTED,
         )

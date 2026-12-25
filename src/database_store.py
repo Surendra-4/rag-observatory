@@ -19,18 +19,21 @@ from __future__ import annotations
 
 import json
 from base64 import b64decode, b64encode
-from typing import Any, Collection, Dict, List, Literal, Optional, Sequence, Tuple
+from typing import Any, Collection, Dict, List, Literal, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
-from sqlalchemy import bindparam, delete, insert, select, update
+from sqlalchemy import bindparam, delete, false, insert, select, update
+from sqlalchemy import text as raw_sql
+from sqlalchemy.orm import Session
 
 from src.config import get_settings
 from src.db.models import AppState, Chunk
-from src.db.session import session_scope
-from src.interfaces import Embeddings
+from src.db.session import qualified_name, session_scope
+from src.interfaces import Embeddings, StoreChanged
 from src.logging_setup import get_logger
+from src.metadata import EMBEDDED_BY
 from src.sealing import OtherKey, Unsealable, passage_sealer
-from src.state import CORPUS, bump_version
+from src.state import CORPUS, VECTORS, bump_version
 
 logger = get_logger(__name__)
 
@@ -39,11 +42,11 @@ SEALED = "_vfr_sealed"
 
 # Why stored rows could not be opened. For the admin only (``library_problem``).
 NO_KEY = (
-    "The stored files are encrypted, and this server has no key to read them (VFR_SECRET_KEY is not set). "
+    "The stored files are encrypted, and this server has no key to read them (RAG_SECRET_KEY is not set). "
     "Set it to the key they were encrypted with and restart, or delete all files and add them again."
 )
 OTHER_KEY = (
-    "The stored files are encrypted with a different key than this server has (VFR_SECRET_KEY). "
+    "The stored files are encrypted with a different key than this server has (RAG_SECRET_KEY). "
     "Set it back to the key they were encrypted with and restart, or delete all files and add them again."
 )
 CHANGED = (
@@ -76,6 +79,20 @@ class _Unreadable(Exception):
     """A stored row that does not open. The message says why, for the admin."""
 
 
+def _alone(db: Session) -> None:
+    """Until this transaction ends, no other changes the table; reading goes on.
+
+    Comes first: whatever is read after it is read as the last change left it.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        # Also waits for an instance that is sealing rows, which has them locked. A
+        # weaker lock would be granted beside those, and each would then wait for the other.
+        db.execute(raw_sql(f"LOCK TABLE {qualified_name(Chunk)} IN EXCLUSIVE MODE"))
+    else:
+        # One writer at a time there, and any write counts: this one touches nothing.
+        db.execute(update(Chunk).where(false()).values(text=""))
+
+
 class DatabaseVectorStore:
     persist_directory = ""
     collection_name = "chunks"
@@ -85,8 +102,8 @@ class DatabaseVectorStore:
         self._sealing = get_settings().database.encrypt_passages
         if self._sealing and self._sealer is None:
             raise RuntimeError(
-                "VFR_DATABASE__ENCRYPT_PASSAGES is on, but VFR_SECRET_KEY is not set, so stored files cannot be "
-                "encrypted. Set VFR_SECRET_KEY, or turn the option off."
+                "RAG_DATABASE__ENCRYPT_PASSAGES is on, but RAG_SECRET_KEY is not set, so stored files cannot be "
+                "encrypted. Set RAG_SECRET_KEY, or turn the option off."
             )
         self.reload()
         # Never while some rows do not open: sealing the rest would change rows
@@ -103,18 +120,20 @@ class DatabaseVectorStore:
         way out.
         """
         with session_scope() as db:
-            state = db.get(AppState, CORPUS)
+            kept = {row.key: row for row in db.scalars(select(AppState).where(AppState.key.in_([CORPUS, VECTORS])))}
             # A row is a sequence on every SQLAlchemy 2.x, a tuple only from 2.1.
             rows: Sequence[Sequence[Any]] = db.execute(
-                select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding).order_by(Chunk.position)
+                select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding, Chunk.position).order_by(Chunk.position)
             ).all()
-        self.version = state.version if state else 0
+        self.version = kept[CORPUS].version if CORPUS in kept else 0
+        self._noted: Dict[str, Any] = dict(kept[VECTORS].value) if VECTORS in kept else {}
+        positions = [r[4] for r in rows]
         self._sealed_rows = sum(_is_sealed(r[2]) for r in rows)
         self._plain_rows = len(rows) - self._sealed_rows
         self.load_error: Optional[str] = None
         if self._sealed_rows:
             try:
-                rows = [self._open(*r) for r in rows]
+                rows = [self._open(*r[:4]) for r in rows]
             except _Unreadable as exc:
                 self.load_error, rows = str(exc), []
         self.ids: List[str] = [r[0] for r in rows]
@@ -123,6 +142,8 @@ class DatabaseVectorStore:
         self._position: Dict[str, int] = {cid: i for i, cid in enumerate(self.ids)}
         self.documents: List[str] = [r[1] for r in rows]
         self.metadatas: List[Dict[str, Any]] = [r[2] for r in rows]
+        # Where the last passage is that does not say which model made its vector: an earlier version stored it.
+        self._last_silent = max((at for at, meta in zip(positions, self.metadatas) if EMBEDDED_BY not in (meta or {})), default=0)
         vectors = [np.frombuffer(r[3], dtype=np.float32) for r in rows]
         self._matrix = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
         # A scoped search picks its rows by comparing small integers, not
@@ -147,13 +168,17 @@ class DatabaseVectorStore:
         stored under, and the real id travels with the metadata."""
         assert self._sealer is not None
         row, seal = self._sealer.row_id(chunk_id), self._sealer.seal
-        meta = json.dumps({"chunk_id": chunk_id, "metadata": details}).encode("utf-8")
         return {
             "chunk_id": row,
             "text": b64encode(seal(text.encode("utf-8"), row, "text")).decode("ascii"),
-            "details": {SEALED: b64encode(seal(meta, row, "details")).decode("ascii")},
+            "details": self._sealed_details(row, chunk_id, details),
             "embedding": seal(embedding, row, "embedding"),
         }
+
+    def _sealed_details(self, row: str, chunk_id: str, details: Any) -> Dict[str, str]:
+        assert self._sealer is not None
+        meta = json.dumps({"chunk_id": chunk_id, "metadata": details}).encode("utf-8")
+        return {SEALED: b64encode(self._sealer.seal(meta, row, "details")).decode("ascii")}
 
     def _open(self, row: str, text: str, details: Any, embedding: bytes) -> Tuple[str, str, Any, bytes]:
         """A row as it was written, with its real id: opened if it was sealed."""
@@ -231,26 +256,45 @@ class DatabaseVectorStore:
         open: an empty list would say there is nothing, which is not so."""
         if self.load_error:
             raise RuntimeError(self.load_error)
+        said = {EMBEDDED_BY: self._noted["model"]} if self._last_silent and self._last_silent <= self._noted.get("up_to", 0) else {}
         return [
-            {"text": text, "chunk_id": cid, "metadata": meta}
+            {"text": text, "chunk_id": cid, "metadata": {**said, **(meta or {})} if said else meta}
             for text, cid, meta in zip(self.documents, self.ids, self.metadatas)
         ]
 
+    def note_model(self, model: str, others: Collection[str]) -> None:
+        """Keep that ``model`` made the vectors of all passages stored so far that do not
+        say which one did: :meth:`records` says it for them from the next start on. To find
+        it out, some of them had to be embedded again. ``others`` are the documents of
+        another model: with one of those among them, it goes on being found out."""
+        if not self._last_silent or self._last_silent <= self._noted.get("up_to", 0):
+            return
+        if any(EMBEDDED_BY not in meta and meta.get("document_id") in others for meta in self.metadatas if meta):
+            return
+        self._noted = {"model": model, "up_to": self._last_silent}
+        with session_scope() as db:
+            bump_version(db, VECTORS, self._noted)
+
     def _write(self, texts, embeddings, metadatas, ids, *, replace: bool) -> None:
+        rows = self._rows(texts, embeddings, metadatas, ids)
+        with session_scope() as db:
+            if replace:
+                db.execute(delete(Chunk))
+            db.execute(insert(Chunk), rows)
+            bump_version(db, CORPUS)
+        self.reload()  # also picks up anything another instance added meanwhile
+
+    def _rows(self, texts, embeddings, metadatas, ids) -> List[Dict[str, Any]]:
+        """These chunks as rows of the table."""
         vectors = np.asarray(embeddings, dtype=np.float32)
         metas = list(metadatas) if metadatas is not None else [{} for _ in texts]
         keys = list(ids) if ids is not None else [f"id_{len(self.ids) + i}" for i in range(len(texts))]
         if not len(texts) == len(vectors) == len(metas) == len(keys):
             raise ValueError("texts, embeddings, metadatas and ids must have the same length")
-        with session_scope() as db:
-            if replace:
-                db.execute(delete(Chunk))
-            db.execute(insert(Chunk), [
-                self._row(key, text, _from_caller(meta), vector.tobytes())
-                for key, text, meta, vector in zip(keys, texts, metas, vectors)
-            ])
-            bump_version(db, CORPUS)
-        self.reload()  # also picks up anything another instance added meanwhile
+        return [
+            self._row(key, text, _from_caller(meta), vector.tobytes())
+            for key, text, meta, vector in zip(keys, texts, metas, vectors)
+        ]
 
     def _row(self, chunk_id: str, text: str, details: Any, embedding: bytes) -> Dict[str, Any]:
         if self._sealing:
@@ -274,6 +318,56 @@ class DatabaseVectorStore:
         ids: Optional[Sequence[str]] = None,
     ) -> None:
         self._write(texts, embeddings, metadatas, ids, replace=True)
+
+    @staticmethod
+    def _check_version(db: Session, version: Optional[int]) -> None:
+        """Raise :class:`StoreChanged` unless the stored passages are still at ``version``."""
+        state = db.get(AppState, CORPUS)
+        if version is not None and version != (state.version if state else 0):
+            raise StoreChanged("another instance changed the stored passages")
+
+    def exchange(
+        self,
+        gone: Optional[Collection[str]],
+        texts: Sequence[str],
+        embeddings: Embeddings,
+        metadatas: Sequence[Dict[str, Any]],
+        ids: Sequence[str],
+        version: Optional[int] = None,
+    ) -> None:
+        """See ``VectorStoreProtocol``. One transaction, and instances take turns at it."""
+        rows = self._rows(texts, embeddings, metadatas, ids)
+        with session_scope() as db:
+            _alone(db)
+            self._check_version(db, version)
+            if gone is None:
+                db.execute(delete(Chunk))
+            else:
+                self._delete_rows(db, list(gone))
+            if rows:
+                db.execute(insert(Chunk), rows)
+            bump_version(db, CORPUS)
+        self.reload()
+
+    def annotate(self, notes: Mapping[str, Mapping[str, Any]], version: Optional[int] = None) -> None:
+        """See ``VectorStoreProtocol``. The version of the contents stays: no other
+        instance has to read all of them again for this."""
+        stored_as = {key: cid for cid in notes if cid in self._position for key in self._stored_ids([cid])}
+        keys, rows = list(stored_as), []
+        with session_scope() as db:
+            _alone(db)
+            self._check_version(db, version)
+            for start in range(0, len(keys), 500):  # stay under the driver's parameter limit
+                for key in db.scalars(select(Chunk.chunk_id).where(Chunk.chunk_id.in_(keys[start:start + 500]))):
+                    cid = stored_as[key]
+                    details = {**(self.metadatas[self._position[cid]] or {}), **notes[cid]}
+                    rows.append({"was": key, "details": details if key == cid else self._sealed_details(key, cid, details)})
+            if rows:
+                db.connection().execute(update(Chunk).where(Chunk.chunk_id == bindparam("was")), rows)
+
+    def settle(self) -> bool:
+        """Nothing is left of what a change replaced: searches read the mirror."""
+        return True
 
     def search(
         self, query_embedding, n_results: int = 5, doc_ids: Optional[Collection[str]] = None,
@@ -309,21 +403,23 @@ class DatabaseVectorStore:
             return None
         return self._matrix[[self._position[cid] for cid in ids]]
 
-    def delete(self, ids: Sequence[str]) -> None:
-        keys = self._stored_ids(list(ids))
-        if not keys:
-            return
-        with session_scope() as db:
-            for start in range(0, len(keys), 500):  # stay under the driver's parameter limit
-                db.execute(delete(Chunk).where(Chunk.chunk_id.in_(keys[start:start + 500])))
-            bump_version(db, CORPUS)
-        self.reload()
+    def delete(self, ids: Sequence[str], version: Optional[int] = None) -> bool:
+        """See ``VectorStoreProtocol``."""
+        if ids:
+            self.exchange(ids, [], [], [], [], version)
+        return True
 
-    def delete_collection(self, name: Optional[str] = None) -> None:
+    def _delete_rows(self, db: Session, ids: List[str]) -> None:
+        keys = self._stored_ids(ids)
+        for start in range(0, len(keys), 500):  # stay under the driver's parameter limit
+            db.execute(delete(Chunk).where(Chunk.chunk_id.in_(keys[start:start + 500])))
+
+    def delete_collection(self, name: Optional[str] = None) -> bool:
         with session_scope() as db:
             db.execute(delete(Chunk))
             bump_version(db, CORPUS)
         self.reload()
+        return True
 
     def get_stats(self) -> Dict[str, Any]:
         return {"backend": "database", "total_documents": len(self.ids)}

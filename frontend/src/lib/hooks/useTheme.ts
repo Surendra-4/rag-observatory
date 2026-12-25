@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type Theme = "light" | "dark" | "system";
+type Theme = "light" | "dark" | "system";
 
-const STORAGE_KEY = "vfr_theme";
+const STORAGE_KEY = "rag_theme";
 
 function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;

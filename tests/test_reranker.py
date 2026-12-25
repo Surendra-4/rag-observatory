@@ -14,9 +14,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.config import reset_settings_cache
+from src.config import ENGLISH_RERANKER_MODEL, reset_settings_cache
 from src.interfaces import RerankerProtocol
 from src.reranker import CrossEncoderReranker
+from src.retrieval_trace import Steps
 
 # --------------------------------------------------------------------------- #
 # Mock model for fast tests
@@ -80,6 +81,18 @@ class TestRerankerInitialization:
 
     def test_satisfies_reranker_protocol(self, mock_reranker):
         assert isinstance(mock_reranker, RerankerProtocol)
+
+    def test_the_onnx_engine_never_passes_its_one_model_off_as_another(self, monkeypatch):
+        monkeypatch.setenv("RAG_RERANKER__MODEL_NAME", "some/other-reranker")
+        reset_settings_cache()
+        try:
+            assert CrossEncoderReranker().model_name == "some/other-reranker"
+            bundled = CrossEncoderReranker(engine="onnx", device="cuda")
+            assert (bundled.model_name, bundled.device) == (ENGLISH_RERANKER_MODEL, "cpu")
+            with pytest.raises(ValueError, match="only supports cross-encoder/ms-marco-MiniLM-L-6-v2, not some/other-reranker"):
+                CrossEncoderReranker(model_name="some/other-reranker", engine="onnx").model
+        finally:
+            reset_settings_cache()
 
 
 class TestRerankBehavior:
@@ -151,8 +164,8 @@ class TestRerankBehavior:
 
 class TestRerankerConfigOverrides:
     def test_env_overrides_picked_up(self, monkeypatch):
-        monkeypatch.setenv("VFR_RERANKER__MODEL_NAME", "BAAI/bge-reranker-base")
-        monkeypatch.setenv("VFR_RERANKER__TOP_N", "5")
+        monkeypatch.setenv("RAG_RERANKER__MODEL_NAME", "BAAI/bge-reranker-base")
+        monkeypatch.setenv("RAG_RERANKER__TOP_N", "5")
         reset_settings_cache()
         try:
             rr = CrossEncoderReranker()
@@ -186,3 +199,22 @@ class TestRerankerWithRealModel:
         # The Paris-related candidate should rank first.
         assert "Paris" in out[0]["text"] or "Eiffel" in out[0]["text"]
         assert all("rerank_score" in r for r in out)
+
+
+def test_only_the_best_of_very_many_passages_are_read(mock_reranker):
+    """Every setting at its most, a question found 940: reading them all took 110 seconds of processor time."""
+    pool = [{"text": f"passage {n}", "n": n} for n in range(940)]
+    out = mock_reranker.rerank("passage", pool, top_n=len(pool))
+    assert sorted(one["n"] for one in out) == list(range(mock_reranker.max_passages)) and mock_reranker.max_passages == 200
+    assert len(mock_reranker.rerank("passage", pool, top_n=100)) == 100  # as many as one search may ask for
+
+
+def test_the_steps_say_how_many_passages_were_read():
+    steps = Steps("passage", {})
+    merged = [{"item": f"p{n}", "score": 1 / (60 + n), "ranks": {"bm25:original": n}} for n in range(1, 941)]
+    steps.merged(merged, 60, 0.1)
+    steps.read_again("passage", [{"chunk_id": f"p{n}", "rerank_score": -n} for n in range(1, 201)], kept=5, latency_ms=0.1)
+    steps.sent_on([{"chunk_id": f"p{n}"} for n in range(1, 6)], merge_kept=940)
+    shown = steps.to_dict(timings=True)
+    assert (len(shown["merge"]["passages"]), shown["merge"]["kept"]) == (940, 200)
+    assert (len(shown["second_reading"]["passages"]), shown["second_reading"]["kept"]) == (200, 5)

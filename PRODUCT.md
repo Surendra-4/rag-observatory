@@ -8,60 +8,75 @@ web
 
 ## Users
 
-**The public** (confirmed). Strangers who open the link, decide whether to sign up, and then use it as a product with their own documents and questions. They have not read about retrieval and should not need to.
+**The public** (confirmed). Anyone who wants to see how retrieval-augmented generation works, on their own files: curious people, students, developers. They sign up, load files, ask questions, and can open every step the machine took. They may arrive without the vocabulary; the product teaches it by using it.
 
-**The admin** (from the code). The accounts the operator names in `VFR_AUTH__ADMIN_EMAILS`, or else the first account created. Chooses the chat model, adds provider keys, tunes retrieval, sees how searches ran, and can replace or wipe the library. Technical.
+**The admin** (from the code). The accounts the operator names in `RAG_AUTH__ADMIN_EMAILS`, or else the first account created. Chooses the chat model, adds provider keys, changes the search settings, sees how searches ran, and can replace or wipe the library. Technical.
 
 ## Product Purpose
 
-Put documents in, ask a question in plain words, and get an answer shown beside the exact passages it was drawn from. Success is that a reader can check an answer against its source without leaving the page.
+The RAG Observatory is a study platform for retrieval-augmented generation (confirmed, in the owner's words: "a study platform anyone can load their own files and use the rag platform every step is shown to them if they want to ... we focus a lot on building indexes, users are encouraged to build their own indices and benchmark them, everything is so intuitive and nothing is hidden"). Put files in, ask a question in plain words, get an answer beside the passages it came from, and look inside: every step of adding a file and of answering a question can be opened, and anyone can build vector indexes over their own passages and benchmark them.
+
+It is meant as an intuitive learning guide for people who want to learn RAG (confirmed, in the owner's words: they want to build it "as a intutive learning guide for people wanting to learn RAG"). There are three ways to learn in it: do it on your own files (the rooms), read how each step works (How it works), and read what came out when a question was put to the test (Findings).
+
+People learn here by doing (confirmed, in the owner's words on the name: "more intuitive and illustrative for people to learn from doing stuff in the website"). A person changes a part, a setting or a file and sees what that does, on their own material; a drawing or a live picture goes with an explanation wherever one helps.
+
+Success is that a person who has never heard of retrieval can explain, after an hour, what happened between their question and its answer, and has built and compared two indexes.
+
+**Findings** (confirmed, in the owner's words: "a separate section where we talk about topics like 'What chunking size should you choose? here is my analysis based on the experiments', 'is reciprocal rank fusion actually useful: i removed it and tried retrieval, here is what i found' etc kinda blog posts"). A public section of posts, each one question answered from an experiment run with this product's own pipeline, written in the first person as the owner, with the numbers, the method and where it could be wrong. No result is invented: every number on a post comes from a results file that a script in the repository wrote.
 
 ## Positioning
 
-Every question is searched two ways at once: by the words it uses (BM25) and by what it means (vector search). The two rankings are merged by rank alone (Reciprocal Rank Fusion), and each passage keeps both ranks on show, so a reader can see *why* it was picked. Most tools in this category show a list of sources; this one shows how each source got there.
+Most tools in this category show an answer and a list of sources, and keep the machine out of sight. This one shows the machine: each step with what went in, what came out, its numbers and the setting that steers it, and an index lab that runs in the person's own browser on their own passages.
 
 ## Operating Context
 
-- Signed-out visitors see a public home page (confirmed, new). Everything else needs an account.
+- Signed-out visitors see a public home page that shows the product at work on example data made by the real pipeline. How it works, Findings and Privacy are open to them too. The rooms Files, Ask and Indexes, and the account pages, need an account.
 - Runs in two forms: hosted on Vercel, or in full on the owner's machine.
-- Hosted form: files up to 32 MB (sent in parts), 3,000 passages in total and 1,000 per member, no local models, no index lab, no OCR. First request after a quiet spell takes a few seconds.
+- Hosted form: files up to 32 MB (sent in parts), 3,000 passages in total and 1,000 per member, no local chat models, no OCR. First request after a quiet spell takes a few seconds.
+- The index lab runs in the browser, for every signed-in person, in both forms: the server sends a person the vectors of the passages they can search, and indexes are built, searched and measured in the tab. The indexes never reach the server; where use is counted, it is told that one was built, its kind, its size and how long that took. On a full server the admin also has the server's own FAISS index tools.
+- At the size of one person's library an exact scan is already instant. Indexes are there to learn what they trade; made-up stress data shows what changes at scale. The product says so.
 - A question can be followed up. Conversations are saved with the person's account, the 30 most recent, so they are on every device they sign in to; no one else sees them in the app. A browser's copy goes when they sign out.
 - Files are added in the background: the form hands them over and a dock shows them being sent and read, wherever the person goes in the app.
 
 ## Capabilities and Constraints
 
-- **Files are private.** What someone adds, only they can search, list and delete. The admin can share a file with everyone, and can wipe the whole server (other people's files included) but cannot read them. Files added before this existed are shared. Say who can search a file where people upload and wherever a file is shown.
+- **Files are private.** What someone adds, only they can search, list and delete. The admin can share a file with everyone, and can wipe the whole server (other people's files included) but cannot read them. Say who can search a file where people upload and wherever a file is shown.
+- **Steps are shown to the person who asked, about what they may read.** The lists of a search, the merge, the second reading, the exact prompt and how the answer ended are theirs to see. Exact stage timings stay with the admin, because on a shared server they hint at how much other people have stored; members see rounded times. Where something is withheld, the page says so and why.
 - The admin sees how other people's searches ran, never their questions. But the admin chooses the chat model that every question and its passages are sent to, and whoever runs the server can read the stored files and conversations. Do not promise more privacy than that.
+- **The site counts how it is used** (confirmed: usage only, in its own database, with a switch for each account). Which pages and features an account uses, by the hour, with counts and times, kept for 12 months; never the text of a question, an answer or a file, and nothing to another company. On by default. The admin sees totals only, and never a number with fewer than three accounts behind it. Turning the switch off on the Account page deletes what was counted.
 - With sign-in required, sign-in, sign-up, password resets, questions, searches and uploads are limited. A refusal says what to do ("Try again in 12 minutes").
 - Answers are plain text with numbered citations: "[2]" is the second passage, shown as a small numbered button that brings that passage into view. Sources arrive first, then the answer streams in.
-- Chat works only after the admin has chosen a provider. Search works without one.
+- On the hosted site, chat works only after the admin has chosen a provider. A full server starts with a local model in Ollama, if that is installed. Search, the steps of a search and the index lab work without one.
 - Formats: PDF, DOCX, XLSX, CSV/TSV, JSON, SQLite, Markdown, plain text; images only where OCR is installed.
 - Providers: OpenAI, Anthropic, Google Gemini, Groq, OpenRouter; Ollama on the owner's machine.
-- Per passage, the API returns: text, document name, page, chunk number, vector rank, BM25 rank, fused score, optional rerank score.
-- Every existing feature must keep working: auth (email, Google, GitHub, reset), the Account page (change password, sign out everywhere), chat with streaming and cancel, saved conversations, search, upload and paste, the uploads dock, documents and wipe, personal stats and reset, metrics, traces, models, retrieval settings, index lab, cache, status.
+- Every existing feature must keep working: auth (email, Google, GitHub, reset, sign-up codes), the Account page (change password, sign out everywhere, delete account), chat with streaming and cancel, saved conversations on every device, search, upload and paste, the uploads dock, documents and wipe, personal stats and reset, the counting of use and its switch, metrics, traces, models, retrieval settings, the server's index tools on a full server, cache, status, the Privacy page.
 
 ## Brand Commitments
 
 - Light, dark and system themes stay (confirmed).
-- The name is The RAG Observatory since 24 December 2026 (confirmed). As a title, in the logo and in page titles it is written in full, "The RAG Observatory"; inside a sentence the article is small, "the RAG Observatory". The mark is an observatory on the orange tile: a white dome stands open towards a star, over a house with a door. Names only machines read (the `VFR_` settings, the keys the browser stores, the name the library is stored under, the labels the server seals passages with) keep their earlier form in this version, so nothing stored is lost and nobody is signed out. The page structure is free to change (confirmed).
-- A first-time visitor must know what this is and how to use it within seconds. Keep text to a minimum: one sentence where three would fit, and detail only when asked for.
-- The owner wants it to look like "a product 1000s of people use everyday": bright, soft, rounded and friendly, in the family of Notion and Airbnb (confirmed). Do not bring back earlier looks: aurora gradients, glow, gradient text, glass, constellation lines, the dark-green "reading room", small labels above headings, grids of icon cards.
-- Admin features are designed with the same care as the public ones: every page has a title, one sentence, its actions, then panels, and every action gives visible feedback (confirmed: "features are just dropped in" was rejected).
+- **The name is The RAG Observatory.** The owner settled it on 24 December 2026, after two earlier names were dropped. As a title, in the logo and in page titles it is written in full, "The RAG Observatory"; inside a sentence the article is small, "the RAG Observatory". The repository is `rag-observatory`, and the one web address to buy is `ragobservatory.com`. The mark is a crest in coral: an observatory's dome, open towards a star. No earlier name appears anywhere a person reads. Machine names hold no brand: settings are read under `RAG_` and still under the old `VFR_`, the browser's stored keys begin `rag_`. A few old ones stay in the code, because stored data depends on them: the texts the server derives its sealing keys from, the mark on a sealed row, and the name an earlier version stored its library under.
+- A first-time visitor must know what this is and how to use it within seconds. Keep text to a minimum: one sentence where three would fit. Detail is there for whoever opens it, never in the way of someone who does not.
+- **The look is "The press, in colour"**, chosen by the owner on 25 December 2026 from six looks and two crosses of the two they liked ("it has a clean color design and it attracted me"; "it looks academic"): an old university's press, printing in one warm red. Near-white ivory paper, ink text and ONE colour, coral, for the main action of a page, links, the current item, source numbers, rules and the crest; titles in a serif of one weight (Castoro), everything else in a grotesque (Hanken Grotesk); fine rules in place of boxes; sources set as numbered references; steps as plain numbered lists; one engraved plate where a page opens, the observatory on the home page. Working pages are calm and compact, and Ask is a familiar chat (confirmed: "Yes, like this"). The owner's words for what they want: "academic", "professional", "user friendly and intuitive", "should look like a polished website", "a product 1000s of people use everyday".
+- What the owner rejected, and it does not come back: pages of grey boxes where every page looks alike ("cluttered and monotonous"); flat poster blocks with giant type ("too loud", "cheap"); dark hero panels; many colours at once, large coloured fields, bands tinted in several hues and diagrams with many strands (one pale band of the page's own warm tone, as on the chosen home page, is part of the look) ("too busy", "doesn't feel academic"); aurora gradients, glow, gradient text and glass; small labels above headings; grids of icon cards.
+- Intuitive, and nothing hidden (confirmed): the same thing is always in the same place, a plain name comes first with its usual term beside it, and settings, models, limits, scores and the prompt are readable by every signed-in person.
+- Every room is designed with the same care: a title, one sentence, its actions, then content, and every action gives visible feedback (confirmed: "features are just dropped in" was rejected).
 
 ## Evidence on Hand
 
 - Public repository: github.com/Surendra-4/rag-observatory, MIT licensed.
-- Measured retrieval benchmarks in README.md.
+- Six Findings posts, each with a results file that a script in `scripts/findings/` wrote, and one table of index benchmarks from June 2026 in README.md.
 - No customers, testimonials, press, usage numbers or pricing exist. Do not invent any. The service costs nothing to sign up for; do not promise it always will.
-- Worked examples may be authored from public-domain text and must be labelled as examples.
+- The worked example is made by the real pipeline from three public-domain texts and a table written for it, and is labelled as an example. Its answers are written by hand.
 
 ## Product Principles
 
-1. The source is as important as the answer. Never show one without a way to the other.
-2. Show the line that answers the question. How it was found, and every number, is one press away.
-3. Say what is shared, limited or missing at the moment it matters.
-4. Asking and adding come first. Operating the machine (indexes, dashboard, settings) lives on its own pages.
+1. A plain product first: add a file, ask, get an answer beside its sources. Nobody needs the vocabulary to use it.
+2. Every step can be opened: what went in, what came out, the numbers, the setting that steers it. Closed until asked for, one press away, always in the same place.
+3. Nothing is hidden. Where the server withholds something to protect someone else, the page says so and why.
+4. Indexes are a main room: everyone can build, benchmark and compare them, and is nudged to try.
+5. Teach by naming: the plain name first, the usual term beside it.
+6. The source is as important as the answer. Never show one without a way to the other.
 
 ## Accessibility & Inclusion
 
-Keyboard use throughout, WCAG AA contrast in both themes, reduced motion respected, right-to-left text in answers and passages (existing behaviour).
+Keyboard use throughout, WCAG AA contrast in both themes, reduced motion respected, right-to-left text in answers and passages (existing behaviour). Charts and the map never rely on colour alone and always have a text alternative.

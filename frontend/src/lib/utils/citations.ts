@@ -14,7 +14,7 @@ const WHERE = /†[^】]*/g;
 const STOP = /^[.,;:!?…]+/;
 
 /** A stretch of the answer, or the number of a passage it cites. */
-export type AnswerPart = string | number;
+type AnswerPart = string | number;
 
 /**
  * The answer as text and passage numbers. The numbers come after the full stop

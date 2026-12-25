@@ -8,6 +8,8 @@ path + structured-error contract + concurrency safety + OpenAPI schema.
 
 from __future__ import annotations
 
+import logging
+import platform
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Iterator
@@ -88,6 +90,12 @@ class TestHealth:
         assert r.json()["request_id"] == "my-correlation-id"
         assert r.headers["X-Request-ID"] == "my-correlation-id"
 
+    def test_the_python_version_is_logged_at_start(self, caplog):
+        """Which security fixes of Python a host has is read off this line."""
+        with caplog.at_level(logging.INFO), TestClient(create_app(init_pipeline=False)):
+            pass
+        assert f"Starting on Python {platform.python_version()}" in caplog.text
+
     def test_no_server_timing_header(self, client):
         # How long the server took is for the admin: a search takes longer on a larger library.
         for r in (client.get("/health"), client.post("/api/v1/search", json={"query": "BM25", "k": 3})):
@@ -149,6 +157,16 @@ class TestSearch:
         assert body["code"] == "validation_error"
         assert "request_id" in body
 
+    @pytest.mark.parametrize("path, more", [("search", {}), ("ask", {}), ("ask", {"stream": True})])
+    def test_a_question_that_is_too_long_is_refused_in_words_with_the_limit(self, client, path, more):
+        """The page showed "Request validation failed", and nobody could tell what to change."""
+        r = client.post(f"/api/v1/{path}", json={"query": "é" * 2345, **more})
+        assert (r.status_code, r.json()["code"]) == (422, "validation_error")
+        assert r.json()["message"] == (
+            "A question can have at most 2,000 characters, and this one has 2,345. Shorten it, then ask again."
+        )
+        assert "éé" not in r.text
+
     def test_search_validation_rejects_huge_k(self, client):
         r = client.post("/api/v1/search", json={"query": "x", "k": 9999})
         assert r.status_code == 422
@@ -170,7 +188,7 @@ class TestAsk:
             r = c.post("/api/v1/ask", json={"query": "anything", "k_docs": 3})
         assert r.status_code == 200
         body = r.json()
-        assert "No documents" in body["answer"]
+        assert body["answer"] == "There is nothing to search. Add a file first."
         assert body["metrics"]["num_context_docs"] == 0
 
 
@@ -205,6 +223,80 @@ class TestIngestText:
         )
         assert r.status_code == 400
         assert r.json()["code"] == "bad_request"
+
+
+class TestNothingIsReplacedUnlessAskedFor:
+    """The admin's call without ``reset``, as the README had it, replaced everyone's documents with one note."""
+
+    @pytest.fixture
+    def client(self, tmp_path):
+        """A library with one document. Without sign-in, as on somebody's own machine."""
+        (tmp_path / "third.txt").write_text("Camels store fat in their humps.")
+        rag = RAGPipeline(index_dir=str(tmp_path / "kept"), enable_cache=False)
+        rag.ingest_documents(["Penguins live in Antarctica."])
+        app = create_app(init_pipeline=False)
+        app.dependency_overrides[get_pipeline] = lambda: rag
+        app.dependency_overrides[get_ingest_lock] = lambda: threading.Lock()
+        with TestClient(app) as c:
+            yield c
+
+    def ways(self, client, tmp_path, **more):
+        text = {"documents": ["Otters use stones as tools."], **more}
+        form = {name: str(value).lower() for name, value in more.items()}
+
+        def in_parts(headers):
+            data = b"Bees dance."
+            up = f"/api/v1/ingest/uploads/{client.post('/api/v1/ingest/uploads', json={'filename': 'b.txt', 'size': len(data)}).json()['upload_id']}"
+            client.put(f"{up}/parts/0", content=data)
+            return client.post(f"{up}/finish", json=more, headers=headers)
+
+        return {
+            "text": lambda headers=None: client.post("/api/v1/ingest/text", json=text, headers=headers),
+            "files": lambda headers=None: client.post(
+                "/api/v1/ingest/files", files=[("files", ("second.txt", b"Terns fly far."))], data=form, headers=headers,
+            ),
+            "paths": lambda headers=None: client.post(
+                "/api/v1/ingest/paths", json={"paths": [str(tmp_path / "third.txt")], **more}, headers=headers,
+            ),
+            "in parts": lambda headers=None: in_parts(headers),
+        }
+
+    @pytest.mark.parametrize("way", ["text", "files", "paths", "in parts"])
+    def test_a_call_that_does_not_ask_for_it_adds(self, client, tmp_path, way):
+        r = self.ways(client, tmp_path)[way]()
+        assert (r.status_code, r.json()["documents_ingested"]) == (200, 2), r.text
+        r = self.ways(client, tmp_path, reset=True)[way]()
+        assert (r.status_code, r.json()["documents_ingested"]) == (200, 1), r.text
+
+    @pytest.mark.parametrize("headers", [
+        {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
+        {"Origin": "http://localhost:9999", "Sec-Fetch-Site": "same-site"},  # another program's page on the same machine
+        {"Origin": "null", "Sec-Fetch-Site": "cross-site"},  # a page in a sandbox, or a file
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Origin": "https://evil.example"},  # an address without TLS: such a browser says no more
+    ], ids=str)
+    def test_another_website_cannot_change_an_open_server(self, client, tmp_path, headers):
+        """A form with a file in it is sent to any address without asking first, and wiped the library."""
+        for way, send in self.ways(client, tmp_path, reset=True).items():
+            r = send(headers)
+            assert (r.status_code, r.json()["message"]) == (403, "This came from another website, so nothing was changed."), way
+        for method, path in (("POST", "/cache/clear"), ("DELETE", "/index?confirm=true"), ("POST", "/jobs/x/cancel")):
+            assert client.request(method, f"/api/v1{path}", headers=headers).status_code == 403
+        found = client.get("/api/v1/documents", headers=headers)  # its page cannot read the answer: CORS sees to that
+        assert [d["document_name"] for d in found.json()["documents"]] == ["document_0"]
+        assert "access-control-allow-origin" not in found.headers
+
+    @pytest.mark.parametrize("headers", [
+        {},  # curl
+        {"Sec-Fetch-Site": "none"},
+        {"Origin": "http://testserver", "Sec-Fetch-Site": "same-origin"},
+        {"Origin": "https://site.example", "Sec-Fetch-Site": "same-origin"},  # behind a proxy that asks under another name
+        {"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-site"},  # named in RAG_API__CORS_ORIGINS
+        {"Origin": "http://localhost:3000"},
+        {"Origin": "http://testserver"},
+    ], ids=str)
+    def test_its_own_pages_and_programs_can(self, client, tmp_path, headers):
+        assert self.ways(client, tmp_path)["files"](headers).status_code == 200
 
 
 class TestIngestPaths:

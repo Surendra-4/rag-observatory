@@ -1,0 +1,68 @@
+/* The inks of an engraved plate, once per theme: lines, the hatching that shades, paper, a pale tint, dark openings.
+   In the dark a line is lighter than its ground, so hatching has to be a deeper colour there or shade would shine. */
+.plate {
+  --plate-line: color-mix(in srgb, rgb(var(--accent)) 72%, rgb(var(--accent-strong)));
+  --plate-shade: var(--plate-line);
+  --plate-paper: rgb(var(--surface));
+  --plate-wash: rgb(255 228 214);
+  --plate-glass: rgb(var(--accent-strong));
+  --plate-gold: rgb(var(--gold));
+  --plate-pane: var(--plate-paper);
+  --plate-lens: var(--plate-glass);
+  --plate-glint: var(--plate-paper);
+  --plate-cloth: rgb(var(--accent-strong));
+  --plate-foil: rgb(255 214 194);
+  --plate-ray: rgb(255 214 150);
+  /* From the lit side of a dome or a wall to the one turned away. */
+  --plate-tone-1: rgb(255 246 240);
+  --plate-tone-2: rgb(255 220 200);
+  --plate-tone-3: rgb(255 179 138);
+  --plate-tone-4: rgb(255 154 80);
+  --plate-wall-1: rgb(255 241 233);
+  --plate-wall-2: rgb(255 255 255);
+  --plate-wall-3: rgb(255 255 255);
+  --plate-wall-4: rgb(255 237 226);
+  --plate-wall-5: rgb(255 203 172);
+  --plate-deep-1: rgb(138 31 7);
+  --plate-deep-2: rgb(190 53 18);
+}
+
+:global(.dark) .plate {
+  --plate-line: rgb(var(--accent-strong));
+  --plate-shade: rgb(178 78 52);
+  --plate-paper: rgb(var(--surface));
+  --plate-wash: rgb(62 32 40);
+  --plate-glass: rgb(var(--accent));
+  --plate-pane: rgb(var(--bg));
+  --plate-lens: rgb(20 12 26);
+  --plate-glint: var(--plate-line);
+  --plate-cloth: rgb(136 52 34);
+  --plate-foil: rgb(var(--accent-strong));
+  --plate-ray: rgb(var(--gold));
+  --plate-tone-1: rgb(142 62 42);
+  --plate-tone-2: rgb(104 44 38);
+  --plate-tone-3: rgb(62 29 40);
+  --plate-tone-4: rgb(34 20 38);
+  --plate-wall-1: rgb(44 30 50);
+  --plate-wall-2: rgb(58 38 60);
+  --plate-wall-3: rgb(56 37 58);
+  --plate-wall-4: rgb(38 27 48);
+  --plate-wall-5: rgb(24 17 34);
+  --plate-deep-1: rgb(14 9 20);
+  --plate-deep-2: rgb(34 16 26);
+}
+
+/* The observatory keeps its size on a phone and shows its dome: the wings run out at both sides. */
+.crop { overflow: hidden; }
+.observatory { display: block; width: 100%; height: auto; }
+@media (max-width: 900px) {
+  .observatory { width: 900px; max-width: none; margin-inline-start: calc(50% - 650px); }
+}
+
+/* One movement, once: the line of sight reaches the star. */
+@media (prefers-reduced-motion: no-preference) {
+  .sight { animation: sight 1.7s 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .star { transform-box: fill-box; transform-origin: center; animation: star 1.1s 1.3s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+}
+@keyframes sight { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(-4% 0 0 0); } }
+@keyframes star { from { transform: scale(0.45); } }

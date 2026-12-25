@@ -16,12 +16,16 @@ backend failures themselves.
 from __future__ import annotations
 
 import threading
+import time
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
+
+#: How long after a cache could not be reached the next request looks for it again.
+LOOK_AGAIN_S = 60.0
 
 
 @dataclass
@@ -52,26 +56,47 @@ class CacheStats:
 
 
 class SafeCache:
-    """Wraps a backend, never lets cache failures escape."""
+    """Wraps a backend, never lets cache failures escape.
 
-    def __init__(self, backend, stats: Optional[CacheStats] = None):
+    ``wanted`` makes the backend that was asked for and could not be reached, if
+    ``backend`` only stands in for it: it is tried again now and then, and takes over
+    once it can be. A Redis that starts after the server is then used all the same.
+    """
+
+    def __init__(self, backend, stats: Optional[CacheStats] = None, wanted: Optional[Callable[[], Any]] = None):
+        self._wanted, self._next_look = wanted, time.monotonic() + LOOK_AGAIN_S
         self._backend = backend
         self.stats = stats or CacheStats()
         self._lock = threading.Lock()
         self.backend_name = getattr(backend, "backend_name", type(backend).__name__)
+
+    def _look_again(self) -> None:
+        with self._lock:
+            wanted, now = self._wanted, time.monotonic()
+            if wanted is None or now < self._next_look:
+                return
+            self._next_look = now + LOOK_AGAIN_S  # those that come while this one looks do not
+        try:
+            backend = wanted()
+        except Exception:
+            return
+        self._backend, self._wanted = backend, None
+        self.backend_name = getattr(backend, "backend_name", type(backend).__name__)
+        logger.info("The %s cache can be reached now and is used from here on", self.backend_name)
 
     # ------------------------------------------------------------------ #
     # CacheProtocol API
     # ------------------------------------------------------------------ #
 
     def get(self, key: str) -> Optional[Any]:
+        self._look_again()
         try:
             value = self._backend.get(key)
         except Exception as exc:
             with self._lock:
                 self.stats.errors += 1
                 self.stats.misses += 1
-            logger.warning("SafeCache.get error key=%s: %s", key, exc)
+            logger.warning("SafeCache.get error key=%s: %s", key, type(exc).__name__)
             return None
         with self._lock:
             if value is None:
@@ -88,7 +113,7 @@ class SafeCache:
         except Exception as exc:
             with self._lock:
                 self.stats.errors += 1
-            logger.warning("SafeCache.set error key=%s: %s", key, exc)
+            logger.warning("SafeCache.set error key=%s: %s", key, type(exc).__name__)
 
     def delete(self, key: str) -> None:
         try:
@@ -98,24 +123,40 @@ class SafeCache:
         except Exception as exc:
             with self._lock:
                 self.stats.errors += 1
-            logger.warning("SafeCache.delete error key=%s: %s", key, exc)
+            logger.warning("SafeCache.delete error key=%s: %s", key, type(exc).__name__)
 
-    def delete_prefix(self, prefix: str) -> None:
-        """Delete every entry whose key starts with ``prefix``."""
+    def delete_prefix(self, prefix: str) -> bool:
+        """Delete every entry whose key starts with ``prefix``. False if that failed:
+        some of them may still be there."""
+        self._look_again()
         try:
             self._backend.delete_prefix(prefix)
         except Exception as exc:
             with self._lock:
                 self.stats.errors += 1
-            logger.warning("SafeCache.delete_prefix error prefix=%s: %s", prefix, exc)
+            logger.warning("SafeCache.delete_prefix error prefix=%s: %s", prefix, type(exc).__name__)
+            return False
+        return self._is_the_one_wanted()
 
-    def clear(self) -> None:
+    def clear(self) -> bool:
+        """Empty the cache. False if that failed: what was in it may still be there."""
+        self._look_again()
         try:
             self._backend.clear()
         except Exception as exc:
             with self._lock:
                 self.stats.errors += 1
-            logger.warning("SafeCache.clear error: %s", exc)
+            logger.warning("SafeCache.clear error: %s", type(exc).__name__)
+            return False
+        return self._is_the_one_wanted()
+
+    def _is_the_one_wanted(self) -> bool:
+        """Whether what was just emptied is all there is. While memory stands in for a cache
+        that cannot be reached, that one keeps what it has, and serves it when it is back."""
+        if self._wanted is None:
+            return True
+        logger.warning("What was to be deleted from the cache may still be in the one that cannot be reached")
+        return False
 
     # ------------------------------------------------------------------ #
     # Introspection
@@ -124,5 +165,8 @@ class SafeCache:
     def __len__(self) -> int:
         try:
             return len(self._backend)
-        except Exception:
+        except Exception as exc:
+            with self._lock:
+                self.stats.errors += 1
+            logger.warning("SafeCache.len error, counted as empty: %s", type(exc).__name__)
             return 0

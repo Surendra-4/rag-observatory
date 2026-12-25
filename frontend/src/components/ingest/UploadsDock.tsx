@@ -2,25 +2,42 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/Button";
-import { CheckIcon, ChevronIcon, CloseIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckIcon, ChevronIcon, CloseIcon } from "@/components/ui/icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { ApiError, type IngestionResponse } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 import { useBatches, useUploads } from "@/lib/uploads/UploadsContext";
 import { heldBack, type Batch } from "@/lib/uploads/manager";
 import { cn } from "@/lib/utils/cn";
 import { plural } from "@/lib/utils/format";
+import { Copy, Reason } from "./FileNotes";
+import { added, leftBehind, notAdded, notWhole, replaced, saidOf } from "./outcome";
 
 const active = (b: Batch) => b.status === "waiting" || b.status === "sending" || b.status === "reading";
-const troubled = (b: Batch) => b.status === "failed" || (b.status === "done" && !!b.result?.failures.length);
+const lacking = (b: Batch) => b.status === "failed" || (b.status === "done" && problemsOf(b).length > 0);
+const leftOf = (b: Batch) => (!active(b) && b.result ? leftBehind(b.result) : null);
+/** All of it may be in, and something that had to go for it still there. */
+const troubled = (b: Batch) => lacking(b) || !!leftOf(b);
+
+/** The files of a batch that were not added, or not all of them, each with the reason. */
+function problemsOf({ result }: Batch) {
+  if (!result) return [];
+  return [
+    ...result.failures.map((file) => ({ ...file, what: "wasn’t added", said: saidOf(result, file.path) })),
+    ...(result.incomplete ?? []).map((file) => ({ ...file, what: "was added, but not whole" })),
+  ];
+}
+
+/** The files of a batch whose text the library had already. */
+const copiesOf = ({ result }: Batch) => result?.already_here ?? [];
+const nothingNew = (b: Batch) => b.status === "done" && copiesOf(b).length > 0 && copiesOf(b).length === b.result?.successes.length;
 
 /** "Gas bill.txt", or "Gas bill.txt and 2 more files": the batch, in a line of text. */
 const titleOf = ({ names }: Batch) => (names.length > 1 ? `${names[0]} and ${plural(names.length - 1, "more file")}` : names[0]);
 
-/** What was added, in one sentence. */
-function outcome(result: IngestionResponse | null): string {
-  if (!result?.successes.length) return "Nothing was added.";
-  if (result.chunks === 0) return "No new text was found, so nothing changed.";
-  return `Added ${plural(result.successes.length, "file")}, ${plural(result.chunks, "passage")}.`;
+/** What came of a batch, in a sentence or none: what is said of each file by itself is not said here. One found after a reload may have emptied the library first, so of what it replaced nothing is said. */
+function outcome({ result, retryable }: Batch): string {
+  if (!result) return "Nothing was added.";
+  return [added(result), retryable && replaced(result)].filter(Boolean).join(" ");
 }
 
 /** What is happening to a batch being sent or read, and which file the part count is about. */
@@ -39,12 +56,17 @@ const phaseOf = (b: Batch) => (active(b) ? "active" : b.status);
 function sentence(b: Batch): string {
   const title = titleOf(b);
   if (active(b)) return `Adding ${title}.`;
+  const left = leftOf(b) ? ` ${leftOf(b)}` : "";
   if (b.status === "failed") {
     const message = b.error?.message ?? "";
-    return message.includes(b.names[0]) ? message : `${title}: ${message}`;
+    return `${message.includes(b.names[0]) ? message : `${title}: ${message}`}${left}`;
   }
-  const unread = b.result?.failures.length ?? 0;
-  return `${title}: ${outcome(b.result)}${unread ? ` ${plural(unread, "file")} couldn’t be read.` : ""}`;
+  const [lacking, partly, copies] = [b.result?.failures.length, b.result?.incomplete?.length, copiesOf(b).length];
+  const news = [
+    outcome(b), copies && `${copies === 1 ? "The text of 1 file is" : `The texts of ${plural(copies, "file")} are`} in the library already.`,
+    lacking && `${notAdded(lacking)}.`, partly && `${notWhole(partly)}.`,
+  ];
+  return `${title}: ${news.filter(Boolean).join(" ")}${left}`;
 }
 
 let said = 0;
@@ -102,7 +124,7 @@ export function UploadsDock() {
     if (uploads.getSnapshot().length) toggle.current?.focus();
   };
 
-  const heading = batches.some(active) ? "Adding files" : batches.some(troubled) ? "Not everything was added" : "Files added";
+  const heading = batches.some(active) ? "Adding files" : batches.some(lacking) ? "Not everything was added" : batches.some(troubled) ? "Files added, with a problem" : batches.every(nothingNew) ? "Nothing new to add" : "Files added";
   return (
     <>
       <div role="log" aria-live="polite" className="sr-only">{lines.map((line) => <p key={line.key}>{line.text}</p>)}</div>
@@ -115,10 +137,10 @@ export function UploadsDock() {
         >
           <div className="rise pointer-events-auto w-full overflow-hidden rounded-card border border-border bg-surface shadow-float sm:w-[25rem]">
             <div className="flex items-center justify-between gap-3 py-2 pl-4 pr-2">
-              <h2 id="uploads-dock-title" className="font-extrabold">{heading}</h2>
+              <h2 id="uploads-dock-title" className="font-display text-lg leading-snug">{heading}</h2>
               <button
                 ref={toggle} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="uploads-dock-list"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold hover:bg-sunken"
+                className="relative inline-flex min-h-9 items-center gap-1.5 rounded px-3 text-sm font-semibold before:absolute before:-inset-y-1 before:inset-x-0 hover:bg-surface-raised"
               >
                 {open ? "Hide" : "Show"}
                 <ChevronIcon className={cn("motion-safe:transition-transform", !open && "rotate-180")} />
@@ -133,6 +155,9 @@ export function UploadsDock() {
                 />
               ))}
             </ul>
+            {open && uploads.forgetful && (
+              <p className="border-t border-border px-4 py-2.5 text-sm text-fg-muted">This browser stores nothing for this site, so this may show again after a reload.</p>
+            )}
           </div>
         </section>
       )}
@@ -142,34 +167,29 @@ export function UploadsDock() {
 
 function BatchRow({ batch: b, onRetry, onDismiss, stuck }: { batch: Batch; onRetry: () => void; onDismiss: () => void; stuck: boolean }) {
   const title = titleOf(b);
-  const unread = b.status === "done" ? b.result?.failures ?? [] : [];
+  const [problems, copies] = active(b) ? [[], []] : [problemsOf(b), copiesOf(b)];
+  const sum = b.status === "done" && outcome(b);
+  const left = leftOf(b);
   return (
     <li className="flex items-start gap-3 py-3 pl-4 pr-2">
       <Mark batch={b} />
       <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="flex font-semibold">
+        <p className="flex font-display text-[1.0625rem] italic leading-6">
           <bdi className="min-w-0 truncate" title={b.names.join("\n")}>{b.names[0]}</bdi>
-          {b.names.length > 1 && <span className="shrink-0 whitespace-pre"> and {plural(b.names.length - 1, "more file")}</span>}
+          {b.names.length > 1 && <span className="shrink-0 whitespace-pre not-italic"> and {plural(b.names.length - 1, "more file")}</span>}
         </p>
         {b.status === "waiting" && (
           <p className="text-sm text-fg-muted">{stuck ? "Waiting for the files above: try them again or dismiss them." : "Waiting to start"}</p>
         )}
         {(b.status === "sending" || b.status === "reading") && <Progress batch={b} />}
-        {b.status === "done" && <p className="text-sm text-fg-muted">{outcome(b.result)}</p>}
-        {unread.length > 0 && (
-          <ul className="space-y-1 text-sm">
-            {unread.map((f, i) => (
-              <li key={`${i}-${f.path}`} className="break-words">
-                <span className="font-semibold">{f.path.split(/[\\/]/).pop()}</span> couldn’t be read.
-                <span className="block whitespace-pre-line text-fg-muted">{f.reason}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {sum && <p className="text-sm text-fg-muted">{sum}</p>}
+        {problems.length > 0 && <ul className="space-y-1.5">{problems.map((file, i) => <Reason key={`${i}-${file.path}`} {...file} />)}</ul>}
+        {copies.length > 0 && <ul className="space-y-1">{copies.map((file, i) => <Copy key={`${i}-${file.path}`} file={file} named={b.names.length === 1} />)}</ul>}
+        {left && <p className="text-sm">{left}</p>}
         {b.status === "failed" && <Failure batch={b} onRetry={onRetry} />}
       </div>
       {!active(b) && (
-        <button type="button" onClick={onDismiss} aria-label={`Dismiss ${title}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-fg-muted hover:bg-sunken hover:text-fg">
+        <button type="button" onClick={onDismiss} aria-label={`Dismiss ${title}`} className="relative grid h-9 w-9 shrink-0 place-items-center rounded text-fg-muted before:absolute before:-inset-1 hover:bg-surface-raised hover:text-fg">
           <CloseIcon />
         </button>
       )}
@@ -202,7 +222,7 @@ function Failure({ batch: b, onRetry }: { batch: Batch; onRetry: () => void }) {
     <div className="space-y-2 text-sm">
       <p className="break-words font-semibold">{b.error?.message}</p>
       {reference && <p className="break-all text-fg-muted">Reference: <span className="font-mono">{reference}</span></p>}
-      {b.result && <p className="text-fg-muted">{outcome(b.result)}</p>}
+      {b.result && outcome(b) && <p className="text-fg-muted">{outcome(b)}</p>}
       {b.retryable && b.left.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-0.5">
           <Button size="sm" variant="secondary" onClick={onRetry}>Try again</Button>
@@ -215,12 +235,12 @@ function Failure({ batch: b, onRetry }: { batch: Batch; onRetry: () => void }) {
 
 function Mark({ batch: b }: { batch: Batch }) {
   if (active(b)) {
-    return <span aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-2 border-border border-t-fg motion-safe:animate-spin" />;
+    return <span aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-2 border-border border-t-accent motion-safe:animate-spin" />;
   }
   const ok = !troubled(b);
   return (
-    <span aria-hidden="true" className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full font-bold text-white", ok ? "bg-[#1E9E6A]" : "bg-danger dark:text-bg")}>
-      {ok ? <CheckIcon /> : "!"}
+    <span aria-hidden="true" className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", ok ? "bg-success text-success-fg" : "bg-danger text-danger-fg")}>
+      {ok ? <CheckIcon /> : <AlertIcon />}
     </span>
   );
 }

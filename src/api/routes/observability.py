@@ -28,7 +28,7 @@ Routes:
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
@@ -41,9 +41,14 @@ from src.api.dependencies import (
 )
 from src.config import get_settings
 from src.observability import get_metrics, to_prometheus_text
+from src.retrieval_trace import size_of
 
 # On the router, so a route added here later is admin-only too.
 router = APIRouter(tags=["observability"], dependencies=[Depends(require_admin_if_enabled)])
+
+# The most that the list of recent searches takes as JSON: a serverless host sends 4.5 MB
+# and no more. One search with every setting at its most takes 0.2 MB, in one wording after another.
+TRACES_BYTES = 3_000_000
 
 
 # --------------------------------------------------------------------------- #
@@ -154,6 +159,7 @@ def metrics_models(request_id: str = Depends(get_request_id)) -> Dict[str, Any]:
 
 @router.get("/metrics/indexes")
 def metrics_indexes(
+    pipeline=Depends(get_pipeline),
     manager=Depends(get_index_manager),
     request_id: str = Depends(get_request_id),
 ) -> Dict[str, Any]:
@@ -165,7 +171,7 @@ def metrics_indexes(
     snap = get_metrics().snapshot()
     return {
         "request_id": request_id,
-        "active_index": manager.registry.active_name,
+        "active_index": pipeline.active_index_name,
         "index_count": len(manager.registry.names()),
         "index_switch_total": snap["counters"].get("index_switch_total", 0),
         "benchmark_runs_total": snap["counters"].get("benchmark_runs_total", 0),
@@ -192,16 +198,21 @@ def traces_recent(
     everyone else's only the counts and timings, marked ``someone_else``: the
     question, its rewordings and the passages are their own business. Whose
     search it was is never sent. On a server without sign-in everything shows.
+
+    ``left_out`` is how many of the oldest there was no room for in the answer.
     """
     open_server = not get_settings().auth.required
     reader = user.id if user is not None else None
-    return {
-        "request_id": request_id,
-        "limit": limit,
-        "traces": [
-            entry.seen_by(reader, open_server=open_server) for entry in get_metrics().recent_traces.snapshot(limit=limit)
-        ],
-    }
+    found = get_metrics().recent_traces.snapshot(limit=limit)
+    shown: List[Dict[str, Any]] = []
+    size = 0
+    for entry in reversed(found):
+        search = entry.seen_by(reader, open_server=open_server)
+        size += size_of(search)
+        if size > TRACES_BYTES:
+            break
+        shown.append(search)
+    return {"request_id": request_id, "limit": limit, "traces": shown[::-1], "left_out": len(found) - len(shown)}
 
 
 # --------------------------------------------------------------------------- #

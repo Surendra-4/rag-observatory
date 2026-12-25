@@ -1,12 +1,13 @@
-import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskPage } from "@/components/ask/AskPage";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ApiError, askApi, conversationsApi, documentsApi, searchApi, type AskSseEvent, type RetrievalResult } from "@/lib/api";
 import { AskProvider, useAsk } from "@/lib/ask/AskContext";
 import { answered, forgetConversations, newTurn, readConversations, saveTurn } from "@/lib/ask/conversations";
 import { AccountServer, signInAs } from "../setup/accountServer";
+import { setWindow } from "../setup/window";
+import { followUp, followUpAnswer, followUpPrompt } from "../unit/penguins";
 
 const auth = vi.hoisted(() => ({ user: { id: "alice", is_admin: false } }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -33,6 +34,8 @@ function answerWith(text: string, later = false, cutShort = false): () => Promis
   return () => act(async () => { open(); });
 }
 
+beforeAll(() => setWindow(1440));
+
 describe("conversations on every device", () => {
   let server: AccountServer;
   let ctx: ReturnType<typeof useAsk>;
@@ -58,10 +61,10 @@ describe("conversations on every device", () => {
   /** Another device of the same person: nothing in its browser yet, or what `kept` says. */
   async function onAnotherDevice(kept: string | null = null): Promise<string | null> {
     cleanup();
-    const before = window.localStorage.getItem("vf_conversations_alice");
+    const before = window.localStorage.getItem("rag_conversations_alice");
     window.localStorage.clear();
     window.sessionStorage.clear();
-    if (kept) window.localStorage.setItem("vf_conversations_alice", kept);
+    if (kept) window.localStorage.setItem("rag_conversations_alice", kept);
     signInAs("alice");
     vi.setSystemTime(Date.now() + 60_000);
     await open();
@@ -109,6 +112,33 @@ describe("conversations on every device", () => {
 
     await onAnotherDevice(laptop);
     expect(within(screen.getByRole("region", { name: "Your conversations" })).getByText(/^2 questions/)).toBeInTheDocument();
+  });
+
+  it("shows the sources of an earlier answer there too, and says so where they are no longer kept", async () => {
+    await open();
+    answerWith("Three weeks at most [1].");
+    await ask("How long can guests stay?");
+    answerWith("Only with written consent [2].");
+    await act(async () => { ctx.followUp("And pets?"); });
+
+    await onAnotherDevice();
+    await press(/^How long can guests stay\?/);
+    const earlier = within(screen.getByRole("region", { name: "Earlier in this conversation" }));
+    expect(earlier.getByRole("button", { name: "Passage 1, from File 1" })).toBeInTheDocument();
+    expect(earlier.getByText("Its steps were not kept.")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(earlier.getByRole("button", { name: "Passage 1, from File 1" })); });
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Guests may stay for up to three weeks in a row.");
+
+    // As an earlier version of the site left them.
+    const [talk] = readConversations("alice");
+    const bare = { ...talk, turns: [{ ...talk.turns[0], sources: [] }, talk.turns[1]] };
+    await onAnotherDevice(JSON.stringify({ version: 1, deleted: [], conversations: [bare] }));
+    await press(/^How long can guests stay\?/);
+    const then = within(screen.getByRole("region", { name: "Earlier in this conversation" }));
+    expect(then.queryByRole("button", { name: /^Passage 1/ })).toBeNull();
+    expect(then.getByText("Its sources and steps were not kept.")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(then.getByRole("button", { name: "Why?" })); });
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Its sources are gone too.");
   });
 
   it("says on the other device too that an answer stops early", async () => {
@@ -179,6 +209,24 @@ describe("conversations on every device", () => {
     expect(within(screen.getByRole("region", { name: "Your conversations" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("keeps the steps of the answer on screen when it is handed in, and when more comes from another device", async () => {
+    vi.spyOn(askApi, "streamAsk").mockImplementationOnce(async function* (): AsyncGenerator<AskSseEvent> {
+      yield { type: "sources", request_id: "r", search_query: "q", sources: SOURCES };
+      yield { type: "steps", request_id: "r", steps: { ...followUp, prompt: followUpPrompt, answer: followUpAnswer } };
+      yield { type: "token", token: "Fish and krill." };
+      yield { type: "done", request_id: "r", answer: "Fish and krill.", metrics: { retrieval_time_ms: 1, generation_time_ms: 1, total_time_ms: 2, num_context_docs: 2 } };
+    });
+    await open();
+    await ask("And what do they eat?");
+    expect(server.questions("alice")).toEqual([["And what do they eat?"]]);
+    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+
+    await conversationsApi.syncConversations({ have: {}, changed: [{ id: "phone", at: 1, look_in: null, turns: [{ id: "t", question: "Asked on the phone?", mode: "answer", answer: "Yes.", state: "done", sources: [], before: null }] }] });
+    await comeBack(60);
+    expect(ctx.conversations).toHaveLength(2);
+    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+  });
+
   it("closes a conversation that was deleted on another device", async () => {
     await open();
     answerWith("Three weeks.");
@@ -206,12 +254,12 @@ describe("conversations on every device", () => {
       await withTwo();
       await press("Delete “How long can guests stay?”");
       expect(server.questions("alice")).toHaveLength(2);
-      await press("Really delete “How long can guests stay?”");
+      await press("Delete conversation “How long can guests stay?”");
       expect(server.questions("alice")).toEqual([["Which night are the bins?"]]);
       expect(screen.getByText("Conversation deleted")).toBeInTheDocument();
 
       await press("Delete all");
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(server.questions("alice")).toEqual([]);
       expect(screen.getByText("All conversations deleted")).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Your conversations" })).toBeNull();
@@ -221,7 +269,7 @@ describe("conversations on every device", () => {
       await withTwo();
       server.down = true;
       await press("Delete “How long can guests stay?”");
-      await press("Really delete “How long can guests stay?”");
+      await press("Delete conversation “How long can guests stay?”");
       expect(screen.getByText("The server didn’t answer, so that may not be deleted yet. Try again.")).toBeInTheDocument();
       expect(screen.queryByText("Conversation deleted")).toBeNull();
       expect(screen.getByRole("button", { name: "Delete “How long can guests stay?”" })).toBeEnabled();
@@ -230,7 +278,7 @@ describe("conversations on every device", () => {
         new ApiError({ status: 429, code: "rate_limited", message: "Too many changes to your conversations. Try again in 20 seconds." }),
       );
       await press("Delete all");
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(screen.getByText("Too many changes to your conversations. Try again in 20 seconds.")).toBeInTheDocument();
       expect(screen.queryByText("All conversations deleted")).toBeNull();
       expect(readConversations("alice")).toHaveLength(2);
@@ -240,7 +288,7 @@ describe("conversations on every device", () => {
       await withTwo();
       const release = server.hold();
       await press("Delete “How long can guests stay?”");
-      await press("Really delete “How long can guests stay?”");
+      await press("Delete conversation “How long can guests stay?”");
       const box = document.getElementById("start-question")!;
       act(() => box.focus()); // on to the next question
       await act(async () => { release(); });
@@ -252,20 +300,32 @@ describe("conversations on every device", () => {
       await withTwo();
       server.down = true;
       await press("Delete all");
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(screen.getByText("Delete all your conversations, on every device? They can’t be brought back.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Keep them" })).toBeEnabled();
       server.down = false;
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(server.questions("alice")).toEqual([]);
+    });
+
+    it("takes a double click for one press", async () => {
+      await withTwo();
+      const click = (name: string, detail: number) => act(async () => { fireEvent.click(screen.getByRole("button", { name }), { detail }); });
+      await click("Delete “How long can guests stay?”", 1);
+      await click("Delete conversation “How long can guests stay?”", 2);
+      expect(conversationsApi.deleteConversation).not.toHaveBeenCalled();
+      await click("Delete conversation “How long can guests stay?”", 1);
+      expect(conversationsApi.deleteConversation).toHaveBeenCalledTimes(1);
     });
 
     it("shows that it is under way, and takes no second press", async () => {
       await withTwo();
       const release = server.hold();
       await press("Delete “How long can guests stay?”");
-      await press("Really delete “How long can guests stay?”");
-      await press("Deleting “How long can guests stay?”");
+      await press("Delete conversation “How long can guests stay?”");
+      expect(screen.getByRole("button", { name: "Delete “How long can guests stay?”" })).toHaveAttribute("aria-busy", "true");
+      await press("Delete “How long can guests stay?”");
+      expect(screen.queryByRole("button", { name: /^Delete conversation/ })).toBeNull();
       expect(conversationsApi.deleteConversation).toHaveBeenCalledTimes(1);
       await act(async () => { release(); });
       expect(screen.queryByText("How long can guests stay?")).toBeNull();
@@ -276,7 +336,7 @@ describe("conversations on every device", () => {
       await withTwo();
       signInAs("bob");
       await press("Delete all");
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(conversationsApi.deleteAllConversations).not.toHaveBeenCalled();
       const before = server.asked.length;
       await comeBack(60);
@@ -311,7 +371,7 @@ describe("conversations on every device", () => {
       await conversationsApi.syncConversations({ have: {}, changed: [{ id: "phone", at: 1, look_in: null, turns: [{ id: "t", question: "Asked on the phone?", mode: "answer", answer: "Yes.", state: "done", sources: [], before: null }] }] });
       server.down = true;
       await open();
-      expect(screen.getByRole("region", { name: "Your conversations" })).toHaveTextContent("They couldn’t be loaded. Try again");
+      expect(within(screen.getByRole("region", { name: "Your conversations" })).getByRole("status")).toHaveTextContent(/^They couldn’t be loaded\.$/);
       expect(screen.queryByRole("button", { name: "Delete all" })).toBeNull();
       await press("Try again");
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
@@ -321,7 +381,8 @@ describe("conversations on every device", () => {
       screen.getByRole("button", { name: "Try again" }).focus();
       const before = server.asked.length;
       await press("Try again");
-      await press("Trying again"); // a second press asks for nothing more
+      expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
+      await press("Try again"); // a second press asks for nothing more
       await act(async () => { release(); });
       await act(async () => {});
       expect(server.asked).toHaveLength(before + 1);
@@ -338,7 +399,7 @@ describe("conversations on every device", () => {
       // Nothing to see, but this is how to be rid of them.
       vi.mocked(conversationsApi.deleteAllConversations).mockImplementationOnce(async () => { server.unreadable = false; return { deleted: true }; });
       await press("Delete all");
-      await press("Delete all");
+      await press("Delete all conversations");
       expect(screen.queryByRole("region", { name: "Your conversations" })).toBeNull();
     });
   });
@@ -355,7 +416,7 @@ describe("conversations on every device", () => {
     expect(screen.getByText("This passage is no longer in your files.")).toBeInTheDocument();
     expect(screen.queryByText("Untitled file")).toBeNull();
     await press("Passage 2, no longer in your files");
-    expect(document.getElementById("passage-2")).toHaveTextContent("Passage 2This passage is no longer in your files.");
+    expect(document.getElementById("passage-2")).toHaveTextContent(/^Source 22This passage is no longer in your files\.$/);
   });
 
   it("leaves nothing behind when the person signs out while the server is answering", async () => {
@@ -364,7 +425,7 @@ describe("conversations on every device", () => {
     await open();
     await act(async () => { forgetConversations("alice"); });
     await act(async () => { release(); });
-    expect(window.localStorage.getItem("vf_conversations_alice")).toBeNull();
+    expect(window.localStorage.getItem("rag_conversations_alice")).toBeNull();
     expect(screen.queryByText("Asked on the phone?")).toBeNull();
     expect(ctx.conversations).toEqual([]);
   });

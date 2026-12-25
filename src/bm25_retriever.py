@@ -18,7 +18,7 @@ import threading
 import time
 import unicodedata
 from collections import OrderedDict
-from typing import Any, Collection, Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Union
+from typing import Any, Collection, Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 import bm25s
 import Stemmer
@@ -46,13 +46,27 @@ class _Scope(NamedTuple):
     rows: Sequence[int]
 
 
+def _indexed(ids: List[List[int]], vocab: Dict[str, int], rows: Sequence[int]) -> Optional[_Scope]:
+    """Index the chunks at ``rows`` by the words in each. ``None`` when there is no
+    word in any (only stopwords, say, or emoji): nothing can match, and bm25s
+    cannot index that."""
+    if not vocab:
+        return None
+    index = bm25s.BM25()
+    index.index(bm25s.tokenization.Tokenized(ids=ids, vocab=vocab), show_progress=False)
+    return _Scope(index, rows)
+
+
 class BM25Retriever:
     def __init__(
         self,
         corpus: Sequence[CorpusEntry],
         language: Optional[str] = None,
         use_stemmer: Optional[bool] = None,
+        before: Optional["BM25Retriever"] = None,
     ):
+        """``before`` is the retriever of the library as it was before a change. The words
+        of the passages it has too are taken from it; the result is the same."""
         cfg = get_settings().bm25
         self.language = language or cfg.language
         self.use_stemmer = cfg.use_stemmer if use_stemmer is None else use_stemmer
@@ -85,17 +99,13 @@ class BM25Retriever:
 
         self.stemmer = Stemmer.Stemmer(self.language) if self.use_stemmer else None
 
-        # Index normalized text; keep the original for display.
-        normalized = [_nfc(t) for t in texts]
-        tokens = self._tokenize(normalized)
         # Kept so an index over any subset of chunks needs no second tokenization.
         # The word list is read before index() adds its empty token to the vocab.
-        self._token_ids: List[List[int]] = tokens.ids
-        self._words: List[str] = [""] * len(tokens.vocab)
-        for word, token_id in tokens.vocab.items():
+        self._token_ids, vocab = self._words_of(texts, chunk_ids, before)
+        self._words: List[str] = [""] * len(vocab)
+        for word, token_id in vocab.items():
             self._words[token_id] = word
-        self.retriever = bm25s.BM25()
-        self.retriever.index(tokens, show_progress=False)
+        self._everything = _indexed(self._token_ids, vocab, range(len(texts)))
 
         self.corpus: List[str] = texts
         self._chunk_ids: List[Optional[str]] = chunk_ids
@@ -107,7 +117,6 @@ class BM25Retriever:
             doc_id = (meta or {}).get("document_id")
             if doc_id is not None:
                 self._rows_by_doc.setdefault(doc_id, []).append(row)
-        self._everything = _Scope(self.retriever, range(len(texts)))
         self._every_chunk_has_a_document = sum(map(len, self._rows_by_doc.values())) == len(texts)
 
         # The pipeline builds a new retriever whenever the corpus changes, so
@@ -117,6 +126,36 @@ class BM25Retriever:
         self._scope_cache_size = SCOPE_CACHE_SIZE
         self._cache_lock = threading.Lock()
         self._build_lock = threading.Lock()
+
+    def _words_of(
+        self, texts: List[str], chunk_ids: List[Optional[str]], before: Optional["BM25Retriever"],
+    ) -> Tuple[List[List[int]], Dict[str, int]]:
+        """The words of each text, as numbers, and the number of each word.
+
+        Finding them is more than half of the work, and a change of the library leaves
+        nearly every passage as it was. A word that is in none of these texts gets no
+        number: nothing may show that another passage had it.
+        """
+        ids: List[List[int]] = [[]] * len(texts)
+        vocab: Dict[str, int] = {}
+        new = list(range(len(texts)))
+        if before is not None and (before.language, before.use_stemmer) == (self.language, self.use_stemmer):
+            rows = {chunk_id: row for row, chunk_id in enumerate(before._chunk_ids) if chunk_id is not None}
+            numbers: Dict[int, int] = {}  # the number of a word in ``before`` -> the one it gets here
+            new = []
+            for row, (text, chunk_id) in enumerate(zip(texts, chunk_ids)):
+                was = None if chunk_id is None else rows.get(chunk_id)
+                if was is None or before.corpus[was] != text:
+                    new.append(row)
+                else:
+                    ids[row] = [numbers.setdefault(word, len(numbers)) for word in before._token_ids[was]]
+            vocab = {before._words[was]: number for was, number in numbers.items()}
+        if new:  # normalized to be indexed; the original is kept for display
+            tokens = self._tokenize([_nfc(texts[row]) for row in new])
+            here = {number: vocab.setdefault(word, len(vocab)) for word, number in tokens.vocab.items()}
+            for row, words in zip(new, tokens.ids):
+                ids[row] = [here[word] for word in words]
+        return ids, vocab
 
     def _tokenize(self, text_or_texts):
         if self.use_stemmer:
@@ -196,13 +235,9 @@ class BM25Retriever:
         # and a word found only in other chunks must not exist in it at all.
         local: Dict[int, int] = {}
         ids = [[local.setdefault(t, len(local)) for t in self._token_ids[row]] for row in rows]
-        if not local:
-            return None  # only stopwords: nothing can match, and bm25s cannot index it
-        vocab = {self._words[t]: i for t, i in local.items()}
-        index = bm25s.BM25()
-        index.index(bm25s.tokenization.Tokenized(ids=ids, vocab=vocab), show_progress=False)
+        scope = _indexed(ids, {self._words[t]: i for t, i in local.items()}, rows)
         logger.debug(
             "BM25 scope index: documents=%d chunks=%d words=%d built in %.1f ms",
             len(key), len(rows), len(local), (time.perf_counter() - t0) * 1000,
         )
-        return _Scope(index, rows)
+        return scope

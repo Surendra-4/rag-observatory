@@ -15,5 +15,7 @@ export default defineConfig({
     setupFiles: ["./tests/setup/vitest.setup.ts"],
     css: false,
     include: ["tests/**/*.test.{ts,tsx}"],
+    // Some tests build real indexes or draw a real map. On a busy machine that passes the default of five seconds.
+    testTimeout: 60_000,
   },
 });

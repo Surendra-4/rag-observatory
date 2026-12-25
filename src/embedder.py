@@ -15,11 +15,27 @@ from __future__ import annotations
 from typing import Any, Iterable, Optional, Union
 
 from src.config import ENGLISH_EMBEDDER_MODEL, PROJECT_ROOT, get_settings
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, why_not
 
 logger = get_logger(__name__)
 
 InputType = Optional[str]  # "query" | "passage" | None
+
+#: The most characters of one token. The default model reads a longer word as a single unknown one.
+TOKEN_CHARS = 100
+
+
+def as_far_as_read(text: str, tokens: Optional[int]) -> str:
+    """As much of a long ``text`` as a model takes in that reads its first ``tokens``.
+
+    The models leave out the rest themselves, but only after turning all of it into
+    tokens, which takes some 300 bytes of memory for each character. Earlier versions
+    stored a table or a log as one passage, however many megabytes it had.
+    """
+    if not tokens or len(text) <= tokens * TOKEN_CHARS:
+        return text
+    # A word is a token at least, and how much space there is between two makes no difference.
+    return " ".join(text.split(None, tokens)[:tokens])[:tokens * TOKEN_CHARS]
 
 
 def _resolve_device(preferred: Optional[str]) -> str:
@@ -40,7 +56,7 @@ def _resolve_device(preferred: Optional[str]) -> str:
         if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
             return "mps"
     except Exception as exc:  # pragma: no cover - defensive
-        logger.debug("torch device probe failed, falling back to cpu: %s", exc)
+        logger.warning("torch device probe failed, falling back to cpu: %s", why_not(exc))
     return "cpu"
 
 
@@ -68,10 +84,12 @@ class Embedder:
         normalize: Optional[bool] = None,
         query_prefix: Optional[str] = None,
         passage_prefix: Optional[str] = None,
+        engine: Optional[str] = None,
     ):
         cfg = get_settings().embedder
+        engine = engine or cfg.engine
         self.model_name = model_name or cfg.model_name
-        self.device = _resolve_device("cpu" if cfg.engine == "onnx" else device or cfg.device)
+        self.device = _resolve_device("cpu" if engine == "onnx" else device or cfg.device)
         self.normalize = cfg.normalize if normalize is None else normalize
 
         # Prefix resolution: explicit arg > config > auto-detect.
@@ -91,10 +109,11 @@ class Embedder:
             "Loading embedder model=%s device=%s query_prefix=%r passage_prefix=%r",
             self.model_name, self.device, self.query_prefix, self.passage_prefix,
         )
-        self.model = self._load_model(cfg.engine)
+        self.model = self._load_model(engine)
         # sentence-transformers renamed this; the ONNX model and older releases have the old name.
         dimension = getattr(self.model, "get_embedding_dimension", None) or self.model.get_sentence_embedding_dimension
         self.dimension = dimension()
+        self._reads: Optional[int] = getattr(self.model, "max_seq_length", None)
         logger.debug("Embedder ready: dim=%d", self.dimension)
 
     def _load_model(self, engine: str) -> Any:
@@ -118,14 +137,13 @@ class Embedder:
     def encode(
         self,
         texts: Union[str, Iterable[str]],
-        batch_size: int = 32,
+        batch_size: Optional[int] = None,
         show_progress: bool = True,
         input_type: InputType = None,
     ):
-        if isinstance(texts, str):
-            texts = [texts]
-        else:
-            texts = list(texts)
+        """The vector of each text. ``batch_size`` is how many are worked out at once:
+        without it, as many as are quickest with this engine."""
+        texts = [as_far_as_read(text, self._reads) for text in ([texts] if isinstance(texts, str) else texts)]
 
         prefix = self._prefix_for(input_type)
         if prefix:
@@ -133,7 +151,7 @@ class Embedder:
 
         return self.model.encode(
             texts,
-            batch_size=batch_size,
+            batch_size=batch_size or getattr(self.model, "best_batch_size", 32),
             show_progress_bar=show_progress,
             convert_to_numpy=True,
             normalize_embeddings=self.normalize,

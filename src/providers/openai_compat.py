@@ -28,7 +28,7 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
 )
-from src.providers.online_base import STREAM_DONE, HTTPChatProvider, Refusable
+from src.providers.online_base import STREAM_DONE, HTTPChatProvider, Refusable, dig
 from src.providers.registry import register_provider
 
 # Ids on a provider's model list that are not for chat: speech, images,
@@ -84,9 +84,13 @@ class OpenAICompatibleProvider(HTTPChatProvider):
             payload["reasoning_effort"] = self.REASONING_EFFORT
         return payload
 
+    def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
+        return request["messages"]
+
     def _refusable(self) -> Dict[str, Refusable]:
         return {
             "temperature": (("temperature",), lambda payload: payload.pop("temperature", None)),
+            "stream_options": (("stream_options", "include_usage"), lambda payload: payload.pop("stream_options", None)),
             "reasoning_effort": (("reasoning_effort", "reasoning effort"), lambda payload: payload.pop("reasoning_effort", None)),
         }
 
@@ -95,6 +99,18 @@ class OpenAICompatibleProvider(HTTPChatProvider):
             return data["choices"][0].get("finish_reason")
         except (KeyError, IndexError, TypeError, AttributeError):
             return None
+
+    def _answered_by(self, data: Any) -> Any:
+        return dig(data, "model")
+
+    def _token_counts(self, data: Any) -> Dict[str, Any]:
+        # Groq puts a stream's counts in a field of its own.
+        usage = dig(data, "usage") or dig(data, "x_groq", "usage")
+        return {
+            "prompt": dig(usage, "prompt_tokens"),
+            "answer": dig(usage, "completion_tokens"),
+            "thinking": dig(usage, "completion_tokens_details", "reasoning_tokens"),
+        }
 
     def _stream_ends(self, event: Any) -> bool:
         # The last chunk says why the model stopped and the stream closes with
@@ -174,6 +190,8 @@ class OpenAIProvider(OpenAICompatibleProvider):
     SENDS_TEMPERATURE = False
     REASONING_EFFORT = "low"
     MIN_OUTPUT_TOKENS = 8000
+    # Groq and OpenRouter count without being asked.
+    COUNT_TOKENS = {"stream_options": {"include_usage": True}}
 
 
 register_provider(OPENAI_CAPABILITIES, OpenAIProvider)

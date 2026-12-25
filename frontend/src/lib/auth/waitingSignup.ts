@@ -12,7 +12,7 @@ export interface WaitingSignup {
   until: number;
 }
 
-const KEY = "vf_waiting_signup";
+const KEY = "rag_waiting_signup";
 
 export function readWaitingSignup(): WaitingSignup | null {
   try {

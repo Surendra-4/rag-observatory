@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ path: "/account", replace: vi.fn(), accountDeleted: false }));
+const mocks = vi.hoisted(() => ({ path: "/account", replace: vi.fn(), accountDeleted: false, notCleaned: 0 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.path,
@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
 }));
 // Whoever was here is signed out: by deleting their account, or in any other way.
 vi.mock("@/lib/auth/AuthContext", () => ({
-  useAuth: () => ({ status: "anonymous", ready: true, user: null, accountDeleted: mocks.accountDeleted }),
+  useAuth: () => ({ status: "anonymous", ready: true, user: null, accountDeleted: mocks.accountDeleted, notCleaned: mocks.notCleaned }),
 }));
 
 import HomePage from "@/app/page";
@@ -21,6 +21,7 @@ beforeEach(() => {
   mocks.path = "/account";
   mocks.replace.mockReset();
   mocks.accountDeleted = false;
+  mocks.notCleaned = 0;
 });
 
 describe("after deleting an account", () => {
@@ -35,8 +36,18 @@ describe("after deleting an account", () => {
     mocks.path = "/";
     mocks.accountDeleted = true;
     render(<HomePage />);
-    expect(screen.getByRole("status")).toHaveTextContent(SAID);
-    expect(screen.getByRole("status")).toHaveFocus();
+    expect(screen.getByText(SAID).closest('[role="status"]')).toHaveFocus();
+  });
+
+  it("does not claim that all of it is gone when stored indexes may still hold some", () => {
+    mocks.path = "/";
+    mocks.accountDeleted = true;
+    mocks.notCleaned = 1;
+    render(<HomePage />);
+    const notice = screen.getByText("Your account and files were deleted.").closest('[role="status"]');
+    expect(notice).toHaveFocus();
+    expect(notice).toHaveTextContent("1 place on the server could not be cleaned and may still hold their text. The server’s log says which.");
+    expect(screen.queryByText(SAID)).toBeNull();
   });
 });
 

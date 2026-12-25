@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, why_not
 
 logger = get_logger(__name__)
 
@@ -35,7 +35,7 @@ class LanguageDetector:
             self._identifier = langid
             return True
         except Exception as exc:  # pragma: no cover - dependency missing
-            logger.warning("langid unavailable; language detection disabled: %s", exc)
+            logger.warning("langid unavailable; language detection disabled: %s", why_not(exc))
             return False
 
     def detect(self, text: str, *, min_chars: int = 20) -> Optional[str]:
@@ -58,7 +58,7 @@ class LanguageDetector:
             lang, _confidence = self._identifier.classify(text)
             return lang
         except Exception as exc:  # pragma: no cover - defensive
-            logger.debug("language detection failed: %s", exc)
+            logger.debug("language detection failed (%s)", type(exc).__name__)
             return None
 
 

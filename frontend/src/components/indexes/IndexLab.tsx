@@ -5,199 +5,240 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { LayersIcon, PlusIcon } from "@/components/ui/icons";
-import { EmptyState, PageHeader, Panel } from "@/components/ui/Page";
+import { PlusIcon } from "@/components/ui/icons";
+import { Note } from "@/components/ui/Note";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { Waiting } from "@/components/ui/Section";
+import { Facts, Waiting } from "@/components/ui/Section";
+import { TermPill } from "@/components/ui/Term";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, indexesApi, statusApi } from "@/lib/api";
-import type { CompatibilityReport, IndexProfile, RecipeSpec, StatusResponse } from "@/lib/api/types";
-import { useJobProgress } from "@/lib/hooks/useJobProgress";
+import type { CompatibilityReport, IndexListResponse, IndexProfile, StatusResponse } from "@/lib/api/types";
+import { termOf } from "@/lib/learn/terms";
+import { asError } from "@/lib/utils/asError";
 import { cn } from "@/lib/utils/cn";
-import { formatNumber, formatWhen } from "@/lib/utils/format";
+import { formatNumber, formatShare, formatWhen, plural } from "@/lib/utils/format";
 import { CompareRecipes } from "./CompareRecipes";
+import { RoomSection } from "./lab/RoomSection";
 import { NewIndexSheet } from "./NewIndexSheet";
+import { RecipeTag } from "./RecipeTag";
+import type { ServerRecipe } from "./serverRecipes";
+import { isOver, useServerJob } from "./useServerJob";
 
-/** Build other ways to search the library, measure them, and choose the one in use. */
+type Loaded = Pick<IndexListResponse, "indexes" | "problem"> & { active: string | null; recipes: ServerRecipe[] };
+/** What is being done, and with which index: "" for the default one. */
+type Busy = { name: string; doing: "use" | "delete" };
+
+/** The admin's tools for the server's own indexes: the one in use, the others, building one, and comparing recipes. */
 export function IndexLab() {
   const toast = useToast();
-  const [indexes, setIndexes] = React.useState<IndexProfile[] | null>(null);
   const [status, setStatus] = React.useState<StatusResponse | null>(null);
-  const [recipes, setRecipes] = React.useState<RecipeSpec[]>([]);
+  const [loaded, setLoaded] = React.useState<Loaded | null>(null);
   const [error, setError] = React.useState<Error | null>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [compat, setCompat] = React.useState<Record<string, CompatibilityReport>>({});
+  const [busy, setBusy] = React.useState<Busy | null>(null);
+  const [reports, setReports] = React.useState<Record<string, CompatibilityReport>>({});
   const [creating, setCreating] = React.useState(false);
-  const build = useJobProgress();
-  const building = React.useRef<string | null>(null);
 
   const load = React.useCallback(async () => {
     setError(null);
     try {
-      const s = await statusApi.getStatus();
-      setStatus(s);
-      if (s.hosted) return;
-      const [list, r] = await Promise.all([indexesApi.listIndexes(), indexesApi.listRecipes().catch(() => ({ recipes: [] as RecipeSpec[] }))]);
-      setIndexes(list.indexes);
-      setRecipes(r.recipes);
+      const now = await statusApi.getStatus();
+      setStatus(now);
+      if (now.hosted) return;
+      const [{ indexes, problem, active }, { recipes }] = await Promise.all([indexesApi.listIndexes(), indexesApi.listRecipes()]);
+      setLoaded({ indexes, problem, active: active ?? null, recipes });
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setError(asError(e));
     }
   }, []);
   React.useEffect(() => { void load(); }, [load]);
 
-  React.useEffect(() => {
-    if (!build.done) return;
-    if (build.progress?.status === "succeeded") toast(`Built ${building.current ?? "the index"}`);
-    else toast(`Couldn’t build ${building.current ?? "the index"}`, "problem");
-    void load();
-  }, [build.done]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (status?.hosted || (!status && !error)) return null;
 
-  const act = async (name: string, action: () => Promise<unknown>, done: string) => {
-    setBusy(name);
+  /** `said`: what to say of it once it is done. */
+  const act = async <T,>(busy: Busy, action: () => Promise<T>, said: (answer: T) => Parameters<typeof toast>) => {
+    setBusy(busy);
     setError(null);
     try {
-      await action();
-      toast(done);
+      toast(...said(await action()));
       await load();
     } catch (e) {
-      // A 409 explains why an index can't be used with the current settings.
+      // A refused switch says why the index does not fit the library any more.
       const report = e instanceof ApiError && e.status === 409 ? (e.details?.compatibility as CompatibilityReport | undefined) : undefined;
-      if (report) setCompat((c) => ({ ...c, [name]: report }));
-      else setError(e instanceof Error ? e : new Error(String(e)));
+      if (report) setReports((all) => ({ ...all, [busy.name]: report }));
+      else setError(asError(e));
     } finally {
       setBusy(null);
     }
   };
   const check = async (name: string) => {
     try {
-      const res = await indexesApi.getCompatibility(name);
-      setCompat((c) => ({ ...c, [name]: res.report }));
+      const { report } = await indexesApi.getCompatibility(name);
+      setReports((all) => ({ ...all, [name]: report }));
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setError(asError(e));
     }
   };
 
-  const header = (
-    <PageHeader
-      title="Indexes"
-      description="Try faster or smaller ways to search your files, measure them against an exact search, and choose the one that answers questions."
-      actions={status && !status.hosted && (
+  // It has one name only, so none goes beside the term.
+  const { term, explanation } = termOf("faiss");
+  return (
+    <RoomSection
+      id="server-indexes"
+      title="Server indexes"
+      term={<TermPill term={term} explanation={explanation} />}
+      description="This server answers everybody’s questions with one index over all the files on it. Build others, measure them, and choose the one in use."
+      actions={loaded && loaded.indexes.length > 0 && <Button variant="secondary" onClick={() => setCreating(true)}><PlusIcon />New index</Button>}
+    >
+      <ErrorBox error={error} onRetry={load} className="mb-6" />
+      {!status || !loaded ? !error && <Waiting label="Loading the server’s indexes" /> : (
         <>
-          <a href="#compare" className="chip">Compare recipes</a>
-          <Button onClick={() => setCreating(true)}><PlusIcon />New index</Button>
+          <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+            <InUse status={status} active={loaded.active} busy={busy?.name === ""} onDefault={() => act({ name: "", doing: "use" }, indexesApi.activateDefault, () => ["Back to the default index"])} />
+            <div className="min-w-0">
+              <h3 className="font-display text-[1.375rem] font-normal leading-tight tracking-[-0.01em]">Built on this server</h3>
+              {loaded.problem && <Note className="mt-4" tone="warning">{loaded.problem}</Note>}
+              <Building
+                creating={creating} onClose={() => setCreating(false)} recipes={loaded.recipes} taken={loaded.indexes.map(({ name }) => name)} status={status} onOver={load}
+                none={loaded.indexes.length === 0 && (
+                  <>
+                    {!loaded.problem && <p className="mt-2 max-w-[50ch] text-fg-muted">There are none yet. Build one to compare it with the default index. It is made from the passages on this server now.</p>}
+                    <Button variant="secondary" className="mt-4" onClick={() => setCreating(true)}><PlusIcon />New index</Button>
+                  </>
+                )}
+              />
+              {loaded.indexes.length > 0 && (
+                <ul className="mt-4 divide-y divide-border border-t border-border">
+                  {loaded.indexes.map((index) => (
+                    <Row
+                      key={index.name} index={index} recipes={loaded.recipes} inUse={index.name === loaded.active} report={reports[index.name]} busy={busy}
+                      onUse={() => act({ name: index.name, doing: "use" }, () => indexesApi.switchIndex(index.name), () => [`Now answering with ${index.name}`])}
+                      onCheck={() => check(index.name)}
+                      onDelete={() => act({ name: index.name, doing: "delete" }, () => indexesApi.deleteIndex(index.name), ({ not_cleaned }) => (not_cleaned > 0
+                        ? [`${index.name} is off the list, but its files could not be removed and may still hold text. The server’s log says where.`, "problem"]
+                        : [`Deleted ${index.name}`]))}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          <CompareRecipes recipes={loaded.recipes} passages={status.chunks_indexed} dim={status.embedder_dimension} />
         </>
       )}
-    />
+    </RoomSection>
   );
+}
 
-  if (status?.hosted) {
-    return (
-      <>
-        {header}
-        <EmptyState icon={<LayersIcon />} title="The index lab runs on the full version">
-          Building FAISS indexes from 11 recipes, measuring them (recall, NDCG, MRR, speed and size) and switching the live index need a server
-          with its own disk. This online server keeps everything in its database instead.{" "}
-          <a href="https://github.com/Surendra-4/rag-observatory#quickstart" className="link text-fg">Run it on your own computer</a>
-        </EmptyState>
-      </>
-    );
-  }
-  if (!status || !indexes) return <>{header}{error ? <ErrorBox error={error} onRetry={load} /> : <Waiting label="Loading indexes" />}</>;
+const STORES: Readonly<Record<string, string>> = { faiss: "FAISS", chromadb: "Chroma" };
 
-  const live = status.active_index_name ?? null;
-  const label = (id: string) => recipes.find((r) => r.id === id)?.label ?? id;
+/** The index that answers questions now, and what choosing another one changes. */
+function InUse({ status, active, busy, onDefault }: { status: StatusResponse; active: string | null; busy: boolean; onDefault: () => void }) {
   return (
-    <div className="space-y-6">
-      {header}
-      <ErrorBox error={error} onRetry={load} />
-
-      <Panel
-        title="Answering questions now"
-        actions={live && <Button variant="secondary" size="sm" loading={busy === "default"} onClick={() => act("default", indexesApi.activateDefault, "Back to the default index")}>Use default retrieval</Button>}
-      >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <p className="text-2xl font-extrabold tracking-[-0.02em]">{live ?? "default index"}</p>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge>{live ? "faiss" : status.vector_store_backend}</Badge>
-            <Badge>{formatNumber(status.chunks_indexed)} passages</Badge>
-            <Badge>{status.embedder_dimension ?? "—"} dimensions</Badge>
-            <Badge>{status.embedder_model}</Badge>
-          </div>
-        </div>
-      </Panel>
-
-      {build.progress && !build.done && (
-        <Panel title={`Building ${building.current ?? "index"}`} description="This runs in the background. You can leave this page.">
-          <ProgressBar value={build.progress.progress} label={build.progress.message || "Starting"} />
-        </Panel>
-      )}
-      {build.done && build.progress?.status === "failed" && <ErrorBox error={new Error(`The index couldn’t be built: ${build.progress.error}`)} />}
-
-      <section aria-labelledby="your-indexes">
-        <h2 id="your-indexes" className="mb-4 mt-10 text-xl font-extrabold tracking-[-0.01em]">Your indexes</h2>
-        {indexes.length === 0 ? (
-          <EmptyState icon={<LayersIcon />} title="No indexes yet" action={<Button onClick={() => setCreating(true)}><PlusIcon />New index</Button>}>
-            Build one to compare it with the default. It is made from the passages in the library now.
-          </EmptyState>
-        ) : (
-          <ul className="grid gap-4 lg:grid-cols-2">
-            {indexes.map((idx) => {
-              const inUse = idx.name === live;
-              const recall = idx.metrics?.recall_at_k as number | undefined;
-              const report = compat[idx.name];
-              return (
-                <li key={idx.name} className={cn("rounded-panel border bg-surface p-6", inUse ? "border-ink" : "border-border")}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="break-all text-lg font-extrabold">{idx.name}</span>
-                        {inUse && <Badge tone="accent">In use</Badge>}
-                      </p>
-                      <p className="text-fg-muted">{label(idx.index_type)}</p>
-                    </div>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-                    {[
-                      ["Vectors", formatNumber(idx.num_vectors)],
-                      ["Dimensions", String(idx.vector_dimension)],
-                      ["Recall", recall != null ? recall.toFixed(3) : "Not measured"],
-                      ["Built", formatWhen(idx.created_at)],
-                    ].map(([k, v]) => (
-                      <div key={k}><dt className="text-fg-muted">{k}</dt><dd className="font-bold">{v}</dd></div>
-                    ))}
-                  </dl>
-                  {report && (
-                    <div role="status" className={cn("mt-4 rounded-card p-4", report.action === "reuse" ? "bg-[#1E9E6A]/10" : report.action === "rebuild" ? "bg-warning/10" : "bg-danger/10")}>
-                      <p className="font-semibold">{report.message}</p>
-                      {report.issues.length > 0 && (
-                        <ul className="mt-1 list-inside list-disc text-sm text-fg-muted">
-                          {report.issues.map((issue, i) => <li key={i}>{issue.message}{issue.severity === "rebuild" && " (needs a rebuild)"}</li>)}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
-                    <Button size="sm" disabled={inUse || !!busy} loading={busy === idx.name} onClick={() => act(idx.name, () => indexesApi.switchIndex(idx.name), `Now answering with ${idx.name}`)}>
-                      {inUse ? "In use" : "Use"}
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => check(idx.name)}>Check</Button>
-                    <span className="ml-auto"><ConfirmButton disabled={!!busy} confirm="Really delete" onConfirm={() => act(idx.name, () => indexesApi.deleteIndex(idx.name), `Deleted ${idx.name}`)}>Delete</ConfirmButton></span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <CompareRecipes recipes={recipes} passages={status.chunks_indexed} />
-
-      <NewIndexSheet
-        open={creating} onClose={() => setCreating(false)} recipes={recipes}
-        dim={status.embedder_dimension ?? 0} nVectors={status.chunks_indexed}
-        onCreated={(name, jobId) => { building.current = name; build.start(jobId); setCreating(false); toast(`Building ${name}`); }}
+    <div className="min-w-0">
+      <h3 className="font-display text-[1.375rem] font-normal leading-tight tracking-[-0.01em]">Answering questions now</h3>
+      <p className="mt-2 break-words font-display text-xl italic">{active ?? "The default index"}</p>
+      <Facts
+        className="mt-2"
+        rows={[
+          ["Passages", formatNumber(status.chunks_indexed)],
+          ["Numbers in each vector", formatNumber(status.embedder_dimension)],
+          ["Embedding model", status.embedder_model],
+          ["Kept in", STORES[active ? "faiss" : status.vector_store_backend] ?? status.vector_store_backend],
+        ]}
       />
+      {active && <Button variant="secondary" size="sm" className="mt-3" loading={busy} onClick={onDefault}>Use the default index</Button>}
+      <Note className="mt-6" title="What choosing another one changes">
+        <p>
+          Someone who is signed in searches their own passages, and those are compared one by one whatever index is in use. So clusters and graphs change nothing in their
+          answers. Compressed ones do, because the short codes are compared in place of the full vectors.
+        </p>
+        <p className="mt-2">A restart, or any change to the files, brings the default index back.</p>
+      </Note>
     </div>
+  );
+}
+
+/** Builds an index on the server, and follows it: also one that was under way when this page was opened. */
+function Building({ creating, onClose, recipes, taken, status, onOver, none }: {
+  creating: boolean; onClose: () => void; recipes: ServerRecipe[]; taken: string[]; status: StatusResponse; onOver: () => void;
+  /** What says that there are none, for as long as the first one is not on its way. */
+  none: React.ReactNode;
+}) {
+  const toast = useToast();
+  const { job, lost, refused, again, follow } = useServerJob("index_build");
+  const name = job?.label.replace(/^Build index /, "") ?? "";
+  const over = job !== null && isOver(job);
+  const why = (key: "not_active_because" | "not_measured_because") => (typeof job?.result?.[key] === "string" ? job.result[key] : null);
+  const [idle, unmeasured] = [why("not_active_because"), why("not_measured_because")];
+
+  // Once for each job.
+  React.useEffect(() => {
+    if (!over) return;
+    if (job?.status === "succeeded" && !idle) toast(job.result?.made_active ? `${name} is built and answers questions now` : `Built ${name}`);
+    onOver();
+  }, [over, job?.id]);
+
+  return (
+    <>
+      {job?.status === "failed" && <ErrorBox className="mt-4" title={`${name} was not built`} error={new Error(job.error || "The server did not say why.")} />}
+      {idle && <Note className="mt-4" tone="warning" title={`${name} is built, but not in use`}>{idle}</Note>}
+      {unmeasured && <Note className="mt-4" tone="warning" title={`${name} is built, but not measured`}>{unmeasured}</Note>}
+      {job && !over ? (
+        <div className="mt-4 border-y border-border py-4">
+          <p className="mb-2 break-words font-semibold">Building {name}</p>
+          <ProgressBar value={job.progress} label={job.message || "Waiting for its turn"} name={`Building ${name}`} />
+          <p className="mt-2 text-sm text-fg-muted">{lost ? "The server does not answer. It is asked again until it does." : "The server goes on with it when you leave this page."}</p>
+        </div>
+      ) : none}
+      <ErrorBox className="mt-4" title={job ? `The server does not say how far ${name} is` : "The server did not say whether it is building one now"} error={refused} onRetry={again} />
+      {!job && lost && <p className="mt-4 text-sm text-fg-muted">The server did not say whether it is building one now. It is asked again until it does.</p>}
+      <NewIndexSheet
+        open={creating} onClose={onClose} recipes={recipes} taken={taken} building={job && !over ? name : null} dim={status.embedder_dimension} passages={status.chunks_indexed}
+        onStarted={(started, id) => {
+          follow(id, `Build index ${started}`);
+          onClose();
+        }}
+      />
+    </>
+  );
+}
+
+/** One of the server's indexes, with what can be done with it. */
+function Row({ index, recipes, inUse, report, busy, onUse, onCheck, onDelete }: {
+  index: IndexProfile;
+  recipes: ServerRecipe[];
+  inUse: boolean;
+  /** Whether it still fits the library, once somebody asked. */
+  report: CompatibilityReport | undefined;
+  busy: Busy | null;
+  onUse: () => void;
+  onCheck: () => void;
+  onDelete: () => void;
+}) {
+  const { name, index_type, num_vectors, created_at, metrics } = index;
+  const at = (doing: Busy["doing"]) => busy?.name === name && busy.doing === doing;
+  const recall = metrics?.recall_at_k;
+  const settings = Object.entries({ ...index.build_params, ...index.search_params }).map(([key, value]) => `${key} ${formatNumber(value)}`);
+  return (
+    <li className="py-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h4 className="min-w-0 text-lg"><RecipeTag id={index_type} recipes={recipes} name={name} /></h4>
+        {inUse && <Badge tone="success">In use</Badge>}
+      </div>
+      <p className="mt-1">
+        {plural(num_vectors, "passage")}, {typeof recall === "number" ? `finds ${formatShare(recall)} of the true nearest` : "not measured"}, built {formatWhen(created_at)}.
+      </p>
+      {settings.length > 0 && <p className="mt-0.5 text-sm text-fg-muted">{settings.join(", ")}</p>}
+      {report && (
+        <Note className="mt-3" tone={report.compatible ? "success" : "warning"} title={report.compatible ? `${name} still fits: it holds the passages on this server now` : `${name} does not fit this server any more`}>
+          {report.issues.length > 0 && <ul className="list-inside list-disc">{report.issues.map((issue) => <li key={issue.field + issue.message}>{issue.message}</li>)}</ul>}
+        </Note>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!inUse && <Button size="sm" variant="secondary" disabled={busy !== null} loading={at("use")} onClick={onUse}>Use<span className="sr-only"> {name}</span></Button>}
+        <Button size="sm" variant="ghost" className={cn(inUse && "-ms-4")} onClick={onCheck}>Check if it still fits</Button>
+        <span className="ms-auto"><ConfirmButton disabled={busy !== null} loading={at("delete")} confirm="Delete index" onConfirm={onDelete}>Delete</ConfirmButton></span>
+      </div>
+    </li>
   );
 }

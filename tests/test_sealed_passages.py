@@ -1,4 +1,4 @@
-"""Stored passages encrypted in the database (``VFR_DATABASE__ENCRYPT_PASSAGES``).
+"""Stored passages encrypted in the database (``RAG_DATABASE__ENCRYPT_PASSAGES``).
 
 With the option on, a copy of the ``chunks`` table holds no readable passage,
 file name, owner, vector or row id that a guess could be checked against. Plain
@@ -34,7 +34,7 @@ from sqlalchemy.orm import object_session
 
 from src.api.app import create_app
 from src.config import PROJECT_ROOT, reset_settings_cache
-from src.database_store import CHANGED, NO_KEY, OTHER_KEY, SEALED, DatabaseVectorStore
+from src.database_store import CHANGED, NO_KEY, OTHER_KEY, SEALED, DatabaseVectorStore, _alone
 from src.db.models import AppState, Base, Chunk
 from src.db.session import get_engine, init_db, reset_engine, session_scope
 from src.identity import compute_chunk_id, compute_doc_id, normalize_text
@@ -82,8 +82,8 @@ def _key() -> str:
 @pytest.fixture
 def db(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("VFR_SECRET_KEY", _key())
-    monkeypatch.delenv("VFR_DATABASE__ENCRYPT_PASSAGES", raising=False)
+    monkeypatch.setenv("RAG_SECRET_KEY", _key())
+    monkeypatch.delenv("RAG_DATABASE__ENCRYPT_PASSAGES", raising=False)
     reset_settings_cache()
     reset_engine()
     init_db()
@@ -93,7 +93,7 @@ def db(database_url, monkeypatch):
 
 
 def _encrypting(monkeypatch, on: bool) -> None:
-    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "true" if on else "false")
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "true" if on else "false")
     reset_settings_cache()
 
 
@@ -115,7 +115,7 @@ def _raw():
 
 def _row_id(chunk_id: str) -> str:
     """What a sealed row with this id is stored under, with this server's key."""
-    return Sealer(os.environ["VFR_SECRET_KEY"]).row_id(chunk_id)
+    return Sealer(os.environ["RAG_SECRET_KEY"]).row_id(chunk_id)
 
 
 def _sealed_flags():
@@ -165,7 +165,7 @@ def test_a_sealed_value_is_bound_to_its_key_row_and_column():
     with pytest.raises(OtherKey):
         Sealer(_key()).open(sealed, "doc_a:0:1", "text")
 
-    # The key is HKDF-SHA256 of VFR_SECRET_KEY under a label of its own ...
+    # The key is HKDF-SHA256 of RAG_SECRET_KEY under a label of its own ...
     header, nonce, body = sealed[:5], sealed[5:17], sealed[17:]
     key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
                info=b"vectorflow-rag stored passages: key").derive(secret.encode())
@@ -277,7 +277,7 @@ def test_plain_and_sealed_rows_are_read_together_and_the_plain_ones_sealed_once(
 
 def test_two_instances_starting_together_seal_each_row_once(db, monkeypatch):
     if not db.startswith("postgresql"):
-        pytest.skip("row locks: Postgres only (set VFR_TEST_DATABASE_URL); SQLite has one writer at a time")
+        pytest.skip("row locks: Postgres only (set RAG_TEST_DATABASE_URL); SQLite has one writer at a time")
     count = 60
     texts = [f"Passage number {i}, ü." for i in range(count)]
     ids = [f"doc_{i % 7}:{i}:{i:08x}" for i in range(count)]
@@ -521,9 +521,9 @@ def test_without_the_right_key_nothing_is_served_or_changed_and_everything_can_b
     before, version = _raw(), _version()
 
     if key == "none":
-        monkeypatch.delenv("VFR_SECRET_KEY")
+        monkeypatch.delenv("RAG_SECRET_KEY")
     else:
-        monkeypatch.setenv("VFR_SECRET_KEY", _key())
+        monkeypatch.setenv("RAG_SECRET_KEY", _key())
     _encrypting(monkeypatch, encrypting)
     store = DatabaseVectorStore()
     assert store.load_error == problem and store.encrypted == "some"
@@ -540,9 +540,9 @@ def test_without_the_right_key_nothing_is_served_or_changed_and_everything_can_b
 
 
 def test_encrypting_without_a_key_refuses_to_start(db, monkeypatch):
-    monkeypatch.delenv("VFR_SECRET_KEY")
+    monkeypatch.delenv("RAG_SECRET_KEY")
     _encrypting(monkeypatch, True)
-    with pytest.raises(RuntimeError, match="VFR_DATABASE__ENCRYPT_PASSAGES is on, but VFR_SECRET_KEY is not set"):
+    with pytest.raises(RuntimeError, match="RAG_DATABASE__ENCRYPT_PASSAGES is on, but RAG_SECRET_KEY is not set"):
         DatabaseVectorStore()
 
 
@@ -553,16 +553,17 @@ def test_encrypting_without_a_key_refuses_to_start(db, monkeypatch):
 
 class _Before:
     """The store's reads and writes as they were before encryption existed
-    (b1c4ea1), kept to show that with the option off they are the same."""
+    (b1c4ea1), kept to show that with the option off they are the same. Reading has
+    changed once since: the store asks for the note on who made the vectors as well."""
 
     def __init__(self) -> None:
         self.reload()
 
     def reload(self) -> None:
         with session_scope() as db:
-            db.get(AppState, CORPUS)
+            db.scalars(select(AppState).where(AppState.key.in_([CORPUS, "vectors"]))).all()
             rows = db.execute(
-                select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding).order_by(Chunk.position)
+                select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding, Chunk.position).order_by(Chunk.position)
             ).all()
         self.ids = [r[0] for r in rows]
 
@@ -591,6 +592,8 @@ class _Before:
         if not keys:
             return
         with session_scope() as db:
+            _alone(db)  # it takes turns with other instances since, as adding does
+            db.get(AppState, CORPUS)
             for start in range(0, len(keys), 500):
                 db.execute(delete(Chunk).where(Chunk.chunk_id.in_(keys[start:start + 500])))
             bump_version(db, CORPUS)
@@ -637,7 +640,7 @@ def _statements_and_rows(make):
 
 
 def test_with_the_option_off_the_store_sends_and_stores_exactly_what_it_did(db, monkeypatch):
-    _encrypting(monkeypatch, False)  # and VFR_SECRET_KEY is set: having a key changes nothing either
+    _encrypting(monkeypatch, False)  # and RAG_SECRET_KEY is set: having a key changes nothing either
     before = _statements_and_rows(_Before)
     after = _statements_and_rows(DatabaseVectorStore)
     assert after == before
@@ -657,12 +660,12 @@ needs_models = pytest.mark.skipif(
 @pytest.fixture
 def hosted(tmp_path, monkeypatch, db):
     for name, value in {
-        "VFR_STORAGE": "database",
-        "VFR_EMBEDDER__ENGINE": "onnx",
-        "VFR_AUTH__REQUIRED": "true",
-        "VFR_AUTH__JWT_SECRET": "t" * 48,
-        "VFR_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
-        "VFR_DATABASE__ENCRYPT_PASSAGES": "true",
+        "RAG_STORAGE": "database",
+        "RAG_EMBEDDER__ENGINE": "onnx",
+        "RAG_AUTH__REQUIRED": "true",
+        "RAG_AUTH__JWT_SECRET": "t" * 48,
+        "RAG_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
+        "RAG_DATABASE__ENCRYPT_PASSAGES": "true",
     }.items():
         monkeypatch.setenv(name, value)
     reset_settings_cache()
@@ -721,7 +724,7 @@ def test_the_admin_sees_whether_files_are_encrypted_and_is_told_when_the_key_is_
     assert "Penguins" not in stored[0][1] and "Ann's penguins" not in json.dumps(stored[0][2])
 
     # The server comes back with another key: it starts, serves nothing, says why, and changes nothing.
-    monkeypatch.setenv("VFR_SECRET_KEY", _key())
+    monkeypatch.setenv("RAG_SECRET_KEY", _key())
     two = hosted()
     admin, ann = _login(two, "admin@example.com"), _login(two, "ann@example.com")
     assert _status(two, admin)["library_problem"] == OTHER_KEY
@@ -741,14 +744,14 @@ def test_the_admin_sees_whether_files_are_encrypted_and_is_told_when_the_key_is_
 def test_the_admin_sees_files_stored_before_encryption_was_on_and_a_server_without_a_key_will_not_start(
     hosted, monkeypatch,
 ):
-    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "false")
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "false")
     one = hosted()
     admin, ann = _signup(one, "admin@example.com"), _signup(one, "ann@example.com")
     _add(one, ann, TEXTS[0], "Ann's penguins")
     before = _status(one, admin)
     assert before["passages_encrypted"] == "none" and before["corpus_fingerprint"]
 
-    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "true")
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "true")
     two = hosted()  # seals what is there as it starts
     after = _status(two, _login(two, "admin@example.com"))
     # Made from the real row ids, so cached searches stay valid.
@@ -767,8 +770,8 @@ def test_the_admin_sees_files_stored_before_encryption_was_on_and_a_server_witho
     for doc in one.get(f"{API}/documents", headers=ann).json()["documents"]:
         assert one.delete(f"{API}/documents/{doc['doc_id']}", headers=ann).json()["chunks_removed"] == 1
     assert _raw() == [] and _found(two, ann, "penguins") == []
-    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "true")
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "true")
 
-    monkeypatch.delenv("VFR_SECRET_KEY")
-    with pytest.raises(RuntimeError, match="VFR_SECRET_KEY is not set"):
+    monkeypatch.delenv("RAG_SECRET_KEY")
+    with pytest.raises(RuntimeError, match="RAG_SECRET_KEY is not set"):
         hosted()

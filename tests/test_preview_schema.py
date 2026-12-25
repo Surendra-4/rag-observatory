@@ -1,9 +1,9 @@
 """A preview build keeps its data in a Postgres schema of its own.
 
 Vercel gives preview builds the live site's DATABASE_URL. With
-``VFR_DATABASE__SCHEMA_NAME`` set, every table the app uses lives in that schema,
+``RAG_DATABASE__SCHEMA_NAME`` set, every table the app uses lives in that schema,
 so a preview never reads or writes the live data in ``public``. The tests that
-need a real Postgres run when ``VFR_TEST_DATABASE_URL`` names one.
+need a real Postgres run when ``RAG_TEST_DATABASE_URL`` names one.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ PENGUINS = "Penguins live in Antarctica and eat fish."
 CAMELS = "Camels live in deserts and store fat in their humps."
 
 needs_postgres = pytest.mark.skipif(
-    not os.environ.get("VFR_TEST_DATABASE_URL"), reason="set VFR_TEST_DATABASE_URL to a Postgres database",
+    not os.environ.get("RAG_TEST_DATABASE_URL"), reason="set RAG_TEST_DATABASE_URL to a Postgres database",
 )
 needs_models = pytest.mark.skipif(
     not (PROJECT_ROOT / "models" / "embedder" / "model.onnx").exists(),
@@ -53,9 +53,9 @@ def use(monkeypatch):
     def _use(url: str, schema: Optional[str] = None) -> None:
         monkeypatch.setenv("DATABASE_URL", url)
         if schema:
-            monkeypatch.setenv("VFR_DATABASE__SCHEMA_NAME", schema)
+            monkeypatch.setenv("RAG_DATABASE__SCHEMA_NAME", schema)
         else:
-            monkeypatch.delenv("VFR_DATABASE__SCHEMA_NAME", raising=False)
+            monkeypatch.delenv("RAG_DATABASE__SCHEMA_NAME", raising=False)
         reset_settings_cache()
         reset_engine()
         reset_secret_store()
@@ -70,13 +70,13 @@ def use(monkeypatch):
 def hosted(tmp_path, monkeypatch, use):
     """Hosted mode as on Vercel: everything in the database, sign-in required."""
     for name, value in {
-        "VFR_STORAGE": "database",
-        "VFR_EMBEDDER__ENGINE": "onnx",
-        "VFR_AUTH__REQUIRED": "true",
-        "VFR_AUTH__JWT_SECRET": secrets.token_urlsafe(48),
-        "VFR_SECRET_KEY": Fernet.generate_key().decode(),
-        "VFR_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
-        "VFR_INGESTION__MAX_UPLOAD_BYTES": "2000",
+        "RAG_STORAGE": "database",
+        "RAG_EMBEDDER__ENGINE": "onnx",
+        "RAG_AUTH__REQUIRED": "true",
+        "RAG_AUTH__JWT_SECRET": secrets.token_urlsafe(48),
+        "RAG_SECRET_KEY": Fernet.generate_key().decode(),
+        "RAG_APP__PROJECT_ROOT": str(tmp_path / "read-only"),
+        "RAG_INGESTION__MAX_UPLOAD_BYTES": "2000",
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(uploads, "PART_BYTES", PART)
@@ -161,39 +161,40 @@ def test_plain_schema_names_are_taken(name):
     'x"; DROP SCHEMA public CASCADE; --', "public", "information_schema", "pg_temp", "pg_preview",
 ])
 def test_other_schema_names_are_refused(name):
-    with pytest.raises(ValidationError, match="VFR_DATABASE__SCHEMA_NAME must be"):
+    with pytest.raises(ValidationError, match="RAG_DATABASE__SCHEMA_NAME must be"):
         DatabaseSettings(schema_name=name)
 
 
 def test_the_schema_name_is_read_from_the_environment(monkeypatch):
-    monkeypatch.setenv("VFR_DATABASE__SCHEMA_NAME", "pr_7")
+    monkeypatch.setenv("RAG_DATABASE__SCHEMA_NAME", "pr_7")
     assert Settings().database.schema_name == "pr_7"
-    monkeypatch.delenv("VFR_DATABASE__SCHEMA_NAME")
+    monkeypatch.delenv("RAG_DATABASE__SCHEMA_NAME")
     assert Settings().database.schema_name is None
 
 
 @pytest.mark.parametrize("vercel_env, explicit, expected", [
     ("preview", None, "preview"),
-    ("preview", "pr_7", "pr_7"),  # a real variable still wins
+    ("preview", "RAG_DATABASE__SCHEMA_NAME", "pr_7"),  # a real variable still wins
+    ("preview", "VFR_DATABASE__SCHEMA_NAME", "pr_7"),  # under its old name too
     ("development", None, "preview"),  # `vercel dev`, which is handed the live DATABASE_URL too
     ("production", None, None),
     (None, None, None),
 ])
 def test_only_a_vercel_preview_gets_a_schema_of_its_own(tmp_path, vercel_env, explicit, expected):
-    env = {k: v for k, v in os.environ.items() if k not in ("VERCEL_ENV", "VFR_DATABASE__SCHEMA_NAME")}
-    env["VFR_AUTH__JWT_SECRET"] = secrets.token_urlsafe(48)
+    env = {k: v for k, v in os.environ.items() if k != "VERCEL_ENV" and not k.endswith("_DATABASE__SCHEMA_NAME")}
+    env["RAG_AUTH__JWT_SECRET"] = secrets.token_urlsafe(48)
     env["DATABASE_URL"] = f"sqlite:///{tmp_path}/app.db"
     if vercel_env:
         env["VERCEL_ENV"] = vercel_env
     if explicit:
-        env["VFR_DATABASE__SCHEMA_NAME"] = explicit
+        env[explicit] = "pr_7"
     code = (
-        "import os, src.api.hosted\n"
+        "import src.api.hosted\n"
         "from src.config import get_settings\n"
-        "print(os.environ.get('VFR_DATABASE__SCHEMA_NAME'), get_settings().database.schema_name)"
+        "print(get_settings().database.schema_name)"
     )
     done = subprocess.run([sys.executable, "-c", code], check=True, cwd=PROJECT_ROOT, env=env, capture_output=True, text=True)
-    assert done.stdout.split() == [str(expected)] * 2
+    assert done.stdout.strip() == str(expected)
 
 
 # --------------------------------------------------------------------------- #
@@ -271,7 +272,7 @@ def test_two_instances_starting_at_once_both_end_with_every_table(database_url, 
 def test_sqlite_refuses_a_schema_name(use, tmp_path):
     use(f"sqlite:///{tmp_path}/app.db", "preview")
     for start in (get_engine, init_db):
-        with pytest.raises(RuntimeError, match="VFR_DATABASE__SCHEMA_NAME needs Postgres"):
+        with pytest.raises(RuntimeError, match="RAG_DATABASE__SCHEMA_NAME needs Postgres"):
             start()
     assert not (tmp_path / "app.db").exists()
 
@@ -415,6 +416,6 @@ def test_the_live_site_and_a_preview_do_not_see_each_others_accounts_or_files(ho
 
 def test_the_app_will_not_start_with_a_schema_name_on_sqlite(use, tmp_path):
     use(f"sqlite:///{tmp_path}/app.db", "preview")
-    with pytest.raises(RuntimeError, match="VFR_DATABASE__SCHEMA_NAME needs Postgres"):
+    with pytest.raises(RuntimeError, match="RAG_DATABASE__SCHEMA_NAME needs Postgres"):
         with TestClient(create_app(init_pipeline=False)):
             pass

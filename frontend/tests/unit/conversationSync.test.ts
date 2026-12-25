@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conversationsApi } from "@/lib/api";
-import { deleteAllConversations, deleteConversation, newTurn, answered, readConversations, saveTurn, takeIn, toSend, type Conversation } from "@/lib/ask/conversations";
+import { deleteAllConversations, deleteConversation, forgetConversations, newTurn, answered, onlyHere, readConversations, saveTurn, takeIn, toSend, type Conversation } from "@/lib/ask/conversations";
 import { bringTogether, deleteFromAccount } from "@/lib/ask/sync";
 import { AccountServer, signInAs } from "../setup/accountServer";
 
@@ -18,7 +18,7 @@ function asked(question: string, c: Conversation = { id: `c-${++made}`, at: 0, l
 const browsers: Record<string, string | null> = {};
 let inUse = "laptop";
 function on(name: string): void {
-  const key = "vf_conversations_ann";
+  const key = "rag_conversations_ann";
   browsers[inUse] = window.localStorage.getItem(key);
   inUse = name;
   if (browsers[name]) window.localStorage.setItem(key, browsers[name]);
@@ -29,6 +29,7 @@ const questions = () => readConversations("ann").map((c) => c.turns.map((t) => t
 let server: AccountServer;
 beforeEach(() => {
   window.localStorage.clear();
+  forgetConversations("ann"); // what the page itself still held
   for (const name of Object.keys(browsers)) delete browsers[name];
   inUse = "laptop";
   vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z"), toFake: ["Date"] });
@@ -122,7 +123,25 @@ describe("bringing this browser and the account together", () => {
     wanted = false; // signed out meanwhile
     release();
     await under;
-    expect(window.localStorage.getItem("vf_conversations_ann")).toBeNull();
+    expect(window.localStorage.getItem("rag_conversations_ann")).toBeNull();
+  });
+
+  it("hands in what the browser refused to store, from the page, and brings it back to a page that has nothing", async () => {
+    const refusal = vi.spyOn(window.localStorage, "setItem").mockImplementation(() => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); });
+    const c = asked("Asked where nothing is stored?");
+    asked("And then?", c);
+    expect(onlyHere("ann")).toEqual([c.id]);
+    await bringTogether("ann", always, nothing);
+    expect(server.questions("ann")).toEqual([["Asked where nothing is stored?", "And then?"]]);
+    expect(onlyHere("ann")).toEqual([]); // the account has it
+    expect(window.localStorage.getItem("rag_conversations_ann")).toBeNull();
+
+    // The next visit, in the same browser: the page starts with nothing and gets all of it.
+    forgetConversations("ann");
+    expect(questions()).toEqual([]);
+    await bringTogether("ann", always, nothing);
+    expect(questions()).toEqual([["Asked where nothing is stored?", "And then?"]]);
+    refusal.mockRestore();
   });
 
   it("says when the server cannot be asked", async () => {
@@ -185,7 +204,7 @@ describe("three devices doing anything in any order", () => {
           deleteConversation("ann", id);
           deleted.add(id);
         } else {
-          for (const [device, stored] of Object.entries({ ...browsers, [inUse]: window.localStorage.getItem("vf_conversations_ann") })) {
+          for (const [device, stored] of Object.entries({ ...browsers, [inUse]: window.localStorage.getItem("rag_conversations_ann") })) {
             // Whatever is on the server by now goes, and what this device holds.
             const all = stored ? (JSON.parse(stored).conversations as Conversation[]) : [];
             all.filter((c) => device === inUse || c.rev !== undefined).forEach((c) => deleted.add(c.id));

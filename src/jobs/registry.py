@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
 from src.jobs.base import Job, JobCancelled, JobContext, JobFailed, JobStatus
-from src.logging_setup import get_logger
+from src.logging_setup import get_logger, where_it_failed
 
 logger = get_logger(__name__)
 
@@ -28,7 +28,7 @@ class JobRegistry:
 
     def __init__(self, max_workers: int = 2, max_retained: int = 200):
         self._executor = ThreadPoolExecutor(
-            max_workers=max_workers, thread_name_prefix="vfr-job"
+            max_workers=max_workers, thread_name_prefix="rag-job"
         )
         self._jobs: "OrderedDict[str, Job]" = OrderedDict()
         # One thread each, made when first asked for: see ``submit``'s ``queue``.
@@ -64,7 +64,7 @@ class JobRegistry:
             self._jobs[job.id] = job
             self._evict_if_needed()
             if queue is not None and queue not in self._queues:
-                self._queues[queue] = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"vfr-{queue}")
+                self._queues[queue] = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"rag-{queue}")
             executor = self._executor if queue is None else self._queues[queue]
         executor.submit(self._run, job, fn, kwargs)
         logger.info("Submitted job %s (type=%s)", job.id, job_type)
@@ -89,7 +89,7 @@ class JobRegistry:
             logger.info("Job %s failed", job.id)
         except Exception as exc:  # noqa: BLE001 - jobs must never crash the pool
             job._finalize(JobStatus.FAILED, error=f"{type(exc).__name__}: {exc}")
-            logger.exception("Job %s failed", job.id)
+            logger.error("Job %s failed\n%s", job.id, where_it_failed(exc))
         finally:
             self._fire_metrics(job)
 
@@ -97,8 +97,8 @@ class JobRegistry:
         if self._metrics_hook is not None:
             try:
                 self._metrics_hook(job)
-            except Exception:  # pragma: no cover - metrics must never break jobs
-                logger.debug("job metrics hook raised; ignored")
+            except Exception as exc:  # pragma: no cover - metrics must never break jobs
+                logger.warning("Job %s could not be counted (%s)", job.id, type(exc).__name__)
 
     # ------------------------------------------------------------------ #
     # Queries / control

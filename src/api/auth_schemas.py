@@ -5,13 +5,21 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from src.api.schemas import NOT_CLEANED
 
 
 class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=200)
     name: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def _storable(cls, name: Optional[str]) -> Optional[str]:
+        """Without NULs, which nobody can see and PostgreSQL does not store."""
+        return name and name.replace("\x00", "")
 
 
 class SignupConfirm(BaseModel):
@@ -90,6 +98,10 @@ class MessageResponse(BaseModel):
     request_id: str
 
 
+class AccountDeletedResponse(MessageResponse):
+    not_cleaned: int = Field(default=0, description=NOT_CLEANED)
+
+
 class UserStatsResponse(BaseModel):
     stats: dict
     request_id: str
@@ -106,4 +118,6 @@ class ProvidersAvailable(BaseModel):
     password_reset: bool = True
     # True where signing up with an address takes a code sent to it.
     confirm_email: bool = False
+    # Whether this server counts how it is used (RAG_USAGE__COUNTED). Here because it takes no sign-in to read.
+    usage_counted: bool = False
     request_id: str

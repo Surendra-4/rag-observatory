@@ -2,14 +2,16 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError, askApi, type AskMetrics, type AskRequest, type RetrievalResult } from "@/lib/api";
+import { UNREACHABLE } from "@/lib/api/client";
+import { addSteps, type StepsSoFar } from "@/lib/api/steps";
 
-export type StreamState = "idle" | "streaming" | "done" | "error";
+type StreamState = "idle" | "streaming" | "done" | "error";
 
 /** Why an answer is not whole: the model ran out of room, or it was stopped before its end. */
 export type CutShort = "room" | "stopped";
 
 /** An answer as it was left: finished or stopped, or failed with `errorMessage`. */
-export interface FinishedAnswer {
+interface FinishedAnswer {
   answer: string;
   sources: RetrievalResult[];
   searchQuery: string | null;
@@ -17,12 +19,14 @@ export interface FinishedAnswer {
   cutShort: CutShort | null;
 }
 
-export interface UseStreamingAskResult {
+interface UseStreamingAskResult {
   state: StreamState;
   answer: string;
   sources: RetrievalResult[];
   /** What the server searched for; differs from the question for a follow-up. */
   searchQuery: string | null;
+  /** How it was made, as far as it has got. The server keeps none of it: null for an answer kept from before. */
+  steps: StepsSoFar | null;
   metrics: AskMetrics | null;
   errorMessage: string | null;
   /** The answer stops early, which its words alone do not show. */
@@ -51,6 +55,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
   const [answer, setAnswer] = useState("");
   const [sources, setSources] = useState<RetrievalResult[]>([]);
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const [steps, setSteps] = useState<StepsSoFar | null>(null);
   const [metrics, setMetrics] = useState<AskMetrics | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cutShort, setCutShort] = useState<CutShort | null>(null);
@@ -70,6 +75,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     setAnswer("");
     setSources([]);
     setSearchQuery(null);
+    setSteps(null);
     setMetrics(null);
     setErrorMessage(null);
     setCutShort(null);
@@ -100,12 +106,15 @@ export function useStreamingAsk(): UseStreamingAskResult {
       try {
         let accumulated = "";
         let ended = false; // the server finished the answer, or said what went wrong
-        for await (const evt of askApi.streamAsk({ ...req, stream: true }, ctrl.signal)) {
+        for await (const evt of askApi.streamAsk({ ...req, return_steps: true }, ctrl.signal)) {
           if (ctrl.signal.aborted) break;
           switch (evt.type) {
             case "sources":
               setSources(evt.sources);
               setSearchQuery(evt.search_query ?? null);
+              break;
+            case "steps":
+              setSteps((soFar) => addSteps(soFar, evt.steps));
               break;
             case "token":
               accumulated += evt.token;
@@ -149,7 +158,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
           setCutShort("stopped");
           setState("done");
         } else {
-          setErrorMessage((e as Error)?.message ?? String(e));
+          setErrorMessage(e instanceof ApiError ? e.message : UNREACHABLE);
           setState("error");
         }
       } finally {
@@ -164,6 +173,7 @@ export function useStreamingAsk(): UseStreamingAskResult {
     answer,
     sources,
     searchQuery,
+    steps,
     metrics,
     errorMessage,
     cutShort,

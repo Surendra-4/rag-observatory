@@ -1,0 +1,3405 @@
+{
+ "made": {
+  "script": "scripts/findings/chunk_size.py",
+  "on": "2026-12-24",
+  "commit": "uncommitted, 2026-12-24",
+  "seconds": 6442,
+  "data": [
+   {
+    "name": "SQuAD 1.1, development set",
+    "what": "48 Wikipedia articles, each joined into one file, and all 10,570 questions about them. People wrote the questions while looking at the paragraph with the answer, and marked the answer.",
+    "license": "CC BY-SA 4.0",
+    "source": "https://rajpurkar.github.io/SQuAD-explorer/",
+    "version": "1.1, sha256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
+   },
+   {
+    "name": "Qasper 0.3, development set",
+    "what": "253 research papers on language processing, and the 645 questions about them that are answered by words of the paper. People asked after seeing its title and abstract; others answered, and marked where the answer stands. Each question is asked of its own paper alone.",
+    "license": "CC BY 4.0",
+    "source": "https://allenai.org/data/qasper",
+    "version": "0.3, sha256 a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"
+   }
+  ],
+  "models": {
+   "embedding": "sentence-transformers/all-MiniLM-L6-v2 on ONNX Runtime (reads the first 256 tokens of a passage)"
+  },
+  "settings": {
+   "vector search": "exact scan",
+   "word search": "BM25 (lucene, k1 1.5, b 0.75), English stemmer and stop words",
+   "overlap": 50,
+   "candidates from each search": 10,
+   "merge constant": 60,
+   "second reading": "off",
+   "draws for an interval": 10000,
+   "seed": 20261224
+  },
+  "machine": "16 virtual processors (Intel Core Processor (Skylake, IBRS, no TSX)), 57 GB of memory, no graphics card"
+ },
+ "facts": {
+  "default_size": 500,
+  "default_overlap": 50,
+  "passages_sent_by_default": 3,
+  "smallest_size": 200,
+  "largest_size": 3000,
+  "candidates": 10,
+  "merge_constant": 60,
+  "tokens_read_by_the_model": 256,
+  "wikipedia_sizes_tried": 8,
+  "papers_sizes_tried": 5,
+  "prompt_of_1500": 1500,
+  "prompt_of_3000": 3000,
+  "prompt_of_6000": 6000,
+  "prompt_of_12000": 12000,
+  "wikipedia_size_500_overlap_0_passages": 3961,
+  "wikipedia_size_500_overlap_0_answer_whole": 0.9976,
+  "wikipedia_size_500_overlap_0_recall_at_5": 0.9016,
+  "wikipedia_size_500_overlap_0_recall_at_5_vs_default_overlap_points": -0.1,
+  "wikipedia_size_500_overlap_0_recall_at_5_vs_default_overlap_low": -0.8,
+  "wikipedia_size_500_overlap_0_recall_at_5_vs_default_overlap_high": 0.6,
+  "wikipedia_size_500_overlap_0_in_3000_chars": 0.9258,
+  "wikipedia_size_500_overlap_0_in_3000_chars_vs_default_overlap_points": -0.5,
+  "wikipedia_size_500_overlap_0_in_3000_chars_vs_default_overlap_low": -1.0,
+  "wikipedia_size_500_overlap_0_in_3000_chars_vs_default_overlap_high": 0.2,
+  "wikipedia_size_500_overlap_50_passages": 4411,
+  "wikipedia_size_500_overlap_50_answer_whole": 1.0,
+  "wikipedia_size_500_overlap_50_recall_at_5": 0.9026,
+  "wikipedia_size_500_overlap_50_in_3000_chars": 0.9307,
+  "wikipedia_size_500_overlap_125_passages": 5396,
+  "wikipedia_size_500_overlap_125_answer_whole": 1.0,
+  "wikipedia_size_500_overlap_125_recall_at_5": 0.9119,
+  "wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_points": 0.9,
+  "wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_low": 0.4,
+  "wikipedia_size_500_overlap_125_recall_at_5_vs_default_overlap_high": 1.6,
+  "wikipedia_size_500_overlap_125_in_3000_chars": 0.9383,
+  "wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_points": 0.8,
+  "wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_low": 0.2,
+  "wikipedia_size_500_overlap_125_in_3000_chars_vs_default_overlap_high": 1.5,
+  "wikipedia_size_500_overlap_250_passages": 7867,
+  "wikipedia_size_500_overlap_250_answer_whole": 1.0,
+  "wikipedia_size_500_overlap_250_recall_at_5": 0.9149,
+  "wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_points": 1.2,
+  "wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_low": 0.6,
+  "wikipedia_size_500_overlap_250_recall_at_5_vs_default_overlap_high": 1.9,
+  "wikipedia_size_500_overlap_250_in_3000_chars": 0.9328,
+  "wikipedia_size_500_overlap_250_in_3000_chars_vs_default_overlap_points": 0.2,
+  "wikipedia_size_500_overlap_250_in_3000_chars_vs_default_overlap_low": -0.2,
+  "wikipedia_size_500_overlap_250_in_3000_chars_vs_default_overlap_high": 0.7,
+  "wikipedia_files": 48,
+  "wikipedia_questions": 10570,
+  "wikipedia_characters": 1604569,
+  "wikipedia_passages_size_200": 11877,
+  "wikipedia_mean_chars_size_200": 181,
+  "wikipedia_read_by_model_size_200": 1.0,
+  "wikipedia_answer_whole_size_200": 0.9995,
+  "wikipedia_recall_at_5_anywhere_size_200": 0.8687,
+  "wikipedia_in_1500_chars_whole_passages_size_200": 0.8834,
+  "wikipedia_in_3000_chars_whole_passages_size_200": 0.927,
+  "wikipedia_in_6000_chars_whole_passages_size_200": 0.9523,
+  "wikipedia_in_12000_chars_whole_passages_size_200": 0.9696,
+  "wikipedia_recall_at_1_merged_size_200": 0.5798,
+  "wikipedia_recall_at_3_merged_size_200": 0.7825,
+  "wikipedia_recall_at_5_merged_size_200": 0.8468,
+  "wikipedia_recall_at_10_merged_size_200": 0.8993,
+  "wikipedia_mrr_merged_size_200": 0.6935,
+  "wikipedia_in_1500_chars_merged_size_200": 0.8876,
+  "wikipedia_in_3000_chars_merged_size_200": 0.9275,
+  "wikipedia_in_6000_chars_merged_size_200": 0.9526,
+  "wikipedia_in_12000_chars_merged_size_200": 0.9697,
+  "wikipedia_recall_at_1_meaning_size_200": 0.4953,
+  "wikipedia_recall_at_3_meaning_size_200": 0.6933,
+  "wikipedia_recall_at_5_meaning_size_200": 0.7599,
+  "wikipedia_recall_at_10_meaning_size_200": 0.8297,
+  "wikipedia_mrr_meaning_size_200": 0.6087,
+  "wikipedia_in_1500_chars_meaning_size_200": 0.8108,
+  "wikipedia_in_3000_chars_meaning_size_200": 0.8694,
+  "wikipedia_in_6000_chars_meaning_size_200": 0.9123,
+  "wikipedia_in_12000_chars_meaning_size_200": 0.9455,
+  "wikipedia_recall_at_1_words_size_200": 0.6037,
+  "wikipedia_recall_at_3_words_size_200": 0.7607,
+  "wikipedia_recall_at_5_words_size_200": 0.8079,
+  "wikipedia_recall_at_10_words_size_200": 0.8588,
+  "wikipedia_mrr_words_size_200": 0.6925,
+  "wikipedia_in_1500_chars_words_size_200": 0.8465,
+  "wikipedia_in_3000_chars_words_size_200": 0.8854,
+  "wikipedia_in_6000_chars_words_size_200": 0.9175,
+  "wikipedia_in_12000_chars_words_size_200": 0.9407,
+  "wikipedia_recall_at_1_merged_vs_words_size_200_points": -2.4,
+  "wikipedia_recall_at_1_merged_vs_words_size_200_low": -3.9,
+  "wikipedia_recall_at_1_merged_vs_words_size_200_high": -1.0,
+  "wikipedia_recall_at_3_merged_vs_words_size_200_points": 2.2,
+  "wikipedia_recall_at_3_merged_vs_words_size_200_low": 0.8,
+  "wikipedia_recall_at_3_merged_vs_words_size_200_high": 3.6,
+  "wikipedia_recall_at_5_merged_vs_words_size_200_points": 3.9,
+  "wikipedia_recall_at_5_merged_vs_words_size_200_low": 2.5,
+  "wikipedia_recall_at_5_merged_vs_words_size_200_high": 5.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_200_points": 4.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_200_low": 3.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_200_high": 5.2,
+  "wikipedia_mrr_merged_vs_words_size_200_points": 0.1,
+  "wikipedia_mrr_merged_vs_words_size_200_low": -1.2,
+  "wikipedia_mrr_merged_vs_words_size_200_high": 1.4,
+  "wikipedia_in_1500_chars_merged_vs_words_size_200_points": 4.1,
+  "wikipedia_in_1500_chars_merged_vs_words_size_200_low": 3.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_200_high": 5.2,
+  "wikipedia_in_3000_chars_merged_vs_words_size_200_points": 4.2,
+  "wikipedia_in_3000_chars_merged_vs_words_size_200_low": 3.3,
+  "wikipedia_in_3000_chars_merged_vs_words_size_200_high": 5.1,
+  "wikipedia_in_6000_chars_merged_vs_words_size_200_points": 3.5,
+  "wikipedia_in_6000_chars_merged_vs_words_size_200_low": 2.6,
+  "wikipedia_in_6000_chars_merged_vs_words_size_200_high": 4.4,
+  "wikipedia_in_12000_chars_merged_vs_words_size_200_points": 2.9,
+  "wikipedia_in_12000_chars_merged_vs_words_size_200_low": 2.3,
+  "wikipedia_in_12000_chars_merged_vs_words_size_200_high": 3.5,
+  "wikipedia_passages_size_300": 8212,
+  "wikipedia_mean_chars_size_300": 241,
+  "wikipedia_read_by_model_size_300": 1.0,
+  "wikipedia_answer_whole_size_300": 0.9998,
+  "wikipedia_recall_at_5_anywhere_size_300": 0.8984,
+  "wikipedia_in_1500_chars_whole_passages_size_300": 0.888,
+  "wikipedia_in_3000_chars_whole_passages_size_300": 0.9342,
+  "wikipedia_in_6000_chars_whole_passages_size_300": 0.96,
+  "wikipedia_in_12000_chars_whole_passages_size_300": 0.9755,
+  "wikipedia_recall_at_1_merged_size_300": 0.6229,
+  "wikipedia_recall_at_3_merged_size_300": 0.8177,
+  "wikipedia_recall_at_5_merged_size_300": 0.8773,
+  "wikipedia_recall_at_10_merged_size_300": 0.9251,
+  "wikipedia_mrr_merged_size_300": 0.731,
+  "wikipedia_in_1500_chars_merged_size_300": 0.8948,
+  "wikipedia_in_3000_chars_merged_size_300": 0.9358,
+  "wikipedia_in_6000_chars_merged_size_300": 0.9606,
+  "wikipedia_in_12000_chars_merged_size_300": 0.9757,
+  "wikipedia_recall_at_1_meaning_size_300": 0.5257,
+  "wikipedia_recall_at_3_meaning_size_300": 0.7232,
+  "wikipedia_recall_at_5_meaning_size_300": 0.7851,
+  "wikipedia_recall_at_10_meaning_size_300": 0.8535,
+  "wikipedia_mrr_meaning_size_300": 0.6375,
+  "wikipedia_in_1500_chars_meaning_size_300": 0.8071,
+  "wikipedia_in_3000_chars_meaning_size_300": 0.8697,
+  "wikipedia_in_6000_chars_meaning_size_300": 0.9119,
+  "wikipedia_in_12000_chars_meaning_size_300": 0.9469,
+  "wikipedia_recall_at_1_words_size_300": 0.652,
+  "wikipedia_recall_at_3_words_size_300": 0.7996,
+  "wikipedia_recall_at_5_words_size_300": 0.8439,
+  "wikipedia_recall_at_10_words_size_300": 0.8918,
+  "wikipedia_mrr_words_size_300": 0.7348,
+  "wikipedia_in_1500_chars_words_size_300": 0.8596,
+  "wikipedia_in_3000_chars_words_size_300": 0.9026,
+  "wikipedia_in_6000_chars_words_size_300": 0.9337,
+  "wikipedia_in_12000_chars_words_size_300": 0.9526,
+  "wikipedia_recall_at_1_merged_vs_words_size_300_points": -2.9,
+  "wikipedia_recall_at_1_merged_vs_words_size_300_low": -4.6,
+  "wikipedia_recall_at_1_merged_vs_words_size_300_high": -1.3,
+  "wikipedia_recall_at_3_merged_vs_words_size_300_points": 1.8,
+  "wikipedia_recall_at_3_merged_vs_words_size_300_low": 0.7,
+  "wikipedia_recall_at_3_merged_vs_words_size_300_high": 2.9,
+  "wikipedia_recall_at_5_merged_vs_words_size_300_points": 3.3,
+  "wikipedia_recall_at_5_merged_vs_words_size_300_low": 2.3,
+  "wikipedia_recall_at_5_merged_vs_words_size_300_high": 4.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_300_points": 3.3,
+  "wikipedia_recall_at_10_merged_vs_words_size_300_low": 2.5,
+  "wikipedia_recall_at_10_merged_vs_words_size_300_high": 4.1,
+  "wikipedia_mrr_merged_vs_words_size_300_points": -0.4,
+  "wikipedia_mrr_merged_vs_words_size_300_low": -1.7,
+  "wikipedia_mrr_merged_vs_words_size_300_high": 0.8,
+  "wikipedia_in_1500_chars_merged_vs_words_size_300_points": 3.5,
+  "wikipedia_in_1500_chars_merged_vs_words_size_300_low": 2.5,
+  "wikipedia_in_1500_chars_merged_vs_words_size_300_high": 4.6,
+  "wikipedia_in_3000_chars_merged_vs_words_size_300_points": 3.3,
+  "wikipedia_in_3000_chars_merged_vs_words_size_300_low": 2.5,
+  "wikipedia_in_3000_chars_merged_vs_words_size_300_high": 4.1,
+  "wikipedia_in_6000_chars_merged_vs_words_size_300_points": 2.7,
+  "wikipedia_in_6000_chars_merged_vs_words_size_300_low": 1.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_300_high": 3.4,
+  "wikipedia_in_12000_chars_merged_vs_words_size_300_points": 2.3,
+  "wikipedia_in_12000_chars_merged_vs_words_size_300_low": 1.8,
+  "wikipedia_in_12000_chars_merged_vs_words_size_300_high": 2.8,
+  "wikipedia_passages_size_500": 4411,
+  "wikipedia_mean_chars_size_500": 410,
+  "wikipedia_read_by_model_size_500": 1.0,
+  "wikipedia_answer_whole_size_500": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_500": 0.9229,
+  "wikipedia_in_1500_chars_whole_passages_size_500": 0.8525,
+  "wikipedia_in_3000_chars_whole_passages_size_500": 0.9269,
+  "wikipedia_in_6000_chars_whole_passages_size_500": 0.9577,
+  "wikipedia_in_12000_chars_whole_passages_size_500": 0.9783,
+  "wikipedia_recall_at_1_merged_size_500": 0.6477,
+  "wikipedia_recall_at_3_merged_size_500": 0.8478,
+  "wikipedia_recall_at_5_merged_size_500": 0.9026,
+  "wikipedia_recall_at_10_merged_size_500": 0.9451,
+  "wikipedia_mrr_merged_size_500": 0.7567,
+  "wikipedia_in_1500_chars_merged_size_500": 0.8683,
+  "wikipedia_in_3000_chars_merged_size_500": 0.9307,
+  "wikipedia_in_6000_chars_merged_size_500": 0.9587,
+  "wikipedia_in_12000_chars_merged_size_500": 0.9783,
+  "wikipedia_recall_at_1_meaning_size_500": 0.5424,
+  "wikipedia_recall_at_3_meaning_size_500": 0.736,
+  "wikipedia_recall_at_5_meaning_size_500": 0.8018,
+  "wikipedia_recall_at_10_meaning_size_500": 0.8699,
+  "wikipedia_mrr_meaning_size_500": 0.6532,
+  "wikipedia_in_1500_chars_meaning_size_500": 0.7602,
+  "wikipedia_in_3000_chars_meaning_size_500": 0.8412,
+  "wikipedia_in_6000_chars_meaning_size_500": 0.9019,
+  "wikipedia_in_12000_chars_meaning_size_500": 0.9423,
+  "wikipedia_recall_at_1_words_size_500": 0.6939,
+  "wikipedia_recall_at_3_words_size_500": 0.8457,
+  "wikipedia_recall_at_5_words_size_500": 0.8819,
+  "wikipedia_recall_at_10_words_size_500": 0.918,
+  "wikipedia_mrr_words_size_500": 0.776,
+  "wikipedia_in_1500_chars_words_size_500": 0.8588,
+  "wikipedia_in_3000_chars_words_size_500": 0.9001,
+  "wikipedia_in_6000_chars_words_size_500": 0.9356,
+  "wikipedia_in_12000_chars_words_size_500": 0.9609,
+  "wikipedia_recall_at_1_merged_vs_words_size_500_points": -4.6,
+  "wikipedia_recall_at_1_merged_vs_words_size_500_low": -6.1,
+  "wikipedia_recall_at_1_merged_vs_words_size_500_high": -3.3,
+  "wikipedia_recall_at_3_merged_vs_words_size_500_points": 0.2,
+  "wikipedia_recall_at_3_merged_vs_words_size_500_low": -0.7,
+  "wikipedia_recall_at_3_merged_vs_words_size_500_high": 1.1,
+  "wikipedia_recall_at_5_merged_vs_words_size_500_points": 2.1,
+  "wikipedia_recall_at_5_merged_vs_words_size_500_low": 1.1,
+  "wikipedia_recall_at_5_merged_vs_words_size_500_high": 3.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_500_points": 2.7,
+  "wikipedia_recall_at_10_merged_vs_words_size_500_low": 2.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_500_high": 3.4,
+  "wikipedia_mrr_merged_vs_words_size_500_points": -1.9,
+  "wikipedia_mrr_merged_vs_words_size_500_low": -3.0,
+  "wikipedia_mrr_merged_vs_words_size_500_high": -0.9,
+  "wikipedia_in_1500_chars_merged_vs_words_size_500_points": 1.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_500_low": 0.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_500_high": 1.9,
+  "wikipedia_in_3000_chars_merged_vs_words_size_500_points": 3.1,
+  "wikipedia_in_3000_chars_merged_vs_words_size_500_low": 2.3,
+  "wikipedia_in_3000_chars_merged_vs_words_size_500_high": 3.8,
+  "wikipedia_in_6000_chars_merged_vs_words_size_500_points": 2.3,
+  "wikipedia_in_6000_chars_merged_vs_words_size_500_low": 1.7,
+  "wikipedia_in_6000_chars_merged_vs_words_size_500_high": 2.9,
+  "wikipedia_in_12000_chars_merged_vs_words_size_500_points": 1.7,
+  "wikipedia_in_12000_chars_merged_vs_words_size_500_low": 1.2,
+  "wikipedia_in_12000_chars_merged_vs_words_size_500_high": 2.3,
+  "wikipedia_passages_size_750": 2672,
+  "wikipedia_mean_chars_size_750": 646,
+  "wikipedia_read_by_model_size_750": 1.0,
+  "wikipedia_answer_whole_size_750": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_750": 0.9338,
+  "wikipedia_in_1500_chars_whole_passages_size_750": 0.8011,
+  "wikipedia_in_3000_chars_whole_passages_size_750": 0.8928,
+  "wikipedia_in_6000_chars_whole_passages_size_750": 0.9518,
+  "wikipedia_in_12000_chars_whole_passages_size_750": 0.9765,
+  "wikipedia_recall_at_1_merged_size_750": 0.6529,
+  "wikipedia_recall_at_3_merged_size_750": 0.8557,
+  "wikipedia_recall_at_5_merged_size_750": 0.9137,
+  "wikipedia_recall_at_10_merged_size_750": 0.9563,
+  "wikipedia_mrr_merged_size_750": 0.7644,
+  "wikipedia_in_1500_chars_merged_size_750": 0.8162,
+  "wikipedia_in_3000_chars_merged_size_750": 0.9044,
+  "wikipedia_in_6000_chars_merged_size_750": 0.9538,
+  "wikipedia_in_12000_chars_merged_size_750": 0.9771,
+  "wikipedia_recall_at_1_meaning_size_750": 0.5331,
+  "wikipedia_recall_at_3_meaning_size_750": 0.7377,
+  "wikipedia_recall_at_5_meaning_size_750": 0.8087,
+  "wikipedia_recall_at_10_meaning_size_750": 0.8805,
+  "wikipedia_mrr_meaning_size_750": 0.6504,
+  "wikipedia_in_1500_chars_meaning_size_750": 0.6925,
+  "wikipedia_in_3000_chars_meaning_size_750": 0.796,
+  "wikipedia_in_6000_chars_meaning_size_750": 0.8726,
+  "wikipedia_in_12000_chars_meaning_size_750": 0.9277,
+  "wikipedia_recall_at_1_words_size_750": 0.7192,
+  "wikipedia_recall_at_3_words_size_750": 0.8662,
+  "wikipedia_recall_at_5_words_size_750": 0.9061,
+  "wikipedia_recall_at_10_words_size_750": 0.9373,
+  "wikipedia_mrr_words_size_750": 0.7997,
+  "wikipedia_in_1500_chars_words_size_750": 0.8361,
+  "wikipedia_in_3000_chars_words_size_750": 0.8994,
+  "wikipedia_in_6000_chars_words_size_750": 0.9348,
+  "wikipedia_in_12000_chars_words_size_750": 0.962,
+  "wikipedia_recall_at_1_merged_vs_words_size_750_points": -6.6,
+  "wikipedia_recall_at_1_merged_vs_words_size_750_low": -7.9,
+  "wikipedia_recall_at_1_merged_vs_words_size_750_high": -5.4,
+  "wikipedia_recall_at_3_merged_vs_words_size_750_points": -1.1,
+  "wikipedia_recall_at_3_merged_vs_words_size_750_low": -2.1,
+  "wikipedia_recall_at_3_merged_vs_words_size_750_high": -0.1,
+  "wikipedia_recall_at_5_merged_vs_words_size_750_points": 0.8,
+  "wikipedia_recall_at_5_merged_vs_words_size_750_low": 0.2,
+  "wikipedia_recall_at_5_merged_vs_words_size_750_high": 1.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_750_points": 1.9,
+  "wikipedia_recall_at_10_merged_vs_words_size_750_low": 1.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_750_high": 2.4,
+  "wikipedia_mrr_merged_vs_words_size_750_points": -3.5,
+  "wikipedia_mrr_merged_vs_words_size_750_low": -4.5,
+  "wikipedia_mrr_merged_vs_words_size_750_high": -2.6,
+  "wikipedia_in_1500_chars_merged_vs_words_size_750_points": -2.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_750_low": -3.1,
+  "wikipedia_in_1500_chars_merged_vs_words_size_750_high": -0.9,
+  "wikipedia_in_3000_chars_merged_vs_words_size_750_points": 0.5,
+  "wikipedia_in_3000_chars_merged_vs_words_size_750_low": -0.2,
+  "wikipedia_in_3000_chars_merged_vs_words_size_750_high": 1.1,
+  "wikipedia_in_6000_chars_merged_vs_words_size_750_points": 1.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_750_low": 1.4,
+  "wikipedia_in_6000_chars_merged_vs_words_size_750_high": 2.4,
+  "wikipedia_in_12000_chars_merged_vs_words_size_750_points": 1.5,
+  "wikipedia_in_12000_chars_merged_vs_words_size_750_low": 1.1,
+  "wikipedia_in_12000_chars_merged_vs_words_size_750_high": 1.9,
+  "wikipedia_passages_size_1000": 1897,
+  "wikipedia_mean_chars_size_1000": 890,
+  "wikipedia_read_by_model_size_1000": 0.9993,
+  "wikipedia_answer_whole_size_1000": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_1000": 0.9394,
+  "wikipedia_in_1500_chars_whole_passages_size_1000": 0.6501,
+  "wikipedia_in_3000_chars_whole_passages_size_1000": 0.8569,
+  "wikipedia_in_6000_chars_whole_passages_size_1000": 0.9364,
+  "wikipedia_in_12000_chars_whole_passages_size_1000": 0.9725,
+  "wikipedia_recall_at_1_merged_size_1000": 0.6461,
+  "wikipedia_recall_at_3_merged_size_1000": 0.8564,
+  "wikipedia_recall_at_5_merged_size_1000": 0.9179,
+  "wikipedia_recall_at_10_merged_size_1000": 0.9622,
+  "wikipedia_mrr_merged_size_1000": 0.7618,
+  "wikipedia_in_1500_chars_merged_size_1000": 0.7463,
+  "wikipedia_in_3000_chars_merged_size_1000": 0.8693,
+  "wikipedia_in_6000_chars_merged_size_1000": 0.9426,
+  "wikipedia_in_12000_chars_merged_size_1000": 0.9736,
+  "wikipedia_recall_at_1_meaning_size_1000": 0.5251,
+  "wikipedia_recall_at_3_meaning_size_1000": 0.7293,
+  "wikipedia_recall_at_5_meaning_size_1000": 0.7986,
+  "wikipedia_recall_at_10_meaning_size_1000": 0.8782,
+  "wikipedia_mrr_meaning_size_1000": 0.6426,
+  "wikipedia_in_1500_chars_meaning_size_1000": 0.6166,
+  "wikipedia_in_3000_chars_meaning_size_1000": 0.7451,
+  "wikipedia_in_6000_chars_meaning_size_1000": 0.8346,
+  "wikipedia_in_12000_chars_meaning_size_1000": 0.9057,
+  "wikipedia_recall_at_1_words_size_1000": 0.7357,
+  "wikipedia_recall_at_3_words_size_1000": 0.88,
+  "wikipedia_recall_at_5_words_size_1000": 0.9144,
+  "wikipedia_recall_at_10_words_size_1000": 0.9483,
+  "wikipedia_mrr_words_size_1000": 0.8143,
+  "wikipedia_in_1500_chars_words_size_1000": 0.8058,
+  "wikipedia_in_3000_chars_words_size_1000": 0.8865,
+  "wikipedia_in_6000_chars_words_size_1000": 0.9297,
+  "wikipedia_in_12000_chars_words_size_1000": 0.9584,
+  "wikipedia_recall_at_1_merged_vs_words_size_1000_points": -9.0,
+  "wikipedia_recall_at_1_merged_vs_words_size_1000_low": -10.5,
+  "wikipedia_recall_at_1_merged_vs_words_size_1000_high": -7.4,
+  "wikipedia_recall_at_3_merged_vs_words_size_1000_points": -2.4,
+  "wikipedia_recall_at_3_merged_vs_words_size_1000_low": -3.2,
+  "wikipedia_recall_at_3_merged_vs_words_size_1000_high": -1.6,
+  "wikipedia_recall_at_5_merged_vs_words_size_1000_points": 0.4,
+  "wikipedia_recall_at_5_merged_vs_words_size_1000_low": -0.2,
+  "wikipedia_recall_at_5_merged_vs_words_size_1000_high": 1.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_1000_points": 1.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_1000_low": 1.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_1000_high": 1.8,
+  "wikipedia_mrr_merged_vs_words_size_1000_points": -5.2,
+  "wikipedia_mrr_merged_vs_words_size_1000_low": -6.3,
+  "wikipedia_mrr_merged_vs_words_size_1000_high": -4.2,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1000_points": -6.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1000_low": -7.1,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1000_high": -4.8,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1000_points": -1.7,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1000_low": -2.5,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1000_high": -0.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1000_points": 1.3,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1000_low": 0.8,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1000_high": 1.8,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1000_points": 1.5,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1000_low": 1.1,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1000_high": 2.0,
+  "wikipedia_passages_size_1500": 1203,
+  "wikipedia_mean_chars_size_1500": 1377,
+  "wikipedia_read_by_model_size_1500": 0.8817,
+  "wikipedia_answer_whole_size_1500": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_1500": 0.9381,
+  "wikipedia_in_1500_chars_whole_passages_size_1500": 0.6168,
+  "wikipedia_in_3000_chars_whole_passages_size_1500": 0.7821,
+  "wikipedia_in_6000_chars_whole_passages_size_1500": 0.8901,
+  "wikipedia_in_12000_chars_whole_passages_size_1500": 0.9582,
+  "wikipedia_recall_at_1_merged_size_1500": 0.6191,
+  "wikipedia_recall_at_3_merged_size_1500": 0.8497,
+  "wikipedia_recall_at_5_merged_size_1500": 0.9173,
+  "wikipedia_recall_at_10_merged_size_1500": 0.969,
+  "wikipedia_mrr_merged_size_1500": 0.746,
+  "wikipedia_in_1500_chars_merged_size_1500": 0.6296,
+  "wikipedia_in_3000_chars_merged_size_1500": 0.7924,
+  "wikipedia_in_6000_chars_merged_size_1500": 0.8985,
+  "wikipedia_in_12000_chars_merged_size_1500": 0.9612,
+  "wikipedia_recall_at_1_meaning_size_1500": 0.4824,
+  "wikipedia_recall_at_3_meaning_size_1500": 0.6985,
+  "wikipedia_recall_at_5_meaning_size_1500": 0.7743,
+  "wikipedia_recall_at_10_meaning_size_1500": 0.8629,
+  "wikipedia_mrr_meaning_size_1500": 0.6077,
+  "wikipedia_in_1500_chars_meaning_size_1500": 0.4944,
+  "wikipedia_in_3000_chars_meaning_size_1500": 0.6376,
+  "wikipedia_in_6000_chars_meaning_size_1500": 0.7535,
+  "wikipedia_in_12000_chars_meaning_size_1500": 0.8459,
+  "wikipedia_recall_at_1_words_size_1500": 0.7415,
+  "wikipedia_recall_at_3_words_size_1500": 0.8959,
+  "wikipedia_recall_at_5_words_size_1500": 0.9289,
+  "wikipedia_recall_at_10_words_size_1500": 0.9606,
+  "wikipedia_mrr_words_size_1500": 0.8241,
+  "wikipedia_in_1500_chars_words_size_1500": 0.747,
+  "wikipedia_in_3000_chars_words_size_1500": 0.861,
+  "wikipedia_in_6000_chars_words_size_1500": 0.9198,
+  "wikipedia_in_12000_chars_words_size_1500": 0.9565,
+  "wikipedia_recall_at_1_merged_vs_words_size_1500_points": -12.2,
+  "wikipedia_recall_at_1_merged_vs_words_size_1500_low": -13.9,
+  "wikipedia_recall_at_1_merged_vs_words_size_1500_high": -10.5,
+  "wikipedia_recall_at_3_merged_vs_words_size_1500_points": -4.6,
+  "wikipedia_recall_at_3_merged_vs_words_size_1500_low": -5.7,
+  "wikipedia_recall_at_3_merged_vs_words_size_1500_high": -3.4,
+  "wikipedia_recall_at_5_merged_vs_words_size_1500_points": -1.2,
+  "wikipedia_recall_at_5_merged_vs_words_size_1500_low": -1.8,
+  "wikipedia_recall_at_5_merged_vs_words_size_1500_high": -0.4,
+  "wikipedia_recall_at_10_merged_vs_words_size_1500_points": 0.8,
+  "wikipedia_recall_at_10_merged_vs_words_size_1500_low": 0.5,
+  "wikipedia_recall_at_10_merged_vs_words_size_1500_high": 1.2,
+  "wikipedia_mrr_merged_vs_words_size_1500_points": -7.8,
+  "wikipedia_mrr_merged_vs_words_size_1500_low": -9.0,
+  "wikipedia_mrr_merged_vs_words_size_1500_high": -6.6,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1500_points": -11.7,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1500_low": -13.4,
+  "wikipedia_in_1500_chars_merged_vs_words_size_1500_high": -10.0,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1500_points": -6.9,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1500_low": -8.1,
+  "wikipedia_in_3000_chars_merged_vs_words_size_1500_high": -5.4,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1500_points": -2.1,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1500_low": -3.0,
+  "wikipedia_in_6000_chars_merged_vs_words_size_1500_high": -1.2,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1500_points": 0.5,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1500_low": 0.1,
+  "wikipedia_in_12000_chars_merged_vs_words_size_1500_high": 0.9,
+  "wikipedia_passages_size_2000": 888,
+  "wikipedia_mean_chars_size_2000": 1849,
+  "wikipedia_read_by_model_size_2000": 0.661,
+  "wikipedia_answer_whole_size_2000": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_2000": 0.9288,
+  "wikipedia_in_1500_chars_whole_passages_size_2000": 0.0171,
+  "wikipedia_in_3000_chars_whole_passages_size_2000": 0.5793,
+  "wikipedia_in_6000_chars_whole_passages_size_2000": 0.8171,
+  "wikipedia_in_12000_chars_whole_passages_size_2000": 0.9289,
+  "wikipedia_recall_at_1_merged_size_2000": 0.5733,
+  "wikipedia_recall_at_3_merged_size_2000": 0.8165,
+  "wikipedia_recall_at_5_merged_size_2000": 0.9022,
+  "wikipedia_recall_at_10_merged_size_2000": 0.9752,
+  "wikipedia_mrr_merged_size_2000": 0.7124,
+  "wikipedia_in_1500_chars_merged_size_2000": 0.5231,
+  "wikipedia_in_3000_chars_merged_size_2000": 0.6605,
+  "wikipedia_in_6000_chars_merged_size_2000": 0.8245,
+  "wikipedia_in_12000_chars_merged_size_2000": 0.9323,
+  "wikipedia_recall_at_1_meaning_size_2000": 0.4414,
+  "wikipedia_recall_at_3_meaning_size_2000": 0.6342,
+  "wikipedia_recall_at_5_meaning_size_2000": 0.7223,
+  "wikipedia_recall_at_10_meaning_size_2000": 0.8212,
+  "wikipedia_mrr_meaning_size_2000": 0.5605,
+  "wikipedia_in_1500_chars_meaning_size_2000": 0.4184,
+  "wikipedia_in_3000_chars_meaning_size_2000": 0.5237,
+  "wikipedia_in_6000_chars_meaning_size_2000": 0.6473,
+  "wikipedia_in_12000_chars_meaning_size_2000": 0.7577,
+  "wikipedia_recall_at_1_words_size_2000": 0.75,
+  "wikipedia_recall_at_3_words_size_2000": 0.9059,
+  "wikipedia_recall_at_5_words_size_2000": 0.9407,
+  "wikipedia_recall_at_10_words_size_2000": 0.969,
+  "wikipedia_mrr_words_size_2000": 0.8329,
+  "wikipedia_in_1500_chars_words_size_2000": 0.6033,
+  "wikipedia_in_3000_chars_words_size_2000": 0.8162,
+  "wikipedia_in_6000_chars_words_size_2000": 0.9096,
+  "wikipedia_in_12000_chars_words_size_2000": 0.9523,
+  "wikipedia_recall_at_1_merged_vs_words_size_2000_points": -17.7,
+  "wikipedia_recall_at_1_merged_vs_words_size_2000_low": -19.6,
+  "wikipedia_recall_at_1_merged_vs_words_size_2000_high": -15.7,
+  "wikipedia_recall_at_3_merged_vs_words_size_2000_points": -8.9,
+  "wikipedia_recall_at_3_merged_vs_words_size_2000_low": -10.4,
+  "wikipedia_recall_at_3_merged_vs_words_size_2000_high": -7.5,
+  "wikipedia_recall_at_5_merged_vs_words_size_2000_points": -3.9,
+  "wikipedia_recall_at_5_merged_vs_words_size_2000_low": -4.6,
+  "wikipedia_recall_at_5_merged_vs_words_size_2000_high": -3.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_2000_points": 0.6,
+  "wikipedia_recall_at_10_merged_vs_words_size_2000_low": 0.3,
+  "wikipedia_recall_at_10_merged_vs_words_size_2000_high": 1.0,
+  "wikipedia_mrr_merged_vs_words_size_2000_points": -12.0,
+  "wikipedia_mrr_merged_vs_words_size_2000_low": -13.4,
+  "wikipedia_mrr_merged_vs_words_size_2000_high": -10.7,
+  "wikipedia_in_1500_chars_merged_vs_words_size_2000_points": -8.0,
+  "wikipedia_in_1500_chars_merged_vs_words_size_2000_low": -9.4,
+  "wikipedia_in_1500_chars_merged_vs_words_size_2000_high": -6.6,
+  "wikipedia_in_3000_chars_merged_vs_words_size_2000_points": -15.6,
+  "wikipedia_in_3000_chars_merged_vs_words_size_2000_low": -17.2,
+  "wikipedia_in_3000_chars_merged_vs_words_size_2000_high": -13.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_2000_points": -8.5,
+  "wikipedia_in_6000_chars_merged_vs_words_size_2000_low": -9.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_2000_high": -7.2,
+  "wikipedia_in_12000_chars_merged_vs_words_size_2000_points": -2.0,
+  "wikipedia_in_12000_chars_merged_vs_words_size_2000_low": -2.7,
+  "wikipedia_in_12000_chars_merged_vs_words_size_2000_high": -1.3,
+  "wikipedia_passages_size_3000": 583,
+  "wikipedia_mean_chars_size_3000": 2792,
+  "wikipedia_read_by_model_size_3000": 0.4372,
+  "wikipedia_answer_whole_size_3000": 1.0,
+  "wikipedia_recall_at_5_anywhere_size_3000": 0.9271,
+  "wikipedia_in_1500_chars_whole_passages_size_3000": 0.0077,
+  "wikipedia_in_3000_chars_whole_passages_size_3000": 0.5091,
+  "wikipedia_in_6000_chars_whole_passages_size_3000": 0.6976,
+  "wikipedia_in_12000_chars_whole_passages_size_3000": 0.8535,
+  "wikipedia_recall_at_1_merged_size_3000": 0.5123,
+  "wikipedia_recall_at_3_merged_size_3000": 0.7918,
+  "wikipedia_recall_at_5_merged_size_3000": 0.8958,
+  "wikipedia_recall_at_10_merged_size_3000": 0.9762,
+  "wikipedia_mrr_merged_size_3000": 0.6715,
+  "wikipedia_in_1500_chars_merged_size_3000": 0.3724,
+  "wikipedia_in_3000_chars_merged_size_3000": 0.52,
+  "wikipedia_in_6000_chars_merged_size_3000": 0.7044,
+  "wikipedia_in_12000_chars_merged_size_3000": 0.8583,
+  "wikipedia_recall_at_1_meaning_size_3000": 0.3679,
+  "wikipedia_recall_at_3_meaning_size_3000": 0.564,
+  "wikipedia_recall_at_5_meaning_size_3000": 0.6669,
+  "wikipedia_recall_at_10_meaning_size_3000": 0.7899,
+  "wikipedia_mrr_meaning_size_3000": 0.4942,
+  "wikipedia_in_1500_chars_meaning_size_3000": 0.3045,
+  "wikipedia_in_3000_chars_meaning_size_3000": 0.3754,
+  "wikipedia_in_6000_chars_meaning_size_3000": 0.5012,
+  "wikipedia_in_12000_chars_meaning_size_3000": 0.6315,
+  "wikipedia_recall_at_1_words_size_3000": 0.7554,
+  "wikipedia_recall_at_3_words_size_3000": 0.9152,
+  "wikipedia_recall_at_5_words_size_3000": 0.9482,
+  "wikipedia_recall_at_10_words_size_3000": 0.9758,
+  "wikipedia_mrr_words_size_3000": 0.8395,
+  "wikipedia_in_1500_chars_words_size_3000": 0.4043,
+  "wikipedia_in_3000_chars_words_size_3000": 0.7588,
+  "wikipedia_in_6000_chars_words_size_3000": 0.8749,
+  "wikipedia_in_12000_chars_words_size_3000": 0.9386,
+  "wikipedia_recall_at_1_merged_vs_words_size_3000_points": -24.3,
+  "wikipedia_recall_at_1_merged_vs_words_size_3000_low": -26.3,
+  "wikipedia_recall_at_1_merged_vs_words_size_3000_high": -22.4,
+  "wikipedia_recall_at_3_merged_vs_words_size_3000_points": -12.3,
+  "wikipedia_recall_at_3_merged_vs_words_size_3000_low": -14.2,
+  "wikipedia_recall_at_3_merged_vs_words_size_3000_high": -10.5,
+  "wikipedia_recall_at_5_merged_vs_words_size_3000_points": -5.2,
+  "wikipedia_recall_at_5_merged_vs_words_size_3000_low": -6.4,
+  "wikipedia_recall_at_5_merged_vs_words_size_3000_high": -4.1,
+  "wikipedia_recall_at_10_merged_vs_words_size_3000_points": 0.0,
+  "wikipedia_recall_at_10_merged_vs_words_size_3000_low": -0.3,
+  "wikipedia_recall_at_10_merged_vs_words_size_3000_high": 0.4,
+  "wikipedia_mrr_merged_vs_words_size_3000_points": -16.8,
+  "wikipedia_mrr_merged_vs_words_size_3000_low": -18.3,
+  "wikipedia_mrr_merged_vs_words_size_3000_high": -15.3,
+  "wikipedia_in_1500_chars_merged_vs_words_size_3000_points": -3.2,
+  "wikipedia_in_1500_chars_merged_vs_words_size_3000_low": -4.1,
+  "wikipedia_in_1500_chars_merged_vs_words_size_3000_high": -2.3,
+  "wikipedia_in_3000_chars_merged_vs_words_size_3000_points": -23.9,
+  "wikipedia_in_3000_chars_merged_vs_words_size_3000_low": -25.8,
+  "wikipedia_in_3000_chars_merged_vs_words_size_3000_high": -22.0,
+  "wikipedia_in_6000_chars_merged_vs_words_size_3000_points": -17.1,
+  "wikipedia_in_6000_chars_merged_vs_words_size_3000_low": -18.9,
+  "wikipedia_in_6000_chars_merged_vs_words_size_3000_high": -15.1,
+  "wikipedia_in_12000_chars_merged_vs_words_size_3000_points": -8.0,
+  "wikipedia_in_12000_chars_merged_vs_words_size_3000_low": -9.5,
+  "wikipedia_in_12000_chars_merged_vs_words_size_3000_high": -6.5,
+  "wikipedia_recall_at_1_merged_best_size": 750,
+  "wikipedia_recall_at_1_merged_best_vs_default_points": 0.5,
+  "wikipedia_recall_at_1_merged_best_vs_default_low": -0.6,
+  "wikipedia_recall_at_1_merged_best_vs_default_high": 1.7,
+  "wikipedia_recall_at_1_size_200_vs_default_points": -6.8,
+  "wikipedia_recall_at_1_size_200_vs_default_low": -8.1,
+  "wikipedia_recall_at_1_size_200_vs_default_high": -5.5,
+  "wikipedia_recall_at_1_size_300_vs_default_points": -2.5,
+  "wikipedia_recall_at_1_size_300_vs_default_low": -3.7,
+  "wikipedia_recall_at_1_size_300_vs_default_high": -1.2,
+  "wikipedia_recall_at_1_size_750_vs_default_points": 0.5,
+  "wikipedia_recall_at_1_size_750_vs_default_low": -0.6,
+  "wikipedia_recall_at_1_size_750_vs_default_high": 1.7,
+  "wikipedia_recall_at_1_size_1000_vs_default_points": -0.2,
+  "wikipedia_recall_at_1_size_1000_vs_default_low": -1.3,
+  "wikipedia_recall_at_1_size_1000_vs_default_high": 1.0,
+  "wikipedia_recall_at_1_size_1500_vs_default_points": -2.9,
+  "wikipedia_recall_at_1_size_1500_vs_default_low": -4.1,
+  "wikipedia_recall_at_1_size_1500_vs_default_high": -1.6,
+  "wikipedia_recall_at_1_size_2000_vs_default_points": -7.4,
+  "wikipedia_recall_at_1_size_2000_vs_default_low": -9.3,
+  "wikipedia_recall_at_1_size_2000_vs_default_high": -5.7,
+  "wikipedia_recall_at_1_size_3000_vs_default_points": -13.5,
+  "wikipedia_recall_at_1_size_3000_vs_default_low": -15.8,
+  "wikipedia_recall_at_1_size_3000_vs_default_high": -11.2,
+  "wikipedia_recall_at_1_meaning_best_size": 500,
+  "wikipedia_recall_at_1_meaning_best_vs_default_points": 0.0,
+  "wikipedia_recall_at_1_meaning_best_vs_default_low": 0.0,
+  "wikipedia_recall_at_1_meaning_best_vs_default_high": 0.0,
+  "wikipedia_recall_at_1_words_best_size": 3000,
+  "wikipedia_recall_at_1_words_best_vs_default_points": 6.1,
+  "wikipedia_recall_at_1_words_best_vs_default_low": 4.5,
+  "wikipedia_recall_at_1_words_best_vs_default_high": 7.8,
+  "wikipedia_recall_at_3_merged_best_size": 1000,
+  "wikipedia_recall_at_3_merged_best_vs_default_points": 0.9,
+  "wikipedia_recall_at_3_merged_best_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_merged_best_vs_default_high": 1.7,
+  "wikipedia_recall_at_3_size_200_vs_default_points": -6.5,
+  "wikipedia_recall_at_3_size_200_vs_default_low": -7.7,
+  "wikipedia_recall_at_3_size_200_vs_default_high": -5.3,
+  "wikipedia_recall_at_3_size_300_vs_default_points": -3.0,
+  "wikipedia_recall_at_3_size_300_vs_default_low": -4.0,
+  "wikipedia_recall_at_3_size_300_vs_default_high": -2.0,
+  "wikipedia_recall_at_3_size_750_vs_default_points": 0.8,
+  "wikipedia_recall_at_3_size_750_vs_default_low": 0.2,
+  "wikipedia_recall_at_3_size_750_vs_default_high": 1.5,
+  "wikipedia_recall_at_3_size_1000_vs_default_points": 0.9,
+  "wikipedia_recall_at_3_size_1000_vs_default_low": 0.0,
+  "wikipedia_recall_at_3_size_1000_vs_default_high": 1.7,
+  "wikipedia_recall_at_3_size_1500_vs_default_points": 0.2,
+  "wikipedia_recall_at_3_size_1500_vs_default_low": -0.9,
+  "wikipedia_recall_at_3_size_1500_vs_default_high": 1.4,
+  "wikipedia_recall_at_3_size_2000_vs_default_points": -3.1,
+  "wikipedia_recall_at_3_size_2000_vs_default_low": -4.9,
+  "wikipedia_recall_at_3_size_2000_vs_default_high": -1.5,
+  "wikipedia_recall_at_3_size_3000_vs_default_points": -5.6,
+  "wikipedia_recall_at_3_size_3000_vs_default_low": -7.9,
+  "wikipedia_recall_at_3_size_3000_vs_default_high": -3.3,
+  "wikipedia_recall_at_3_meaning_best_size": 750,
+  "wikipedia_recall_at_3_meaning_best_vs_default_points": 0.2,
+  "wikipedia_recall_at_3_meaning_best_vs_default_low": -0.6,
+  "wikipedia_recall_at_3_meaning_best_vs_default_high": 1.0,
+  "wikipedia_recall_at_3_words_best_size": 3000,
+  "wikipedia_recall_at_3_words_best_vs_default_points": 7.0,
+  "wikipedia_recall_at_3_words_best_vs_default_low": 5.2,
+  "wikipedia_recall_at_3_words_best_vs_default_high": 8.6,
+  "wikipedia_recall_at_5_merged_best_size": 1000,
+  "wikipedia_recall_at_5_merged_best_vs_default_points": 1.5,
+  "wikipedia_recall_at_5_merged_best_vs_default_low": 0.8,
+  "wikipedia_recall_at_5_merged_best_vs_default_high": 2.4,
+  "wikipedia_recall_at_5_size_200_vs_default_points": -5.6,
+  "wikipedia_recall_at_5_size_200_vs_default_low": -6.7,
+  "wikipedia_recall_at_5_size_200_vs_default_high": -4.4,
+  "wikipedia_recall_at_5_size_300_vs_default_points": -2.5,
+  "wikipedia_recall_at_5_size_300_vs_default_low": -3.5,
+  "wikipedia_recall_at_5_size_300_vs_default_high": -1.5,
+  "wikipedia_recall_at_5_size_750_vs_default_points": 1.1,
+  "wikipedia_recall_at_5_size_750_vs_default_low": 0.5,
+  "wikipedia_recall_at_5_size_750_vs_default_high": 1.8,
+  "wikipedia_recall_at_5_size_1000_vs_default_points": 1.5,
+  "wikipedia_recall_at_5_size_1000_vs_default_low": 0.8,
+  "wikipedia_recall_at_5_size_1000_vs_default_high": 2.4,
+  "wikipedia_recall_at_5_size_1500_vs_default_points": 1.5,
+  "wikipedia_recall_at_5_size_1500_vs_default_low": 0.5,
+  "wikipedia_recall_at_5_size_1500_vs_default_high": 2.6,
+  "wikipedia_recall_at_5_size_2000_vs_default_points": 0.0,
+  "wikipedia_recall_at_5_size_2000_vs_default_low": -1.1,
+  "wikipedia_recall_at_5_size_2000_vs_default_high": 1.2,
+  "wikipedia_recall_at_5_size_3000_vs_default_points": -0.7,
+  "wikipedia_recall_at_5_size_3000_vs_default_low": -2.2,
+  "wikipedia_recall_at_5_size_3000_vs_default_high": 1.0,
+  "wikipedia_recall_at_5_meaning_best_size": 750,
+  "wikipedia_recall_at_5_meaning_best_vs_default_points": 0.7,
+  "wikipedia_recall_at_5_meaning_best_vs_default_low": 0.0,
+  "wikipedia_recall_at_5_meaning_best_vs_default_high": 1.4,
+  "wikipedia_recall_at_5_words_best_size": 3000,
+  "wikipedia_recall_at_5_words_best_vs_default_points": 6.6,
+  "wikipedia_recall_at_5_words_best_vs_default_low": 5.1,
+  "wikipedia_recall_at_5_words_best_vs_default_high": 8.1,
+  "wikipedia_recall_at_10_merged_best_size": 3000,
+  "wikipedia_recall_at_10_merged_best_vs_default_points": 3.1,
+  "wikipedia_recall_at_10_merged_best_vs_default_low": 2.1,
+  "wikipedia_recall_at_10_merged_best_vs_default_high": 4.2,
+  "wikipedia_recall_at_10_size_200_vs_default_points": -4.6,
+  "wikipedia_recall_at_10_size_200_vs_default_low": -5.4,
+  "wikipedia_recall_at_10_size_200_vs_default_high": -3.7,
+  "wikipedia_recall_at_10_size_300_vs_default_points": -2.0,
+  "wikipedia_recall_at_10_size_300_vs_default_low": -2.6,
+  "wikipedia_recall_at_10_size_300_vs_default_high": -1.3,
+  "wikipedia_recall_at_10_size_750_vs_default_points": 1.1,
+  "wikipedia_recall_at_10_size_750_vs_default_low": 0.7,
+  "wikipedia_recall_at_10_size_750_vs_default_high": 1.6,
+  "wikipedia_recall_at_10_size_1000_vs_default_points": 1.7,
+  "wikipedia_recall_at_10_size_1000_vs_default_low": 1.2,
+  "wikipedia_recall_at_10_size_1000_vs_default_high": 2.3,
+  "wikipedia_recall_at_10_size_1500_vs_default_points": 2.4,
+  "wikipedia_recall_at_10_size_1500_vs_default_low": 1.7,
+  "wikipedia_recall_at_10_size_1500_vs_default_high": 3.2,
+  "wikipedia_recall_at_10_size_2000_vs_default_points": 3.0,
+  "wikipedia_recall_at_10_size_2000_vs_default_low": 2.2,
+  "wikipedia_recall_at_10_size_2000_vs_default_high": 4.0,
+  "wikipedia_recall_at_10_size_3000_vs_default_points": 3.1,
+  "wikipedia_recall_at_10_size_3000_vs_default_low": 2.1,
+  "wikipedia_recall_at_10_size_3000_vs_default_high": 4.2,
+  "wikipedia_recall_at_10_meaning_best_size": 750,
+  "wikipedia_recall_at_10_meaning_best_vs_default_points": 1.1,
+  "wikipedia_recall_at_10_meaning_best_vs_default_low": 0.6,
+  "wikipedia_recall_at_10_meaning_best_vs_default_high": 1.6,
+  "wikipedia_recall_at_10_words_best_size": 3000,
+  "wikipedia_recall_at_10_words_best_vs_default_points": 5.8,
+  "wikipedia_recall_at_10_words_best_vs_default_low": 4.4,
+  "wikipedia_recall_at_10_words_best_vs_default_high": 7.1,
+  "wikipedia_mrr_merged_best_size": 750,
+  "wikipedia_mrr_merged_best_vs_default_points": 0.8,
+  "wikipedia_mrr_merged_best_vs_default_low": 0.1,
+  "wikipedia_mrr_merged_best_vs_default_high": 1.5,
+  "wikipedia_mrr_size_200_vs_default_points": -6.3,
+  "wikipedia_mrr_size_200_vs_default_low": -7.4,
+  "wikipedia_mrr_size_200_vs_default_high": -5.2,
+  "wikipedia_mrr_size_300_vs_default_points": -2.6,
+  "wikipedia_mrr_size_300_vs_default_low": -3.5,
+  "wikipedia_mrr_size_300_vs_default_high": -1.6,
+  "wikipedia_mrr_size_750_vs_default_points": 0.8,
+  "wikipedia_mrr_size_750_vs_default_low": 0.1,
+  "wikipedia_mrr_size_750_vs_default_high": 1.5,
+  "wikipedia_mrr_size_1000_vs_default_points": 0.5,
+  "wikipedia_mrr_size_1000_vs_default_low": -0.3,
+  "wikipedia_mrr_size_1000_vs_default_high": 1.3,
+  "wikipedia_mrr_size_1500_vs_default_points": -1.1,
+  "wikipedia_mrr_size_1500_vs_default_low": -2.0,
+  "wikipedia_mrr_size_1500_vs_default_high": -0.1,
+  "wikipedia_mrr_size_2000_vs_default_points": -4.4,
+  "wikipedia_mrr_size_2000_vs_default_low": -5.9,
+  "wikipedia_mrr_size_2000_vs_default_high": -3.1,
+  "wikipedia_mrr_size_3000_vs_default_points": -8.5,
+  "wikipedia_mrr_size_3000_vs_default_low": -10.4,
+  "wikipedia_mrr_size_3000_vs_default_high": -6.6,
+  "wikipedia_mrr_meaning_best_size": 500,
+  "wikipedia_mrr_meaning_best_vs_default_points": 0.0,
+  "wikipedia_mrr_meaning_best_vs_default_low": 0.0,
+  "wikipedia_mrr_meaning_best_vs_default_high": 0.0,
+  "wikipedia_mrr_words_best_size": 3000,
+  "wikipedia_mrr_words_best_vs_default_points": 6.3,
+  "wikipedia_mrr_words_best_vs_default_low": 4.9,
+  "wikipedia_mrr_words_best_vs_default_high": 7.8,
+  "wikipedia_in_1500_chars_merged_best_size": 300,
+  "wikipedia_in_1500_chars_merged_best_vs_default_points": 2.6,
+  "wikipedia_in_1500_chars_merged_best_vs_default_low": 1.9,
+  "wikipedia_in_1500_chars_merged_best_vs_default_high": 3.5,
+  "wikipedia_in_1500_chars_size_200_vs_default_points": 1.9,
+  "wikipedia_in_1500_chars_size_200_vs_default_low": 1.1,
+  "wikipedia_in_1500_chars_size_200_vs_default_high": 2.8,
+  "wikipedia_in_1500_chars_size_300_vs_default_points": 2.6,
+  "wikipedia_in_1500_chars_size_300_vs_default_low": 1.9,
+  "wikipedia_in_1500_chars_size_300_vs_default_high": 3.5,
+  "wikipedia_in_1500_chars_size_750_vs_default_points": -5.2,
+  "wikipedia_in_1500_chars_size_750_vs_default_low": -6.1,
+  "wikipedia_in_1500_chars_size_750_vs_default_high": -4.2,
+  "wikipedia_in_1500_chars_size_1000_vs_default_points": -12.2,
+  "wikipedia_in_1500_chars_size_1000_vs_default_low": -13.4,
+  "wikipedia_in_1500_chars_size_1000_vs_default_high": -10.9,
+  "wikipedia_in_1500_chars_size_1500_vs_default_points": -23.9,
+  "wikipedia_in_1500_chars_size_1500_vs_default_low": -25.5,
+  "wikipedia_in_1500_chars_size_1500_vs_default_high": -22.2,
+  "wikipedia_in_1500_chars_size_2000_vs_default_points": -34.5,
+  "wikipedia_in_1500_chars_size_2000_vs_default_low": -36.2,
+  "wikipedia_in_1500_chars_size_2000_vs_default_high": -32.8,
+  "wikipedia_in_1500_chars_size_3000_vs_default_points": -49.6,
+  "wikipedia_in_1500_chars_size_3000_vs_default_low": -51.3,
+  "wikipedia_in_1500_chars_size_3000_vs_default_high": -47.6,
+  "wikipedia_in_1500_chars_meaning_best_size": 200,
+  "wikipedia_in_1500_chars_meaning_best_vs_default_points": 5.1,
+  "wikipedia_in_1500_chars_meaning_best_vs_default_low": 3.8,
+  "wikipedia_in_1500_chars_meaning_best_vs_default_high": 6.2,
+  "wikipedia_in_1500_chars_words_best_size": 300,
+  "wikipedia_in_1500_chars_words_best_vs_default_points": 0.1,
+  "wikipedia_in_1500_chars_words_best_vs_default_low": -0.5,
+  "wikipedia_in_1500_chars_words_best_vs_default_high": 0.8,
+  "wikipedia_in_3000_chars_merged_best_size": 300,
+  "wikipedia_in_3000_chars_merged_best_vs_default_points": 0.5,
+  "wikipedia_in_3000_chars_merged_best_vs_default_low": 0.0,
+  "wikipedia_in_3000_chars_merged_best_vs_default_high": 1.2,
+  "wikipedia_in_3000_chars_size_200_vs_default_points": -0.3,
+  "wikipedia_in_3000_chars_size_200_vs_default_low": -0.9,
+  "wikipedia_in_3000_chars_size_200_vs_default_high": 0.3,
+  "wikipedia_in_3000_chars_size_300_vs_default_points": 0.5,
+  "wikipedia_in_3000_chars_size_300_vs_default_low": 0.0,
+  "wikipedia_in_3000_chars_size_300_vs_default_high": 1.2,
+  "wikipedia_in_3000_chars_size_750_vs_default_points": -2.6,
+  "wikipedia_in_3000_chars_size_750_vs_default_low": -3.3,
+  "wikipedia_in_3000_chars_size_750_vs_default_high": -1.9,
+  "wikipedia_in_3000_chars_size_1000_vs_default_points": -6.1,
+  "wikipedia_in_3000_chars_size_1000_vs_default_low": -6.9,
+  "wikipedia_in_3000_chars_size_1000_vs_default_high": -5.3,
+  "wikipedia_in_3000_chars_size_1500_vs_default_points": -13.8,
+  "wikipedia_in_3000_chars_size_1500_vs_default_low": -15.1,
+  "wikipedia_in_3000_chars_size_1500_vs_default_high": -12.4,
+  "wikipedia_in_3000_chars_size_2000_vs_default_points": -27.0,
+  "wikipedia_in_3000_chars_size_2000_vs_default_low": -28.6,
+  "wikipedia_in_3000_chars_size_2000_vs_default_high": -25.4,
+  "wikipedia_in_3000_chars_size_3000_vs_default_points": -41.1,
+  "wikipedia_in_3000_chars_size_3000_vs_default_low": -43.2,
+  "wikipedia_in_3000_chars_size_3000_vs_default_high": -38.6,
+  "wikipedia_in_3000_chars_meaning_best_size": 300,
+  "wikipedia_in_3000_chars_meaning_best_vs_default_points": 2.8,
+  "wikipedia_in_3000_chars_meaning_best_vs_default_low": 2.0,
+  "wikipedia_in_3000_chars_meaning_best_vs_default_high": 3.7,
+  "wikipedia_in_3000_chars_words_best_size": 300,
+  "wikipedia_in_3000_chars_words_best_vs_default_points": 0.2,
+  "wikipedia_in_3000_chars_words_best_vs_default_low": -0.3,
+  "wikipedia_in_3000_chars_words_best_vs_default_high": 0.8,
+  "wikipedia_in_6000_chars_merged_best_size": 300,
+  "wikipedia_in_6000_chars_merged_best_vs_default_points": 0.2,
+  "wikipedia_in_6000_chars_merged_best_vs_default_low": -0.2,
+  "wikipedia_in_6000_chars_merged_best_vs_default_high": 0.6,
+  "wikipedia_in_6000_chars_size_200_vs_default_points": -0.6,
+  "wikipedia_in_6000_chars_size_200_vs_default_low": -1.1,
+  "wikipedia_in_6000_chars_size_200_vs_default_high": -0.1,
+  "wikipedia_in_6000_chars_size_300_vs_default_points": 0.2,
+  "wikipedia_in_6000_chars_size_300_vs_default_low": -0.2,
+  "wikipedia_in_6000_chars_size_300_vs_default_high": 0.6,
+  "wikipedia_in_6000_chars_size_750_vs_default_points": -0.5,
+  "wikipedia_in_6000_chars_size_750_vs_default_low": -1.0,
+  "wikipedia_in_6000_chars_size_750_vs_default_high": 0.0,
+  "wikipedia_in_6000_chars_size_1000_vs_default_points": -1.6,
+  "wikipedia_in_6000_chars_size_1000_vs_default_low": -2.1,
+  "wikipedia_in_6000_chars_size_1000_vs_default_high": -1.1,
+  "wikipedia_in_6000_chars_size_1500_vs_default_points": -6.0,
+  "wikipedia_in_6000_chars_size_1500_vs_default_low": -6.8,
+  "wikipedia_in_6000_chars_size_1500_vs_default_high": -5.1,
+  "wikipedia_in_6000_chars_size_2000_vs_default_points": -13.4,
+  "wikipedia_in_6000_chars_size_2000_vs_default_low": -14.8,
+  "wikipedia_in_6000_chars_size_2000_vs_default_high": -12.1,
+  "wikipedia_in_6000_chars_size_3000_vs_default_points": -25.4,
+  "wikipedia_in_6000_chars_size_3000_vs_default_low": -27.3,
+  "wikipedia_in_6000_chars_size_3000_vs_default_high": -23.4,
+  "wikipedia_in_6000_chars_meaning_best_size": 200,
+  "wikipedia_in_6000_chars_meaning_best_vs_default_points": 1.0,
+  "wikipedia_in_6000_chars_meaning_best_vs_default_low": 0.1,
+  "wikipedia_in_6000_chars_meaning_best_vs_default_high": 1.9,
+  "wikipedia_in_6000_chars_words_best_size": 500,
+  "wikipedia_in_6000_chars_words_best_vs_default_points": 0.0,
+  "wikipedia_in_6000_chars_words_best_vs_default_low": 0.0,
+  "wikipedia_in_6000_chars_words_best_vs_default_high": 0.0,
+  "wikipedia_in_12000_chars_merged_best_size": 500,
+  "wikipedia_in_12000_chars_merged_best_vs_default_points": 0.0,
+  "wikipedia_in_12000_chars_merged_best_vs_default_low": 0.0,
+  "wikipedia_in_12000_chars_merged_best_vs_default_high": 0.0,
+  "wikipedia_in_12000_chars_size_200_vs_default_points": -0.9,
+  "wikipedia_in_12000_chars_size_200_vs_default_low": -1.3,
+  "wikipedia_in_12000_chars_size_200_vs_default_high": -0.5,
+  "wikipedia_in_12000_chars_size_300_vs_default_points": -0.3,
+  "wikipedia_in_12000_chars_size_300_vs_default_low": -0.5,
+  "wikipedia_in_12000_chars_size_300_vs_default_high": 0.0,
+  "wikipedia_in_12000_chars_size_750_vs_default_points": -0.1,
+  "wikipedia_in_12000_chars_size_750_vs_default_low": -0.5,
+  "wikipedia_in_12000_chars_size_750_vs_default_high": 0.2,
+  "wikipedia_in_12000_chars_size_1000_vs_default_points": -0.5,
+  "wikipedia_in_12000_chars_size_1000_vs_default_low": -0.8,
+  "wikipedia_in_12000_chars_size_1000_vs_default_high": -0.1,
+  "wikipedia_in_12000_chars_size_1500_vs_default_points": -1.7,
+  "wikipedia_in_12000_chars_size_1500_vs_default_low": -2.3,
+  "wikipedia_in_12000_chars_size_1500_vs_default_high": -1.1,
+  "wikipedia_in_12000_chars_size_2000_vs_default_points": -4.6,
+  "wikipedia_in_12000_chars_size_2000_vs_default_low": -5.4,
+  "wikipedia_in_12000_chars_size_2000_vs_default_high": -3.8,
+  "wikipedia_in_12000_chars_size_3000_vs_default_points": -12.0,
+  "wikipedia_in_12000_chars_size_3000_vs_default_low": -13.7,
+  "wikipedia_in_12000_chars_size_3000_vs_default_high": -10.3,
+  "wikipedia_in_12000_chars_meaning_best_size": 300,
+  "wikipedia_in_12000_chars_meaning_best_vs_default_points": 0.5,
+  "wikipedia_in_12000_chars_meaning_best_vs_default_low": 0.0,
+  "wikipedia_in_12000_chars_meaning_best_vs_default_high": 0.9,
+  "wikipedia_in_12000_chars_words_best_size": 750,
+  "wikipedia_in_12000_chars_words_best_vs_default_points": 0.1,
+  "wikipedia_in_12000_chars_words_best_vs_default_low": -0.2,
+  "wikipedia_in_12000_chars_words_best_vs_default_high": 0.4,
+  "papers_files": 253,
+  "papers_questions": 645,
+  "papers_characters": 6125678,
+  "papers_passages_size_200": 46364,
+  "papers_mean_chars_size_200": 178,
+  "papers_read_by_model_size_200": 1.0,
+  "papers_answer_whole_size_200": 0.955,
+  "papers_recall_at_5_anywhere_size_200": 0.4155,
+  "papers_in_1500_chars_whole_passages_size_200": 0.431,
+  "papers_in_3000_chars_whole_passages_size_200": 0.5984,
+  "papers_in_6000_chars_whole_passages_size_200": 0.7519,
+  "papers_in_12000_chars_whole_passages_size_200": 0.8744,
+  "papers_recall_at_1_merged_size_200": 0.1008,
+  "papers_recall_at_3_merged_size_200": 0.2372,
+  "papers_recall_at_5_merged_size_200": 0.3411,
+  "papers_recall_at_10_merged_size_200": 0.4822,
+  "papers_mrr_merged_size_200": 0.1998,
+  "papers_in_1500_chars_merged_size_200": 0.4388,
+  "papers_in_3000_chars_merged_size_200": 0.6,
+  "papers_in_6000_chars_merged_size_200": 0.7519,
+  "papers_in_12000_chars_merged_size_200": 0.876,
+  "papers_recall_at_1_meaning_size_200": 0.107,
+  "papers_recall_at_3_meaning_size_200": 0.2279,
+  "papers_recall_at_5_meaning_size_200": 0.2992,
+  "papers_recall_at_10_meaning_size_200": 0.4465,
+  "papers_mrr_meaning_size_200": 0.195,
+  "papers_in_1500_chars_meaning_size_200": 0.4109,
+  "papers_in_3000_chars_meaning_size_200": 0.5767,
+  "papers_in_6000_chars_meaning_size_200": 0.7085,
+  "papers_in_12000_chars_meaning_size_200": 0.8512,
+  "papers_recall_at_1_words_size_200": 0.0915,
+  "papers_recall_at_3_words_size_200": 0.1984,
+  "papers_recall_at_5_words_size_200": 0.2667,
+  "papers_recall_at_10_words_size_200": 0.4295,
+  "papers_mrr_words_size_200": 0.1748,
+  "papers_in_1500_chars_words_size_200": 0.3752,
+  "papers_in_3000_chars_words_size_200": 0.5395,
+  "papers_in_6000_chars_words_size_200": 0.6775,
+  "papers_in_12000_chars_words_size_200": 0.7752,
+  "papers_recall_at_1_merged_vs_words_size_200_points": 0.9,
+  "papers_recall_at_1_merged_vs_words_size_200_low": -1.6,
+  "papers_recall_at_1_merged_vs_words_size_200_high": 3.5,
+  "papers_recall_at_3_merged_vs_words_size_200_points": 3.9,
+  "papers_recall_at_3_merged_vs_words_size_200_low": 0.8,
+  "papers_recall_at_3_merged_vs_words_size_200_high": 7.0,
+  "papers_recall_at_5_merged_vs_words_size_200_points": 7.4,
+  "papers_recall_at_5_merged_vs_words_size_200_low": 4.7,
+  "papers_recall_at_5_merged_vs_words_size_200_high": 10.2,
+  "papers_recall_at_10_merged_vs_words_size_200_points": 5.3,
+  "papers_recall_at_10_merged_vs_words_size_200_low": 2.0,
+  "papers_recall_at_10_merged_vs_words_size_200_high": 8.5,
+  "papers_mrr_merged_vs_words_size_200_points": 2.5,
+  "papers_mrr_merged_vs_words_size_200_low": 0.5,
+  "papers_mrr_merged_vs_words_size_200_high": 4.4,
+  "papers_in_1500_chars_merged_vs_words_size_200_points": 6.4,
+  "papers_in_1500_chars_merged_vs_words_size_200_low": 3.5,
+  "papers_in_1500_chars_merged_vs_words_size_200_high": 9.3,
+  "papers_in_3000_chars_merged_vs_words_size_200_points": 6.0,
+  "papers_in_3000_chars_merged_vs_words_size_200_low": 3.0,
+  "papers_in_3000_chars_merged_vs_words_size_200_high": 9.0,
+  "papers_in_6000_chars_merged_vs_words_size_200_points": 7.4,
+  "papers_in_6000_chars_merged_vs_words_size_200_low": 4.6,
+  "papers_in_6000_chars_merged_vs_words_size_200_high": 10.2,
+  "papers_in_12000_chars_merged_vs_words_size_200_points": 10.1,
+  "papers_in_12000_chars_merged_vs_words_size_200_low": 7.5,
+  "papers_in_12000_chars_merged_vs_words_size_200_high": 12.7,
+  "papers_passages_size_500": 16662,
+  "papers_mean_chars_size_500": 413,
+  "papers_read_by_model_size_500": 1.0,
+  "papers_answer_whole_size_500": 0.9922,
+  "papers_recall_at_5_anywhere_size_500": 0.5876,
+  "papers_in_1500_chars_whole_passages_size_500": 0.3829,
+  "papers_in_3000_chars_whole_passages_size_500": 0.5845,
+  "papers_in_6000_chars_whole_passages_size_500": 0.7814,
+  "papers_in_12000_chars_whole_passages_size_500": 0.924,
+  "papers_recall_at_1_merged_size_500": 0.1953,
+  "papers_recall_at_3_merged_size_500": 0.3767,
+  "papers_recall_at_5_merged_size_500": 0.4915,
+  "papers_recall_at_10_merged_size_500": 0.7008,
+  "papers_mrr_merged_size_500": 0.3275,
+  "papers_in_1500_chars_merged_size_500": 0.4062,
+  "papers_in_3000_chars_merged_size_500": 0.6047,
+  "papers_in_6000_chars_merged_size_500": 0.7845,
+  "papers_in_12000_chars_merged_size_500": 0.9256,
+  "papers_recall_at_1_meaning_size_500": 0.1488,
+  "papers_recall_at_3_meaning_size_500": 0.3597,
+  "papers_recall_at_5_meaning_size_500": 0.4806,
+  "papers_recall_at_10_meaning_size_500": 0.6574,
+  "papers_mrr_meaning_size_500": 0.2901,
+  "papers_in_1500_chars_meaning_size_500": 0.4,
+  "papers_in_3000_chars_meaning_size_500": 0.5597,
+  "papers_in_6000_chars_meaning_size_500": 0.7457,
+  "papers_in_12000_chars_meaning_size_500": 0.8884,
+  "papers_recall_at_1_words_size_500": 0.1659,
+  "papers_recall_at_3_words_size_500": 0.3318,
+  "papers_recall_at_5_words_size_500": 0.4403,
+  "papers_recall_at_10_words_size_500": 0.6388,
+  "papers_mrr_words_size_500": 0.2865,
+  "papers_in_1500_chars_words_size_500": 0.355,
+  "papers_in_3000_chars_words_size_500": 0.5178,
+  "papers_in_6000_chars_words_size_500": 0.7256,
+  "papers_in_12000_chars_words_size_500": 0.8636,
+  "papers_recall_at_1_merged_vs_words_size_500_points": 2.9,
+  "papers_recall_at_1_merged_vs_words_size_500_low": -0.1,
+  "papers_recall_at_1_merged_vs_words_size_500_high": 6.0,
+  "papers_recall_at_3_merged_vs_words_size_500_points": 4.5,
+  "papers_recall_at_3_merged_vs_words_size_500_low": 1.3,
+  "papers_recall_at_3_merged_vs_words_size_500_high": 7.8,
+  "papers_recall_at_5_merged_vs_words_size_500_points": 5.1,
+  "papers_recall_at_5_merged_vs_words_size_500_low": 1.4,
+  "papers_recall_at_5_merged_vs_words_size_500_high": 8.8,
+  "papers_recall_at_10_merged_vs_words_size_500_points": 6.2,
+  "papers_recall_at_10_merged_vs_words_size_500_low": 2.6,
+  "papers_recall_at_10_merged_vs_words_size_500_high": 9.6,
+  "papers_mrr_merged_vs_words_size_500_points": 4.1,
+  "papers_mrr_merged_vs_words_size_500_low": 1.9,
+  "papers_mrr_merged_vs_words_size_500_high": 6.3,
+  "papers_in_1500_chars_merged_vs_words_size_500_points": 5.1,
+  "papers_in_1500_chars_merged_vs_words_size_500_low": 1.7,
+  "papers_in_1500_chars_merged_vs_words_size_500_high": 8.5,
+  "papers_in_3000_chars_merged_vs_words_size_500_points": 8.7,
+  "papers_in_3000_chars_merged_vs_words_size_500_low": 5.3,
+  "papers_in_3000_chars_merged_vs_words_size_500_high": 12.0,
+  "papers_in_6000_chars_merged_vs_words_size_500_points": 5.9,
+  "papers_in_6000_chars_merged_vs_words_size_500_low": 2.8,
+  "papers_in_6000_chars_merged_vs_words_size_500_high": 8.9,
+  "papers_in_12000_chars_merged_vs_words_size_500_points": 6.2,
+  "papers_in_12000_chars_merged_vs_words_size_500_low": 4.2,
+  "papers_in_12000_chars_merged_vs_words_size_500_high": 8.4,
+  "papers_passages_size_1000": 7154,
+  "papers_mean_chars_size_1000": 900,
+  "papers_read_by_model_size_1000": 0.993,
+  "papers_answer_whole_size_1000": 0.9969,
+  "papers_recall_at_5_anywhere_size_1000": 0.7395,
+  "papers_in_1500_chars_whole_passages_size_1000": 0.2481,
+  "papers_in_3000_chars_whole_passages_size_1000": 0.5271,
+  "papers_in_6000_chars_whole_passages_size_1000": 0.7023,
+  "papers_in_12000_chars_whole_passages_size_1000": 0.9023,
+  "papers_recall_at_1_merged_size_1000": 0.2465,
+  "papers_recall_at_3_merged_size_1000": 0.5271,
+  "papers_recall_at_5_merged_size_1000": 0.6543,
+  "papers_recall_at_10_merged_size_1000": 0.8512,
+  "papers_mrr_merged_size_1000": 0.4226,
+  "papers_in_1500_chars_merged_size_1000": 0.3581,
+  "papers_in_3000_chars_merged_size_1000": 0.5426,
+  "papers_in_6000_chars_merged_size_1000": 0.7302,
+  "papers_in_12000_chars_merged_size_1000": 0.9163,
+  "papers_recall_at_1_meaning_size_1000": 0.2388,
+  "papers_recall_at_3_meaning_size_1000": 0.4884,
+  "papers_recall_at_5_meaning_size_1000": 0.6419,
+  "papers_recall_at_10_meaning_size_1000": 0.8109,
+  "papers_mrr_meaning_size_1000": 0.4039,
+  "papers_in_1500_chars_meaning_size_1000": 0.3426,
+  "papers_in_3000_chars_meaning_size_1000": 0.5116,
+  "papers_in_6000_chars_meaning_size_1000": 0.7147,
+  "papers_in_12000_chars_meaning_size_1000": 0.8775,
+  "papers_recall_at_1_words_size_1000": 0.2062,
+  "papers_recall_at_3_words_size_1000": 0.4171,
+  "papers_recall_at_5_words_size_1000": 0.5736,
+  "papers_recall_at_10_words_size_1000": 0.7798,
+  "papers_mrr_words_size_1000": 0.3575,
+  "papers_in_1500_chars_words_size_1000": 0.2853,
+  "papers_in_3000_chars_words_size_1000": 0.4465,
+  "papers_in_6000_chars_words_size_1000": 0.6512,
+  "papers_in_12000_chars_words_size_1000": 0.8527,
+  "papers_recall_at_1_merged_vs_words_size_1000_points": 4.0,
+  "papers_recall_at_1_merged_vs_words_size_1000_low": 0.6,
+  "papers_recall_at_1_merged_vs_words_size_1000_high": 7.4,
+  "papers_recall_at_3_merged_vs_words_size_1000_points": 11.0,
+  "papers_recall_at_3_merged_vs_words_size_1000_low": 7.3,
+  "papers_recall_at_3_merged_vs_words_size_1000_high": 14.7,
+  "papers_recall_at_5_merged_vs_words_size_1000_points": 8.1,
+  "papers_recall_at_5_merged_vs_words_size_1000_low": 4.3,
+  "papers_recall_at_5_merged_vs_words_size_1000_high": 11.8,
+  "papers_recall_at_10_merged_vs_words_size_1000_points": 7.1,
+  "papers_recall_at_10_merged_vs_words_size_1000_low": 4.3,
+  "papers_recall_at_10_merged_vs_words_size_1000_high": 10.1,
+  "papers_mrr_merged_vs_words_size_1000_points": 6.5,
+  "papers_mrr_merged_vs_words_size_1000_low": 4.2,
+  "papers_mrr_merged_vs_words_size_1000_high": 8.8,
+  "papers_in_1500_chars_merged_vs_words_size_1000_points": 7.3,
+  "papers_in_1500_chars_merged_vs_words_size_1000_low": 4.0,
+  "papers_in_1500_chars_merged_vs_words_size_1000_high": 10.5,
+  "papers_in_3000_chars_merged_vs_words_size_1000_points": 9.6,
+  "papers_in_3000_chars_merged_vs_words_size_1000_low": 6.0,
+  "papers_in_3000_chars_merged_vs_words_size_1000_high": 13.3,
+  "papers_in_6000_chars_merged_vs_words_size_1000_points": 7.9,
+  "papers_in_6000_chars_merged_vs_words_size_1000_low": 4.6,
+  "papers_in_6000_chars_merged_vs_words_size_1000_high": 11.3,
+  "papers_in_12000_chars_merged_vs_words_size_1000_points": 6.4,
+  "papers_in_12000_chars_merged_vs_words_size_1000_low": 4.0,
+  "papers_in_12000_chars_merged_vs_words_size_1000_high": 8.8,
+  "papers_passages_size_2000": 3390,
+  "papers_mean_chars_size_2000": 1847,
+  "papers_read_by_model_size_2000": 0.6261,
+  "papers_answer_whole_size_2000": 0.9984,
+  "papers_recall_at_5_anywhere_size_2000": 0.8419,
+  "papers_in_1500_chars_whole_passages_size_2000": 0.0031,
+  "papers_in_3000_chars_whole_passages_size_2000": 0.324,
+  "papers_in_6000_chars_whole_passages_size_2000": 0.6279,
+  "papers_in_12000_chars_whole_passages_size_2000": 0.8419,
+  "papers_recall_at_1_merged_size_2000": 0.3147,
+  "papers_recall_at_3_merged_size_2000": 0.6279,
+  "papers_recall_at_5_merged_size_2000": 0.7891,
+  "papers_recall_at_10_merged_size_2000": 0.9705,
+  "papers_mrr_merged_size_2000": 0.5093,
+  "papers_in_1500_chars_merged_size_2000": 0.2744,
+  "papers_in_3000_chars_merged_size_2000": 0.4434,
+  "papers_in_6000_chars_merged_size_2000": 0.6558,
+  "papers_in_12000_chars_merged_size_2000": 0.8527,
+  "papers_recall_at_1_meaning_size_2000": 0.2853,
+  "papers_recall_at_3_meaning_size_2000": 0.5736,
+  "papers_recall_at_5_meaning_size_2000": 0.7442,
+  "papers_recall_at_10_meaning_size_2000": 0.9256,
+  "papers_mrr_meaning_size_2000": 0.4747,
+  "papers_in_1500_chars_meaning_size_2000": 0.2574,
+  "papers_in_3000_chars_meaning_size_2000": 0.4124,
+  "papers_in_6000_chars_meaning_size_2000": 0.6047,
+  "papers_in_12000_chars_meaning_size_2000": 0.8279,
+  "papers_recall_at_1_words_size_2000": 0.2527,
+  "papers_recall_at_3_words_size_2000": 0.5566,
+  "papers_recall_at_5_words_size_2000": 0.7519,
+  "papers_recall_at_10_words_size_2000": 0.955,
+  "papers_mrr_words_size_2000": 0.4558,
+  "papers_in_1500_chars_words_size_2000": 0.2109,
+  "papers_in_3000_chars_words_size_2000": 0.3674,
+  "papers_in_6000_chars_words_size_2000": 0.5891,
+  "papers_in_12000_chars_words_size_2000": 0.8434,
+  "papers_recall_at_1_merged_vs_words_size_2000_points": 6.2,
+  "papers_recall_at_1_merged_vs_words_size_2000_low": 2.1,
+  "papers_recall_at_1_merged_vs_words_size_2000_high": 10.2,
+  "papers_recall_at_3_merged_vs_words_size_2000_points": 7.1,
+  "papers_recall_at_3_merged_vs_words_size_2000_low": 3.3,
+  "papers_recall_at_3_merged_vs_words_size_2000_high": 11.0,
+  "papers_recall_at_5_merged_vs_words_size_2000_points": 3.7,
+  "papers_recall_at_5_merged_vs_words_size_2000_low": 0.6,
+  "papers_recall_at_5_merged_vs_words_size_2000_high": 6.8,
+  "papers_recall_at_10_merged_vs_words_size_2000_points": 1.6,
+  "papers_recall_at_10_merged_vs_words_size_2000_low": -0.2,
+  "papers_recall_at_10_merged_vs_words_size_2000_high": 3.3,
+  "papers_mrr_merged_vs_words_size_2000_points": 5.3,
+  "papers_mrr_merged_vs_words_size_2000_low": 2.7,
+  "papers_mrr_merged_vs_words_size_2000_high": 8.0,
+  "papers_in_1500_chars_merged_vs_words_size_2000_points": 6.4,
+  "papers_in_1500_chars_merged_vs_words_size_2000_low": 2.8,
+  "papers_in_1500_chars_merged_vs_words_size_2000_high": 10.0,
+  "papers_in_3000_chars_merged_vs_words_size_2000_points": 7.6,
+  "papers_in_3000_chars_merged_vs_words_size_2000_low": 3.8,
+  "papers_in_3000_chars_merged_vs_words_size_2000_high": 11.4,
+  "papers_in_6000_chars_merged_vs_words_size_2000_points": 6.7,
+  "papers_in_6000_chars_merged_vs_words_size_2000_low": 3.0,
+  "papers_in_6000_chars_merged_vs_words_size_2000_high": 10.3,
+  "papers_in_12000_chars_merged_vs_words_size_2000_points": 0.9,
+  "papers_in_12000_chars_merged_vs_words_size_2000_low": -1.8,
+  "papers_in_12000_chars_merged_vs_words_size_2000_high": 3.8,
+  "papers_passages_size_3000": 2244,
+  "papers_mean_chars_size_3000": 2767,
+  "papers_read_by_model_size_3000": 0.4214,
+  "papers_answer_whole_size_3000": 1.0,
+  "papers_recall_at_5_anywhere_size_3000": 0.9085,
+  "papers_in_1500_chars_whole_passages_size_3000": 0.0016,
+  "papers_in_3000_chars_whole_passages_size_3000": 0.3287,
+  "papers_in_6000_chars_whole_passages_size_3000": 0.5395,
+  "papers_in_12000_chars_whole_passages_size_3000": 0.8031,
+  "papers_recall_at_1_merged_size_3000": 0.3302,
+  "papers_recall_at_3_merged_size_3000": 0.6822,
+  "papers_recall_at_5_merged_size_3000": 0.8667,
+  "papers_recall_at_10_merged_size_3000": 0.9938,
+  "papers_mrr_merged_size_3000": 0.5437,
+  "papers_in_1500_chars_merged_size_3000": 0.2109,
+  "papers_in_3000_chars_merged_size_3000": 0.3457,
+  "papers_in_6000_chars_merged_size_3000": 0.5566,
+  "papers_in_12000_chars_merged_size_3000": 0.8295,
+  "papers_recall_at_1_meaning_size_3000": 0.3054,
+  "papers_recall_at_3_meaning_size_3000": 0.6357,
+  "papers_recall_at_5_meaning_size_3000": 0.8186,
+  "papers_recall_at_10_meaning_size_3000": 0.9752,
+  "papers_mrr_meaning_size_3000": 0.5083,
+  "papers_in_1500_chars_meaning_size_3000": 0.2109,
+  "papers_in_3000_chars_meaning_size_3000": 0.3256,
+  "papers_in_6000_chars_meaning_size_3000": 0.4961,
+  "papers_in_12000_chars_meaning_size_3000": 0.7674,
+  "papers_recall_at_1_words_size_3000": 0.3101,
+  "papers_recall_at_3_words_size_3000": 0.6775,
+  "papers_recall_at_5_words_size_3000": 0.8558,
+  "papers_recall_at_10_words_size_3000": 0.9767,
+  "papers_mrr_words_size_3000": 0.5286,
+  "papers_in_1500_chars_words_size_3000": 0.1581,
+  "papers_in_3000_chars_words_size_3000": 0.3225,
+  "papers_in_6000_chars_words_size_3000": 0.5566,
+  "papers_in_12000_chars_words_size_3000": 0.7984,
+  "papers_recall_at_1_merged_vs_words_size_3000_points": 2.0,
+  "papers_recall_at_1_merged_vs_words_size_3000_low": -2.3,
+  "papers_recall_at_1_merged_vs_words_size_3000_high": 6.3,
+  "papers_recall_at_3_merged_vs_words_size_3000_points": 0.5,
+  "papers_recall_at_3_merged_vs_words_size_3000_low": -3.0,
+  "papers_recall_at_3_merged_vs_words_size_3000_high": 3.9,
+  "papers_recall_at_5_merged_vs_words_size_3000_points": 1.1,
+  "papers_recall_at_5_merged_vs_words_size_3000_low": -1.4,
+  "papers_recall_at_5_merged_vs_words_size_3000_high": 3.6,
+  "papers_recall_at_10_merged_vs_words_size_3000_points": 1.7,
+  "papers_recall_at_10_merged_vs_words_size_3000_low": 0.7,
+  "papers_recall_at_10_merged_vs_words_size_3000_high": 2.8,
+  "papers_mrr_merged_vs_words_size_3000_points": 1.5,
+  "papers_mrr_merged_vs_words_size_3000_low": -1.2,
+  "papers_mrr_merged_vs_words_size_3000_high": 4.2,
+  "papers_in_1500_chars_merged_vs_words_size_3000_points": 5.3,
+  "papers_in_1500_chars_merged_vs_words_size_3000_low": 1.9,
+  "papers_in_1500_chars_merged_vs_words_size_3000_high": 8.7,
+  "papers_in_3000_chars_merged_vs_words_size_3000_points": 2.3,
+  "papers_in_3000_chars_merged_vs_words_size_3000_low": -1.9,
+  "papers_in_3000_chars_merged_vs_words_size_3000_high": 6.6,
+  "papers_in_6000_chars_merged_vs_words_size_3000_points": 0.0,
+  "papers_in_6000_chars_merged_vs_words_size_3000_low": -4.0,
+  "papers_in_6000_chars_merged_vs_words_size_3000_high": 4.1,
+  "papers_in_12000_chars_merged_vs_words_size_3000_points": 3.1,
+  "papers_in_12000_chars_merged_vs_words_size_3000_low": 0.2,
+  "papers_in_12000_chars_merged_vs_words_size_3000_high": 6.1,
+  "papers_recall_at_1_merged_best_size": 3000,
+  "papers_recall_at_1_merged_best_vs_default_points": 13.5,
+  "papers_recall_at_1_merged_best_vs_default_low": 9.0,
+  "papers_recall_at_1_merged_best_vs_default_high": 18.0,
+  "papers_recall_at_1_size_200_vs_default_points": -9.5,
+  "papers_recall_at_1_size_200_vs_default_low": -12.7,
+  "papers_recall_at_1_size_200_vs_default_high": -6.3,
+  "papers_recall_at_1_size_1000_vs_default_points": 5.1,
+  "papers_recall_at_1_size_1000_vs_default_low": 1.6,
+  "papers_recall_at_1_size_1000_vs_default_high": 8.7,
+  "papers_recall_at_1_size_2000_vs_default_points": 11.9,
+  "papers_recall_at_1_size_2000_vs_default_low": 7.9,
+  "papers_recall_at_1_size_2000_vs_default_high": 15.9,
+  "papers_recall_at_1_size_3000_vs_default_points": 13.5,
+  "papers_recall_at_1_size_3000_vs_default_low": 9.0,
+  "papers_recall_at_1_size_3000_vs_default_high": 18.0,
+  "papers_recall_at_1_meaning_best_size": 3000,
+  "papers_recall_at_1_meaning_best_vs_default_points": 15.7,
+  "papers_recall_at_1_meaning_best_vs_default_low": 11.4,
+  "papers_recall_at_1_meaning_best_vs_default_high": 20.0,
+  "papers_recall_at_1_words_best_size": 3000,
+  "papers_recall_at_1_words_best_vs_default_points": 14.4,
+  "papers_recall_at_1_words_best_vs_default_low": 10.7,
+  "papers_recall_at_1_words_best_vs_default_high": 18.2,
+  "papers_recall_at_3_merged_best_size": 3000,
+  "papers_recall_at_3_merged_best_vs_default_points": 30.5,
+  "papers_recall_at_3_merged_best_vs_default_low": 25.5,
+  "papers_recall_at_3_merged_best_vs_default_high": 35.4,
+  "papers_recall_at_3_size_200_vs_default_points": -14.0,
+  "papers_recall_at_3_size_200_vs_default_low": -17.6,
+  "papers_recall_at_3_size_200_vs_default_high": -10.2,
+  "papers_recall_at_3_size_1000_vs_default_points": 15.0,
+  "papers_recall_at_3_size_1000_vs_default_low": 11.0,
+  "papers_recall_at_3_size_1000_vs_default_high": 19.1,
+  "papers_recall_at_3_size_2000_vs_default_points": 25.1,
+  "papers_recall_at_3_size_2000_vs_default_low": 20.6,
+  "papers_recall_at_3_size_2000_vs_default_high": 29.6,
+  "papers_recall_at_3_size_3000_vs_default_points": 30.5,
+  "papers_recall_at_3_size_3000_vs_default_low": 25.5,
+  "papers_recall_at_3_size_3000_vs_default_high": 35.4,
+  "papers_recall_at_3_meaning_best_size": 3000,
+  "papers_recall_at_3_meaning_best_vs_default_points": 27.6,
+  "papers_recall_at_3_meaning_best_vs_default_low": 22.4,
+  "papers_recall_at_3_meaning_best_vs_default_high": 32.8,
+  "papers_recall_at_3_words_best_size": 3000,
+  "papers_recall_at_3_words_best_vs_default_points": 34.6,
+  "papers_recall_at_3_words_best_vs_default_low": 30.4,
+  "papers_recall_at_3_words_best_vs_default_high": 38.8,
+  "papers_recall_at_5_merged_best_size": 3000,
+  "papers_recall_at_5_merged_best_vs_default_points": 37.5,
+  "papers_recall_at_5_merged_best_vs_default_low": 33.0,
+  "papers_recall_at_5_merged_best_vs_default_high": 42.1,
+  "papers_recall_at_5_size_200_vs_default_points": -15.0,
+  "papers_recall_at_5_size_200_vs_default_low": -18.5,
+  "papers_recall_at_5_size_200_vs_default_high": -11.6,
+  "papers_recall_at_5_size_1000_vs_default_points": 16.3,
+  "papers_recall_at_5_size_1000_vs_default_low": 12.4,
+  "papers_recall_at_5_size_1000_vs_default_high": 20.2,
+  "papers_recall_at_5_size_2000_vs_default_points": 29.8,
+  "papers_recall_at_5_size_2000_vs_default_low": 25.6,
+  "papers_recall_at_5_size_2000_vs_default_high": 34.0,
+  "papers_recall_at_5_size_3000_vs_default_points": 37.5,
+  "papers_recall_at_5_size_3000_vs_default_low": 33.0,
+  "papers_recall_at_5_size_3000_vs_default_high": 42.1,
+  "papers_recall_at_5_meaning_best_size": 3000,
+  "papers_recall_at_5_meaning_best_vs_default_points": 33.8,
+  "papers_recall_at_5_meaning_best_vs_default_low": 28.6,
+  "papers_recall_at_5_meaning_best_vs_default_high": 39.1,
+  "papers_recall_at_5_words_best_size": 3000,
+  "papers_recall_at_5_words_best_vs_default_points": 41.6,
+  "papers_recall_at_5_words_best_vs_default_low": 37.8,
+  "papers_recall_at_5_words_best_vs_default_high": 45.3,
+  "papers_recall_at_10_merged_best_size": 3000,
+  "papers_recall_at_10_merged_best_vs_default_points": 29.3,
+  "papers_recall_at_10_merged_best_vs_default_low": 25.6,
+  "papers_recall_at_10_merged_best_vs_default_high": 33.1,
+  "papers_recall_at_10_size_200_vs_default_points": -21.9,
+  "papers_recall_at_10_size_200_vs_default_low": -25.7,
+  "papers_recall_at_10_size_200_vs_default_high": -18.1,
+  "papers_recall_at_10_size_1000_vs_default_points": 15.0,
+  "papers_recall_at_10_size_1000_vs_default_low": 11.6,
+  "papers_recall_at_10_size_1000_vs_default_high": 18.4,
+  "papers_recall_at_10_size_2000_vs_default_points": 27.0,
+  "papers_recall_at_10_size_2000_vs_default_low": 23.4,
+  "papers_recall_at_10_size_2000_vs_default_high": 30.6,
+  "papers_recall_at_10_size_3000_vs_default_points": 29.3,
+  "papers_recall_at_10_size_3000_vs_default_low": 25.6,
+  "papers_recall_at_10_size_3000_vs_default_high": 33.1,
+  "papers_recall_at_10_meaning_best_size": 3000,
+  "papers_recall_at_10_meaning_best_vs_default_points": 31.8,
+  "papers_recall_at_10_meaning_best_vs_default_low": 28.0,
+  "papers_recall_at_10_meaning_best_vs_default_high": 35.6,
+  "papers_recall_at_10_words_best_size": 3000,
+  "papers_recall_at_10_words_best_vs_default_points": 33.8,
+  "papers_recall_at_10_words_best_vs_default_low": 30.1,
+  "papers_recall_at_10_words_best_vs_default_high": 37.5,
+  "papers_mrr_merged_best_size": 3000,
+  "papers_mrr_merged_best_vs_default_points": 21.6,
+  "papers_mrr_merged_best_vs_default_low": 18.2,
+  "papers_mrr_merged_best_vs_default_high": 25.0,
+  "papers_mrr_size_200_vs_default_points": -12.8,
+  "papers_mrr_size_200_vs_default_low": -15.4,
+  "papers_mrr_size_200_vs_default_high": -10.2,
+  "papers_mrr_size_1000_vs_default_points": 9.5,
+  "papers_mrr_size_1000_vs_default_low": 6.7,
+  "papers_mrr_size_1000_vs_default_high": 12.3,
+  "papers_mrr_size_2000_vs_default_points": 18.2,
+  "papers_mrr_size_2000_vs_default_low": 15.1,
+  "papers_mrr_size_2000_vs_default_high": 21.2,
+  "papers_mrr_size_3000_vs_default_points": 21.6,
+  "papers_mrr_size_3000_vs_default_low": 18.2,
+  "papers_mrr_size_3000_vs_default_high": 25.0,
+  "papers_mrr_meaning_best_size": 3000,
+  "papers_mrr_meaning_best_vs_default_points": 21.8,
+  "papers_mrr_meaning_best_vs_default_low": 18.2,
+  "papers_mrr_meaning_best_vs_default_high": 25.4,
+  "papers_mrr_words_best_size": 3000,
+  "papers_mrr_words_best_vs_default_points": 24.2,
+  "papers_mrr_words_best_vs_default_low": 21.3,
+  "papers_mrr_words_best_vs_default_high": 27.2,
+  "papers_in_1500_chars_merged_best_size": 200,
+  "papers_in_1500_chars_merged_best_vs_default_points": 3.3,
+  "papers_in_1500_chars_merged_best_vs_default_low": -0.4,
+  "papers_in_1500_chars_merged_best_vs_default_high": 6.9,
+  "papers_in_1500_chars_size_200_vs_default_points": 3.3,
+  "papers_in_1500_chars_size_200_vs_default_low": -0.4,
+  "papers_in_1500_chars_size_200_vs_default_high": 6.9,
+  "papers_in_1500_chars_size_1000_vs_default_points": -4.8,
+  "papers_in_1500_chars_size_1000_vs_default_low": -8.8,
+  "papers_in_1500_chars_size_1000_vs_default_high": -0.8,
+  "papers_in_1500_chars_size_2000_vs_default_points": -13.2,
+  "papers_in_1500_chars_size_2000_vs_default_low": -17.5,
+  "papers_in_1500_chars_size_2000_vs_default_high": -9.0,
+  "papers_in_1500_chars_size_3000_vs_default_points": -19.5,
+  "papers_in_1500_chars_size_3000_vs_default_low": -24.2,
+  "papers_in_1500_chars_size_3000_vs_default_high": -15.0,
+  "papers_in_1500_chars_meaning_best_size": 200,
+  "papers_in_1500_chars_meaning_best_vs_default_points": 1.1,
+  "papers_in_1500_chars_meaning_best_vs_default_low": -3.1,
+  "papers_in_1500_chars_meaning_best_vs_default_high": 5.3,
+  "papers_in_1500_chars_words_best_size": 200,
+  "papers_in_1500_chars_words_best_vs_default_points": 2.0,
+  "papers_in_1500_chars_words_best_vs_default_low": -1.1,
+  "papers_in_1500_chars_words_best_vs_default_high": 5.2,
+  "papers_in_3000_chars_merged_best_size": 500,
+  "papers_in_3000_chars_merged_best_vs_default_points": 0.0,
+  "papers_in_3000_chars_merged_best_vs_default_low": 0.0,
+  "papers_in_3000_chars_merged_best_vs_default_high": 0.0,
+  "papers_in_3000_chars_size_200_vs_default_points": -0.5,
+  "papers_in_3000_chars_size_200_vs_default_low": -4.2,
+  "papers_in_3000_chars_size_200_vs_default_high": 3.4,
+  "papers_in_3000_chars_size_1000_vs_default_points": -6.2,
+  "papers_in_3000_chars_size_1000_vs_default_low": -10.0,
+  "papers_in_3000_chars_size_1000_vs_default_high": -2.3,
+  "papers_in_3000_chars_size_2000_vs_default_points": -16.1,
+  "papers_in_3000_chars_size_2000_vs_default_low": -20.8,
+  "papers_in_3000_chars_size_2000_vs_default_high": -11.5,
+  "papers_in_3000_chars_size_3000_vs_default_points": -25.9,
+  "papers_in_3000_chars_size_3000_vs_default_low": -30.6,
+  "papers_in_3000_chars_size_3000_vs_default_high": -21.1,
+  "papers_in_3000_chars_meaning_best_size": 200,
+  "papers_in_3000_chars_meaning_best_vs_default_points": 1.7,
+  "papers_in_3000_chars_meaning_best_vs_default_low": -2.3,
+  "papers_in_3000_chars_meaning_best_vs_default_high": 5.6,
+  "papers_in_3000_chars_words_best_size": 200,
+  "papers_in_3000_chars_words_best_vs_default_points": 2.2,
+  "papers_in_3000_chars_words_best_vs_default_low": -1.2,
+  "papers_in_3000_chars_words_best_vs_default_high": 5.6,
+  "papers_in_6000_chars_merged_best_size": 500,
+  "papers_in_6000_chars_merged_best_vs_default_points": 0.0,
+  "papers_in_6000_chars_merged_best_vs_default_low": 0.0,
+  "papers_in_6000_chars_merged_best_vs_default_high": 0.0,
+  "papers_in_6000_chars_size_200_vs_default_points": -3.3,
+  "papers_in_6000_chars_size_200_vs_default_low": -6.6,
+  "papers_in_6000_chars_size_200_vs_default_high": 0.2,
+  "papers_in_6000_chars_size_1000_vs_default_points": -5.4,
+  "papers_in_6000_chars_size_1000_vs_default_low": -8.9,
+  "papers_in_6000_chars_size_1000_vs_default_high": -2.0,
+  "papers_in_6000_chars_size_2000_vs_default_points": -12.9,
+  "papers_in_6000_chars_size_2000_vs_default_low": -17.0,
+  "papers_in_6000_chars_size_2000_vs_default_high": -8.9,
+  "papers_in_6000_chars_size_3000_vs_default_points": -22.8,
+  "papers_in_6000_chars_size_3000_vs_default_low": -27.6,
+  "papers_in_6000_chars_size_3000_vs_default_high": -17.9,
+  "papers_in_6000_chars_meaning_best_size": 500,
+  "papers_in_6000_chars_meaning_best_vs_default_points": 0.0,
+  "papers_in_6000_chars_meaning_best_vs_default_low": 0.0,
+  "papers_in_6000_chars_meaning_best_vs_default_high": 0.0,
+  "papers_in_6000_chars_words_best_size": 500,
+  "papers_in_6000_chars_words_best_vs_default_points": 0.0,
+  "papers_in_6000_chars_words_best_vs_default_low": 0.0,
+  "papers_in_6000_chars_words_best_vs_default_high": 0.0,
+  "papers_in_12000_chars_merged_best_size": 500,
+  "papers_in_12000_chars_merged_best_vs_default_points": 0.0,
+  "papers_in_12000_chars_merged_best_vs_default_low": 0.0,
+  "papers_in_12000_chars_merged_best_vs_default_high": 0.0,
+  "papers_in_12000_chars_size_200_vs_default_points": -5.0,
+  "papers_in_12000_chars_size_200_vs_default_low": -7.6,
+  "papers_in_12000_chars_size_200_vs_default_high": -2.4,
+  "papers_in_12000_chars_size_1000_vs_default_points": -0.9,
+  "papers_in_12000_chars_size_1000_vs_default_low": -2.9,
+  "papers_in_12000_chars_size_1000_vs_default_high": 1.1,
+  "papers_in_12000_chars_size_2000_vs_default_points": -7.3,
+  "papers_in_12000_chars_size_2000_vs_default_low": -10.0,
+  "papers_in_12000_chars_size_2000_vs_default_high": -4.7,
+  "papers_in_12000_chars_size_3000_vs_default_points": -9.6,
+  "papers_in_12000_chars_size_3000_vs_default_low": -13.3,
+  "papers_in_12000_chars_size_3000_vs_default_high": -6.1,
+  "papers_in_12000_chars_meaning_best_size": 500,
+  "papers_in_12000_chars_meaning_best_vs_default_points": 0.0,
+  "papers_in_12000_chars_meaning_best_vs_default_low": 0.0,
+  "papers_in_12000_chars_meaning_best_vs_default_high": 0.0,
+  "papers_in_12000_chars_words_best_size": 500,
+  "papers_in_12000_chars_words_best_vs_default_points": 0.0,
+  "papers_in_12000_chars_words_best_vs_default_low": 0.0,
+  "papers_in_12000_chars_words_best_vs_default_high": 0.0,
+  "passages_per_million_chars_size_200": 7402,
+  "vector_bytes_per_million_chars_size_200": 11369472,
+  "passages_per_million_chars_size_300": 5118,
+  "vector_bytes_per_million_chars_size_300": 7861248,
+  "passages_per_million_chars_size_500": 2749,
+  "vector_bytes_per_million_chars_size_500": 4222464,
+  "passages_per_million_chars_size_750": 1665,
+  "vector_bytes_per_million_chars_size_750": 2557440,
+  "passages_per_million_chars_size_1000": 1182,
+  "vector_bytes_per_million_chars_size_1000": 1815552,
+  "passages_per_million_chars_size_1500": 750,
+  "vector_bytes_per_million_chars_size_1500": 1152000,
+  "passages_per_million_chars_size_2000": 553,
+  "vector_bytes_per_million_chars_size_2000": 849408,
+  "passages_per_million_chars_size_3000": 363,
+  "vector_bytes_per_million_chars_size_3000": 557568
+ },
+ "sweeps": {
+  "wikipedia_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.7825
+      },
+      {
+       "x": 300,
+       "y": 0.8177
+      },
+      {
+       "x": 500,
+       "y": 0.8478
+      },
+      {
+       "x": 750,
+       "y": 0.8557
+      },
+      {
+       "x": 1000,
+       "y": 0.8564
+      },
+      {
+       "x": 1500,
+       "y": 0.8497
+      },
+      {
+       "x": 2000,
+       "y": 0.8165
+      },
+      {
+       "x": 3000,
+       "y": 0.7918
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.6933
+      },
+      {
+       "x": 300,
+       "y": 0.7232
+      },
+      {
+       "x": 500,
+       "y": 0.736
+      },
+      {
+       "x": 750,
+       "y": 0.7377
+      },
+      {
+       "x": 1000,
+       "y": 0.7293
+      },
+      {
+       "x": 1500,
+       "y": 0.6985
+      },
+      {
+       "x": 2000,
+       "y": 0.6342
+      },
+      {
+       "x": 3000,
+       "y": 0.564
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.7607
+      },
+      {
+       "x": 300,
+       "y": 0.7996
+      },
+      {
+       "x": 500,
+       "y": 0.8457
+      },
+      {
+       "x": 750,
+       "y": 0.8662
+      },
+      {
+       "x": 1000,
+       "y": 0.88
+      },
+      {
+       "x": 1500,
+       "y": 0.8959
+      },
+      {
+       "x": 2000,
+       "y": 0.9059
+      },
+      {
+       "x": 3000,
+       "y": 0.9152
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "wikipedia_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.8468
+      },
+      {
+       "x": 300,
+       "y": 0.8773
+      },
+      {
+       "x": 500,
+       "y": 0.9026
+      },
+      {
+       "x": 750,
+       "y": 0.9137
+      },
+      {
+       "x": 1000,
+       "y": 0.9179
+      },
+      {
+       "x": 1500,
+       "y": 0.9173
+      },
+      {
+       "x": 2000,
+       "y": 0.9022
+      },
+      {
+       "x": 3000,
+       "y": 0.8958
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.7599
+      },
+      {
+       "x": 300,
+       "y": 0.7851
+      },
+      {
+       "x": 500,
+       "y": 0.8018
+      },
+      {
+       "x": 750,
+       "y": 0.8087
+      },
+      {
+       "x": 1000,
+       "y": 0.7986
+      },
+      {
+       "x": 1500,
+       "y": 0.7743
+      },
+      {
+       "x": 2000,
+       "y": 0.7223
+      },
+      {
+       "x": 3000,
+       "y": 0.6669
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.8079
+      },
+      {
+       "x": 300,
+       "y": 0.8439
+      },
+      {
+       "x": 500,
+       "y": 0.8819
+      },
+      {
+       "x": 750,
+       "y": 0.9061
+      },
+      {
+       "x": 1000,
+       "y": 0.9144
+      },
+      {
+       "x": 1500,
+       "y": 0.9289
+      },
+      {
+       "x": 2000,
+       "y": 0.9407
+      },
+      {
+       "x": 3000,
+       "y": 0.9482
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "wikipedia_in_a_prompt_by_search": {
+   "title": "The answer is in 3,000 characters of passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.9275
+      },
+      {
+       "x": 300,
+       "y": 0.9358
+      },
+      {
+       "x": 500,
+       "y": 0.9307
+      },
+      {
+       "x": 750,
+       "y": 0.9044
+      },
+      {
+       "x": 1000,
+       "y": 0.8693
+      },
+      {
+       "x": 1500,
+       "y": 0.7924
+      },
+      {
+       "x": 2000,
+       "y": 0.6605
+      },
+      {
+       "x": 3000,
+       "y": 0.52
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.8694
+      },
+      {
+       "x": 300,
+       "y": 0.8697
+      },
+      {
+       "x": 500,
+       "y": 0.8412
+      },
+      {
+       "x": 750,
+       "y": 0.796
+      },
+      {
+       "x": 1000,
+       "y": 0.7451
+      },
+      {
+       "x": 1500,
+       "y": 0.6376
+      },
+      {
+       "x": 2000,
+       "y": 0.5237
+      },
+      {
+       "x": 3000,
+       "y": 0.3754
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.8854
+      },
+      {
+       "x": 300,
+       "y": 0.9026
+      },
+      {
+       "x": 500,
+       "y": 0.9001
+      },
+      {
+       "x": 750,
+       "y": 0.8994
+      },
+      {
+       "x": 1000,
+       "y": 0.8865
+      },
+      {
+       "x": 1500,
+       "y": 0.861
+      },
+      {
+       "x": 2000,
+       "y": 0.8162
+      },
+      {
+       "x": 3000,
+       "y": 0.7588
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "wikipedia_in_a_prompt": {
+   "title": "The answer is in a prompt of the same length",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Prompt of 1,500",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.8876
+      },
+      {
+       "x": 300,
+       "y": 0.8948
+      },
+      {
+       "x": 500,
+       "y": 0.8683
+      },
+      {
+       "x": 750,
+       "y": 0.8162
+      },
+      {
+       "x": 1000,
+       "y": 0.7463
+      },
+      {
+       "x": 1500,
+       "y": 0.6296
+      },
+      {
+       "x": 2000,
+       "y": 0.5231
+      },
+      {
+       "x": 3000,
+       "y": 0.3724
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 3,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.9275
+      },
+      {
+       "x": 300,
+       "y": 0.9358
+      },
+      {
+       "x": 500,
+       "y": 0.9307
+      },
+      {
+       "x": 750,
+       "y": 0.9044
+      },
+      {
+       "x": 1000,
+       "y": 0.8693
+      },
+      {
+       "x": 1500,
+       "y": 0.7924
+      },
+      {
+       "x": 2000,
+       "y": 0.6605
+      },
+      {
+       "x": 3000,
+       "y": 0.52
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 6,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.9526
+      },
+      {
+       "x": 300,
+       "y": 0.9606
+      },
+      {
+       "x": 500,
+       "y": 0.9587
+      },
+      {
+       "x": 750,
+       "y": 0.9538
+      },
+      {
+       "x": 1000,
+       "y": 0.9426
+      },
+      {
+       "x": 1500,
+       "y": 0.8985
+      },
+      {
+       "x": 2000,
+       "y": 0.8245
+      },
+      {
+       "x": 3000,
+       "y": 0.7044
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 12,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.9697
+      },
+      {
+       "x": 300,
+       "y": 0.9757
+      },
+      {
+       "x": 500,
+       "y": 0.9783
+      },
+      {
+       "x": 750,
+       "y": 0.9771
+      },
+      {
+       "x": 1000,
+       "y": 0.9736
+      },
+      {
+       "x": 1500,
+       "y": 0.9612
+      },
+      {
+       "x": 2000,
+       "y": 0.9323
+      },
+      {
+       "x": 3000,
+       "y": 0.8583
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "papers_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.2372
+      },
+      {
+       "x": 500,
+       "y": 0.3767
+      },
+      {
+       "x": 1000,
+       "y": 0.5271
+      },
+      {
+       "x": 2000,
+       "y": 0.6279
+      },
+      {
+       "x": 3000,
+       "y": 0.6822
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.2279
+      },
+      {
+       "x": 500,
+       "y": 0.3597
+      },
+      {
+       "x": 1000,
+       "y": 0.4884
+      },
+      {
+       "x": 2000,
+       "y": 0.5736
+      },
+      {
+       "x": 3000,
+       "y": 0.6357
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.1984
+      },
+      {
+       "x": 500,
+       "y": 0.3318
+      },
+      {
+       "x": 1000,
+       "y": 0.4171
+      },
+      {
+       "x": 2000,
+       "y": 0.5566
+      },
+      {
+       "x": 3000,
+       "y": 0.6775
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "papers_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.3411
+      },
+      {
+       "x": 500,
+       "y": 0.4915
+      },
+      {
+       "x": 1000,
+       "y": 0.6543
+      },
+      {
+       "x": 2000,
+       "y": 0.7891
+      },
+      {
+       "x": 3000,
+       "y": 0.8667
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.2992
+      },
+      {
+       "x": 500,
+       "y": 0.4806
+      },
+      {
+       "x": 1000,
+       "y": 0.6419
+      },
+      {
+       "x": 2000,
+       "y": 0.7442
+      },
+      {
+       "x": 3000,
+       "y": 0.8186
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.2667
+      },
+      {
+       "x": 500,
+       "y": 0.4403
+      },
+      {
+       "x": 1000,
+       "y": 0.5736
+      },
+      {
+       "x": 2000,
+       "y": 0.7519
+      },
+      {
+       "x": 3000,
+       "y": 0.8558
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "papers_in_a_prompt_by_search": {
+   "title": "The answer is in 3,000 characters of passages",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.6
+      },
+      {
+       "x": 500,
+       "y": 0.6047
+      },
+      {
+       "x": 1000,
+       "y": 0.5426
+      },
+      {
+       "x": 2000,
+       "y": 0.4434
+      },
+      {
+       "x": 3000,
+       "y": 0.3457
+      }
+     ]
+    },
+    {
+     "name": "Meaning search",
+     "term": "vector search",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.5767
+      },
+      {
+       "x": 500,
+       "y": 0.5597
+      },
+      {
+       "x": 1000,
+       "y": 0.5116
+      },
+      {
+       "x": 2000,
+       "y": 0.4124
+      },
+      {
+       "x": 3000,
+       "y": 0.3256
+      }
+     ]
+    },
+    {
+     "name": "Word search",
+     "term": "BM25",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.5395
+      },
+      {
+       "x": 500,
+       "y": 0.5178
+      },
+      {
+       "x": 1000,
+       "y": 0.4465
+      },
+      {
+       "x": 2000,
+       "y": 0.3674
+      },
+      {
+       "x": 3000,
+       "y": 0.3225
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "papers_in_a_prompt": {
+   "title": "The answer is in a prompt of the same length",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Prompt of 1,500",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.4388
+      },
+      {
+       "x": 500,
+       "y": 0.4062
+      },
+      {
+       "x": 1000,
+       "y": 0.3581
+      },
+      {
+       "x": 2000,
+       "y": 0.2744
+      },
+      {
+       "x": 3000,
+       "y": 0.2109
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 3,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.6
+      },
+      {
+       "x": 500,
+       "y": 0.6047
+      },
+      {
+       "x": 1000,
+       "y": 0.5426
+      },
+      {
+       "x": 2000,
+       "y": 0.4434
+      },
+      {
+       "x": 3000,
+       "y": 0.3457
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 6,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.7519
+      },
+      {
+       "x": 500,
+       "y": 0.7845
+      },
+      {
+       "x": 1000,
+       "y": 0.7302
+      },
+      {
+       "x": 2000,
+       "y": 0.6558
+      },
+      {
+       "x": 3000,
+       "y": 0.5566
+      }
+     ]
+    },
+    {
+     "name": "Prompt of 12,000",
+     "points": [
+      {
+       "x": 200,
+       "y": 0.876
+      },
+      {
+       "x": 500,
+       "y": 0.9256
+      },
+      {
+       "x": 1000,
+       "y": 0.9163
+      },
+      {
+       "x": 2000,
+       "y": 0.8527
+      },
+      {
+       "x": 3000,
+       "y": 0.8295
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  },
+  "read_by_the_model": {
+   "title": "How much of the text the embedding model reads",
+   "x": {
+    "label": "Passage size",
+    "unit": "chars",
+    "log": true
+   },
+   "y": {
+    "label": "Of all characters",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Wikipedia articles",
+     "points": [
+      {
+       "x": 200,
+       "y": 1.0
+      },
+      {
+       "x": 300,
+       "y": 1.0
+      },
+      {
+       "x": 500,
+       "y": 1.0
+      },
+      {
+       "x": 750,
+       "y": 1.0
+      },
+      {
+       "x": 1000,
+       "y": 0.9993
+      },
+      {
+       "x": 1500,
+       "y": 0.8817
+      },
+      {
+       "x": 2000,
+       "y": 0.661
+      },
+      {
+       "x": 3000,
+       "y": 0.4372
+      }
+     ]
+    }
+   ],
+   "usual": 500
+  }
+ },
+ "bars": {},
+ "tables": {
+  "wikipedia_overlap": {
+   "title": "Overlap for passages of 500 characters, with the merged search",
+   "columns": [
+    {
+     "key": "overlap",
+     "label": "Overlap",
+     "unit": "chars"
+    },
+    {
+     "key": "passages",
+     "label": "Passages",
+     "unit": "count"
+    },
+    {
+     "key": "whole",
+     "label": "Whole answers",
+     "unit": "share"
+    },
+    {
+     "key": "at_5",
+     "label": "First 5",
+     "unit": "share"
+    },
+    {
+     "key": "in_prompt",
+     "label": "3,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 500,
+     "overlap": 0,
+     "passages": 3961,
+     "whole": 0.9976,
+     "at_5": 0.9016,
+     "in_prompt": 0.9258
+    },
+    {
+     "size": 500,
+     "overlap": 50,
+     "passages": 4411,
+     "whole": 1.0,
+     "at_5": 0.9026,
+     "in_prompt": 0.9307
+    },
+    {
+     "size": 500,
+     "overlap": 125,
+     "passages": 5396,
+     "whole": 1.0,
+     "at_5": 0.9119,
+     "in_prompt": 0.9383
+    },
+    {
+     "size": 500,
+     "overlap": 250,
+     "passages": 7867,
+     "whole": 1.0,
+     "at_5": 0.9149,
+     "in_prompt": 0.9328
+    }
+   ]
+  },
+  "wikipedia_merged": {
+   "title": "Merged, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.5798,
+     "recall_at_3": 0.7825,
+     "recall_at_5": 0.8468,
+     "recall_at_10": 0.8993,
+     "mrr": 0.6935,
+     "in_1500_chars": 0.8876,
+     "in_3000_chars": 0.9275,
+     "in_6000_chars": 0.9526,
+     "in_12000_chars": 0.9697
+    },
+    {
+     "size": 300,
+     "recall_at_1": 0.6229,
+     "recall_at_3": 0.8177,
+     "recall_at_5": 0.8773,
+     "recall_at_10": 0.9251,
+     "mrr": 0.731,
+     "in_1500_chars": 0.8948,
+     "in_3000_chars": 0.9358,
+     "in_6000_chars": 0.9606,
+     "in_12000_chars": 0.9757
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.6477,
+     "recall_at_3": 0.8478,
+     "recall_at_5": 0.9026,
+     "recall_at_10": 0.9451,
+     "mrr": 0.7567,
+     "in_1500_chars": 0.8683,
+     "in_3000_chars": 0.9307,
+     "in_6000_chars": 0.9587,
+     "in_12000_chars": 0.9783
+    },
+    {
+     "size": 750,
+     "recall_at_1": 0.6529,
+     "recall_at_3": 0.8557,
+     "recall_at_5": 0.9137,
+     "recall_at_10": 0.9563,
+     "mrr": 0.7644,
+     "in_1500_chars": 0.8162,
+     "in_3000_chars": 0.9044,
+     "in_6000_chars": 0.9538,
+     "in_12000_chars": 0.9771
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.6461,
+     "recall_at_3": 0.8564,
+     "recall_at_5": 0.9179,
+     "recall_at_10": 0.9622,
+     "mrr": 0.7618,
+     "in_1500_chars": 0.7463,
+     "in_3000_chars": 0.8693,
+     "in_6000_chars": 0.9426,
+     "in_12000_chars": 0.9736
+    },
+    {
+     "size": 1500,
+     "recall_at_1": 0.6191,
+     "recall_at_3": 0.8497,
+     "recall_at_5": 0.9173,
+     "recall_at_10": 0.969,
+     "mrr": 0.746,
+     "in_1500_chars": 0.6296,
+     "in_3000_chars": 0.7924,
+     "in_6000_chars": 0.8985,
+     "in_12000_chars": 0.9612
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.5733,
+     "recall_at_3": 0.8165,
+     "recall_at_5": 0.9022,
+     "recall_at_10": 0.9752,
+     "mrr": 0.7124,
+     "in_1500_chars": 0.5231,
+     "in_3000_chars": 0.6605,
+     "in_6000_chars": 0.8245,
+     "in_12000_chars": 0.9323
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.5123,
+     "recall_at_3": 0.7918,
+     "recall_at_5": 0.8958,
+     "recall_at_10": 0.9762,
+     "mrr": 0.6715,
+     "in_1500_chars": 0.3724,
+     "in_3000_chars": 0.52,
+     "in_6000_chars": 0.7044,
+     "in_12000_chars": 0.8583
+    }
+   ]
+  },
+  "wikipedia_meaning": {
+   "title": "Meaning search, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.4953,
+     "recall_at_3": 0.6933,
+     "recall_at_5": 0.7599,
+     "recall_at_10": 0.8297,
+     "mrr": 0.6087,
+     "in_1500_chars": 0.8108,
+     "in_3000_chars": 0.8694,
+     "in_6000_chars": 0.9123,
+     "in_12000_chars": 0.9455
+    },
+    {
+     "size": 300,
+     "recall_at_1": 0.5257,
+     "recall_at_3": 0.7232,
+     "recall_at_5": 0.7851,
+     "recall_at_10": 0.8535,
+     "mrr": 0.6375,
+     "in_1500_chars": 0.8071,
+     "in_3000_chars": 0.8697,
+     "in_6000_chars": 0.9119,
+     "in_12000_chars": 0.9469
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.5424,
+     "recall_at_3": 0.736,
+     "recall_at_5": 0.8018,
+     "recall_at_10": 0.8699,
+     "mrr": 0.6532,
+     "in_1500_chars": 0.7602,
+     "in_3000_chars": 0.8412,
+     "in_6000_chars": 0.9019,
+     "in_12000_chars": 0.9423
+    },
+    {
+     "size": 750,
+     "recall_at_1": 0.5331,
+     "recall_at_3": 0.7377,
+     "recall_at_5": 0.8087,
+     "recall_at_10": 0.8805,
+     "mrr": 0.6504,
+     "in_1500_chars": 0.6925,
+     "in_3000_chars": 0.796,
+     "in_6000_chars": 0.8726,
+     "in_12000_chars": 0.9277
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.5251,
+     "recall_at_3": 0.7293,
+     "recall_at_5": 0.7986,
+     "recall_at_10": 0.8782,
+     "mrr": 0.6426,
+     "in_1500_chars": 0.6166,
+     "in_3000_chars": 0.7451,
+     "in_6000_chars": 0.8346,
+     "in_12000_chars": 0.9057
+    },
+    {
+     "size": 1500,
+     "recall_at_1": 0.4824,
+     "recall_at_3": 0.6985,
+     "recall_at_5": 0.7743,
+     "recall_at_10": 0.8629,
+     "mrr": 0.6077,
+     "in_1500_chars": 0.4944,
+     "in_3000_chars": 0.6376,
+     "in_6000_chars": 0.7535,
+     "in_12000_chars": 0.8459
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.4414,
+     "recall_at_3": 0.6342,
+     "recall_at_5": 0.7223,
+     "recall_at_10": 0.8212,
+     "mrr": 0.5605,
+     "in_1500_chars": 0.4184,
+     "in_3000_chars": 0.5237,
+     "in_6000_chars": 0.6473,
+     "in_12000_chars": 0.7577
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.3679,
+     "recall_at_3": 0.564,
+     "recall_at_5": 0.6669,
+     "recall_at_10": 0.7899,
+     "mrr": 0.4942,
+     "in_1500_chars": 0.3045,
+     "in_3000_chars": 0.3754,
+     "in_6000_chars": 0.5012,
+     "in_12000_chars": 0.6315
+    }
+   ]
+  },
+  "wikipedia_words": {
+   "title": "Word search, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.6037,
+     "recall_at_3": 0.7607,
+     "recall_at_5": 0.8079,
+     "recall_at_10": 0.8588,
+     "mrr": 0.6925,
+     "in_1500_chars": 0.8465,
+     "in_3000_chars": 0.8854,
+     "in_6000_chars": 0.9175,
+     "in_12000_chars": 0.9407
+    },
+    {
+     "size": 300,
+     "recall_at_1": 0.652,
+     "recall_at_3": 0.7996,
+     "recall_at_5": 0.8439,
+     "recall_at_10": 0.8918,
+     "mrr": 0.7348,
+     "in_1500_chars": 0.8596,
+     "in_3000_chars": 0.9026,
+     "in_6000_chars": 0.9337,
+     "in_12000_chars": 0.9526
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.6939,
+     "recall_at_3": 0.8457,
+     "recall_at_5": 0.8819,
+     "recall_at_10": 0.918,
+     "mrr": 0.776,
+     "in_1500_chars": 0.8588,
+     "in_3000_chars": 0.9001,
+     "in_6000_chars": 0.9356,
+     "in_12000_chars": 0.9609
+    },
+    {
+     "size": 750,
+     "recall_at_1": 0.7192,
+     "recall_at_3": 0.8662,
+     "recall_at_5": 0.9061,
+     "recall_at_10": 0.9373,
+     "mrr": 0.7997,
+     "in_1500_chars": 0.8361,
+     "in_3000_chars": 0.8994,
+     "in_6000_chars": 0.9348,
+     "in_12000_chars": 0.962
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.7357,
+     "recall_at_3": 0.88,
+     "recall_at_5": 0.9144,
+     "recall_at_10": 0.9483,
+     "mrr": 0.8143,
+     "in_1500_chars": 0.8058,
+     "in_3000_chars": 0.8865,
+     "in_6000_chars": 0.9297,
+     "in_12000_chars": 0.9584
+    },
+    {
+     "size": 1500,
+     "recall_at_1": 0.7415,
+     "recall_at_3": 0.8959,
+     "recall_at_5": 0.9289,
+     "recall_at_10": 0.9606,
+     "mrr": 0.8241,
+     "in_1500_chars": 0.747,
+     "in_3000_chars": 0.861,
+     "in_6000_chars": 0.9198,
+     "in_12000_chars": 0.9565
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.75,
+     "recall_at_3": 0.9059,
+     "recall_at_5": 0.9407,
+     "recall_at_10": 0.969,
+     "mrr": 0.8329,
+     "in_1500_chars": 0.6033,
+     "in_3000_chars": 0.8162,
+     "in_6000_chars": 0.9096,
+     "in_12000_chars": 0.9523
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.7554,
+     "recall_at_3": 0.9152,
+     "recall_at_5": 0.9482,
+     "recall_at_10": 0.9758,
+     "mrr": 0.8395,
+     "in_1500_chars": 0.4043,
+     "in_3000_chars": 0.7588,
+     "in_6000_chars": 0.8749,
+     "in_12000_chars": 0.9386
+    }
+   ]
+  },
+  "papers_merged": {
+   "title": "Merged, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.1008,
+     "recall_at_3": 0.2372,
+     "recall_at_5": 0.3411,
+     "recall_at_10": 0.4822,
+     "mrr": 0.1998,
+     "in_1500_chars": 0.4388,
+     "in_3000_chars": 0.6,
+     "in_6000_chars": 0.7519,
+     "in_12000_chars": 0.876
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.1953,
+     "recall_at_3": 0.3767,
+     "recall_at_5": 0.4915,
+     "recall_at_10": 0.7008,
+     "mrr": 0.3275,
+     "in_1500_chars": 0.4062,
+     "in_3000_chars": 0.6047,
+     "in_6000_chars": 0.7845,
+     "in_12000_chars": 0.9256
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.2465,
+     "recall_at_3": 0.5271,
+     "recall_at_5": 0.6543,
+     "recall_at_10": 0.8512,
+     "mrr": 0.4226,
+     "in_1500_chars": 0.3581,
+     "in_3000_chars": 0.5426,
+     "in_6000_chars": 0.7302,
+     "in_12000_chars": 0.9163
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.3147,
+     "recall_at_3": 0.6279,
+     "recall_at_5": 0.7891,
+     "recall_at_10": 0.9705,
+     "mrr": 0.5093,
+     "in_1500_chars": 0.2744,
+     "in_3000_chars": 0.4434,
+     "in_6000_chars": 0.6558,
+     "in_12000_chars": 0.8527
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.3302,
+     "recall_at_3": 0.6822,
+     "recall_at_5": 0.8667,
+     "recall_at_10": 0.9938,
+     "mrr": 0.5437,
+     "in_1500_chars": 0.2109,
+     "in_3000_chars": 0.3457,
+     "in_6000_chars": 0.5566,
+     "in_12000_chars": 0.8295
+    }
+   ]
+  },
+  "papers_meaning": {
+   "title": "Meaning search, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.107,
+     "recall_at_3": 0.2279,
+     "recall_at_5": 0.2992,
+     "recall_at_10": 0.4465,
+     "mrr": 0.195,
+     "in_1500_chars": 0.4109,
+     "in_3000_chars": 0.5767,
+     "in_6000_chars": 0.7085,
+     "in_12000_chars": 0.8512
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.1488,
+     "recall_at_3": 0.3597,
+     "recall_at_5": 0.4806,
+     "recall_at_10": 0.6574,
+     "mrr": 0.2901,
+     "in_1500_chars": 0.4,
+     "in_3000_chars": 0.5597,
+     "in_6000_chars": 0.7457,
+     "in_12000_chars": 0.8884
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.2388,
+     "recall_at_3": 0.4884,
+     "recall_at_5": 0.6419,
+     "recall_at_10": 0.8109,
+     "mrr": 0.4039,
+     "in_1500_chars": 0.3426,
+     "in_3000_chars": 0.5116,
+     "in_6000_chars": 0.7147,
+     "in_12000_chars": 0.8775
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.2853,
+     "recall_at_3": 0.5736,
+     "recall_at_5": 0.7442,
+     "recall_at_10": 0.9256,
+     "mrr": 0.4747,
+     "in_1500_chars": 0.2574,
+     "in_3000_chars": 0.4124,
+     "in_6000_chars": 0.6047,
+     "in_12000_chars": 0.8279
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.3054,
+     "recall_at_3": 0.6357,
+     "recall_at_5": 0.8186,
+     "recall_at_10": 0.9752,
+     "mrr": 0.5083,
+     "in_1500_chars": 0.2109,
+     "in_3000_chars": 0.3256,
+     "in_6000_chars": 0.4961,
+     "in_12000_chars": 0.7674
+    }
+   ]
+  },
+  "papers_words": {
+   "title": "Word search, by passage size",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    },
+    {
+     "key": "in_1500_chars",
+     "label": "In 1,500 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_3000_chars",
+     "label": "In 3,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_6000_chars",
+     "label": "In 6,000 characters",
+     "unit": "share"
+    },
+    {
+     "key": "in_12000_chars",
+     "label": "In 12,000 characters",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "recall_at_1": 0.0915,
+     "recall_at_3": 0.1984,
+     "recall_at_5": 0.2667,
+     "recall_at_10": 0.4295,
+     "mrr": 0.1748,
+     "in_1500_chars": 0.3752,
+     "in_3000_chars": 0.5395,
+     "in_6000_chars": 0.6775,
+     "in_12000_chars": 0.7752
+    },
+    {
+     "size": 500,
+     "recall_at_1": 0.1659,
+     "recall_at_3": 0.3318,
+     "recall_at_5": 0.4403,
+     "recall_at_10": 0.6388,
+     "mrr": 0.2865,
+     "in_1500_chars": 0.355,
+     "in_3000_chars": 0.5178,
+     "in_6000_chars": 0.7256,
+     "in_12000_chars": 0.8636
+    },
+    {
+     "size": 1000,
+     "recall_at_1": 0.2062,
+     "recall_at_3": 0.4171,
+     "recall_at_5": 0.5736,
+     "recall_at_10": 0.7798,
+     "mrr": 0.3575,
+     "in_1500_chars": 0.2853,
+     "in_3000_chars": 0.4465,
+     "in_6000_chars": 0.6512,
+     "in_12000_chars": 0.8527
+    },
+    {
+     "size": 2000,
+     "recall_at_1": 0.2527,
+     "recall_at_3": 0.5566,
+     "recall_at_5": 0.7519,
+     "recall_at_10": 0.955,
+     "mrr": 0.4558,
+     "in_1500_chars": 0.2109,
+     "in_3000_chars": 0.3674,
+     "in_6000_chars": 0.5891,
+     "in_12000_chars": 0.8434
+    },
+    {
+     "size": 3000,
+     "recall_at_1": 0.3101,
+     "recall_at_3": 0.6775,
+     "recall_at_5": 0.8558,
+     "recall_at_10": 0.9767,
+     "mrr": 0.5286,
+     "in_1500_chars": 0.1581,
+     "in_3000_chars": 0.3225,
+     "in_6000_chars": 0.5566,
+     "in_12000_chars": 0.7984
+    }
+   ]
+  },
+  "costs": {
+   "title": "What a passage size costs, for a million characters of text",
+   "columns": [
+    {
+     "key": "size",
+     "label": "Passage size",
+     "unit": "chars"
+    },
+    {
+     "key": "passages",
+     "label": "Passages",
+     "unit": "count"
+    },
+    {
+     "key": "vectors",
+     "label": "Their vectors",
+     "unit": "bytes"
+    },
+    {
+     "key": "seconds",
+     "label": "Time to make them",
+     "unit": "s"
+    },
+    {
+     "key": "read",
+     "label": "Of the text, read by the model",
+     "unit": "share"
+    }
+   ],
+   "rows": [
+    {
+     "size": 200,
+     "passages": 7402,
+     "vectors": 11369472,
+     "seconds": "not measured",
+     "read": 1.0
+    },
+    {
+     "size": 300,
+     "passages": 5118,
+     "vectors": 7861248,
+     "seconds": "not measured",
+     "read": 1.0
+    },
+    {
+     "size": 500,
+     "passages": 2749,
+     "vectors": 4222464,
+     "seconds": "not measured",
+     "read": 1.0
+    },
+    {
+     "size": 750,
+     "passages": 1665,
+     "vectors": 2557440,
+     "seconds": "not measured",
+     "read": 1.0
+    },
+    {
+     "size": 1000,
+     "passages": 1182,
+     "vectors": 1815552,
+     "seconds": "not measured",
+     "read": 0.9993
+    },
+    {
+     "size": 1500,
+     "passages": 750,
+     "vectors": 1152000,
+     "seconds": "not measured",
+     "read": 0.8817
+    },
+    {
+     "size": 2000,
+     "passages": 553,
+     "vectors": 849408,
+     "seconds": "not measured",
+     "read": 0.661
+    },
+    {
+     "size": 3000,
+     "passages": 363,
+     "vectors": 557568,
+     "seconds": "not measured",
+     "read": 0.4372
+    }
+   ]
+  }
+ }
+}

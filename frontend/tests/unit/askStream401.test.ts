@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamAsk } from "@/lib/api/ask";
 import { ApiError } from "@/lib/api/errors";
 import { getToken, setToken } from "@/lib/auth/token";
+import { refusedForNow } from "./studyServer";
 
 describe("a refused question", () => {
   afterEach(() => {
@@ -18,6 +19,11 @@ describe("a refused question", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
     await expect(ask()).rejects.toBeInstanceOf(ApiError);
     expect(getToken()).toBeNull();
+  });
+
+  it("says why in the server's own words", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => refusedForNow("questions")));
+    await expect(ask()).rejects.toMatchObject({ status: 429, code: "too_many_requests", message: "Too many questions. Try again in 20 seconds.", requestId: "req-1" });
   });
 
   it("leaves a newer token alone: the password was changed while the question was on its way", async () => {

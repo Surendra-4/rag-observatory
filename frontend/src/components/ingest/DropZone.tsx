@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils/cn";
 
 const SUPPORTED_EXTENSIONS = [
@@ -9,36 +8,39 @@ const SUPPORTED_EXTENSIONS = [
   ".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp", ".webp",
 ];
 
-/** Click or drop. Shaped like a file card so it sits in the gallery. */
-export const DropZone = React.forwardRef<HTMLDivElement, { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; children?: React.ReactNode }>(function DropZone(
-  { onFiles, disabled, className, children }, ref,
+/** What stands out in the area is only drawn as a button: the whole of it is the one that is pressed. */
+const LIKE_A_BUTTON = "rounded bg-accent px-6 py-2.5 font-semibold text-accent-fg transition-colors group-hover:bg-accent-strong";
+
+/** A plain area to drop files on, or to press. `quiet` once there are files, when adding them is what comes next. */
+export const DropZone = React.forwardRef<HTMLDivElement, { onFiles: (files: File[]) => void; quiet?: boolean; className?: string }>(function DropZone(
+  { onFiles, quiet, className }, ref,
 ) {
   const [hover, setHover] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const take = (files: FileList | null) => { if (files?.length) onFiles(Array.from(files)); };
   return (
     <div
-      ref={ref} role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-label="Add files"
-      onDragOver={(e) => { e.preventDefault(); if (!disabled) setHover(true); }}
+      ref={ref} role="button" tabIndex={0} aria-label="Add files"
+      onDragOver={(e) => { e.preventDefault(); setHover(true); }}
       onDragLeave={() => setHover(false)}
-      onDrop={(e) => { e.preventDefault(); setHover(false); if (!disabled) take(e.dataTransfer.files); }}
-      onClick={() => !disabled && inputRef.current?.click()}
+      onDrop={(e) => { e.preventDefault(); setHover(false); take(e.dataTransfer.files); }}
+      onClick={() => inputRef.current?.click()}
       onKeyDown={(e) => {
-        if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+        if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
         inputRef.current?.click();
       }}
       className={cn(
-        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed p-6 text-center transition-colors",
-        hover ? "border-accent bg-accent-soft" : "border-border-strong/60 hover:border-fg",
-        disabled && "cursor-not-allowed opacity-60",
+        "group flex cursor-pointer flex-col items-center justify-center rounded-card border border-dashed px-6 text-center transition-colors",
+        quiet ? "py-5" : "gap-5 py-10",
+        hover ? "border-accent bg-accent-soft" : "border-border-strong hover:border-accent hover:bg-surface-raised",
         className,
       )}
     >
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-sunken text-xl"><ArrowUpIcon /></span>
-      <p className="text-lg font-bold">Drop files here or click to browse</p>
-      <p className="text-sm text-fg-muted">PDF, Word, Excel, CSV, text and more</p>
-      {children}
+      {/* Under a finger there is nothing to drop and nothing to click. */}
+      <p className={cn("[@media(pointer:coarse)]:hidden", quiet ? "text-fg-muted" : "font-display text-2xl leading-snug")}>Drop files here or click to browse</p>
+      {!quiet && <span className={cn(LIKE_A_BUTTON, "[@media(pointer:coarse)]:hidden")}>Add files</span>}
+      <p className={cn("hidden [@media(pointer:coarse)]:block", quiet ? "font-semibold" : LIKE_A_BUTTON)}>Choose files</p>
       <input
         ref={inputRef} type="file" multiple className="hidden" accept={SUPPORTED_EXTENSIONS.join(",")}
         onClick={(e) => e.stopPropagation()} onChange={(e) => { take(e.target.files); e.target.value = ""; }}

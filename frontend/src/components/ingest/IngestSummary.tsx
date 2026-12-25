@@ -1,26 +1,34 @@
 import Link from "next/link";
-import type { IngestionResponse } from "@/lib/api";
-import { plural } from "@/lib/utils/format";
+import type { IngestionResponse } from "@/lib/api/types";
+import { Copy, Reason } from "./FileNotes";
+import { added, leftBehind, notAdded, notWhole, replaced, saidOf } from "./outcome";
 
-export function IngestSummary({ result: { successes, failures, chunks } }: { result: IngestionResponse }) {
+/** What came of adding something, between two rules. */
+export function IngestSummary({ result }: { result: IngestionResponse }) {
+  const { failures, incomplete = [], already_here: copies = [], chunks } = result;
+  const [sum, older, left] = [added(result), replaced(result), leftBehind(result)];
   return (
-    <div role="status" className="space-y-3 rounded-card border border-border bg-surface-raised p-4">
-      <p className="text-lg font-semibold">
-        {successes.length === 0 ? "Nothing was added." : chunks === 0 ? "No new text was found, so nothing changed." : <>Added {plural(successes.length, "file")}. <Link href="/ask" className="link">Ask a question</Link></>}
-      </p>
-      {failures.length > 0 && (
-        <div>
-          <p className="font-semibold text-danger">{plural(failures.length, "file")} couldn’t be read:</p>
-          <ul className="mt-1 space-y-2">
-            {failures.map((f, i) => (
-              <li key={`${i}-${f.path}`} className="break-words text-sm">
-                <span className="font-semibold">{f.path.split(/[\\/]/).pop()}</span>
-                <span className="block whitespace-pre-line text-fg-muted">{f.reason}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <div role="status" className="space-y-4 border-y border-border py-4">
+      <div>
+        {sum && <p className="font-display text-xl leading-snug">{sum}</p>}
+        {copies.length > 0 && <ul className="space-y-1">{copies.map((file, i) => <Copy key={`${i}-${file.path}`} file={file} />)}</ul>}
+        {older && <p className="mt-1">{older}</p>}
+        {chunks > 0 && <p className="mt-2"><Link href="/ask" className="link">Ask a question</Link></p>}
+      </div>
+      {failures.length > 0 && <Reasons title={`${notAdded(failures.length)}:`} files={failures.map((file) => ({ ...file, said: saidOf(result, file.path) }))} />}
+      {incomplete.length > 0 && <Reasons title={`${notWhole(incomplete.length)}:`} files={incomplete} />}
+      {left && <p className="font-semibold text-danger">{left}</p>}
+    </div>
+  );
+}
+
+function Reasons({ title, files }: { title: string; files: Array<React.ComponentProps<typeof Reason>> }) {
+  return (
+    <div>
+      <p className="font-semibold text-danger">{title}</p>
+      <ul className="mt-1 space-y-2">
+        {files.map((file, i) => <Reason key={`${i}-${file.path}`} {...file} />)}
+      </ul>
     </div>
   );
 }

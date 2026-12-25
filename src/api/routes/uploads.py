@@ -16,9 +16,15 @@ it (see :mod:`src.api.routes.ingest`).
 
 An upload belongs to whoever started it. To anyone else it does not exist.
 
-What waits is held to the sizes people declare: every part must be exactly as
-long as the file's size implies, one person may have only so much waiting, and
-the server as a whole a few times that.
+What one person may have waiting is held to the sizes they declare: every part
+must be exactly as long as the file's size implies. The server as a whole takes a
+few times that, and there only what has arrived counts, or a few accounts that
+announce files and send nothing would keep everyone else out. An upload that has
+gone silent makes room as soon as somebody needs it.
+
+A part is written once. Sent again, after a dropped connection, it is compared with
+the one that is here and not written anew: what a database replaces it keeps for a
+while, so one part sent over and over would fill it.
 
 A file is finished once. After it has been put together, the upload and its
 parts are deleted in one transaction, and only the request whose delete removed
@@ -34,7 +40,6 @@ requests wait on each other.
 from __future__ import annotations
 
 import math
-import shutil
 import tempfile
 import time
 from contextlib import nullcontext
@@ -42,10 +47,11 @@ from pathlib import Path
 from typing import Any, Optional, Tuple, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from sqlalchemy import ColumnElement, CursorResult, delete, func, select, text
+from sqlalchemy import ColumnElement, CursorResult, delete, false, func, select, text, update
 from sqlalchemy.orm import Session
 
 from src.api.dependencies import (
+    count_later,
     get_ingest_lock,
     get_pipeline,
     get_request_id,
@@ -58,6 +64,7 @@ from src.api.routes.ingest import (
     check_may_replace,
     ingest_saved_files,
     owner_for,
+    remove_uploaded,
     start_ingest_job,
 )
 from src.api.schemas import (
@@ -74,6 +81,7 @@ from src.config import Settings, get_settings
 from src.db.models import Upload, UploadPart
 from src.db.session import qualified_name, session_scope
 from src.logging_setup import get_logger
+from src.usage import Count
 
 logger = get_logger(__name__)
 
@@ -81,17 +89,19 @@ router = APIRouter(tags=["ingestion"], prefix="/ingest/uploads")
 
 # Small enough to pass a 4.5 MB request limit with room for the headers.
 PART_BYTES = 3 * 1024 * 1024
-# An upload nobody finished is swept away after this long.
+# An upload of which no new part has come for this long is swept away by the next one.
 KEEP_SECONDS = 60 * 60
+# And after this long already where there is no room for somebody's next file or part. A
+# part takes less on any line of 200 kilobits a second.
+SILENT_SECONDS = 2 * 60
 # What one person may have waiting at once, so parts cannot fill the database:
 # this many bytes, or one file as large as the server takes if that is more
 # (see :func:`waiting_allowance`), in at most this many uploads.
 WAITING_BYTES = 64 * 1024 * 1024
 WAITING_UPLOADS = 20
-# What the whole server may have waiting: this many times one person's bytes,
-# in at most this many uploads, however many accounts there are.
+# What the whole server may hold of parts that have arrived: this many times one
+# person's bytes, however many accounts there are. So one account has a third at most.
 SERVER_TIMES = 3
-SERVER_UPLOADS = 200
 # How long finishing waits for another file being added before it says the
 # server is busy. Nothing has been touched by then, so it can be tried again.
 BUSY_WAIT_SECONDS = 30.0
@@ -151,8 +161,12 @@ def _no_such_upload() -> HTTPException:
 
 def _mine(db: Session, upload_id: str, user, *, lock: bool = False) -> Upload:
     query = select(Upload).where(Upload.id == upload_id, _theirs(user))
-    if lock:  # FOR UPDATE on Postgres; SQLite has no row locks and needs none
+    if lock:
         query = query.with_for_update()
+        if db.get_bind().dialect.name == "sqlite":
+            # No row locks there, but one writer at a time, and any write counts:
+            # this one touches nothing.
+            db.execute(update(Upload).where(false()).values(size=0))
     upload = db.execute(query).scalar_one_or_none()
     if upload is None:
         raise _no_such_upload()
@@ -167,13 +181,14 @@ def _take(db: Session, upload_id: str, user) -> bool:
     return bool(removed)
 
 
-def _sweep(db: Session) -> None:
-    """Forget uploads nobody finished in time, and parts whose upload is gone.
+def _sweep(db: Session, silent_for: int, but: str = "") -> None:
+    """Forget uploads of which no new part has come for that long, except ``but``, and
+    parts whose upload is gone.
 
     Postgres does not let a part outlive its upload (the foreign key). SQLite
     does not enforce one, so any such part is swept here.
     """
-    db.execute(delete(Upload).where(Upload.created_at < int(time.time()) - KEEP_SECONDS))
+    db.execute(delete(Upload).where(Upload.heard_at < int(time.time()) - silent_for, Upload.id != but))
     db.execute(delete(UploadPart).where(UploadPart.upload_id.not_in(select(Upload.id))))
 
 
@@ -190,24 +205,31 @@ def _one_at_a_time(db: Session) -> None:
         db.execute(text(f"LOCK TABLE {qualified_name(Upload)} IN SHARE ROW EXCLUSIVE MODE"))
 
 
-def _waiting(db: Session, *where: Any) -> Tuple[int, int]:
-    """How many uploads wait, and their declared bytes (which bound what is stored)."""
+def _waiting(db: Session, user) -> Tuple[int, int]:
+    """How many uploads of theirs wait, and their declared bytes (which bound what is stored)."""
     count, size = db.execute(
-        select(func.count(), func.coalesce(func.sum(Upload.size), 0)).select_from(Upload).where(*where)
+        select(func.count(), func.coalesce(func.sum(Upload.size), 0)).select_from(Upload).where(_theirs(user))
     ).one()
     return int(count), int(size)
 
 
+def _is_full(db: Session, size: int) -> bool:
+    """Whether ``size`` more bytes are too much for the server beside the parts that are
+    here. Parts that arrive in the same moment can go a little over it. (Neither database
+    reads a part to say how long it is.)"""
+    here = db.scalar(select(func.coalesce(func.sum(func.length(UploadPart.data)), 0))) or 0
+    return int(here) + size > SERVER_TIMES * waiting_allowance()
+
+
+SERVER_IS_BUSY = "The server is busy with other uploads. Try again in a few minutes."
+
+
 def _no_room(db: Session, user, size: int) -> Optional[str]:
-    """Why ``size`` more bytes cannot wait now, or None if they can."""
-    allowance = waiting_allowance()
-    count, waiting = _waiting(db, _theirs(user))
-    if count >= WAITING_UPLOADS or waiting + size > allowance:
+    """Why a file of ``size`` bytes cannot be sent now, or None if it can."""
+    count, waiting = _waiting(db, user)
+    if count >= WAITING_UPLOADS or waiting + size > waiting_allowance():
         return "Earlier uploads are still waiting to finish. Try again in a few minutes."
-    count, waiting = _waiting(db)
-    if count >= SERVER_UPLOADS or waiting + size > SERVER_TIMES * allowance:
-        return "The server is busy with other uploads. Try again in a few minutes."
-    return None
+    return SERVER_IS_BUSY if _is_full(db, size) else None
 
 
 @router.post("", response_model=UploadCreatedResponse, status_code=201)
@@ -220,17 +242,20 @@ def create_upload(
     name = safe_filename(body.filename)
     if body.size > limit:
         raise HTTPException(
-            status_code=400,
+            status_code=413,
             detail=f"{name} is {_megabytes(body.size)}. This server takes files up to {_megabytes(limit)}.",
         )
     with session_scope() as db:
         _one_at_a_time(db)
-        _sweep(db)
+        _sweep(db, KEEP_SECONDS)
         if user is not None:
             auth_service.hold_account(db, user.id)
         full = _no_room(db, user, body.size)
+        if full is not None:
+            _sweep(db, SILENT_SECONDS)
+            full = _no_room(db, user, body.size)
         if full is None:
-            upload = Upload(user_id=viewer_id(user), filename=name, size=body.size, created_at=int(time.time()))
+            upload = Upload(user_id=viewer_id(user), filename=name, size=body.size, heard_at=int(time.time()))
             db.add(upload)
             db.flush()
             upload_id = upload.id
@@ -267,6 +292,14 @@ def put_part(
     data: bytes = Depends(_part_body),
     request_id: str = Depends(get_request_id),
 ) -> UploadPartResponse:
+    with session_scope() as db:  # before this upload is locked, so that no two of these wait on each other
+        here = select(UploadPart.n).where(UploadPart.upload_id == upload_id, UploadPart.n == n)
+        full = _is_full(db, len(data)) and db.scalar(here) is None
+        if full:
+            _sweep(db, SILENT_SECONDS, but=upload_id)
+            full = _is_full(db, len(data))
+    if full:
+        raise HTTPException(status_code=429, detail=SERVER_IS_BUSY)
     with session_scope() as db:
         # Locked until the part is stored, so that a finish or cancel cannot
         # delete the upload in between and leave the part without it.
@@ -278,13 +311,16 @@ def put_part(
             raise HTTPException(
                 status_code=400, detail=f"Part {n} of {upload.filename} should be {_bytes(expected)}, not {len(data)}.",
             )
-        # Sending a part again replaces it, so a retry after a dropped connection is safe.
-        db.execute(delete(UploadPart).where(UploadPart.upload_id == upload_id, UploadPart.n == n))
-        db.add(UploadPart(upload_id=upload_id, n=n, data=data))
-        db.flush()
-        # SQLite has no row locks, so there the upload may have gone after all.
-        # Having written, this transaction now keeps every other from writing.
-        _mine(db, upload_id, user)
+        # Compared by the database. None: this part has not come yet.
+        same = db.scalar(select(UploadPart.data == data).where(UploadPart.upload_id == upload_id, UploadPart.n == n))
+        if same is None:
+            db.add(UploadPart(upload_id=upload_id, n=n, data=data))
+            upload.heard_at = int(time.time())
+        elif not same:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Part {n} of {upload.filename} is here already and was not the same. Start the upload again.",
+            )
     return UploadPartResponse(received=len(data), request_id=request_id)
 
 
@@ -330,11 +366,12 @@ def finish_upload(
     lock=Depends(get_ingest_lock),
     registry=Depends(background_jobs),
     user=Depends(require_user_if_enabled),
+    count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ):
     check_may_replace(body.reset, user)
     owner = owner_for(user, body.share)
-    tmp_dir = Path(tempfile.mkdtemp(prefix="vfr_upload_"))
+    tmp_dir = Path(tempfile.mkdtemp(prefix="rag_upload_"))
     handed_over = False
     try:
         target = _put_together(upload_id, user, tmp_dir)
@@ -364,13 +401,13 @@ def finish_upload(
             # and nothing is left waiting if this instance stops halfway.
             return ingest_saved_files(
                 [target], reset=body.reset, owner=owner, pipeline=pipeline, lock=nullcontext(), user=user,
-                request_id=request_id,
+                request_id=request_id, count=count,
             )
         finally:
             lock.release()
     finally:
         if not handed_over:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
+            remove_uploaded(tmp_dir)
 
 
 @router.delete("/{upload_id}", response_model=UploadCancelledResponse)

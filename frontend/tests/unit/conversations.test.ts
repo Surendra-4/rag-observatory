@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationSyncResponse, KeptConversation, KeptTurn, RetrievalResult } from "@/lib/api";
 import {
-  FORGOTTEN_EVENT, KEEP, answered, beingWritten, deleteAllConversations, deleteConversation, doneWriting, forgetConversations, isDeleted, keepOpenHere,
-  markWriting, newTurn, openHere, readConversations, saveTurn, takeIn, toSend, wasForgotten,
+  FORGOTTEN_EVENT, KEEP, answered, beingWritten, deleteAllConversations, deleteConversation, doneWriting, forgetConversations, isDeleted, keepLookInHere, keepOpenHere, lookInHere,
+  markWriting, newTurn, onlyHere, openHere, readConversations, saveTurn, takeIn, toSend, wasForgotten,
   type Conversation, type SavedTurn,
 } from "@/lib/ask/conversations";
 
@@ -27,11 +27,13 @@ function save(userId: string, c: Conversation): Conversation[] {
   return list;
 }
 const saveAll = (userId: string, cs: Conversation[]) => cs.reduce<Conversation[]>((_, c) => save(userId, c), []);
-const stored = (userId: string) => window.localStorage.getItem(`vf_conversations_${userId}`);
+const LEASE = { id: "doc_1", name: "Lease.pdf" };
+const stored = (userId: string) => window.localStorage.getItem(`rag_conversations_${userId}`);
 
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  forgetConversations("u1"); // what the page itself still held
   vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z"), toFake: ["Date"] });
 });
 afterEach(() => {
@@ -50,6 +52,19 @@ describe("saving conversations in this browser", () => {
     expect(kept[1].at).toBe(Date.now() - 1); // when it was last asked in
     expect(kept[1].turns.map((t) => [t.question, t.state])).toEqual([["How long can guests stay?", "done"], ["And pets?", "asking"]]);
     expect(kept[0].turns[0].sources[0]).toMatchObject({ text: "Bins go out on Tuesday.", document_name: "Lease.pdf", page_number: 2, hybrid_score: 0.03, bm25_rank: 2 });
+  });
+
+  it("keeps that a passage was cut anew, and nothing where it was not", () => {
+    save("u1", conversation([done("Q", "A [1].", [source("Guests may", { cut_since: true }), source("Pets may", { cut_since: false })])]));
+    expect(readConversations("u1")[0].turns[0].sources.map(({ cut_since }) => cut_since)).toEqual([true, undefined]);
+  });
+
+  it("keeps how long a passage is of which it holds the beginning, and takes one saved without that", () => {
+    const [kept] = save("u1", conversation([done("Q", "A [1].", [source("Guests may", { chars: 48_211 }), source("Pets may")])]));
+    expect(readConversations("u1")).toEqual([kept]);
+    expect(kept.turns[0].sources.map(({ chars }) => chars)).toEqual([48_211, null]);
+    window.localStorage.setItem("rag_conversations_u1", stored("u1")!.replace("48211", "\"many\""));
+    expect(readConversations("u1")).toEqual([]);
   });
 
   it("keeps what a passage card needs, not where the file sits on the server", () => {
@@ -96,7 +111,8 @@ describe("two tabs with one conversation", () => {
   it("never writes back a conversation deleted in another tab", () => {
     const [a, b] = [conversation(), conversation()];
     saveAll("u1", [a, b]);
-    expect(deleteConversation("u1", a.id).map((c) => c.id)).toEqual([b.id]);
+    deleteConversation("u1", a.id);
+    expect(readConversations("u1").map((c) => c.id)).toEqual([b.id]);
     expect(isDeleted("u1", a.id)).toBe(true);
 
     const late = newTurn("Still here?", "answer");
@@ -108,7 +124,8 @@ describe("two tabs with one conversation", () => {
   it("keeps all deleted after 'Delete all', and lets a conversation dropped only for room come back", () => {
     const [a, b] = [conversation(), conversation()];
     saveAll("u1", [a, b]);
-    expect(deleteAllConversations("u1")).toEqual([]);
+    deleteAllConversations("u1");
+    expect(readConversations("u1")).toEqual([]);
     expect(stored("u1")).not.toBeNull(); // the list stays, empty, so other tabs are not told to sign out
     expect(saveTurn("u1", b, b.turns[0]).deleted).toBe(true);
 
@@ -141,7 +158,7 @@ describe("limits", () => {
     expect(cut.turns.map((t) => t.question)).toEqual(["Long 3?"]);
   });
 
-  it("drops the oldest conversations when the browser is full, and keeps the newest", () => {
+  it("stores the newest when the browser is full, and holds the others for as long as the page lasts", () => {
     const old = Array.from({ length: 5 }, () => conversation());
     saveAll("u1", old);
     const real = window.localStorage.setItem;
@@ -153,8 +170,65 @@ describe("limits", () => {
     });
 
     const kept = save("u1", conversation());
-    expect(kept.map((c) => c.id)).toEqual([kept[0].id, old[4].id, old[3].id]);
+    const ids = [kept[0], ...old.slice().reverse()].map((c) => c.id);
+    expect(kept.map((c) => c.id)).toEqual(ids);
     expect(readConversations("u1")).toEqual(kept);
+    expect(JSON.parse(stored("u1")!).conversations.map((c: Conversation) => c.id)).toEqual(ids.slice(0, 3));
+    expect(onlyHere("u1")).toEqual(ids.slice(3));
+    // Once the browser takes them again they are all there, and the page holds nothing.
+    vi.mocked(window.localStorage.setItem).mockRestore();
+    const [last] = save("u1", conversation());
+    expect(JSON.parse(stored("u1")!).conversations.map((c: Conversation) => c.id)).toEqual([last.id, ...ids]);
+    expect(onlyHere("u1")).toEqual([]);
+  });
+
+  describe("in a browser that takes nothing more", () => {
+    const refuse = () => vi.spyOn(window.localStorage, "setItem").mockImplementation(() => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); });
+    const ids = () => readConversations("u1").map((c) => c.id);
+
+    it("leaves what is in storage alone, and reads what it refused from the page", () => {
+      const [old] = save("u1", conversation());
+      const before = stored("u1");
+      refuse();
+      const [now] = save("u1", conversation());
+      expect(stored("u1")).toBe(before);
+      expect(ids()).toEqual([now.id, old.id]);
+      expect(onlyHere("u1")).toEqual([now.id]);
+    });
+
+    it("keeps a deleted one deleted", () => {
+      const [old] = save("u1", conversation());
+      refuse();
+      deleteConversation("u1", old.id);
+      expect(ids()).toEqual([]);
+      expect(isDeleted("u1", old.id)).toBe(true);
+    });
+
+    it("takes in what another tab has stored since, beside what it holds itself", () => {
+      const [first] = save("u1", conversation([done("First?")]));
+      const refusal = refuse();
+      const mine = saveTurn("u1", first, done("Asked here?")).conversation!;
+      refusal.mockRestore();
+      // Another tab holds nothing itself: it goes by what is stored.
+      const list = JSON.parse(stored("u1")!);
+      const theirs = { ...list.conversations[0], at: mine.at + 1, turns: [...list.conversations[0].turns, done("Asked there?")] };
+      window.localStorage.setItem("rag_conversations_u1", JSON.stringify({ ...list, conversations: [theirs, { ...conversation(), id: "theirs", at: 5 }] }));
+      const [joined, other] = readConversations("u1");
+      expect(joined.turns.map((t) => t.question)).toEqual(["First?", "Asked there?", "Asked here?"]);
+      expect(other.id).toBe("theirs");
+    });
+
+    it("forgets it with the account, here and when another tab did", () => {
+      save("u1", conversation());
+      refuse();
+      save("u1", conversation());
+      window.localStorage.removeItem("rag_conversations_u1"); // signed out in another tab
+      expect(ids()).toEqual([]);
+      save("u1", conversation());
+      expect(ids()).toHaveLength(1);
+      forgetConversations("u1");
+      expect(ids()).toEqual([]);
+    });
   });
 
   it("never throws when the browser keeps nothing at all", () => {
@@ -164,8 +238,8 @@ describe("limits", () => {
     });
     const before = readConversations("u1");
     const c = conversation();
-    expect(saveTurn("u1", c, c.turns[0])).toEqual({ list: before, conversation: null, deleted: false });
-    expect(deleteConversation("u1", before[0].id)).toEqual(before);
+    expect(saveTurn("u1", c, c.turns[0]).list.map(({ id }) => id)).toEqual([c.id, before[0].id]);
+    expect(() => deleteConversation("u1", before[0].id)).not.toThrow();
     expect(() => markWriting("u1", "t")).not.toThrow();
   });
 
@@ -177,10 +251,14 @@ describe("limits", () => {
     try {
       const c = conversation();
       expect(readConversations("u1")).toEqual([]);
-      expect(saveTurn("u1", c, c.turns[0]).conversation).toBeNull();
+      expect(saveTurn("u1", c, c.turns[0]).conversation).toMatchObject({ id: c.id });
+      expect(readConversations("u1").map(({ id }) => id)).toEqual([c.id]); // as long as the page lasts
       expect(() => forgetConversations("u1")).not.toThrow();
+      expect(readConversations("u1")).toEqual([]);
       expect(() => keepOpenHere("u1", "c1")).not.toThrow();
       expect(openHere("u1")).toBeNull();
+      expect(() => keepLookInHere("u1", LEASE)).not.toThrow();
+      expect(lookInHere("u1")).toBeNull();
       expect(() => markWriting("u1", "t")).not.toThrow();
       expect(beingWritten("u1", "t")).toBe(false);
     } finally {
@@ -271,7 +349,7 @@ describe("taking in what the server has", () => {
     const [a, b] = [done("A?"), done("B?")];
     const c = handedIn(a, b);
     const [late, phone] = [done("Asked here, before B?"), done("Asked on the phone?")];
-    window.localStorage.setItem("vf_conversations_u1", JSON.stringify({ version: 1, deleted: [], conversations: [{ ...readConversations("u1")[0], turns: [a, late, b].map((t) => (t === late ? t : { ...t, kept: true })) }] }));
+    window.localStorage.setItem("rag_conversations_u1", JSON.stringify({ version: 1, deleted: [], conversations: [{ ...readConversations("u1")[0], turns: [a, late, b].map((t) => (t === late ? t : { ...t, kept: true })) }] }));
     const end = done("Asked here, last?");
     saveTurn("u1", c, end);
 
@@ -285,6 +363,15 @@ describe("taking in what the server has", () => {
     const c = handedIn(t);
     takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [kept(c.id, 6, [keptTurn(t), keptTurn(done("B?"))])] }));
     expect(readConversations("u1")[0].turns[0].sources[0].text).toBe("Guests may stay three weeks.");
+  });
+
+  it("takes the passages of an earlier answer from the server when it has let go of its own", () => {
+    const t = done("A?");
+    const c = handedIn(t);
+    window.localStorage.setItem("rag_conversations_u1", JSON.stringify({ version: 1, deleted: [], conversations: [{ ...readConversations("u1")[0], turns: [{ ...t, sources: [], kept: true }] }] }));
+    const theirs = { ...keptTurn(t), sources: t.sources };
+    takeIn("u1", { have: { [c.id]: 5 }, changed: [] }, got({ conversations: [kept(c.id, 6, [theirs, keptTurn(done("B?"))])] }));
+    expect(readConversations("u1")[0].turns.map(({ sources }) => sources.map(({ text }) => text))).toEqual([["Guests may stay three weeks."], []]);
   });
 
   it("does not take a question that is still waiting for an answer, here or elsewhere", () => {
@@ -407,7 +494,7 @@ describe("taking in what the server has", () => {
 
 describe("reading back whatever is in storage", () => {
   const good = () => JSON.parse(JSON.stringify({ id: "good", at: 5, lookIn: { id: "doc_1", name: "Lease.pdf" }, turns: [done("Fine?")] }));
-  const put = (value: unknown) => window.localStorage.setItem("vf_conversations_u1", typeof value === "string" ? value : JSON.stringify(value));
+  const put = (value: unknown) => window.localStorage.setItem("rag_conversations_u1", typeof value === "string" ? value : JSON.stringify(value));
 
   it.each([
     ["not JSON", "{oops"],
@@ -441,11 +528,22 @@ describe("reading back whatever is in storage", () => {
     expect(isDeleted("u1", "x")).toBe(true);
   });
 
+  it("takes a choice of a file only as it was written", () => {
+    for (const odd of ["{oops", "7", "[]", JSON.stringify("doc_1"), JSON.stringify({ name: "Lease.pdf" }), JSON.stringify({ id: "doc_1", name: 3 })]) {
+      window.sessionStorage.setItem("rag_look_in_u1", odd);
+      expect(lookInHere("u1")).toBeNull();
+    }
+    keepLookInHere("u1", LEASE);
+    expect(lookInHere("u1")).toEqual(LEASE);
+    keepLookInHere("u1", null);
+    expect(window.sessionStorage.getItem("rag_look_in_u1")).toBeNull();
+  });
+
   it("ignores writing marks that are not times", () => {
-    window.localStorage.setItem("vf_writing_u1", JSON.stringify({ t1: "now", t2: Date.now() }));
+    window.localStorage.setItem("rag_writing_u1", JSON.stringify({ t1: "now", t2: Date.now() }));
     expect(beingWritten("u1", "t1")).toBe(false);
     expect(beingWritten("u1", "t2")).toBe(true);
-    window.localStorage.setItem("vf_writing_u1", "[oops");
+    window.localStorage.setItem("rag_writing_u1", "[oops");
     expect(beingWritten("u1", "t2")).toBe(false);
   });
 });
@@ -463,7 +561,7 @@ describe("an answer being written", () => {
     markWriting("u1", "t1");
     doneWriting("u1", "t1");
     expect(beingWritten("u1", "t1")).toBe(false);
-    expect(window.localStorage.getItem("vf_writing_u1")).toBeNull();
+    expect(window.localStorage.getItem("rag_writing_u1")).toBeNull();
   });
 });
 
@@ -488,9 +586,10 @@ describe("accounts", () => {
     save("alice", conversation());
     keepOpenHere("alice", "c1");
     markWriting("alice", "t1");
-    window.localStorage.setItem("vf_recent_alice", JSON.stringify(["How long can guests stay?"]));
     save("bob", conversation());
     keepOpenHere("bob", "c2");
+    keepLookInHere("alice", LEASE);
+    keepLookInHere("bob", LEASE);
     const heard: unknown[] = [];
     const listen = (e: Event) => heard.push((e as CustomEvent).detail);
     window.addEventListener(FORGOTTEN_EVENT, listen);
@@ -498,17 +597,19 @@ describe("accounts", () => {
     forgetConversations("alice");
     window.removeEventListener(FORGOTTEN_EVENT, listen);
     expect(heard).toEqual(["alice"]);
-    for (const key of ["vf_conversations_alice", "vf_writing_alice", "vf_recent_alice"]) expect(window.localStorage.getItem(key)).toBeNull();
+    for (const key of ["rag_conversations_alice", "rag_writing_alice"]) expect(window.localStorage.getItem(key)).toBeNull();
     expect(openHere("alice")).toBeNull();
+    expect(window.sessionStorage.getItem("rag_look_in_alice")).toBeNull();
+    expect(lookInHere("bob")).toEqual(LEASE);
     expect(readConversations("bob")).toHaveLength(1);
     expect(openHere("bob")).toBe("c2");
   });
 
   it("tells a forgetting in another tab from other changes there", () => {
-    expect(wasForgotten("alice", { key: "vf_conversations_alice", newValue: null })).toBe(true);
+    expect(wasForgotten("alice", { key: "rag_conversations_alice", newValue: null })).toBe(true);
     expect(wasForgotten("alice", { key: null, newValue: null })).toBe(true); // storage cleared outright
-    expect(wasForgotten("alice", { key: "vf_conversations_alice", newValue: "{}" })).toBe(false);
-    expect(wasForgotten("alice", { key: "vf_conversations_bob", newValue: null })).toBe(false);
-    expect(wasForgotten("alice", { key: "vf_writing_alice", newValue: null })).toBe(false);
+    expect(wasForgotten("alice", { key: "rag_conversations_alice", newValue: "{}" })).toBe(false);
+    expect(wasForgotten("alice", { key: "rag_conversations_bob", newValue: null })).toBe(false);
+    expect(wasForgotten("alice", { key: "rag_writing_alice", newValue: null })).toBe(false);
   });
 });

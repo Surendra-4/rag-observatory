@@ -1,10 +1,10 @@
 """
 Cache key builders.
 
-All keys are namespaced ``vfr:<namespace>:v<schema>:...`` so:
+All keys are namespaced ``rag:<namespace>:v<schema>:...`` so:
 
 * future schema-format changes can bump ``v`` and orphan stale entries
-* operators can wipe a single namespace with ``KEYS vfr:emb:*`` etc.
+* operators can wipe a single namespace with ``KEYS rag:emb:*`` etc.
 * cross-namespace key collisions are structurally impossible
 
 Embedding, expansion and retrieval keys also carry the account the work was
@@ -19,12 +19,18 @@ import json
 from contextlib import contextmanager
 from typing import Iterable, Iterator, Optional, Tuple
 
+PREFIX = "rag:"
+# Keys began with ``vfr:`` before. Nothing reads such an entry any more, but where
+# entries are removed, those go too. The old prefix can go once every entry
+# written under it has expired.
+PREFIXES = (PREFIX, "vfr:")
+
 # 2: keys carry the account. Entries written before that were shared between
 # accounts and must not be read again.
 SCHEMA_VERSION = 2
 
 _NO_ACCOUNT = "-"
-_partition: contextvars.ContextVar[str] = contextvars.ContextVar("vfr_cache_partition", default=_NO_ACCOUNT)
+_partition: contextvars.ContextVar[str] = contextvars.ContextVar("cache_partition", default=_NO_ACCOUNT)
 
 
 @contextmanager
@@ -59,8 +65,8 @@ def _partition_of(account: str) -> str:
     return _sha(account, 16)
 
 
-def _start(kind: str, partition: str) -> str:
-    return f"vfr:{kind}:v{SCHEMA_VERSION}:{partition}:"
+def _start(kind: str, partition: str, prefix: str = PREFIX) -> str:
+    return f"{prefix}{kind}:v{SCHEMA_VERSION}:{partition}:"
 
 
 def _hash_obj(obj: object, length: int) -> str:
@@ -74,8 +80,8 @@ class CacheKeys:
 
     @staticmethod
     def of_account(account: str) -> Tuple[str, ...]:
-        """What the keys kept for ``account`` start with, one per namespace."""
-        return tuple(_start(kind, _partition_of(account)) for kind in ("emb", "exp", "ret"))
+        """What the keys kept for ``account`` start with, one per namespace and prefix."""
+        return tuple(_start(kind, _partition_of(account), prefix) for prefix in PREFIXES for kind in ("emb", "exp", "ret"))
 
     @staticmethod
     def embedding(model_name: str, text: str, input_type: str = "") -> str:

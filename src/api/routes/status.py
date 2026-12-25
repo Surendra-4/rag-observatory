@@ -16,6 +16,7 @@ from src.api.dependencies import (
 )
 from src.api.routes import uploads
 from src.api.schemas import StatusResponse
+from src.loaders.apart import how_files_are_read
 
 router = APIRouter(tags=["meta"])
 
@@ -33,6 +34,7 @@ def status(
     settings = pipeline.settings
     admin = can_administer(user)
     hosted = settings.storage == "database"
+    reads_twice = pipeline.enable_reranker and not pipeline.reranker_missing
     if admin:
         documents, chunks = pipeline.document_count, len(pipeline.corpus)
     else:
@@ -45,8 +47,8 @@ def status(
         embedder_model=pipeline.embedder.model_name,
         embedder_dimension=pipeline.embedder.dimension,
         embedder_device=getattr(pipeline.embedder, "device", None),
-        reranker_enabled=pipeline.enable_reranker,
-        reranker_model=settings.reranker.model_name if pipeline.enable_reranker else None,
+        reranker_enabled=reads_twice,
+        reranker_model=settings.reranker_model if reads_twice else None,
         expansion_enabled=pipeline.enable_expansion,
         expansion_strategies=list(settings.query_expansion.strategies) if pipeline.enable_expansion else [],
         cache_backend=pipeline.cache.backend_name,
@@ -63,6 +65,7 @@ def status(
         library_problem=pipeline.library_problem if admin else pipeline.library_notice,
         # Whether a copy of the database could be read on its own: the admin's concern.
         passages_encrypted=pipeline.vector_store.encrypted if admin and hosted else None,
+        files_read=how_files_are_read() if admin else None,
         uptime_s=time.monotonic() - started_at if started_at else 0.0,
         request_id=request_id,
     )

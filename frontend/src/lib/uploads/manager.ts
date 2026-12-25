@@ -1,23 +1,26 @@
 import { ApiError, ingestApi, type IngestionResponse } from "@/lib/api";
 import type { IngestJob, SentFiles } from "@/lib/api/ingest";
-import { getToken } from "@/lib/auth/token";
-import { combineResults, explainFailure, type PlannedRequest } from "@/lib/utils/uploads";
+import { getToken, tokenAccount } from "@/lib/auth/token";
+import { pause } from "@/lib/utils/pause";
+import { combineResults, explainFailure, refusedFile, type PlannedRequest } from "@/lib/utils/uploads";
 
 /** How often a job on the server is asked how it is getting on. */
 export const POLL_MS = 1000;
-/** How long a batch that went in without a problem stays in sight. */
+/** How long a batch that went in, with nothing to be said of any of its files, stays in sight. */
 export const CLEAR_MS = 8000;
 /** How long signing out waits for the upload under way to be cancelled before it goes ahead anyway. */
-export const FORGET_WAIT_MS = 3000;
+const FORGET_WAIT_MS = 3000;
+/** How long to wait before a request that failed goes out again: after the first failure, the second and so on, and the last one from then on. */
+export const AGAIN_MS = [2_000, 5_000, 15_000, 60_000];
 /** Per account: the jobs whose outcome this browser has shown, so that a reload does not show them again. */
-export const seenKey = (account: string) => `vfr_uploads_seen:${account}`;
+export const seenKey = (account: string) => `rag_uploads_seen:${account}`;
 
 /** Said of files their owner was signed out of this tab before they went. */
 export const SIGNED_OUT = "You were signed out before these files were sent. Try again to send them.";
 /** Said of a request that went out with a sign-in that was replaced on the way, by a new password say. */
 const SIGN_IN_CHANGED = "Your sign-in changed while it was on its way. Try again.";
 
-export type BatchStatus = "waiting" | "sending" | "reading" | "done" | "failed";
+type BatchStatus = "waiting" | "sending" | "reading" | "done" | "failed";
 
 /** Files chosen together on their way into the library, as the dock shows them. */
 export interface Batch {
@@ -45,7 +48,7 @@ export interface Batch {
   empties: boolean;
 }
 
-export interface BatchOptions {
+interface BatchOptions {
   /** Empty the library first. Only the first request that goes through does it. */
   reset: boolean;
   share: boolean;
@@ -84,21 +87,24 @@ export function heldBack(batches: Batch[], batch: Batch): boolean {
   return before.some((b) => b.empties) || (batch.empties && before.some((b) => b.status !== "done"));
 }
 
-/** The account a sign-in token is for: the `sub` of its payload. */
-export function accountOf(token: string | null): string | null {
-  const payload = token?.split(".")[1];
-  if (!payload) return null;
-  try {
-    const sub: unknown = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).sub;
-    return typeof sub === "string" ? sub : null;
-  } catch {
-    return null;
-  }
-}
-
 /** A request refused for its sign-in, said so that the person knows what to do. */
 const plainly = (e: unknown) =>
   e instanceof ApiError && e.status === 401 ? new ApiError({ status: 401, code: e.code, message: SIGN_IN_CHANGED, requestId: e.requestId }) : e;
+
+/** Whether the same request can go better in a while: the server was out of reach, in trouble or busy. It did not refuse. */
+const passing = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500);
+
+/** Asks until there is an answer, for what nobody would miss: a person cannot try again what they do not know is lacking. Rejects when refused, and on `signal`. */
+export async function untilAnswered<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (let failed = 0; ; failed++) {
+    try {
+      return await ask();
+    } catch (e) {
+      if (signal.aborted || !passing(e)) throw e;
+      await pause(AGAIN_MS[Math.min(failed, AGAIN_MS.length - 1)], signal);
+    }
+  }
+}
 
 let counter = 0;
 
@@ -134,6 +140,11 @@ export class UploadsManager {
   };
 
   getSnapshot = () => this.batches;
+
+  /** The browser did not store which outcomes were shown, so after a reload they come up again. */
+  get forgetful() {
+    return unstored.has(this.account);
+  }
 
   /** `fn` runs whenever files have been added, so the library can be read again. */
   whenAdded(fn: () => void) {
@@ -197,17 +208,19 @@ export class UploadsManager {
   /**
    * Show the jobs this person started that are still running, or that ended
    * without this browser having shown them how: after a reload, or on coming back.
+   * Asks again for as long as the server does not answer.
    */
   async restore() {
     if (this.restored) return;
     this.restored = true;
+    const { signal } = this.controller;
     let jobs: IngestJob[];
     try {
-      jobs = (await ingestApi.listIngestJobs({ as: this.as, signal: this.controller.signal })).jobs;
+      jobs = (await untilAnswered(() => ingestApi.listIngestJobs({ as: this.as, signal }), signal)).jobs;
     } catch {
-      return; // nothing to show is better than an error about something the person did not ask for
+      return; // stopped, or refused: then there is nothing that this person may see
     }
-    if (!this.live) return;
+    if (signal.aborted) return;
     const listed = new Set(jobs.map((j) => j.job_id));
     // The server lists jobs for an hour; whatever it no longer lists need not be remembered either.
     const seen = readSeen(this.account).filter((jobId) => listed.has(jobId));
@@ -231,7 +244,7 @@ export class UploadsManager {
    */
   private as = (): string => {
     const token = getToken();
-    if (!token || accountOf(token) !== this.account) {
+    if (!token || tokenAccount(token) !== this.account) {
       void this.stop();
       throw new Stopped();
     }
@@ -247,7 +260,7 @@ export class UploadsManager {
   private cancelAs = (): string | null => {
     const token = getToken();
     if (!token) return null;
-    return accountOf(token) === this.account ? token : this.lastToken;
+    return tokenAccount(token) === this.account ? token : this.lastToken;
   };
 
   // ---- Sending ------------------------------------------------------- //
@@ -283,12 +296,20 @@ export class UploadsManager {
         answer = await this.send(id, request, work);
       } catch (e) {
         if (!this.live) return; // stop() has said what became of it
+        // Too large: it would be refused again, and no other file is.
+        if (request.kind === "parts" && e instanceof ApiError && e.status === 413) {
+          work.requests.shift();
+          work.added.push(refusedFile(request.file.name, e));
+          this.set(id, { result: combineResults(work.added) });
+          continue;
+        }
         this.set(id, this.notSent(explainFailure(plainly(e), namesOf([request])), work.requests));
         if (addedNow) work.onPartlyAdded?.();
         return;
       }
       work.requests.shift();
-      work.added.push(answer);
+      // An emptied library counts as replaced too, but that was asked for.
+      work.added.push(work.reset ? { ...answer, chunks_replaced: 0 } : answer);
       addedNow++;
       if (work.reset) {
         // Emptied once: trying again after a later failure must not do it a second time. And what
@@ -339,7 +360,7 @@ export class UploadsManager {
         // The job's id is in the server's log beside the cause, so it is the reference to quote.
         throw new ApiError({ status: 500, code: "job_failed", message: job.error ?? "The files could not be added.", requestId: job.job_id });
       }
-      await this.pause(POLL_MS);
+      await pause(POLL_MS, this.controller.signal);
       try {
         job = (await ingestApi.getIngestJob(job.job_id, { as: this.as, signal: this.controller.signal })).job;
       } catch (e) {
@@ -348,8 +369,9 @@ export class UploadsManager {
         if (e instanceof ApiError && e.status === 404) {
           throw new ApiError({ status: 404, code: "not_found", message: "The server restarted before these files were added." });
         }
-        // Otherwise the server is out of reach for now: the job carries on there, so ask again.
-        job = { ...job, message: "The server can’t be reached. Still trying." };
+        // Otherwise it is only for now: the job carries on there, so ask again.
+        const answered = e instanceof ApiError && e.status > 0;
+        job = { ...job, message: answered ? "The server has a problem. Still trying." : "The server can’t be reached. Still trying." };
       }
     }
   }
@@ -369,22 +391,13 @@ export class UploadsManager {
 
   private finish(id: string) {
     this.set(id, { status: "done", current: [], parts: null, jobMessage: null, left: [] });
-    if (!this.find(id)?.result?.failures.length) window.setTimeout(() => this.dismiss(id), CLEAR_MS);
+    const result = this.find(id)?.result;
+    if (!result?.failures.length && !result?.incomplete?.length && !result?.already_here?.length && !result?.not_cleaned) window.setTimeout(() => this.dismiss(id), CLEAR_MS);
   }
 
   /** Not sent, and why: what is left of it waits for "Try again". */
   private notSent(error: Error, left: PlannedRequest[]): Partial<Batch> {
     return { status: "failed", error, left: namesOf(left), current: [], parts: null, job: null, jobMessage: null };
-  }
-
-  private pause(ms: number): Promise<void> {
-    const signal = this.controller.signal;
-    return new Promise((resolve, reject) => {
-      const stopped = () => { window.clearTimeout(timer); reject(new Stopped()); };
-      const timer = window.setTimeout(() => { signal.removeEventListener("abort", stopped); resolve(); }, ms);
-      if (signal.aborted) stopped();
-      else signal.addEventListener("abort", stopped, { once: true });
-    });
   }
 
   private arrived() {
@@ -458,11 +471,17 @@ export function forgetAccount(account: string) {
   } catch {
     // Private browsing can refuse storage; then there was nothing kept.
   }
+  unstored.delete(account);
 }
 
 // ---- What this browser has shown --------------------------------------- //
 
+/** By account: what the browser refused to store. It is known until a reload, then. */
+const unstored = new Map<string, string[]>();
+
 function readSeen(account: string): string[] {
+  const known = unstored.get(account);
+  if (known) return known;
   try {
     const seen: unknown = JSON.parse(window.localStorage.getItem(seenKey(account)) ?? "[]");
     return Array.isArray(seen) ? seen.filter((s): s is string => typeof s === "string") : [];
@@ -474,8 +493,9 @@ function readSeen(account: string): string[] {
 function writeSeen(account: string, seen: string[]) {
   try {
     window.localStorage.setItem(seenKey(account), JSON.stringify(seen));
+    unstored.delete(account);
   } catch {
-    // Private browsing can refuse storage; then a reload may show an outcome twice, which is harmless.
+    unstored.set(account, seen); // private browsing can refuse storage, and it can be full
   }
 }
 

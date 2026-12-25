@@ -45,14 +45,37 @@ describe("PreviewNotice", () => {
     expect(screen.queryByText(CARD_TEXT)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/", "sticky"],
+    ["/learn", "sticky"],
+    ["/privacy", "sticky"],
+    ["/files", "fixed"],
+  ])("at %s is %s, so that it covers no footer", async (page, held) => {
+    nav.pathname = page;
+    fetchMock.mockImplementation(async () => health({ preview: true }));
+    render(<PreviewNotice />);
+    await screen.findByText(BADGE_TEXT);
+    expect(["sticky", "fixed"].filter((one) => screen.getByRole("status").classList.contains(one))).toEqual([held]);
+  });
+
   it("asks the server once, however many pages are visited", async () => {
     fetchMock.mockImplementation(async () => health({ preview: true }));
     const { rerender } = render(<PreviewNotice />);
     await screen.findByText(CARD_TEXT);
-    nav.pathname = "/library";
+    nav.pathname = "/files";
     rerender(<PreviewNotice />);
     expect(screen.getByText(BADGE_TEXT)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again on the next page when the server could not be reached", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockImplementation(async () => health({ preview: true }));
+    const { rerender } = render(<PreviewNotice />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    nav.pathname = "/signup";
+    rerender(<PreviewNotice />);
+    expect(await screen.findByText(CARD_TEXT)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it.each([

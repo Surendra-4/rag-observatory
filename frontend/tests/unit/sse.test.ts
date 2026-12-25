@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { parseEventBlock, parseSseStream } from "@/lib/api/sse";
+import { describe, expect, it, vi } from "vitest";
+import { fieldsOf, parseEventBlock, parseSseStream } from "@/lib/api/sse";
 
 function bytes(s: string): Uint8Array {
   return new TextEncoder().encode(s);
@@ -19,7 +19,6 @@ describe("parseEventBlock", () => {
     expect(parseEventBlock("event: token\ndata: hi")).toEqual({
       event: "token",
       data: "hi",
-      id: undefined,
     });
   });
 
@@ -27,7 +26,6 @@ describe("parseEventBlock", () => {
     expect(parseEventBlock("event: msg\ndata: line1\ndata: line2")).toEqual({
       event: "msg",
       data: "line1\nline2",
-      id: undefined,
     });
   });
 
@@ -35,12 +33,10 @@ describe("parseEventBlock", () => {
     expect(parseEventBlock("data: hello")).toEqual({
       event: "",
       data: "hello",
-      id: undefined,
     });
     expect(parseEventBlock("data:no-space")).toEqual({
       event: "",
       data: "no-space",
-      id: undefined,
     });
   });
 
@@ -48,21 +44,12 @@ describe("parseEventBlock", () => {
     expect(parseEventBlock(":heartbeat\nevent: ping\ndata: 1")).toEqual({
       event: "ping",
       data: "1",
-      id: undefined,
     });
   });
 
   it("returns null for empty blocks", () => {
     expect(parseEventBlock("")).toBeNull();
     expect(parseEventBlock(":comment-only")).toBeNull();
-  });
-
-  it("preserves id field", () => {
-    expect(parseEventBlock("id: 42\nevent: x\ndata: y")).toEqual({
-      event: "x",
-      data: "y",
-      id: "42",
-    });
   });
 });
 
@@ -74,8 +61,8 @@ describe("parseSseStream", () => {
     const out = [];
     for await (const evt of parseSseStream(stream)) out.push(evt);
     expect(out).toEqual([
-      { event: "sources", data: '{"x":1}', id: undefined },
-      { event: "token", data: '{"token":"hi"}', id: undefined },
+      { event: "sources", data: '{"x":1}' },
+      { event: "token", data: '{"token":"hi"}' },
     ]);
   });
 
@@ -88,8 +75,8 @@ describe("parseSseStream", () => {
     const out = [];
     for await (const evt of parseSseStream(stream)) out.push(evt);
     expect(out).toEqual([
-      { event: "token", data: "hello", id: undefined },
-      { event: "done", data: "{}", id: undefined },
+      { event: "token", data: "hello" },
+      { event: "done", data: "{}" },
     ]);
   });
 
@@ -97,13 +84,26 @@ describe("parseSseStream", () => {
     const stream = streamOf(["event: x\ndata: y"]);
     const out = [];
     for await (const evt of parseSseStream(stream)) out.push(evt);
-    expect(out).toEqual([{ event: "x", data: "y", id: undefined }]);
+    expect(out).toEqual([{ event: "x", data: "y" }]);
   });
 
   it("ignores stray comment-only blocks", async () => {
     const stream = streamOf([":heartbeat\n\nevent: x\ndata: y\n\n"]);
     const out = [];
     for await (const evt of parseSseStream(stream)) out.push(evt);
-    expect(out).toEqual([{ event: "x", data: "y", id: undefined }]);
+    expect(out).toEqual([{ event: "x", data: "y" }]);
+  });
+});
+
+describe("fieldsOf", () => {
+  it("has the fields of an event, and says in the console when there are none to be read", () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(fieldsOf({ event: "token", data: '{"token":"hi"}' })).toEqual({ token: "hi" });
+    expect(said).not.toHaveBeenCalled();
+    expect(fieldsOf({ event: "token", data: '{"token":"h' })).toBeNull();
+    expect(said).toHaveBeenLastCalledWith("The event “token” of a stream could not be read (11 characters).", expect.any(SyntaxError));
+    expect(fieldsOf({ event: "done", data: "3" })).toBeNull();
+    expect(said).toHaveBeenLastCalledWith("The event “done” of a stream brought no fields.");
+    said.mockRestore();
   });
 });

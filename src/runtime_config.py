@@ -10,13 +10,25 @@ restart.
 
 from __future__ import annotations
 
+import re
 import threading
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from src.config import ENGLISH_RERANKER_MODEL
 from src.logging_setup import get_logger
-from src.providers import ChatModelConfig, RerankerModelConfig, get_provider_capabilities, is_registered
+from src.providers import (
+    ChatModelConfig,
+    RerankerModelConfig,
+    get_provider_capabilities,
+    is_registered,
+    list_provider_capabilities,
+    make_chat_provider,
+)
+from src.reranker import reranker_is_missing
 from src.state import RUNTIME_CONFIG, DatabaseState, FileState, State
 
 if TYPE_CHECKING:
@@ -25,7 +37,6 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 RUNTIME_CONFIG_VERSION = 1
-_VALID_EXPANSION_STRATEGIES = {"multi_query", "hyde"}
 
 
 @dataclass
@@ -39,7 +50,6 @@ class LiveQuerySettings:
     expansion_strategies: List[str] = field(default_factory=lambda: ["multi_query"])
     expansion_multi_query_count: int = 3
     expansion_hyde_count: int = 1
-    retrieval_k_default: int = 5
     retrieval_candidates_per_modality: int = 10
     retrieval_rrf_k: int = 60
 
@@ -64,23 +74,14 @@ class LiveQuerySettings:
                 provider="ollama",
                 model=llm.model,
                 base_url=llm.base_url,
-                max_tokens=llm.max_tokens,
-                temperature=llm.temperature,
                 request_timeout_s=llm.request_timeout_s,
             ),
             reranker_enabled=reranker.enabled,
-            reranker=RerankerModelConfig(
-                provider="cross_encoder",
-                model=reranker.model_name,
-                enabled=reranker.enabled,
-                top_n=reranker.top_n,
-                device=reranker.device,
-            ),
+            reranker=RerankerModelConfig(model=settings.reranker_model, device=reranker.device),
             expansion_enabled=expansion.enabled,
             expansion_strategies=list(expansion.strategies),
             expansion_multi_query_count=expansion.multi_query_count,
             expansion_hyde_count=expansion.hyde_count,
-            retrieval_k_default=retrieval.k_default,
             retrieval_candidates_per_modality=retrieval.candidates_per_modality,
             retrieval_rrf_k=retrieval.rrf_k,
         )
@@ -94,21 +95,74 @@ class RuntimeConfigError(ValueError):
         self.field = field
 
 
-def _validate(live: LiveQuerySettings) -> None:
-    def require(ok: bool, field: str, message: str) -> None:
-        if not ok:
-            raise RuntimeConfigError(message, field=field)
+class _Takes(NamedTuple):
+    """What a setting takes: in words, for whoever sent something else, and as a check."""
 
-    chat = live.chat
-    require(is_registered(chat.provider), "chat.provider", f"Unknown chat provider: {chat.provider!r}")
-    require(bool(chat.model), "chat.model", "chat.model is required")
-    require(chat.max_tokens >= 1, "chat.max_tokens", "chat.max_tokens must be >= 1")
-    require(0.0 <= chat.temperature <= 2.0, "chat.temperature", "chat.temperature must be between 0.0 and 2.0")
-    bad = [s for s in live.expansion_strategies if s not in _VALID_EXPANSION_STRATEGIES]
-    require(not bad, "expansion_strategies", f"Unknown expansion strategies: {bad}")
-    for name in ("retrieval_k_default", "retrieval_candidates_per_modality", "retrieval_rrf_k"):
-        require(getattr(live, name) >= 1, name, f"{name} must be >= 1")
-    require(live.reranker.top_n >= 1, "reranker.top_n", "reranker.top_n must be >= 1")
+    words: str
+    fits: Callable[[Any], bool]
+
+
+def _number_up_to(most: int) -> _Takes:
+    # ``True`` is an int to isinstance.
+    return _Takes(f"a whole number from 1 to {most}", lambda value: type(value) is int and 1 <= value <= most)
+
+
+def _is_name(value: Any) -> bool:
+    """Text a person can read: a character that cannot be shown would break every answer that holds the settings."""
+    return isinstance(value, str) and bool(value.strip()) and value.isprintable()
+
+
+_SWITCH = _Takes("true or false", lambda value: isinstance(value, bool))
+_MODEL = _Takes("the name of a model", _is_name)
+
+# Every setting there is, those of a group under the group's name.
+_SETTINGS: Dict[str, Any] = {
+    "chat": {
+        "provider": _Takes(
+            f"one of {', '.join(provider.name for provider in list_provider_capabilities())}",
+            lambda value: isinstance(value, str) and is_registered(value),
+        ),
+        "model": _MODEL,
+        "base_url": _Takes(
+            "an address that starts with http:// or https://, or null for the provider's own",
+            lambda value: value in (None, "") or (_is_name(value) and bool(re.fullmatch(r"https?://\S+", value, re.IGNORECASE))),
+        ),
+        "request_timeout_s": _number_up_to(3600),
+    },
+    "reranker_enabled": _SWITCH,
+    "reranker": {
+        "model": _MODEL,
+        "device": _Takes(
+            "the name of a device, such as cpu or cuda, or null to have it chosen", lambda value: value is None or _is_name(value),
+        ),
+    },
+    "expansion_enabled": _SWITCH,
+    "expansion_strategies": _Takes(
+        "a list that holds multi_query, hyde or both",
+        lambda value: value in (["multi_query"], ["hyde"], ["multi_query", "hyde"], ["hyde", "multi_query"]),
+    ),
+    # The most texts the chat model may be asked to write for one question, which waits for them all.
+    "expansion_multi_query_count": _number_up_to(10),
+    "expansion_hyde_count": _number_up_to(5),
+    # As far as the Settings page goes.
+    "retrieval_candidates_per_modality": _number_up_to(200),
+    "retrieval_rrf_k": _number_up_to(1000),
+}
+
+
+def _problems(sent: Dict[str, Any], known: Dict[str, Any] = _SETTINGS, group: str = "") -> Iterator[Tuple[str, str]]:
+    """Each setting in ``sent`` that cannot be used, as errors name it (``chat.model``), and why."""
+    for own_name, value in sent.items():
+        name, takes = group + own_name, known.get(own_name)
+        if takes is None:
+            yield name, f"There is no setting called {name!r}."
+        elif isinstance(takes, _Takes):
+            if not takes.fits(value):
+                yield name, f"{name} must be {takes.words}."
+        elif isinstance(value, dict):
+            yield from _problems(value, takes, f"{name}.")
+        else:
+            yield name, f"{name} must be an object that holds the settings to change."
 
 
 def chat_address_problem(chat: ChatModelConfig, settings: "Settings") -> Optional[str]:
@@ -132,7 +186,7 @@ def chat_address_problem(chat: ChatModelConfig, settings: "Settings") -> Optiona
         return None
     return (
         "This server sends questions only to addresses that whoever runs it has allowed. "
-        "They can allow this one with VFR_LLM__ALLOWED_BASE_URLS."
+        "They can allow this one with RAG_LLM__ALLOWED_BASE_URLS."
     )
 
 
@@ -146,6 +200,8 @@ class RuntimeConfigStore:
         self._state: State = DatabaseState(RUNTIME_CONFIG) if in_database else FileState(self.path)
         self._lock = threading.RLock()
         self._live = LiveQuerySettings.from_settings(settings)
+        # Why some of what was saved is not in use, in words for the admin, or None.
+        self.problem: Optional[str] = None
         self.reload()
 
     @property
@@ -159,32 +215,102 @@ class RuntimeConfigStore:
             return {"version": RUNTIME_CONFIG_VERSION, "live": self._live.to_dict()}
 
     def update_live(self, patch: Dict[str, Any]) -> LiveQuerySettings:
-        """Validate, apply and persist a partial patch. Returns the new settings."""
+        """Check a partial patch, save it, and return the new settings. One that
+        could not be used, or cannot be saved, changes nothing."""
         with self._lock:
+            for name, why in _problems(patch):
+                raise RuntimeConfigError(why, field=name)
             new_live = LiveQuerySettings.from_dict(_deep_merge(self._live.to_dict(), patch))
-            _validate(new_live)
+            chat = patch.get("chat", {})
+            if "provider" in chat and "base_url" not in chat:
+                new_live.chat.base_url = self._address_of(chat["provider"])
+            if new_live.chat.provider != self._live.chat.provider and "model" not in chat:
+                # A model of one provider is none of another's. Only the local one has a model of its own to go back to.
+                if new_live.chat.provider != "ollama":
+                    raise RuntimeConfigError(
+                        "Each provider has its own models, so another chat.provider needs a chat.model with it.",
+                        field="chat.model",
+                    )
+                new_live.chat.model = self._settings.llm.model
             # Only when it changes: an address saved before this rule keeps working.
             if (new_live.chat.provider, new_live.chat.base_url) != (self._live.chat.provider, self._live.chat.base_url):
                 problem = chat_address_problem(new_live.chat, self._settings)
                 if problem:
                     raise RuntimeConfigError(problem, field="chat.base_url")
-            self._live = new_live
-            self._state.write(self.snapshot())
+            if new_live.reranker != self._live.reranker and self._settings.embedder.engine == "onnx":
+                raise RuntimeConfigError(
+                    f"This server has one model for the second reading, {ENGLISH_RERANKER_MODEL}, "
+                    "and cannot use another model or device.", field="reranker",
+                )
+            if new_live.reranker_enabled and not self._live.reranker_enabled and reranker_is_missing(self._settings):
+                raise RuntimeConfigError(
+                    "The model for the second reading is not installed on this server. "
+                    "Whoever runs it can add it with: python scripts/fetch_models.py", field="reranker_enabled",
+                )
+            if chat:
+                make_chat_provider(new_live.chat)  # fails where the provider's key cannot be read
+            self._state.write({"version": RUNTIME_CONFIG_VERSION, "live": new_live.to_dict()})
+            self._live, self.problem = new_live, None  # what was wrong is written over
             return self.live
 
+    def _address_of(self, provider: str) -> Optional[str]:
+        """Where a provider chosen without an address is reached; None is its own address.
+
+        Another provider must never inherit the last one's: questions, their
+        passages and the new provider's key would go there. The local model's
+        own address is the operator's (``RAG_LLM__BASE_URL``).
+        """
+        current, local = self._live.chat, self._settings.llm.base_url
+        if provider == "ollama":
+            return current.base_url if current.provider == "ollama" and current.base_url else local
+        if current.provider != provider or (current.base_url or "").rstrip("/") == local.rstrip("/"):
+            return None  # the second case: what that mistake left saved
+        return current.base_url
+
     def reload(self) -> None:
-        """Overlay the saved settings, if any. Invalid ones are ignored."""
+        """Overlay the saved settings, if any. Invalid ones are ignored, and
+        ``problem`` says so. Raises when the database cannot be asked for them:
+        the caller tries again, where ignoring that would leave this instance on
+        its old settings for good."""
         try:
             data = self._state.read()
+            self.problem = None
             if data is None:
                 return
             if data.get("version") != RUNTIME_CONFIG_VERSION:
                 raise RuntimeConfigError(f"unsupported version {data.get('version')}")
             live = LiveQuerySettings.from_dict(data.get("live", {}))
-            _validate(live)
+            # A reranker chosen on another engine, and a value saved before it was
+            # checked, must not cost the settings saved with them.
+            baseline = LiveQuerySettings.from_settings(self._settings)
+            if self._settings.embedder.engine == "onnx":
+                live.reranker = baseline.reranker
+            ignored = []
+            for name, why in _problems(_unlike(live.to_dict(), baseline.to_dict())):
+                logger.warning("Ignoring a saved setting: %s", why)
+                ignored.append(why)
+                group, _, own_name = name.partition(".")
+                if own_name == "request_timeout_s":
+                    live.chat.request_timeout_s = baseline.chat.request_timeout_s
+                else:  # a provider, its model and its address belong together
+                    setattr(live, group, getattr(baseline, group))
             self._live = live
+            if ignored:
+                self.problem = f"Some saved settings cannot be used, so the server's own are in their place. {' '.join(ignored)}"
+        except SQLAlchemyError:
+            raise
         except Exception as exc:
-            logger.warning("Ignoring saved runtime settings: %s", exc)
+            logger.error("Ignoring saved runtime settings (%s)", type(exc).__name__)
+            self.problem = "The saved settings could not be read, so the server's own are used. Saving any setting replaces them."
+
+
+def _unlike(saved: Dict[str, Any], baseline: Dict[str, Any]) -> Dict[str, Any]:
+    """What was changed in Settings. The rest was saved with it as the environment
+    has it, which is up to whoever runs the server."""
+    return {
+        name: _unlike(value, baseline[name]) if isinstance(value, dict) else value
+        for name, value in saved.items() if value != baseline[name]
+    }
 
 
 def _deep_merge(base: Dict[str, Any], patch: Dict[str, Any]) -> Dict[str, Any]:

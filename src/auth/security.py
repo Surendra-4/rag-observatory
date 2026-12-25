@@ -31,6 +31,9 @@ import jwt
 from jwt.utils import base64url_decode, base64url_encode
 
 from src.config import get_settings
+from src.logging_setup import get_logger
+
+logger = get_logger(__name__)
 
 
 def _clip(password: str) -> bytes:
@@ -46,7 +49,9 @@ def verify_password(password: str, password_hash: Optional[str]) -> bool:
         return False
     try:
         return bcrypt.checkpw(_clip(password), password_hash.encode("ascii"))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        # To the person it is a wrong password. That a stored hash is damaged, only the log can say.
+        logger.warning("A password could not be compared with the stored one (%s)", type(exc).__name__)
         return False
 
 

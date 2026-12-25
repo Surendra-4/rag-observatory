@@ -17,8 +17,9 @@ interchangeable to any index, so a returned passage is judged by its exact
 similarity to the query, not by its id: an exact index scores 1.0 whatever the
 ties.
 * **search latency** — mean / p50 / p95 (ms) and queries/sec.
-* **build/ingest speed** — chunks/sec during construction.
-* **index size** — on-disk bytes (when persisted) + estimated memory.
+* **build time** — what FAISS takes to train the index and add the vectors.
+* **index size** — bytes of the saved FAISS index (the passages' texts beside it
+  are the same for every recipe) + estimated memory.
 
 Results are JSON-serializable and persisted (schema-versioned) under
 ``experiments/artifacts/`` so runs are reproducible and comparable over time.
@@ -35,17 +36,29 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
-from src.indexing.recipes import build_factory_string, estimate, resolve_params
+from src.indexing.recipes import estimate, get_recipe, store_arguments, validate_recipe
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
 
-BENCHMARK_SCHEMA_VERSION = 2  # v2 adds ndcg_at_k per recipe
+# v2 adds ndcg_at_k per recipe. v3 asks for passages from all over the corpus, not
+# its first 50, and gives the build time and size of the FAISS index alone.
+BENCHMARK_SCHEMA_VERSION = 3
+
+#: How long nothing may have changed in the folder of a run for it to pass for one that was killed.
+LEFTOVER_AFTER_S = 3600.0
 
 
 # --------------------------------------------------------------------------- #
-# Ground truth
+# Queries + ground truth
 # --------------------------------------------------------------------------- #
+
+
+def sample_queries(corpus: np.ndarray, most: int = 50) -> np.ndarray:
+    """Up to ``most`` of the corpus's own vectors, spread evenly: how much an
+    index finds depends on the file, and the first ones come from one file."""
+    rows = np.linspace(0, len(corpus) - 1, num=min(most, len(corpus)))
+    return corpus[np.unique(rows.astype(int))]
 
 
 def exact_neighbors(corpus: np.ndarray, queries: np.ndarray, k: int) -> np.ndarray:
@@ -217,12 +230,6 @@ def evaluate_store(
     }
 
 
-def _dir_size_bytes(path: Path) -> int:
-    if not path.exists():
-        return 0
-    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-
-
 # --------------------------------------------------------------------------- #
 # Recipe comparison (builds each recipe in a temp dir)
 # --------------------------------------------------------------------------- #
@@ -250,16 +257,16 @@ def benchmark_recipes(
     A recipe that can't be built on this corpus (e.g. an IVF/PQ recipe whose
     training needs more vectors than are ingested) is **skipped, not fatal** —
     the others still run. If ``skipped`` (a list) is passed, one
-    ``{"recipe", "reason"}`` dict is appended to it per skipped recipe.
+    ``{"recipe", "reason"}`` dict is appended to it per skipped recipe. What
+    validation refuses is never tried: FAISS answers some of it by ending the
+    process.
     """
     from src.faiss_store import FAISSVectorStore
 
     corpus = np.asarray(corpus, dtype=np.float32)
     n, dim = corpus.shape
     if queries is None:
-        # Use a sample of the corpus itself as queries (self-retrieval).
-        sample = min(50, n)
-        queries = corpus[:sample]
+        queries = sample_queries(corpus)
     if ids is None:
         ids = [f"v{i}" for i in range(n)]
     ids = list(ids)
@@ -272,57 +279,55 @@ def benchmark_recipes(
     workdir.mkdir(parents=True, exist_ok=True)
     texts = [f"doc {i}" for i in range(n)]
 
+    def skip(recipe_id: str, reason: str) -> None:
+        logger.warning("Skipping recipe %r in benchmark: %s", recipe_id, reason)
+        if skipped is not None:
+            skipped.append({"recipe": recipe_id, "reason": reason})
+
     results: List[BenchmarkResult] = []
     total = len(recipe_ids)
     for r_i, recipe_id in enumerate(recipe_ids):
         if progress:
-            progress(100.0 * r_i / total, f"Benchmarking {recipe_id}")
-        rparams = resolve_params(recipe_id, (params or {}).get(recipe_id))
-        factory = build_factory_string(recipe_id, rparams)
+            progress(100.0 * r_i / total, f"Measuring {get_recipe(recipe_id).label}")
         idx_dir = workdir / f"bench_{recipe_id}"
 
         try:
+            checked = validate_recipe(recipe_id, (params or {}).get(recipe_id), dim=dim, n_vectors=n)
+            if not checked.ok:
+                skip(recipe_id, " ".join(error["message"] for error in checked.errors))
+                continue
             store = FAISSVectorStore(
                 persist_directory=str(idx_dir),
                 collection_name="bench",
-                index_type=recipe_id,
-                factory_string=factory,
-                nprobe=rparams.get("nprobe"),
-                hnsw_ef_search=rparams.get("efSearch", 64),
+                **store_arguments(recipe_id, checked.resolved_params),
             )
-
-            t_build = time.perf_counter()
-            store.add_documents(texts=texts, embeddings=corpus.tolist(), ids=ids)
-            build_s = time.perf_counter() - t_build
-
+            store.add_documents(texts=texts, embeddings=corpus, ids=ids)
             scores = evaluate_store(store, queries, truth_ids, k, corpus=corpus, ids=ids)
+            size_bytes = (idx_dir / "bench.faiss").stat().st_size
         except Exception as exc:
-            # A recipe that can't be built on this corpus (most often: too few
-            # vectors to train an IVF/PQ index) shouldn't sink the whole sweep.
-            # Record why and move on so the buildable recipes still get scored.
-            reason = str(exc).strip().splitlines()[-1] if str(exc).strip() else type(exc).__name__
-            logger.warning("Skipping recipe %r in benchmark: %s", recipe_id, reason)
-            if skipped is not None:
-                skipped.append({"recipe": recipe_id, "reason": reason})
-            shutil.rmtree(idx_dir, ignore_errors=True)
+            # A recipe that fails all the same shouldn't sink the whole sweep.
+            # Record why and move on so the others still get scored.
+            why = str(exc).strip().splitlines()[-1] if str(exc).strip() else type(exc).__name__
+            skip(recipe_id, f"It could not be built and searched: {why}")
             continue
-
-        size_bytes = _dir_size_bytes(idx_dir)
-        # A scratch copy of the library's vectors: measured, then gone. Left
-        # behind, it would outlive the files those vectors were made from.
-        shutil.rmtree(idx_dir, ignore_errors=True)
+        finally:
+            # A scratch copy of the library's vectors: measured, then gone. Left
+            # behind, it would outlive the files those vectors were made from.
+            shutil.rmtree(idx_dir, ignore_errors=True)
+            if idx_dir.exists():
+                logger.error("Could not fully remove %s, which holds the vectors of passages", idx_dir)
         results.append(BenchmarkResult(
             index_name=recipe_id,
             recipe=recipe_id,
-            factory_string=factory,
+            factory_string=checked.factory_string,
             k=k,
             num_vectors=n,
             dimension=dim,
             **scores,
-            build_seconds=build_s,
-            ingest_vectors_per_sec=(n / build_s) if build_s > 0 else 0.0,
+            build_seconds=store.build_seconds,
+            ingest_vectors_per_sec=(n / store.build_seconds) if store.build_seconds > 0 else 0.0,
             index_size_bytes=size_bytes,
-            estimated_memory_bytes=estimate(recipe_id, rparams, dim, n).memory_bytes,
+            estimated_memory_bytes=estimate(recipe_id, checked.resolved_params, dim, n).memory_bytes,
         ))
 
     if progress:
@@ -331,11 +336,37 @@ def benchmark_recipes(
     if persist_path is not None:
         persist_benchmark(results, persist_path, dim=dim, n_vectors=n, k=k)
     try:
-        workdir.rmdir()  # only if nothing else is in it
+        workdir.rmdir()
     except OSError:
-        pass
+        pass  # something else is in it, and stays: a scratch copy left there was logged above
 
     return results
+
+
+def remove_leftovers(scratch: Path) -> int:
+    """Remove from ``scratch``, where each run has a folder of its own, what a run that was
+    killed left behind: vectors of the passages, and nothing else ever removes them. Call it
+    when the server starts, and before a run. Returns how many folders went.
+
+    One in which something changed in the last ``LEFTOVER_AFTER_S`` stays, since another server on
+    the same folder may be measuring. Between two changes a run only builds one index or searches it.
+    """
+    removed = 0
+    for folder in sorted(scratch.iterdir()) if scratch.is_dir() else ():
+        try:
+            changed = max(path.stat().st_mtime for path in (folder, *folder.rglob("*")))
+        except FileNotFoundError:
+            continue  # that run has just ended
+        if not folder.is_dir() or time.time() - changed < LEFTOVER_AFTER_S:
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        if folder.exists():
+            logger.error("Could not fully remove %s, which holds the vectors of passages", folder)
+        else:
+            removed += 1
+    if removed:
+        logger.info("Removed what %d benchmarks that were cut short had left in %s", removed, scratch)
+    return removed
 
 
 def persist_benchmark(

@@ -29,13 +29,34 @@ Design notes:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from src.config import PROJECT_ROOT, get_settings
-from src.embedder import _resolve_device
+from src.config import ENGLISH_RERANKER_MODEL, PROJECT_ROOT, Settings, get_settings
+from src.embedder import _resolve_device, as_far_as_read
 from src.logging_setup import get_logger
 
 logger = get_logger(__name__)
+
+
+def reranker_is_missing(settings: Settings) -> bool:
+    """Whether the onnx engine lacks the file of its reranker. The other engine
+    downloads its model on first use, so only trying tells whether it can be had."""
+    onnx = settings.embedder.engine == "onnx"
+    return onnx and not (PROJECT_ROOT / "models" / "reranker" / "model.onnx").exists()
+
+
+def reranker_to_download(settings: Settings) -> bool:
+    """Whether that other engine still has to download its reranker."""
+    if settings.embedder.engine == "onnx":
+        return False
+    from huggingface_hub import try_to_load_from_cache
+
+    name = settings.reranker_model
+    try:
+        return not (Path(name).exists() or isinstance(try_to_load_from_cache(name, "config.json"), str))
+    except ValueError:  # no name that a model can have
+        return True
 
 
 class CrossEncoderReranker:
@@ -47,13 +68,16 @@ class CrossEncoderReranker:
         device: Optional[str] = None,
         top_n: Optional[int] = None,
         batch_size: int = 32,
+        engine: Optional[str] = None,
     ):
         cfg = get_settings().reranker
-        self.model_name = model_name or cfg.model_name
+        self.engine = engine or get_settings().embedder.engine
+        onnx = self.engine == "onnx"
+        self.model_name = model_name or (ENGLISH_RERANKER_MODEL if onnx else cfg.model_name)
         # ``device=None`` (sentinel) → auto. Explicit string → respected.
-        onnx = get_settings().embedder.engine == "onnx"
         self.device = _resolve_device("cpu" if onnx else device or cfg.device)
         self.top_n = top_n if top_n is not None else cfg.top_n
+        self.max_passages = cfg.max_passages
         self.batch_size = batch_size
         self._model = None  # lazy
 
@@ -62,7 +86,9 @@ class CrossEncoderReranker:
         """Lazy-load the cross-encoder model on first use."""
         if self._model is None:
             logger.info("Loading cross-encoder reranker model=%s device=%s", self.model_name, self.device)
-            if get_settings().embedder.engine == "onnx":
+            if self.engine == "onnx":
+                if self.model_name != ENGLISH_RERANKER_MODEL:
+                    raise ValueError(f"The onnx engine only supports {ENGLISH_RERANKER_MODEL}, not {self.model_name}")
                 from src.onnx_models import OnnxCrossEncoder
 
                 self._model = OnnxCrossEncoder(PROJECT_ROOT / "models" / "reranker")
@@ -80,7 +106,8 @@ class CrossEncoderReranker:
         text_key: str = "text",
     ) -> List[Dict[str, Any]]:
         """
-        Score each candidate against the query and return the top-N.
+        Score each candidate against the query and return the top-N. Of more than
+        ``max_passages`` only the first are read, so give the best ones first.
 
         Args:
             query: search query
@@ -94,10 +121,12 @@ class CrossEncoderReranker:
             truncated to ``top_n``. Stable on ties (Python's sort is stable).
         """
         n = top_n if top_n is not None else self.top_n
+        candidates = candidates[:self.max_passages]
         if not candidates:
             return []
 
-        pairs = [(query, c[text_key]) for c in candidates]
+        reads = getattr(self.model, "max_length", None)
+        pairs = [(query, as_far_as_read(c[text_key], reads)) for c in candidates]
         scores = self.model.predict(pairs, batch_size=self.batch_size, show_progress_bar=False)
 
         annotated: List[Dict[str, Any]] = []

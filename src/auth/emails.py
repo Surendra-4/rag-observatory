@@ -59,8 +59,10 @@ def _tls_context() -> ssl.SSLContext:
         import certifi
 
         context.load_verify_locations(cafile=certifi.where())
-    except (ImportError, OSError, ssl.SSLError):
-        pass
+    except ImportError:
+        pass  # not installed: the system's are all there are
+    except (OSError, ssl.SSLError) as exc:
+        logger.warning("certifi's certificate authorities could not be loaded (%s); only the system's are trusted", type(exc).__name__)
     return context
 
 
@@ -111,7 +113,7 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
         if cfg.required:
             logger.warning("SMTP is not configured, so no password-reset email was sent.")
         else:
-            logger.warning("SMTP is not configured. Password-reset link for %s: %s", email, link)
+            logger.warning("SMTP is not configured. Password-reset link: %s", link)
         return False
 
     text = (
@@ -121,7 +123,7 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
     )
     if not _send(email, "Reset your password for the RAG Observatory", text, what="Password-reset email", deadline=deadline):
         return False
-    logger.info("Sent password-reset email to %s", email)
+    logger.info("Sent a password-reset email")
     return True
 
 
@@ -141,6 +143,21 @@ def send_signup_code(email: str, code: str, *, minutes: int, deadline: Optional[
     if not _send(email, "Your code for the RAG Observatory", text, what="Sign-up code", deadline=deadline):
         return False
     logger.info("Sent a sign-up code")
+    return True
+
+
+def send_account_exists(email: str, *, deadline: Optional[float] = None) -> bool:
+    """What goes out in place of a code to an address that has an account. Whoever
+    signed up is told nothing of that: the address may not be theirs."""
+    text = (
+        "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed.\n\n"
+        "If it was you, sign in with the account you have:\n\n"
+        f"{get_settings().auth.frontend_url.rstrip('/')}/login\n\n"
+        "If you forgot your password, you can set a new one from there. If it wasn't you, you can ignore this email.\n"
+    )
+    if not _send(email, "You have an account at the RAG Observatory", text, what="Mail about an account", deadline=deadline):
+        return False
+    logger.info("Told an address that signed up that it has an account")
     return True
 
 

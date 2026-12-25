@@ -8,6 +8,7 @@ ChromaDB live in tests/test_vector_store_parity.py.
 
 from __future__ import annotations
 
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -69,7 +70,7 @@ class TestFAISSInitialization:
 
     def test_collection_name_default_from_settings(self, tmp_path):
         fs = FAISSVectorStore(persist_directory=str(tmp_path))
-        assert fs.collection_name == "vectorflow_docs"
+        assert fs.collection_name == "documents"
 
     def test_windows_path_normalized(self, tmp_path):
         target = tmp_path / "win_path"
@@ -177,6 +178,34 @@ class TestFAISSDocumentOps:
 # --------------------------------------------------------------------------- #
 
 
+class TestScopes:
+    def test_finding_the_passages_of_a_document_does_not_look_at_everyone_elses(self, tmp_path):
+        """How long a member's search takes would tell how much others have stored."""
+        n = 50_000
+        store = FAISSVectorStore(persist_directory=str(tmp_path), index_type="flat")
+        store.add_documents(["words"] * n, np.ones((n, 2), dtype=np.float32), [
+            {"document_id": "mine" if i % 10_000 == 7 else "also mine" if i % 10_000 == 3 else "theirs"} for i in range(n)
+        ])
+        tracemalloc.start()
+        try:
+            rows = store._rows_in_scope({"mine", "also mine", "nobody's"})
+            _, most = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert rows.tolist() == [3, 7, 10_003, 10_007, 20_003, 20_007, 30_003, 30_007, 40_003, 40_007]  # ingestion order
+        assert most < 5_000  # bytes: one for every passage stored would be 50,000
+
+    def test_passages_added_later_are_found_under_their_own_document(self, tmp_path):
+        """Counted from the first one again, a member would be shown somebody else's."""
+        store = FAISSVectorStore(persist_directory=str(tmp_path), index_type="flat")
+        for docs in (["mine", "theirs"], ["theirs", "mine", "new"]):
+            store.add_documents([f"of {doc}" for doc in docs], _random_embeddings(len(docs)), [{"document_id": doc} for doc in docs])
+        for doc, rows in {"mine": [0, 3], "theirs": [1, 2], "new": [4]}.items():
+            assert store._rows_in_scope({doc}).tolist() == rows
+            found = store.search(_random_embeddings(1)[0], n_results=5, doc_ids={doc})
+            assert found["documents"] == [f"of {doc}"] * len(rows)
+
+
 class TestFAISSPersistence:
     def test_index_and_sidecar_written(self, tmp_path):
         fs = FAISSVectorStore(persist_directory=str(tmp_path))
@@ -229,6 +258,25 @@ class TestFAISSPersistence:
         sidecar.write_bytes(good)
         again = FAISSVectorStore(persist_directory=str(tmp_path))
         assert again.load_error is None and [r["text"] for r in again.records()] == ["a", "b", "c"]
+
+    @pytest.mark.parametrize("lost", ["faiss", "json"])
+    def test_a_store_that_lost_one_of_its_files_is_not_taken_for_an_empty_one(self, tmp_path, lost):
+        first = FAISSVectorStore(persist_directory=str(tmp_path))
+        first.add_documents(["a", "b", "c"], _random_embeddings(3))
+        (tmp_path / f"{first.collection_name}.{lost}").unlink()
+        [left] = tmp_path.iterdir()
+        held = left.read_bytes()
+
+        store = FAISSVectorStore(persist_directory=str(tmp_path))
+        assert store.load_error and str(tmp_path) not in store.load_error
+        with pytest.raises(RuntimeError, match="could not be loaded"):
+            store.records()
+        with pytest.raises(RuntimeError, match="could not be loaded"):
+            store.add_documents(["d"], _random_embeddings(1, seed=1))
+        assert left.read_bytes() == held  # the texts, where the vectors were lost
+
+        store.replace_documents(["x"], _random_embeddings(1, seed=2))
+        assert [r["text"] for r in FAISSVectorStore(persist_directory=str(tmp_path)).records()] == ["x"]
 
     def test_replacing_or_deleting_is_the_way_out_of_files_that_will_not_load(self, tmp_path):
         for way_out in ("replace", "delete"):
@@ -352,7 +400,7 @@ class TestFactoryDispatch:
         assert isinstance(store, FAISSVectorStore)
 
     def test_factory_picks_backend_from_settings(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("VFR_VECTOR_STORE__BACKEND", "faiss")
+        monkeypatch.setenv("RAG_VECTOR_STORE__BACKEND", "faiss")
         reset_settings_cache()
         try:
             store = make_vector_store(persist_directory=str(tmp_path / "f3"))

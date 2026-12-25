@@ -16,17 +16,17 @@ export function ProgressBar({ value, label, name, className }: { value: number |
         <div className="mb-1.5 flex justify-between gap-3">
           {/* min-w-0: a long label wraps or shortens beside the number instead of pushing it out of sight. */}
           <span className="min-w-0 break-words">{label}</span>
-          {pct != null && <span className="shrink-0">{pct.toFixed(0)}%</span>}
+          {pct != null && <span className="shrink-0 tabular-nums">{pct.toFixed(0)}%</span>}
         </div>
       )}
       <div
         role="progressbar" aria-label={name ?? (typeof label === "string" ? label : undefined)} aria-valuenow={pct == null ? undefined : Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
-        className="h-2 overflow-hidden rounded-full bg-sunken"
+        className="h-1.5 overflow-hidden rounded-full bg-sunken forced-colors:border"
       >
         {pct == null
           // The same pulse as the loading placeholders (`waiting` in globals.css); still and lighter when motion is turned off.
-          ? <div className="h-full bg-ink motion-safe:animate-[waiting_1.2s_ease-in-out_infinite_alternate] motion-reduce:opacity-40" />
-          : <div className="h-full origin-left bg-ink transition-transform duration-200" style={{ transform: `scaleX(${pct / 100})` }} />}
+          ? <div className="h-full bg-accent motion-safe:animate-[waiting_1.2s_ease-in-out_infinite_alternate] motion-reduce:opacity-40" />
+          : <div className="h-full origin-left bg-accent forced-colors:bg-[Highlight] transition-transform duration-200 rtl:origin-right" style={{ transform: `scaleX(${pct / 100})` }} />}
       </div>
     </div>
   );

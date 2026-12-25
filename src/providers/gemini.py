@@ -33,7 +33,7 @@ from src.providers.base import (
     ProviderLocation,
     ProviderModel,
 )
-from src.providers.online_base import HTTPChatProvider
+from src.providers.online_base import HTTPChatProvider, dig
 from src.providers.registry import register_provider
 
 GEMINI_CAPABILITIES = ProviderCapabilities(
@@ -70,6 +70,7 @@ class GeminiProvider(HTTPChatProvider):
     DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     STATIC_MODELS = _STATIC
     MIN_OUTPUT_TOKENS = 8192  # thinking and the answer share it
+    NOT_SETTINGS = frozenset({"systemInstruction", "contents"})
 
     def _auth_headers(self) -> Dict[str, str]:
         # A header, never the URL: see the module docstring.
@@ -97,12 +98,32 @@ class GeminiProvider(HTTPChatProvider):
             payload["systemInstruction"] = {"parts": [{"text": self._system_prompt(context)}]}
         return payload
 
+    def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
+        system = [{"role": "system", **request["systemInstruction"]}] if "systemInstruction" in request else []
+        return [
+            {"role": turn["role"], "content": "".join(part["text"] for part in turn["parts"])}
+            for turn in system + request["contents"]
+        ]
+
     def _finish_reason(self, data: Dict[str, Any]) -> Optional[str]:
         if not isinstance(data, dict):
             return None
         candidates = data.get("candidates") or []
         # A prompt blocked outright has no candidates, only the reason.
         return (candidates[0].get("finishReason") if candidates else None) or (data.get("promptFeedback") or {}).get("blockReason")
+
+    def _answered_by(self, data: Any) -> Any:
+        return dig(data, "modelVersion")
+
+    def _token_counts(self, data: Any) -> Dict[str, Any]:
+        usage = dig(data, "usageMetadata")
+        written, thinking = dig(usage, "candidatesTokenCount"), dig(usage, "thoughtsTokenCount")
+        return {
+            "prompt": dig(usage, "promptTokenCount"),
+            # Unlike the others, Gemini counts the answer without the thinking.
+            "answer": None if written is None and thinking is None else (written or 0) + (thinking or 0),
+            "thinking": thinking,
+        }
 
     def _extract_nonstream_text(self, data: Dict[str, Any]) -> str:
         return self._extract_candidates_text(data)

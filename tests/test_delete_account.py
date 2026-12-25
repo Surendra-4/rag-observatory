@@ -3,7 +3,7 @@
 Nothing of the account may be left where nobody can see or delete it, also when
 a file of theirs is being added at that very moment, here or on another instance.
 
-Hosted storage unless a test says otherwise; Postgres with ``VFR_TEST_DATABASE_URL``.
+Hosted storage unless a test says otherwise; Postgres with ``RAG_TEST_DATABASE_URL``.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import base64
 import json
 import logging
 import os
+import shutil
 import tempfile
 import threading
 import time
@@ -19,18 +20,31 @@ from typing import Callable, Dict, Iterator, List, Optional
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import OperationalError
 
 import src.api.routes.account as account_routes
 import src.api.routes.ingest as ingest_routes
 import src.api.routes.uploads as upload_routes
+import src.db.session as session
 from src.api.app import create_app
 from src.auth import service
 from src.cache.keys import CacheKeys
 from src.config import PROJECT_ROOT, reset_settings_cache
-from src.db.models import Chunk, EndedSession, SavedConversation, SessionCutoff, Upload, UploadPart, User, UserStats
-from src.db.session import reset_engine, session_scope
+from src.db.models import (
+    Base,
+    Chunk,
+    EndedSession,
+    SavedConversation,
+    SessionCutoff,
+    Upload,
+    UploadPart,
+    User,
+    UserStats,
+)
+from src.db.session import get_engine, reset_engine, session_scope
+from src.indexing import IndexProfile
+from src.indexing.manager import Forgotten
 from src.observability import get_metrics, reset_metrics
 from src.providers import reset_secret_store
 from src.rag_pipeline import RAGPipeline
@@ -40,7 +54,7 @@ pytestmark = pytest.mark.skipif(
     reason="run scripts/fetch_models.py first",
 )
 
-on_sqlite_only = pytest.mark.skipif(bool(os.environ.get("VFR_TEST_DATABASE_URL")), reason="about SQLite")
+on_sqlite_only = pytest.mark.skipif(bool(os.environ.get("RAG_TEST_DATABASE_URL")), reason="about SQLite")
 
 API = "/api/v1"
 # What everyone here signs up with, and what they type when it is wrong.
@@ -64,11 +78,11 @@ def start(tmp_path, monkeypatch, database_url) -> Iterator[Start]:
     def _start(storage: str = "database", **env: str) -> TestClient:
         for name, value in {
             "DATABASE_URL": database_url,
-            "VFR_STORAGE": storage,
-            "VFR_EMBEDDER__ENGINE": "onnx",
-            "VFR_AUTH__REQUIRED": "true",
-            "VFR_AUTH__JWT_SECRET": "t" * 48,
-            "VFR_APP__PROJECT_ROOT": str(tmp_path / "data"),
+            "RAG_STORAGE": storage,
+            "RAG_EMBEDDER__ENGINE": "onnx",
+            "RAG_AUTH__REQUIRED": "true",
+            "RAG_AUTH__JWT_SECRET": "t" * 48,
+            "RAG_APP__PROJECT_ROOT": str(tmp_path / "data"),
             **env,
         }.items():
             monkeypatch.setenv(name, value)
@@ -178,7 +192,6 @@ def test_the_account_goes_with_everything_kept_for_it(start, storage, caplog):
     assert _rows_of(ann_id) == dict.fromkeys(
         ("users", "user_stats", "ended_sessions", "session_cutoffs", "uploads", "upload_parts", "conversations"), 1)
 
-    caplog.clear()  # signing up is logged with the address, as the Privacy page says
     with caplog.at_level(logging.DEBUG):
         r = _delete(client, ann)
     assert (r.status_code, r.json()["message"]) == (200, "Your account was deleted.")
@@ -207,7 +220,7 @@ def test_the_account_goes_with_everything_kept_for_it(start, storage, caplog):
 
 
 def test_what_the_server_remembers_of_them_goes_too(start):
-    client = start("local", VFR_CACHE__BACKEND="memory")
+    client = start("local", RAG_CACHE__BACKEND="memory")
     _, ann, bob = _people(client)
     _add(client, ann, QUINCE)
     _add(client, bob, CAMELS)
@@ -238,15 +251,18 @@ def test_named_indexes_go_before_the_passages_and_are_looked_at_again_after(star
     _add(client, bob, CAMELS)
     [doc] = client.get(f"{API}/documents", headers=ann).json()["documents"]
     told: List[tuple] = []
-    monkeypatch.setattr(
-        client.app.state.index_manager, "forget_documents", lambda ids: told.append((set(ids), QUINCE in _stored(client))),
-    )
+
+    def forget(ids):
+        told.append((set(ids), QUINCE in _stored(client)))
+        return Forgotten()
+
+    monkeypatch.setattr(client.app.state.index_manager, "forget_documents", forget)
     assert _delete(client, ann).status_code == 200
     assert told == [({doc["doc_id"]}, True), ({doc["doc_id"]}, False)]
 
 
 def test_a_search_under_way_keeps_nothing_when_it_ends(start, monkeypatch):
-    client = start("local", VFR_CACHE__BACKEND="memory")
+    client = start("local", RAG_CACHE__BACKEND="memory")
     _, ann, bob = _people(client)
     _add(client, ann, QUINCE)
     _add(client, bob, CAMELS)
@@ -316,7 +332,7 @@ def test_nobody_else_can_ask(start):
 
 def test_tries_count_as_guesses_at_the_password(start):
     """Together with those of changing it, so that asking here gives no extra ones."""
-    client = start(**{"VFR_LIMITS__PASSWORD_CHANGE": json.dumps([3, 900])})
+    client = start(**{"RAG_LIMITS__PASSWORD_CHANGE": json.dumps([3, 900])})
     _, ann, _ = _people(client)
     change = {"current_password": WRONG, "new_password": MINE}
     assert client.post(f"{API}/auth/password", headers=ann, json=change).status_code == 401
@@ -343,7 +359,7 @@ def test_the_first_account_stays_because_the_next_would_become_the_admin(start):
 
 
 def test_a_named_admin_stays_and_the_first_account_may_go(start):
-    client = start(VFR_AUTH__ADMIN_EMAILS="bob@example.com")
+    client = start(RAG_AUTH__ADMIN_EMAILS="bob@example.com")
     first, ann, bob = _people(client)
     assert [_me(client, who).json()["user"]["can_delete"] for who in (first, ann, bob)] == [True, True, False]
     assert _delete(client, bob).status_code == 403
@@ -352,7 +368,7 @@ def test_a_named_admin_stays_and_the_first_account_may_go(start):
 
 
 def test_on_a_server_without_sign_in_any_account_may_go(start):
-    client = start(VFR_AUTH__REQUIRED="false")
+    client = start(RAG_AUTH__REQUIRED="false")
     first = _signup(client, "first")
     user = _me(client, first).json()["user"]
     assert (user["is_admin"], user["can_delete"]) == (True, True)
@@ -418,10 +434,12 @@ def test_a_file_stored_just_before_the_account_goes_is_not_kept(start, monkeypat
     _, ann, bob = _people(here)
     _add(here, bob, CAMELS)
     _add(here, ann, QUINCE)
-    delete_rows, added = service.delete_account, []
+    delete_rows, added, tries = service.delete_account, [], []
 
     def rows_after_one_more_file(db, user_id):
-        added.append(_add(there, ann, ZEPPELIN).status_code)
+        tries.append(user_id)
+        if len(tries) == 2:  # the first is taken back, before the files go
+            added.append(_add(there, ann, ZEPPELIN).status_code)
         delete_rows(db, user_id)
 
     monkeypatch.setattr(service, "delete_account", rows_after_one_more_file)
@@ -456,7 +474,7 @@ def test_a_file_waiting_its_turn_is_never_added(start, monkeypatch):
         assert r.status_code == 202, r.text
         job = registry.get(r.json()["job"]["job_id"])
         [folder] = folders
-        assert os.listdir(folder) == ["Quince.txt"]
+        assert [name for _, _, names in os.walk(folder) for name in names] == ["Quince.txt"]
 
         assert _delete(client, ann).status_code == 200
         assert registry.get(job.id) is None and registry.get(ahead.id) is ahead  # its name is not kept on a list
@@ -508,20 +526,19 @@ def test_a_large_file_announced_too_late_is_not_kept(start, monkeypatch):
         assert db.scalar(select(func.count()).select_from(Upload)) == 0
 
 
-@on_sqlite_only  # Postgres locks the upload until its part is stored, so there the deletion waits
 def test_a_part_stored_too_late_is_not_kept(start, monkeypatch):
+    """Once the upload is found it is locked until its part is stored, and the deletion waits."""
     client = start()
     _, ann, _ = _people(client)
     upload = client.post(f"{API}/ingest/uploads", headers=ann, json={"filename": "Quince.txt", "size": 3}).json()["upload_id"]
     find, deleted = upload_routes._mine, []
 
-    def found_and_then_deleted(*args, **how):
-        found = find(*args, **how)
+    def deleted_and_then_looked_for(*args, **how):
         if not deleted:
             deleted.append(_delete(client, ann).status_code)
-        return found
+        return find(*args, **how)
 
-    monkeypatch.setattr(upload_routes, "_mine", found_and_then_deleted)
+    monkeypatch.setattr(upload_routes, "_mine", deleted_and_then_looked_for)
     assert client.put(f"{API}/ingest/uploads/{upload}/parts/0", headers=ann, content=b"abc").status_code == 404
     assert deleted == [200]
     with session_scope() as db:
@@ -555,20 +572,87 @@ def test_a_failure_half_way_leaves_an_account_to_try_again_with(start, monkeypat
     client = start()
     _, ann, _ = _people(client)
     _add(client, ann, QUINCE)
+    delete, tries = service.delete_account, []
+
+    def fails_in_earnest(db, user_id):
+        tries.append(user_id)
+        return delete(db, user_id) if len(tries) == 1 else 1 / 0  # the first is taken back: see the route
+
     with monkeypatch.context() as broken:
-        broken.setattr(service, "delete_account", lambda db, user_id: 1 / 0)
+        broken.setattr(service, "delete_account", fails_in_earnest)
         r = _delete(client, ann)
     assert (r.status_code, r.json()["code"]) == (503, "service_unavailable")
-    assert r.json()["message"].startswith("Your account could not be deleted just now")
-    assert _me(client, ann).status_code == 200
+    assert r.json()["message"].startswith("Your account could not be deleted just now, though some of its files may be gone.")
+    assert _me(client, ann).status_code == 200 and _stored(client) == []
     assert _delete(client, ann).status_code == 200
     assert _me(client, ann).status_code == 401 and _stored(client) == []
+
+
+# What this release adds to the database of the one before it.
+NEW_TABLES = ("usage_days", "usage_events", "usage_off", "usage_public_reads")
+
+
+def _without_the_new_tables() -> None:
+    """The database as the release before left it."""
+    Base.metadata.drop_all(get_engine(), tables=[Base.metadata.tables[name] for name in NEW_TABLES])
+
+
+def _away(monkeypatch, tries: int) -> List[float]:
+    """The database is away the next ``tries`` times that the tables are to be made. Returns when that was tried."""
+    real, tried = session.init_db, []
+
+    def init_db() -> None:
+        tried.append(time.monotonic())
+        if len(tried) <= tries:
+            raise OperationalError("SELECT", {}, Exception("connection refused"))
+        real()
+
+    monkeypatch.setattr(session, "init_db", init_db)
+    return tried
+
+
+@pytest.mark.parametrize("storage", ["database", "local"])
+def test_a_start_without_the_database_is_made_up_for_as_soon_as_it_is_needed(start, monkeypatch, storage):
+    """The instance had no table for the usage of the site for as long as it lived: her account
+    could not be deleted, after its files had been, and three pages answered with an error."""
+    client = start(storage)
+    admin, ann, _ = _people(client)
+    _add(client, ann, QUINCE)
+    _without_the_new_tables()
+    tried = _away(monkeypatch, tries=1)
+    client = start(storage)
+    # With the files in the database too, the start itself needs it once more.
+    there = set(inspect(get_engine()).get_table_names()) & set(NEW_TABLES)
+    assert there == (set(NEW_TABLES) if storage == "database" else set())
+
+    assert client.get(f"{API}/account/usage", headers=ann).json() == {"counted": True}
+    assert client.put(f"{API}/account/usage", headers=ann, json={"counted": False}).status_code == 200
+    assert client.get(f"{API}/dashboard/usage", headers=admin).status_code == 200
+    assert _delete(client, ann).status_code == 200
+    assert _stored(client) == [] and len(tried) == 2  # once it is done, nobody tries again
+    assert set(NEW_TABLES) <= set(inspect(get_engine()).get_table_names())
+
+
+def test_no_file_goes_while_the_account_cannot(start, monkeypatch):
+    client = start()
+    _, ann, _ = _people(client)
+    _add(client, ann, QUINCE)
+    _without_the_new_tables()
+    tried = _away(monkeypatch, tries=99)
+    client = start()
+    for _ in range(2):
+        r = _delete(client, ann)
+        assert (r.status_code, r.json()["code"]) == (503, "service_unavailable")
+        assert r.json()["message"].startswith("Your account could not be deleted just now. Nothing of it is gone.")
+    assert _found(client, ann, "quince marmalade") == [QUINCE] and _stored(client) == [QUINCE]
+    # At the start, by the first request, and by none of the many that came right after it.
+    assert len(tried) == 2 or tried[-1] - tried[1] >= session.PREPARE_EVERY_S
 
 
 @pytest.mark.parametrize("failures", [2, 99])
 def test_a_failure_after_the_account_went_is_tried_again_and_never_told_as_one(start, monkeypatch, caplog, failures):
     """Nobody can ask again then. Files are nearly always gone already; if they
-    may not be, the log says whose, by id."""
+    may not be, the answer says that something may be left, and the log whose, by id."""
     client = start()
     _, ann, _ = _people(client)
     _add(client, ann, QUINCE)
@@ -584,10 +668,32 @@ def test_a_failure_after_the_account_went_is_tried_again_and_never_told_as_one(s
 
     monkeypatch.setattr(pipeline, "forget_account", flaky)
     caplog.clear()
-    assert _delete(client, ann).status_code == 200
+    told = _delete(client, ann)
+    assert (told.status_code, told.json()["not_cleaned"]) == (200, int(failures == 99))
     assert looks == [ann_id] * 3 and _stored(client) == [] and _rows_of(ann_id)["users"] == 0
     warned = f"Files stored for account {ann_id} while it was being deleted may be left (OperationalError)"
     assert (warned in caplog.text) is (failures == 99)
+
+
+@pytest.mark.parametrize("in_use", [False, True])
+def test_text_left_in_a_stored_index_is_told(start, monkeypatch, in_use):
+    """The page says that the files were deleted. Where an index with their text
+    could not be removed, that alone would not be true."""
+    client = start("local")
+    _, ann, _ = _people(client)
+    _add(client, ann, QUINCE)
+    pipeline, manager = client.app.state.pipeline, client.app.state.index_manager
+    texts, ids, metadatas = pipeline.iter_chunk_records()
+    profile = IndexProfile(name="all", backend="faiss", index_type="flat", embedding_model=pipeline.embedder.model_name)
+    manager.create_index(profile, texts, pipeline.get_corpus_embeddings(ids), metadatas, ids)
+    if in_use:  # by another program, which keeps its files from being removed
+        rmtree = shutil.rmtree
+        monkeypatch.setattr(
+            shutil, "rmtree", lambda path, *args, **kwargs: None if str(path).endswith("all") else rmtree(path, *args, **kwargs),
+        )
+    r = _delete(client, ann)
+    assert (r.status_code, r.json()["not_cleaned"]) == (200, int(in_use))
+    assert manager.index_dir("all").exists() is in_use and _stored(client) == []
 
 
 @pytest.mark.parametrize("ended", ["signed out everywhere", "password changed"])
@@ -632,18 +738,18 @@ def _key(letter: bytes) -> str:
 def test_nothing_goes_while_the_stored_files_cannot_be_read(start):
     """Encrypted with a key the server no longer has: which passages are hers
     cannot be told, so she is not told that they are gone."""
-    encrypted = {"VFR_DATABASE__ENCRYPT_PASSAGES": "true"}
-    client = start(VFR_SECRET_KEY=_key(b"a"), **encrypted)
+    encrypted = {"RAG_DATABASE__ENCRYPT_PASSAGES": "true"}
+    client = start(RAG_SECRET_KEY=_key(b"a"), **encrypted)
     _, ann, _ = _people(client)
     _add(client, ann, QUINCE)
 
-    client = start(VFR_SECRET_KEY=_key(b"b"), **encrypted)
+    client = start(RAG_SECRET_KEY=_key(b"b"), **encrypted)
     assert _delete(client, ann).status_code == 503
     assert _me(client, ann).status_code == 200
     with session_scope() as db:
         assert db.scalar(select(func.count()).select_from(Chunk)) == 1
 
-    client = start(VFR_SECRET_KEY=_key(b"a"), **encrypted)
+    client = start(RAG_SECRET_KEY=_key(b"a"), **encrypted)
     assert _delete(client, ann).status_code == 200
     with session_scope() as db:
         assert db.scalar(select(func.count()).select_from(Chunk)) == 0

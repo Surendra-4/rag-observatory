@@ -15,9 +15,12 @@ const auth = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 
+const usage = vi.hoisted(() => ({ counting: vi.fn(), setCounted: vi.fn() }));
+
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({ status: "authenticated", ready: true, ...auth }),
 }));
+vi.mock("@/lib/usage", () => usage);
 vi.mock("next/navigation", () => ({
   usePathname: () => "/account",
   useRouter: () => ({ replace: () => {}, push: () => {} }),
@@ -42,9 +45,19 @@ beforeEach(() => {
   auth.signOutEverywhere.mockReset();
   auth.deleteAccount.mockReset();
   auth.logout.mockReset();
+  usage.counting.mockReset().mockResolvedValue({ server: true, here: true });
+  usage.setCounted.mockReset().mockImplementation(async (on: boolean) => ({ server: true, here: on }));
 });
 
 describe("who you are", () => {
+  it("promises no more than the page has", () => {
+    page();
+    expect(screen.getByText("Who you are here, how you sign in, and what is counted.")).toBeInTheDocument();
+    const links = within(screen.getByRole("navigation", { name: "Contents" })).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Your details", "Change password", "Sign out everywhere", "Counting how you use the site", "Delete your account"]);
+    expect(links.every((link) => document.querySelector(link.getAttribute("href")!))).toBe(true);
+  });
+
   it("shows the name, the email and how you sign in", () => {
     page();
     const details = screen.getByRole("region", { name: "Your details" });
@@ -83,6 +96,16 @@ describe("changing the password", () => {
     fillPasswords("wrong-pass", "new-pass-22");
     expect(await screen.findByRole("alert")).toHaveTextContent("That is not your current password.");
     expect(screen.getByLabelText("Current password")).toHaveValue("wrong-pass");
+  });
+
+  it.each([
+    ["the connection failed", { status: 0, code: "network_error", message: "Network error: Failed to fetch" }],
+    ["the host answered in its place", { status: 504, code: "http_504", message: "" }],
+  ])("does not say that nothing was changed when no answer came: %s", async (_, failure) => {
+    auth.changePassword.mockRejectedValue(new ApiError(failure));
+    page();
+    fillPasswords("old-pass-1", "new-pass-22");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No answer came from the server. Check your connection, then reload this page: if you have to sign in again, your password was changed, so use the new one.");
   });
 
   it("puts a refused new password in plain words", async () => {
@@ -145,6 +168,78 @@ describe("signing out everywhere", () => {
   });
 });
 
+it("does not say that the sessions are still there when no answer came", async () => {
+  auth.signOutEverywhere.mockRejectedValue(new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" }));
+  page();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+  fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Sign out everywhere" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("if you have to sign in again, you were signed out everywhere.");
+});
+
+describe("counting how you use the site", () => {
+  const panel = () => within(screen.getByRole("region", { name: "Counting how you use the site" }));
+  const theSwitch = () => panel().findByRole("switch", { name: "Count how I use the site" });
+
+  it("says what is counted, that turning it off deletes it, and where all of it is listed", async () => {
+    page();
+    expect(await theSwitch()).toBeChecked();
+    expect(panel().getByText(
+      "The site counts which pages and features you use, when, how often and how long things take, and never the text of your questions, answers or files. Turning this off also deletes what was counted for you.",
+    )).toBeInTheDocument();
+    expect(panel().getByRole("link", { name: "See everything that is counted" })).toHaveAttribute("href", "/privacy#usage");
+  });
+
+  it("asks the server how it stands, and shows no switch before it has said", async () => {
+    usage.counting.mockResolvedValue({ server: true, here: false });
+    page();
+    expect(panel().queryByRole("switch")).toBeNull();
+    expect(panel().getByRole("status")).toHaveTextContent("Loading your choice");
+    expect(await theSwitch()).not.toBeChecked();
+    expect(usage.counting).toHaveBeenCalledWith(true); // not what this tab knew before
+  });
+
+  it("is turned off and on at one press each", async () => {
+    page();
+    fireEvent.click(await theSwitch());
+    expect(usage.setCounted).toHaveBeenLastCalledWith(false);
+    expect(await theSwitch()).not.toBeChecked();
+    expect(await screen.findByText("Counting is off, and what was counted for you is deleted")).toBeInTheDocument();
+    fireEvent.click(await theSwitch());
+    expect(usage.setCounted).toHaveBeenLastCalledWith(true);
+    expect(await screen.findByText("Your use of the site is counted from now on")).toBeInTheDocument();
+    expect(await theSwitch()).toBeChecked();
+  });
+
+  it("goes back and says so when the choice was not saved, and saves the same one again", async () => {
+    usage.setCounted.mockRejectedValueOnce(new ApiError({ status: 503, code: "service_unavailable", message: "The server is starting." }));
+    page();
+    fireEvent.click(await theSwitch());
+    expect(await panel().findByRole("alert")).toHaveTextContent("The server is starting.");
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByText(/^Counting is off/)).toBeNull();
+    fireEvent.click(panel().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(usage.setCounted.mock.calls).toEqual([[false], [false]]));
+    expect(await screen.findByText(/^Counting is off/)).toBeInTheDocument();
+    expect(panel().queryByRole("alert")).toBeNull();
+  });
+
+  it("says when it could not ask, and asks again", async () => {
+    usage.counting.mockRejectedValueOnce(new ApiError({ status: 503, code: "service_unavailable", message: "The server is starting." }));
+    page();
+    expect(await panel().findByRole("alert")).toHaveTextContent("The server is starting.");
+    expect(panel().queryByRole("switch")).toBeNull();
+    fireEvent.click(panel().getByRole("button", { name: "Try again" }));
+    expect(await theSwitch()).toBeChecked();
+  });
+
+  it("has nothing to turn off on a server that counts nothing", async () => {
+    usage.counting.mockResolvedValue({ server: false, here: false });
+    page();
+    expect(await panel().findByText("Counting is off on this server: nothing of how you use the site is counted.")).toBeInTheDocument();
+    expect(panel().queryByRole("switch")).toBeNull();
+  });
+});
+
 describe("deleting the account", () => {
   const mine = ["made", "up", "word"].join("-");
   const panel = () => within(screen.getByRole("region", { name: "Delete your account" }));
@@ -165,11 +260,27 @@ describe("deleting the account", () => {
     expect(auth.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it("deletes with the password, and forgets what this browser had been shown of the account's uploads", async () => {
+  it("is taken back with Escape too", () => {
+    page();
+    ask();
+    fireEvent.keyDown(panel().getByLabelText("Your password"), { key: "Escape" });
+    expect(panel().queryByRole("form")).toBeNull();
+    expect(panel().getByRole("button", { name: "Delete my account" })).toHaveFocus();
+  });
+
+  /** What signing out leaves in the browser, for each account: uploads already shown, and experiments ticked. */
+  const leave = (account: string) => {
+    window.localStorage.setItem(`rag_uploads_seen:${account}`, '["job_1"]');
+    window.localStorage.setItem(`rag_lab_guide_${account}`, '{"done":["first"]}');
+    window.localStorage.setItem(`rag_usage_told_${account}`, "yes");
+  };
+  const left = () => ["rag_uploads_seen:u", "rag_lab_guide_u", "rag_usage_told_u", "rag_uploads_seen:someone-else", "rag_lab_guide_someone-else", "rag_usage_told_someone-else"].map((key) => window.localStorage.getItem(key) !== null);
+
+  it("deletes with the password, and forgets what this browser still kept for the account", async () => {
     let done!: () => void;
     auth.deleteAccount.mockReturnValue(new Promise<void>((resolve) => { done = resolve; }));
-    window.localStorage.setItem("vfr_uploads_seen:u", '["job_1"]');
-    window.localStorage.setItem("vfr_uploads_seen:someone-else", '["job_2"]');
+    leave("u");
+    leave("someone-else");
     page();
     ask();
     type("Your password", mine);
@@ -177,10 +288,9 @@ describe("deleting the account", () => {
     expect(auth.deleteAccount).toHaveBeenCalledWith({ password: mine });
     await waitFor(() => expect(panel().getByRole("button", { name: "Delete my account" })).toHaveAttribute("aria-busy", "true"));
     expect(panel().getByRole("button", { name: "Keep my account" })).toBeDisabled();
-    expect(window.localStorage.getItem("vfr_uploads_seen:u")).not.toBeNull(); // not before the server has done it
+    expect(left()).toEqual([true, true, true, true, true, true]); // not before the server has done it
     done();
-    await waitFor(() => expect(window.localStorage.getItem("vfr_uploads_seen:u")).toBeNull());
-    expect(window.localStorage.getItem("vfr_uploads_seen:someone-else")).not.toBeNull();
+    await waitFor(() => expect(left()).toEqual([false, false, false, true, true, true]));
   });
 
   it("asks an account without a password to type its address instead", async () => {
@@ -202,7 +312,7 @@ describe("deleting the account", () => {
     [new Error("boom"), "Your account could not be deleted. Try again."],
   ])("says why when it fails, and lets you try again (%#)", async (failure, said) => {
     auth.deleteAccount.mockRejectedValue(failure);
-    window.localStorage.setItem("vfr_uploads_seen:u", '["job_1"]');
+    leave("u");
     page();
     ask();
     type("Your password", mine);
@@ -210,17 +320,17 @@ describe("deleting the account", () => {
     expect(await panel().findByRole("alert")).toHaveTextContent(said);
     expect(panel().getByRole("button", { name: "Delete my account" })).toBeEnabled();
     expect(panel().getByLabelText("Your password")).toHaveValue(mine);
-    expect(window.localStorage.getItem("vfr_uploads_seen:u")).not.toBeNull();
+    expect(left().slice(0, 3)).toEqual([true, true, true]);
   });
 
   it("keeps nothing more for the account when a second try finds the session over", async () => {
     auth.deleteAccount.mockRejectedValue(new ApiError({ status: 401, code: "unauthorized", message: "Authentication required" }));
-    window.localStorage.setItem("vfr_uploads_seen:u", '["job_1"]');
+    leave("u");
     page();
     ask();
     type("Your password", mine);
     ask();
-    await waitFor(() => expect(window.localStorage.getItem("vfr_uploads_seen:u")).toBeNull());
+    await waitFor(() => expect(left().slice(0, 3)).toEqual([false, false, false]));
   });
 
   it("tells the admin why theirs stays, and offers no button", () => {
@@ -231,16 +341,18 @@ describe("deleting the account", () => {
 });
 
 describe("the account menu", () => {
-  it("has Account right above Sign out", () => {
+  it("leads to this page, and ends with Sign out", () => {
     vi.spyOn(statusApi, "getStatus").mockRejectedValue(new Error("offline"));
     vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
     auth.user = SAM;
     render(<AskProvider><Header /></AskProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Account: Sam Rivera" }));
-    const link = screen.getByRole("link", { name: "Account" });
-    expect(link).toHaveAttribute("href", "/account");
-    expect(link.nextElementSibling).toBe(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    const [first, ...rest] = screen.getByRole("dialog", { name: "Sam Rivera" }).querySelectorAll<HTMLElement>("a, button");
+    expect(first).toHaveAccessibleName("Account");
+    expect(first).toHaveAttribute("href", "/account");
+    const signOut = rest.at(-1)!;
+    expect(signOut).toHaveAccessibleName("Sign out");
+    fireEvent.click(signOut);
     expect(auth.logout).toHaveBeenCalledTimes(1);
   });
 });

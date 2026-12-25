@@ -1,0 +1,19 @@
+/* The map has no colours of its own: files and cells are drawn in the page's inks (`TONES` in tints.ts), the question and what it
+   found in its coral. */
+
+/* The question lands, a ring runs out from where it fell, and what it found is ringed one after another. Everything is in
+   place without the animation, so with reduced motion it is simply there. */
+.land { animation: land 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes land { from { opacity: 0; transform: translateY(-1.75rem) scale(1.7); } }
+
+.ring { animation: ring 900ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+@keyframes ring { from { opacity: 0.9; transform: scale(0.35); } to { opacity: 0; transform: scale(1); } }
+
+.arrive { animation: arrive 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes arrive { from { opacity: 0; transform: scale(0.4); } }
+
+.fade { animation: fade 320ms ease-out backwards; }
+@keyframes fade { from { opacity: 0; } }
+
+/* Until the map has been scrolled into view, the question has not landed yet. */
+.waits, .waits * { animation-play-state: paused; }

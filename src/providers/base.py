@@ -10,7 +10,9 @@ Model-provider abstraction: one interface over local and hosted chat models.
 from __future__ import annotations
 
 import abc
-from dataclasses import asdict, dataclass
+import re
+import time
+from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Dict, Iterable, Iterator, List, Optional
 
@@ -25,6 +27,9 @@ class ProviderError(Exception):
     ``retriable`` lets callers decide whether a transient retry is sensible
     (timeouts, 5xx) versus a permanent misconfiguration (bad key, unknown
     model). ``provider`` carries the canonical provider name for logs/metrics.
+
+    Whoever asked a question reads ``message``, so it names no address of the server's and says
+    nothing of the account its key is on. What it leaves out is in ``detail``, for the admin.
     """
 
     def __init__(self, message: str, *, provider: Optional[str] = None, retriable: bool = False):
@@ -36,6 +41,11 @@ class ProviderError(Exception):
         # the provider objected to.
         self.status_code: Optional[int] = None
         self.body: str = ""
+        self.detail: Optional[str] = None
+
+    @property
+    def for_admin(self) -> str:
+        return self.detail or self.message
 
 
 class ProviderUnavailableError(ProviderError):
@@ -61,7 +71,12 @@ class ModelNotFoundError(ProviderError):
 
 class NoAnswerError(ProviderError):
     """The model stopped without writing an answer: it declined, ran out of
-    room, or wrote nothing. Its message says which, in words for a person."""
+    room, or wrote nothing. Its message says which, in words for a person, and
+    ``declined`` whether a safety check stopped it."""
+
+    def __init__(self, message: str, *, provider: Optional[str] = None, declined: bool = False):
+        super().__init__(message, provider=provider)
+        self.declined = declined
 
 
 class UnknownProviderError(ProviderError):
@@ -69,6 +84,31 @@ class UnknownProviderError(ProviderError):
 
     def __init__(self, message: str, *, provider: Optional[str] = None):
         super().__init__(message, provider=provider, retriable=False)
+
+
+@dataclass(frozen=True)
+class Trouble:
+    """Why a provider could not answer when it was last asked, as far as that says anything of the
+    next question too: its key was refused, say, and not that one question was too long for it.
+
+    The admin reads both sentences. Neither names an address or quotes what was sent.
+    """
+
+    what: str
+    way_out: str
+    #: When this is no longer taken for how things are, by ``time.monotonic``. None: not before it
+    #: answers, or another key or model takes its place.
+    until: Optional[float] = None
+
+
+# Where something is on the server or in its network: a web address, an IP address, a folder.
+_ADDRESS = re.compile(r"\bhttps?://[^\s\"'<>)`]+|(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?![\w.])")
+_FOLDER = re.compile(r"(?<![\w.:/])/(?:[^/\s:\"']+/)+|\b[A-Za-z]:\\(?:[^\\\s:\"']+\\)+")
+
+
+def without_places(text: str) -> str:
+    """``text`` as whoever asked may read it: a program on this server, or in its network, says where things are in its errors."""
+    return _FOLDER.sub("", _ADDRESS.sub("[address]", text))
 
 
 # --------------------------------------------------------------------------- #
@@ -84,11 +124,54 @@ class CutShort(str):
     """
 
 
+class Unanswered(str):
+    """The sentence that stands in the answer box in place of an answer, and
+    the ``error`` it speaks of."""
+
+    error: Exception
+
+    def __new__(cls, sentence: str, error: Exception) -> "Unanswered":
+        self = super().__new__(cls, sentence)
+        self.error = error
+        return self
+
+
 def join_answer(pieces: Iterable[str]) -> str:
     """The words of a streamed answer, still marked when it was cut short."""
     kept = list(pieces)
     text = "".join(kept).strip()
     return CutShort(text) if kept and isinstance(kept[-1], CutShort) else text
+
+
+@dataclass
+class ChatNote:
+    """What a chat model was sent and what its provider said about the answer,
+    for a person who asked to see it.
+
+    A caller passes one to ``generate`` or ``stream_generate`` and reads it
+    afterwards. It is filled from the body of the request and of the reply,
+    never from a header or a URL, so the API key has no way into it.
+    """
+
+    #: Every message as it was sent, in order. Empty when nothing was sent.
+    messages: List[Dict[str, str]] = field(default_factory=list)
+    #: What else the request held, by the provider's own names.
+    settings: Dict[str, Any] = field(default_factory=dict)
+    #: The model that wrote the answer, if the provider says.
+    model: Optional[str] = None
+    #: Why it stopped, in the provider's own word.
+    stop_reason: Optional[str] = None
+    #: Tokens the provider counted: ``prompt`` read, ``answer`` written with any
+    #: thinking, and ``thinking`` for that part alone. Holds only what it reports.
+    tokens: Dict[str, int] = field(default_factory=dict)
+    #: Why there is no answer, where a sentence was given in place of one.
+    error: Optional[Exception] = None
+
+
+def noting(note: Optional[ChatNote]) -> Dict[str, Any]:
+    """``note`` as an argument of a chat call, and no argument without one: a
+    call that nobody asked to see is made exactly as if notes did not exist."""
+    return {} if note is None else {"note": note}
 
 
 # --------------------------------------------------------------------------- #
@@ -201,7 +284,7 @@ class _DictConfig:
 
 @dataclass
 class ChatModelConfig(_DictConfig):
-    """Selection of a chat model + decoding params.
+    """Selection of a chat model, and how it is reached.
 
     Note the deliberate absence of any ``api_key`` field: keys live only in
     the backend ``SecretStore`` and are injected into the provider instance.
@@ -210,18 +293,13 @@ class ChatModelConfig(_DictConfig):
     provider: str = "ollama"
     model: str = "tinyllama"
     base_url: Optional[str] = None        # None → provider default
-    max_tokens: int = 512
-    temperature: float = 0.7
     request_timeout_s: int = 120
 
 @dataclass
 class RerankerModelConfig(_DictConfig):
-    """Selection of a reranker model. Disabled by default (English baseline)."""
+    """Selection of a reranker model."""
 
-    provider: str = "cross_encoder"
     model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    enabled: bool = False
-    top_n: int = 3
     device: Optional[str] = None
 
 # --------------------------------------------------------------------------- #
@@ -238,12 +316,29 @@ class ModelProvider(abc.ABC):
     """
 
     capabilities: ProviderCapabilities  # set as a class attribute by subclasses
+    # Why the models last listed are not what the provider itself says it has, in
+    # words for the admin; None when they are.
+    list_problem: Optional[str] = None
 
     def __init__(self, config: ChatModelConfig, *, api_key: Optional[str] = None):
         self.config = config
         # Private + name-mangled so it never lands in __dict__ dumps that get
         # logged or serialized. Redaction helpers are the only readers.
         self.__api_key = api_key
+        self._trouble: Optional[Trouble] = None
+
+    # -- how it stands ------------------------------------------------------- #
+
+    @property
+    def lacks_key(self) -> bool:
+        """Whether nothing can be asked of it: it takes an API key, and has none."""
+        return self.capabilities.requires_api_key and not self.__api_key
+
+    @property
+    def trouble(self) -> Optional[Trouble]:
+        """What stands in the way of an answer, as far as is known from the last one: nothing is asked to find out."""
+        trouble = self._trouble
+        return None if trouble is None or (trouble.until is not None and time.monotonic() > trouble.until) else trouble
 
     # -- identity ------------------------------------------------------------ #
 
@@ -285,8 +380,12 @@ class ModelProvider(abc.ABC):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> str:
-        """Generate a complete answer string, a ``CutShort`` one if it stops early."""
+        """Generate a complete answer string, a ``CutShort`` one if it stops early,
+        or an ``Unanswered`` one if there is none.
+        ``note``, when given, is filled with what was sent and how it ended."""
 
     @abc.abstractmethod
     def stream_generate(
@@ -295,9 +394,14 @@ class ModelProvider(abc.ABC):
         context: Optional[List[str]] = None,
         max_tokens: int = 512,
         temperature: float = 0.7,
+        *,
+        note: Optional[ChatNote] = None,
     ) -> Iterator[str]:
         """Yield answer tokens as they arrive, and an empty ``CutShort`` at the
-        end if the model ran out of room. Raises ``ProviderError`` on failure."""
+        end if the model ran out of room. Raises ``ProviderError`` on failure.
+
+        With a ``note`` the first piece is empty: it comes once the request has
+        been taken, so what was sent can be shown while the model thinks."""
 
     def complete(
         self,

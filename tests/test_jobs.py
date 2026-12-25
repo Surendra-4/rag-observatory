@@ -5,6 +5,7 @@ cancellation, replayable streaming, history, and concurrency.
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 
@@ -15,6 +16,7 @@ from src.indexing import IndexManager, IndexProfile, IndexRegistry
 from src.jobs import (
     JobRegistry,
     JobStatus,
+    benchmark_recipes_job,
     build_index_job,
 )
 from src.jobs.base import Job, JobContext
@@ -226,13 +228,12 @@ def test_build_index_job_with_precomputed_embeddings(registry, index_manager):
     job = registry.submit(
         "index_build", build_index_job,
         manager=index_manager, profile=profile, texts=texts,
-        embeddings=v, ids=[f"c{i}" for i in range(20)], make_active=True,
+        embeddings=v, ids=[f"c{i}" for i in range(20)],
     )
     assert _wait_terminal(job)
     assert job.status == JobStatus.SUCCEEDED
     assert job.result["index_name"] == "job_built"
     assert job.result["num_vectors"] == 20
-    assert index_manager.registry.active_name == "job_built"
 
     # A new index is measured against an exact search, and the score is kept with it.
     metrics = IndexRegistry(path=index_manager.registry.path).get("job_built").metrics
@@ -260,9 +261,37 @@ def test_build_index_job_uses_embedder_in_batches(registry, index_manager):
     assert job.result["vector_dimension"] == 4
 
 
+def test_the_index_jobs_say_passages_as_the_rest_of_the_product_does(registry, index_manager, temp_dir):
+    class FakeEmbedder:
+        def encode(self, batch, show_progress=False, input_type=None):
+            return np.array([[float(text), 1.0] for text in batch], dtype=np.float32)
+
+    def said(function, **work):
+        job = registry.submit("index", function, **work)
+        assert _wait_terminal(job)
+        return [event["message"] for event in job.to_dict(include_history=True)["history"]] + [job.error or ""]
+
+    texts = [str(n) for n in range(6)]
+    build = {"manager": index_manager, "texts": texts}
+    profile = {"backend": "faiss", "index_type": "flat", "embedding_model": "fake"}
+    embedded = said(build_index_job, profile=IndexProfile(name="a", **profile), embedder=FakeEmbedder(), batch_size=4, **build)
+    assert "Turned 4 of 6 passages into vectors" in embedded and "Index 'a' ready (6 passages)" in embedded
+
+    measure = {"workdir": temp_dir / "measured", "embeddings": np.eye(6, 8, dtype=np.float32), "texts": texts}
+    compared = said(benchmark_recipes_job, recipe_ids=["flat", "multi_d_adc"], **measure)
+    assert "Measuring Exact scan (Flat)" in compared  # by its name, not by what the API calls it
+    heard = [
+        *embedded, *compared,
+        *said(build_index_job, profile=IndexProfile(name="b", **profile), embeddings=np.eye(6, 8, dtype=np.float32), **build),
+        *said(build_index_job, profile=IndexProfile(name="c", **profile), embeddings=[], **{**build, "texts": []}),
+        *said(benchmark_recipes_job, recipe_ids=["multi_d_adc"], **measure),  # six passages are too few for it
+    ]
+    assert sum("passages" in message for message in heard) >= 5
+    assert [message for message in heard if re.search(r"chunk|corpus|vector index|multi_d_adc|flat\b|—", message)] == []
+
+
 def test_build_index_job_for_a_name_being_built_says_so_plainly(registry, index_manager):
-    with index_manager._lock:
-        index_manager._building.add("busy")   # another build of it is writing
+    index_manager._start_writing("busy", overwrite=False)   # another build of it is writing
     profile = IndexProfile(name="busy", backend="faiss", index_type="flat", embedding_model="x")
     job = registry.submit("index_build", build_index_job, manager=index_manager, profile=profile,
                           texts=["one", "two"], embeddings=np.eye(2, 8, dtype=np.float32))

@@ -28,7 +28,7 @@ from src.providers import (
     make_chat_provider,
 )
 from src.providers.anthropic import AnthropicProvider
-from src.providers.base import CutShort, NoAnswerError, ProviderError
+from src.providers.base import ChatNote, CutShort, NoAnswerError, ProviderError
 from src.providers.gemini import GeminiProvider
 from src.providers.openai_compat import (
     GroqProvider,
@@ -635,6 +635,51 @@ def test_a_403_or_429_says_what_the_provider_said(http):
     assert "sk-test" not in info.value.message and online_base.KEY_PLACEHOLDER in info.value.message
 
 
+_GEMINI_KEY = (
+    '{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT", '
+    '"details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID", "domain": "googleapis.com"}]}}'
+)
+
+
+@pytest.mark.parametrize("make, status, body, what, lasts", [
+    (_groq, 401, '{"error":{"message":"Invalid API Key"}}', "Groq rejected the API key (HTTP 401).", True),
+    (_gemini, 400, _GEMINI_KEY, "Google Gemini rejected the API key (HTTP 400).", True),
+    (_openrouter, 402, '{"error":{"message":"Insufficient credits for: my question"}}', "OpenRouter wants to be paid before it answers (HTTP 402).", True),
+    (_groq, 404, "", "Groq: model 'llama-3.1-8b-instant' not found (HTTP 404).", True),
+    (_groq, 503, "down", "Groq temporarily unavailable (HTTP 503).", False),
+    (_groq, None, "", "Groq cannot be reached right now.", False),
+    # About this one question, or over in a minute.
+    (_openrouter, 403, '{"error":{"message":"Your input was flagged"}}', None, False),
+    (_groq, 400, '{"error":{"message":"The prompt is too long."}}', None, False),
+    (_groq, 429, '{"error":{"message":"Rate limit reached."}}', None, False),
+])
+def test_a_provider_that_cannot_be_asked_is_known_from_the_last_question(http, monkeypatch, make, status, body, what, lasts):
+    now = [1_000.0]
+    monkeypatch.setattr(online_base.time, "monotonic", lambda: now[0])
+    provider = make()
+    assert provider.trouble is None  # nothing was asked yet, and nothing is to find out
+
+    def ask() -> None:
+        if status is None:
+            http.next_exc = _fails_like_requests
+        http.next_response = FakeResp(status_code=status or 200, text=body)
+        with pytest.raises(ProviderError):
+            list(provider.stream_generate("my question"))
+
+    ask()
+    trouble = provider.trouble
+    assert (trouble and trouble.what) == what
+    assert trouble is None or (trouble.way_out and "my question" not in repr(trouble) and "http" not in repr(trouble))
+    now[0] += online_base.OUT_OF_REACH_S + 1
+    assert (provider.trouble is not None) is lasts  # one that was out of reach may be back
+
+    ask()
+    http.next_response = FakeResp(lines=[b'data: {"choices": [{"delta": {"content": "Fish."}, "finish_reason": "stop"}]}'])
+    if make is not _gemini:
+        assert "".join(provider.stream_generate("my question")) == "Fish."
+        assert provider.trouble is None  # it answered
+
+
 # Groq's words for its per-minute limit, with a made-up organization id of the real shape.
 _GROQ_ACCOUNT = "org_" + "01abcdefghjkmnpqrstvwxyz12"
 _GROQ_LIMIT = (
@@ -649,14 +694,15 @@ def _limit_body(message: str) -> str:
 
 
 def test_a_limit_message_keeps_its_wait_and_leaves_out_the_account(http):
-    """What the person asking reads: when to try again, and not whose account the key is on.
+    """What the person asking reads: when to try again, and not whose account the key is on,
+    how much it may use or how much is gone.
     Cut at 200 characters, Groq's message ended "Please try ag"."""
     http.next_response = _refusal(_limit_body(_GROQ_LIMIT), status_code=429)
     with pytest.raises(ProviderUnavailableError) as info:
         list(_groq().stream_generate("Q?"))
     assert info.value.message == (
         "Groq refused the request (HTTP 429): Rate limit reached for model `openai/gpt-oss-120b` service tier `on_demand` "
-        "on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 5.12s. "
+        "on requests per minute (RPM). Please try again in 5.12s. "
         "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
     )
     # The answer box gets the same words.
@@ -673,8 +719,8 @@ def test_a_limit_message_keeps_its_wait_and_leaves_out_the_account(http):
     with pytest.raises(ProviderUnavailableError) as info:
         list(_openai().stream_generate("Q?"))
     assert info.value.message == (
-        "OpenAI refused the request (HTTP 429): Rate limit reached for gpt-6.2-sol on tokens per min (TPM): "
-        "Limit 30000, Used 29000, Requested 2000. Please try again in 2s. "
+        "OpenAI refused the request (HTTP 429): Rate limit reached for gpt-6.2-sol on tokens per min (TPM). "
+        "Please try again in 2s. "
         "Visit https://platform.openai.com/account/rate-limits to learn more."
     )
 
@@ -690,7 +736,7 @@ def test_a_request_too_large_for_the_plan_is_said_in_the_providers_words(http):
         list(_groq().stream_generate("Q?"))
     assert info.value.message == (
         "Groq request failed (HTTP 413): Request too large for model `openai/gpt-oss-120b` service tier `on_demand` "
-        "on tokens per minute (TPM): Limit 8000, Requested 8540, please reduce your message size and try again. "
+        "on tokens per minute (TPM), please reduce your message size and try again. "
         "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
     )
     # A body with no words of its own is still quoted, shortened where a word ends.
@@ -1036,7 +1082,7 @@ def test_a_whole_answer_cut_off_on_the_way_is_an_error_too(http):
     with pytest.raises(ProviderError, match="not JSON"):
         _anthropic().complete("Q?")
     http.next_exc = _real_requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead(57 bytes read)")
-    with pytest.raises(ProviderUnavailableError, match="unreachable"):
+    with pytest.raises(ProviderUnavailableError, match="cannot be reached right now"):
         _gemini().complete("Q?")
 
 
@@ -1234,13 +1280,14 @@ def test_a_gemini_network_failure_leaks_no_key(http, caplog):
     with pytest.raises(ProviderUnavailableError) as info:
         list(p.stream_generate("Q?"))
 
-    # The asker still learns what failed and where.
-    assert answer.startswith("[Error communicating with Google Gemini: Google Gemini unreachable")
-    assert "with url: /v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse" in str(info.value)
+    # The asker learns what failed, and the admin where.
+    assert answer == "[Error communicating with Google Gemini: Google Gemini cannot be reached right now.]"
+    assert str(info.value) == "Google Gemini cannot be reached right now."
+    assert "with url: /v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse" in info.value.for_admin
     assert "generate failed" in caplog.text
     # The asker sees ``str(exc)``; a traceback in a log also shows what it was raised from.
     shown = "".join(traceback.format_exception(info.type, info.value, info.tb))
-    for text in (answer, str(info.value), shown, caplog.text):
+    for text in (answer, str(info.value), info.value.for_admin, shown, caplog.text):
         assert GOOGLE_SHAPED not in text
 
 
@@ -1302,7 +1349,7 @@ def test_a_key_saved_with_a_stray_newline_is_not_quoted_back(http, caplog, make)
     http.next_exc = _fails_like_requests
     status = p.validate_connection()
 
-    assert "Invalid leading whitespace" in answer
+    assert "is not set up right on this server" in answer and "Invalid leading whitespace" in status.message
     shown = "".join(traceback.format_exception(info.type, info.value, info.tb))
     for text in (answer, shown, status.message, caplog.text):
         assert "pasted-key-123" not in text
@@ -1372,3 +1419,271 @@ def test_gemini_parse_models_strips_prefix(http):
     by_id = {m.id: m for m in models}
     assert list(by_id) == ["gemini-4-hydrogen", "gemini-4-neon"]  # known order; the embedding model left out
     assert by_id["gemini-4-neon"].context_window == 1_000_000
+
+
+# --------------------------------------------------------------------------- #
+# Notes: what was sent and how it ended, for a person who asks to see it
+# --------------------------------------------------------------------------- #
+
+PASSAGES = ["Recycling goes out on Thursdays.", "The bins are blue."]
+
+
+def _data(**event: Any) -> bytes:
+    return f"data: {json.dumps(event)}".encode()
+
+
+# 25 tokens read and 15 written, 9 of those while thinking, the way each API counts them.
+OPENAI_USAGE = {"prompt_tokens": 25, "completion_tokens": 15, "completion_tokens_details": {"reasoning_tokens": 9}}
+ANTHROPIC_USAGE = {"output_tokens": 15, "output_tokens_details": {"thinking_tokens": 9}}
+ANTHROPIC_READ = {"input_tokens": 3, "cache_read_input_tokens": 20, "cache_creation_input_tokens": 2}
+GEMINI_USAGE = {"promptTokenCount": 25, "candidatesTokenCount": 6, "thoughtsTokenCount": 9, "totalTokenCount": 40}
+
+
+def _openai_style(*last_events: bytes) -> Tuple[Dict[str, Any], List[bytes]]:
+    whole = {
+        "model": "the-one-that-wrote", "usage": OPENAI_USAGE,
+        "choices": [{"message": {"role": "assistant", "content": "".join(ANSWER)}, "finish_reason": "stop"}],
+    }
+    words = [_data(model="the-one-that-wrote", choices=[{"index": 0, "delta": {"content": text}}]) for text in ANSWER]
+    return whole, [*words, *last_events, b"data: [DONE]"]
+
+
+_STOP = {"index": 0, "delta": {}, "finish_reason": "stop"}
+OPENAI_NOTED = _openai_style(_data(choices=[_STOP]), _data(choices=[], usage=OPENAI_USAGE))
+GROQ_NOTED = _openai_style(_data(choices=[_STOP], x_groq={"id": "req_1", "usage": OPENAI_USAGE}))
+ANTHROPIC_NOTED = (
+    {"model": "the-one-that-wrote", "content": [{"type": "text", "text": "".join(ANSWER)}], "stop_reason": "end_turn",
+     "usage": {**ANTHROPIC_READ, **ANTHROPIC_USAGE}},
+    [
+        _data(type="message_start", message={"model": "the-one-that-wrote", "content": [], "stop_reason": None,
+                                             "usage": {**ANTHROPIC_READ, "output_tokens": 1}}),
+        *(_data(type="content_block_delta", index=0, delta={"type": "text_delta", "text": text}) for text in ANSWER),
+        _data(type="message_delta", delta={"stop_reason": "end_turn"}, usage=ANTHROPIC_USAGE), _data(type="message_stop"),
+    ],
+)
+GEMINI_NOTED = (
+    {"modelVersion": "the-one-that-wrote", "usageMetadata": GEMINI_USAGE,
+     "candidates": [{"content": {"parts": [{"text": "".join(ANSWER)}]}, "finishReason": "STOP"}]},
+    [
+        *(_data(candidates=[{"content": {"parts": [{"text": text}]}}], modelVersion="the-one-that-wrote") for text in ANSWER),
+        _data(candidates=[{"content": {"parts": []}, "finishReason": "STOP"}], usageMetadata=GEMINI_USAGE),
+    ],
+)
+
+
+def _as_sent(body: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """The messages in the body of a request, by each API's own definition."""
+    if "contents" in body:
+        turns = [("system", body["systemInstruction"]["parts"]), *((t["role"], t["parts"]) for t in body["contents"])]
+        return [(role, "".join(part["text"] for part in parts)) for role, parts in turns]
+    top_level = [("system", body["system"])] if "system" in body else []
+    return top_level + [(m["role"], m["content"]) for m in body["messages"]]
+
+
+@pytest.mark.parametrize("make, replies, why", [
+    (_openai, OPENAI_NOTED, "stop"), (_groq, GROQ_NOTED, "stop"), (_openrouter, OPENAI_NOTED, "stop"),
+    (_anthropic, ANTHROPIC_NOTED, "end_turn"), (_gemini, GEMINI_NOTED, "STOP"),
+], ids=["openai", "groq", "openrouter", "anthropic", "gemini"])
+def test_a_note_holds_what_went_out_and_what_came_back_about_it(http, make, replies, why):
+    whole, stream = replies
+    for streamed in (False, True):
+        http.next_response = FakeResp(lines=stream) if streamed else FakeResp(json_data=whole)
+        note = ChatNote()
+        if streamed:
+            # An empty piece comes first: the request was taken, the words are still to come.
+            assert _read(make().stream_generate("When does it go out?", PASSAGES, note=note)) == (["", *ANSWER], None)
+        else:
+            assert make().generate("When does it go out?", PASSAGES, note=note) == "".join(ANSWER)
+
+        body = http.calls[-1]["json"]
+        assert [(m["role"], m["content"]) for m in note.messages] == _as_sent(body)
+        assert [m["role"] for m in note.messages] == ["system", "user"]
+        assert all(passage in note.messages[0]["content"] for passage in PASSAGES)
+        apart = {"model", "messages", "system", "contents", "systemInstruction"}
+        assert note.settings == {name: value for name, value in body.items() if name not in apart}
+        assert (note.model, note.stop_reason, note.error) == ("the-one-that-wrote", why, None)
+        assert note.tokens == {"prompt": 25, "answer": 15, "thinking": 9}
+
+
+@pytest.mark.parametrize("make", [_openai, _groq, _openrouter, _anthropic, _gemini])
+def test_a_note_changes_nothing_that_is_sent_except_to_have_openais_stream_counted(http, make):
+    http.next_response = FakeResp(json_data={}, lines=[])
+    for call in ("generate", "stream_generate"):
+        for note in ({}, {"note": ChatNote()}):
+            reply = getattr(make(), call)("Q?", PASSAGES, **note)
+            if call == "stream_generate":
+                assert _read(reply)[0] == ([""] if note else [])
+    whole, whole_noted, stream, stream_noted = ({k: v for k, v in sent.items() if k != "timeout"} for sent in http.calls)
+    assert whole_noted == whole
+    counted = {"stream_options": {"include_usage": True}} if make is _openai else {}
+    assert stream_noted == {**stream, "json": {**stream["json"], **counted}}
+    assert "stream_options" not in stream["json"]
+
+
+def test_a_server_that_cannot_count_still_answers_and_the_note_says_what_it_took(http):
+    http.scripted = [
+        _refusal('{"error":{"message":"Unsupported parameter: \'stream_options\'.","param":"stream_options"}}'),
+        FakeResp(lines=OPENAI_STREAM),
+    ]
+    note = ChatNote()
+    assert _read(_openai().stream_generate("Q?", note=note)) == (["", *ANSWER], None)
+    refused, taken = (call["json"] for call in http.calls)
+    assert "stream_options" in refused and "stream_options" not in taken
+    assert note.settings == {name: value for name, value in taken.items() if name not in {"model", "messages"}}
+    assert (note.stop_reason, note.tokens) == ("stop", {})
+
+
+def test_a_note_keeps_why_there_is_no_answer(http):
+    for why, declined in (("content_filter", True), ("length", False)):
+        http.next_response = FakeResp(json_data={"choices": [{"message": {"content": ""}, "finish_reason": why}]})
+        note = ChatNote()
+        shown = _openai().generate("Q?", note=note)
+        assert isinstance(note.error, NoAnswerError) and note.error.message == shown
+        assert (note.error.declined, note.stop_reason) == (declined, why)
+
+    http.next_exc = _fails_like_requests
+    note = ChatNote()
+    shown = _openai().generate("Q?", note=note)
+    assert isinstance(note.error, ProviderUnavailableError) and note.error.message in shown
+    assert note.messages == [{"role": "user", "content": "Q?"}]  # it was sent, or tried to be
+
+    note = ChatNote()
+    _openai(key=None).generate("Q?", note=note)
+    assert isinstance(note.error, ProviderAuthError) and note.messages == []  # nothing was
+
+
+@pytest.mark.parametrize("make, key", [
+    (_openai, "sk-test"), (_groq, "gsk-test"), (_openrouter, "or-test"), (_anthropic, "sk-ant-test"), (_gemini, "goog-test"),
+])
+def test_a_note_never_holds_the_key_even_when_the_server_repeats_it(http, make, key):
+    says = f"as {key} said"
+    echo = {
+        "model": says, "modelVersion": says, "stop_reason": says, "content": [{"type": "text", "text": "Hi"}],
+        "choices": [{"message": {"content": "Hi"}, "finish_reason": says}],
+        "candidates": [{"content": {"parts": [{"text": "Hi"}]}, "finishReason": says}],
+    }
+    for reply in (FakeResp(json_data=echo), _refusal(f"bad key {key}", 401), _refusal(f"bad key {key}", 500)):
+        http.next_response = reply
+        note = ChatNote()
+        make().generate("Q?", PASSAGES, note=note)
+        assert note.messages and key not in repr(note)
+        assert (online_base.KEY_PLACEHOLDER in repr(note.model)) is (reply.status_code == 200)
+
+
+def test_a_note_names_the_model_that_took_over_partway(http):
+    http.next_response = FakeResp(lines=[
+        _data(type="message_start", message={"model": "claude-sonnet-5-5", "content": [], "stop_reason": None}),
+        _data(type="content_block_start", index=0, content_block={
+            "type": "fallback", "from": {"model": "claude-sonnet-5-5"}, "to": {"model": "claude-opus-4-8"},
+        }),
+        _data(type="content_block_delta", index=1, delta={"type": "text_delta", "text": "Hi"}),
+        _data(type="message_delta", delta={"stop_reason": "end_turn"}), _data(type="message_stop"),
+    ])
+    note = ChatNote()
+    assert _read(_anthropic().stream_generate("Q?", note=note)) == (["", "Hi"], None)
+    assert note.model == "claude-opus-4-8"
+
+
+# --------------------------------------------------------------------------- #
+# What whoever asked is told, and what the admin is
+# --------------------------------------------------------------------------- #
+
+GATEWAY = "http://gateway.team.internal:8622/v1"
+
+
+def _gateway(key="sk-test") -> OpenAIProvider:
+    return OpenAIProvider(ChatModelConfig(provider="openai", model="gpt-test", base_url=GATEWAY), api_key=key)
+
+
+def _told(provider, http, **answer) -> Dict[str, str]:
+    """What becomes of the same failure in an answer, in a streamed one, and where the admin tests the connection."""
+    def fail() -> None:
+        for name, value in answer.items():
+            setattr(http, name, value)
+
+    fail()
+    whole = provider.generate("Q?")
+    fail()
+    with pytest.raises(ProviderError) as info:
+        list(provider.stream_generate("Q?"))
+    fail()
+    return {"whole": whole, "streamed": str(info.value), "admin": provider.validate_connection().message}
+
+
+@pytest.mark.parametrize("failure, said", [
+    (_real_requests.exceptions.ConnectionError(
+        "HTTPConnectionPool(host='gateway.team.internal', port=8622): Max retries exceeded with url: /v1/chat/completions"),
+     "OpenAI cannot be reached right now."),
+    (_real_requests.exceptions.ReadTimeout("HTTPConnectionPool(host='gateway.team.internal', port=8622): Read timed out."),
+     "OpenAI took too long to answer."),
+])
+def test_only_the_admin_is_told_where_a_chat_model_is_looked_for(http, caplog, failure, said):
+    caplog.set_level(logging.DEBUG)
+    told = _told(_gateway(), http, next_exc=failure)
+    assert told["whole"] == f"[Error communicating with OpenAI: {said}]" and told["streamed"] == said
+    assert "gateway.team.internal" in told["admin"] and "8622" in told["admin"]
+    assert "gateway" not in caplog.text
+
+
+@pytest.mark.parametrize("status, body, said", [
+    (400, '{"error":{"message":"No route to http://gateway.team.internal:8622/v1/models from 10.1.2.3:55000"}}',
+     "OpenAI request failed (HTTP 400): No route to [address] from [address]"),
+    (429, '{"error":{"message":"gateway.team.internal is busy. Try again in 3 seconds."}}',
+     "OpenAI refused the request (HTTP 429): [address] is busy. Try again in 3 seconds."),
+    (400, "<html>nginx at gateway.team.internal</html>", "OpenAI request failed (HTTP 400)."),
+])
+def test_a_gateway_that_names_itself_is_not_quoted(http, status, body, said):
+    told = _told(_gateway(), http, next_response=_refusal(body, status_code=status))
+    assert told["streamed"] == said and told["whole"] == f"[Error communicating with OpenAI: {said}]"
+    assert "gateway.team.internal" in told["admin"]
+
+
+def test_a_stream_that_breaks_off_does_not_say_where_it_came_from(http):
+    class Breaks(FakeResp):
+        def iter_lines(self, *a, **k):
+            yield b'data: {"choices":[{"delta":{"content":"Half"}}]}'
+            raise _real_requests.exceptions.ConnectionError("HTTPConnectionPool(host='gateway.team.internal', port=8622): Read timed out.")
+
+    http.next_response = Breaks()
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_gateway().stream_generate("Q?"))
+    assert str(info.value) == "OpenAI stopped sending partway through the answer."
+    assert "gateway.team.internal" in info.value.for_admin
+
+
+@pytest.mark.parametrize("words, told", [
+    ("Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Used 7431, Requested 1210. "
+     "Please try again in 4.8s.",
+     "Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM). Please try again in 4.8s."),
+    ("This request would exceed your organization's rate limit of 50,000 input tokens per minute. Try again later.", "Try again later."),
+    ("You exceeded your current quota. * Quota exceeded for metric: free_tier_requests, limit: 20, model: gemini-4-hydrogen. "
+     "Please retry in 36.2s.",
+     "You exceeded your current quota. * Quota exceeded for metric: free_tier_requests, model: gemini-4-hydrogen. "
+     "Please retry in 36.2s."),
+    ("This request requires more credits, or fewer max_tokens. You requested up to 4096 tokens, but can only afford 1234.",
+     "This request requires more credits, or fewer max_tokens."),
+    ("Your credit balance is $3.20 of $50.", "The limit of the account that this server uses is reached."),
+    ("Daily limit reached. Try again in 7h12m30.5s.", "Daily limit reached. Try again in 7h12m30.5s."),
+])
+def test_how_much_an_account_may_use_is_not_told(http, words, told):
+    http.next_response = _refusal(_limit_body(words), status_code=429)
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(_groq().stream_generate("Q?"))
+    assert info.value.message == f"Groq refused the request (HTTP 429): {told}"
+    if told != words:
+        assert words in info.value.for_admin
+
+
+def test_the_numbers_of_a_limit_are_in_the_log(http, caplog):
+    """For whoever runs the server. Only they: the rest of an error can repeat the question."""
+    http.next_response = _refusal(_limit_body(_GROQ_LIMIT + " You asked: how many jars of quince?"), status_code=429)
+    _groq().generate("Q?")
+    assert "Groq refused a request over a limit of the server's account: Limit 10, Used 10, Requested 1" in caplog.text
+    assert "quince" not in caplog.text
+
+
+def test_numbers_that_are_about_the_question_stay(http):
+    words = "This model's maximum context length is 8192 tokens, and the messages have 9000."
+    http.next_response = _refusal(_limit_body(words), status_code=400)
+    with pytest.raises(ProviderError, match="8192 tokens, and the messages have 9000"):
+        list(_groq().stream_generate("Q?"))

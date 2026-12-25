@@ -5,6 +5,10 @@ index construction through IndexManager. Synthetic vectors only — no models.
 
 from __future__ import annotations
 
+import re
+import threading
+import time
+
 import numpy as np
 import pytest
 
@@ -25,13 +29,12 @@ from src.indexing.recipes import RecipeError, estimate
 # --------------------------------------------------------------------------- #
 
 
-def test_catalog_has_required_recipes():
-    expected = {
+def test_catalog_has_these_ten_recipes():
+    assert set(RECIPES) == {
         "flat", "hnsw", "ivf", "pq",                       # basic
         "ivf_pq", "ivf_hnsw", "hnsw_pq", "opq_ivf_pq",     # advanced
-        "imi", "index_refine_flat", "multi_d_adc",
+        "index_refine_flat", "multi_d_adc",
     }
-    assert expected <= set(RECIPES.keys())
 
 
 def test_basic_advanced_split():
@@ -96,6 +99,68 @@ def test_param_range_enforced():
     assert any(e["field"] == "M" for e in v.errors)
 
 
+@pytest.mark.parametrize("recipe_id, params, field", [
+    ("pq", {"pq_m": 0}, "pq_m"),
+    ("opq_ivf_pq", {"opq_m": 0}, "opq_m"),
+    ("ivf", {"nlist": 0, "nprobe": -1}, "nlist"),
+    ("pq", {"pq_nbits": 10**9}, "pq_nbits"),          # two to that power is a number nobody waits for
+])
+def test_a_setting_out_of_range_is_an_error_and_nothing_goes_by_it(recipe_id, params, field):
+    v = validate_recipe(recipe_id, params, dim=384, n_vectors=5000)
+    assert not v.ok and field in [e["field"] for e in v.errors]
+    assert all("must be from" in e["message"] for e in v.errors)
+
+
+@pytest.mark.parametrize("recipe_id, params, says", [
+    ("hnsw", {"m": 8, "efConstrution": 400}, "It has M, efConstruction, efSearch."),
+    ("flat", {"nlist": 8}, "It has none."),
+])
+def test_a_setting_a_recipe_does_not_have_is_refused(recipe_id, params, says):
+    """Left out of the build without a word, it was then shown among the index's settings."""
+    v = validate_recipe(recipe_id, params, dim=384)
+    assert [e["field"] for e in v.errors] == list(params)
+    for error, name in zip(v.errors, params):
+        assert repr(name) in error["message"] and says in error["message"]
+        assert len(error["message"]) <= 160  # the interface cuts longer ones
+    assert len(validate_recipe(recipe_id, {"x" * 5000: 1}, dim=384).errors[0]["message"]) <= 160
+
+
+def test_a_table_of_codes_too_large_for_a_server_is_refused_before_it_is_made(monkeypatch):
+    """FAISS makes it, for an index that is still empty: 17 GB for the largest that could be asked about."""
+    import faiss
+
+    made = []
+    monkeypatch.setattr(faiss, "index_factory", lambda *args: made.append(args))
+    refused = validate_recipe("pq", {"pq_m": 8, "pq_nbits": 16}, dim=4096)
+    assert [e["field"] for e in refused.errors] == ["pq_nbits"]
+    assert "Set pq_nbits to 14 or less" in refused.errors[0]["message"] and len(refused.errors[0]["message"]) <= 160
+    assert made == []
+    assert validate_recipe("pq", {"pq_m": 8, "pq_nbits": 14}, dim=4096).ok
+    assert validate_recipe("pq", {"pq_m": 8, "pq_nbits": 16}, dim=1024).ok
+    assert len(made) == 2
+
+
+def test_faiss_makes_one_empty_index_at_a_time(monkeypatch):
+    """Each may take as much memory as the largest table that is allowed, and everybody asks at once."""
+    import faiss
+
+    being_made, most = [], []
+
+    def index_factory(*args):
+        being_made.append(args)
+        time.sleep(0.02)
+        most.append(len(being_made))
+        being_made.pop()
+
+    monkeypatch.setattr(faiss, "index_factory", index_factory)
+    asking = [threading.Thread(target=validate_recipe, args=("pq",), kwargs={"dim": 384}) for _ in range(5)]
+    for thread in asking:
+        thread.start()
+    for thread in asking:
+        thread.join()
+    assert most == [1] * 5
+
+
 def test_zero_dim_rejected():
     v = validate_recipe("flat", None, dim=0)
     assert not v.ok
@@ -128,6 +193,56 @@ def test_min_training_points_reported():
 
 
 # --------------------------------------------------------------------------- #
+# What a person is told about them
+# --------------------------------------------------------------------------- #
+
+# Words the interface does not use, and what reads as code.
+NOT_FOR_PEOPLE = re.compile(
+    r"chunk|corpus|corpora|embedding|centroid|voronoi|quanti[sz]er|dimension|brute|\bANN\b|\bdim\b|[—!≥≈×~]|\[\d", re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("recipe", RECIPES.values(), ids=list(RECIPES))
+def test_every_word_about_a_recipe_is_for_people(recipe):
+    said = [recipe.label, recipe.description]
+    tries = [({}, n) for n in (1, 40, 300, 5000, 300_000)]
+    for param in recipe.params:
+        said += [param.label, param.description]
+        tries += [({param.name: value}, n) for value in (param.minimum - 1, 7, param.maximum + 1) for n in (40, 5000)]
+    for params, passages in tries:
+        checked = validate_recipe(recipe.id, params, dim=384, n_vectors=passages)
+        said += [error["message"] for error in checked.errors] + checked.warnings
+    assert [text for text in said if NOT_FOR_PEOPLE.search(text)] == []
+
+
+@pytest.mark.parametrize("recipe, params, passages, says", [
+    ("ivf", {"nlist": 6000, "nprobe": 5000}, 0, "Cells searched (nprobe) must be from 1 to 4,096, not 5,000."),
+    ("ivf", {"nlist": 10, "nprobe": 50}, 0, "Cells searched (nprobe) cannot be more than the number of cells, 10."),
+    ("ivf", {"nlist": 0}, 0, "Cells (nlist) must be from 1 to 65,536, not 0."),
+    ("pq", {"pq_m": 7}, 0, "Parts per vector (pq_m) must divide the 384 numbers of a vector evenly, as 6 does."),
+    ("pq", {"pq_m": 0}, 0, "Parts per vector (pq_m) must be from 1 to 96, not 0."),
+    ("pq", {}, 120,
+     "Training for 8-bit codes (pq_nbits) takes at least 256 passages, and the library has 120. "
+     "Set pq_nbits to 6 or less, or add files."),
+    ("ivf", {}, 1,
+     "Training for 100 cells (nlist) takes at least 100 passages, and the library has 1. "
+     "Choose Exact scan (Flat) or Graph (HNSW), which need none, or add files."),
+    ("opq_ivf_pq", {"nlist": 4, "nprobe": 4}, 300,
+     "Training takes at least 384 passages, and the library has 300. "
+     "Choose Clusters + compressed (IVF-PQ), which has no rotation to learn, or add files."),
+])
+def test_what_is_wrong_is_said_once_and_plainly(recipe, params, passages, says):
+    checked = validate_recipe(recipe, params, dim=384, n_vectors=passages)
+    assert [error["message"] for error in checked.errors] == [says]
+
+
+@pytest.mark.parametrize("value", ["many", None, [8], float("inf"), float("nan")])
+def test_a_setting_that_is_no_number_is_refused_by_its_name(value):
+    with pytest.raises(RecipeError, match=r"^Links per passage \(M\) must be a whole number\.$"):
+        validate_recipe("hnsw", {"M": value}, dim=384)
+
+
+# --------------------------------------------------------------------------- #
 # Factory string shapes
 # --------------------------------------------------------------------------- #
 
@@ -136,17 +251,23 @@ def test_min_training_points_reported():
     ("flat", {}, "Flat"),
     ("hnsw", {"M": 32}, "HNSW32"),
     ("ivf", {"nlist": 64}, "IVF64,Flat"),
-    ("pq", {}, "PQ8x8"),
-    ("ivf_pq", {"nlist": 256}, "IVF256,PQ8x8"),
+    ("pq", {}, "PQ8x8np"),
+    ("ivf_pq", {"nlist": 256}, "IVF256,PQ8x8np"),
     ("ivf_hnsw", {"M": 16}, "IVF100_HNSW16,Flat"),
-    ("hnsw_pq", {}, "HNSW32,PQ8x8"),
-    ("opq_ivf_pq", {"opq_m": 16, "nlist": 256}, "OPQ16,IVF256,PQ8x8"),
-    ("imi", {}, "IMI2x8,Flat"),
-    ("index_refine_flat", {}, "PQ8x8,RFlat"),
+    ("hnsw_pq", {}, "HNSW32,PQ8x8np"),
+    ("opq_ivf_pq", {"opq_m": 16, "nlist": 256}, "OPQ16,IVF256,PQ8x8np"),
+    ("index_refine_flat", {}, "PQ8x8np,RFlat"),
     ("multi_d_adc", {}, "IVF100,PQ8np"),
 ])
 def test_factory_strings(recipe, params, expected):
     assert build_factory_string(recipe, resolve_params(recipe, params)) == expected
+
+
+def test_the_rotation_is_learned_for_the_codes_it_serves_by_default():
+    """With 16 blocks for 8 codes it found less (0.55 of the top 10 against 0.60
+    over 3,000 passages) and took twice as long to learn."""
+    defaults = RECIPES["opq_ivf_pq"].param_defaults()
+    assert defaults["opq_m"] == defaults["pq_m"]
 
 
 # --------------------------------------------------------------------------- #
@@ -202,7 +323,7 @@ def test_recipe_build_train_search_roundtrip(manager, recipe_id, params):
         build_params=params,
         search_params=params,
     )
-    manager.create_index(profile, texts, v, None, ids, make_active=True)
+    manager.create_index(profile, texts, v, None, ids)
 
     store = manager.load_index(profile.name)
     res = store.search(v[0], n_results=5)

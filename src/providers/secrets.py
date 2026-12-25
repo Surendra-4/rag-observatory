@@ -7,8 +7,10 @@ Security contract (enforced by tests):
   never written to ``localStorage``. The API exposes only ``configured: bool``
   plus a redacted hint (last 4 chars).
 * At-rest encryption via ``cryptography.Fernet`` when available. The key comes
-  from ``$VFR_SECRET_KEY`` (a urlsafe-base64 Fernet key) or, failing that, an
-  auto-generated keyfile (``0600``) beside the store. If ``cryptography`` is
+  from ``$RAG_SECRET_KEY`` (a urlsafe-base64 Fernet key) or, failing that, an
+  auto-generated keyfile (``0600``) beside the store. Where there are both, new
+  values are encrypted with ``$RAG_SECRET_KEY``, and those that were saved with
+  the keyfile are still read with it. If ``cryptography`` is
   not installed we degrade to an obfuscated-but-unencrypted file (``0600``)
   and log a one-time warning — the platform still works locally.
 * Values are never logged. :func:`redact_secret` is the only thing that turns
@@ -24,7 +26,6 @@ where ``<token>`` is Fernet ciphertext (encrypted) or base64 (fallback).
 from __future__ import annotations
 
 import base64
-import os
 import stat
 import threading
 from pathlib import Path
@@ -51,8 +52,23 @@ def _restrict_perms(path: Path) -> None:
     """Best-effort chmod to owner-only (0600). No-op on platforms w/o chmod."""
     try:
         path.chmod(stat.S_IRUSR | stat.S_IWUSR)
-    except (OSError, NotImplementedError):  # pragma: no cover - platform dependent
-        pass
+    except (OSError, NotImplementedError) as exc:  # pragma: no cover - platform dependent
+        logger.warning("Others on this machine may be able to read %s: its mode could not be set (%s)", path, type(exc).__name__)
+
+
+class SecretKeyMissing(RuntimeError):
+    """API keys are kept in the database, and this server has no key to encrypt them with."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "RAG_SECRET_KEY is not set on this server, so the API keys of chat models cannot be saved or read. "
+            "Whoever runs the server can set it in the server's environment and start it again. "
+            'This makes a key: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
+        )
+
+
+class SecretsUnreadable(RuntimeError):
+    """The saved API keys could not be read, which is not the same as there being none."""
 
 
 class SecretStore:
@@ -63,7 +79,7 @@ class SecretStore:
     path:
         JSON file to persist to. Defaults to ``<project_root>/var/secrets.json``.
     key_path:
-        Where the Fernet keyfile lives when ``$VFR_SECRET_KEY`` is unset.
+        Where the Fernet keyfile lives, which encrypts when ``$RAG_SECRET_KEY`` is unset.
         Defaults to ``<path>.key``.
     """
 
@@ -80,6 +96,8 @@ class SecretStore:
         self._fernet = self._init_fernet()
         # In-memory mirror of the on-disk secrets map (plaintext values).
         self._cache: Dict[str, str] = {}
+        # Those that do not open, as they are stored: with the right key they would.
+        self._unopened: Dict[str, str] = {}
         self._load()
 
     # ------------------------------------------------------------------ #
@@ -93,7 +111,7 @@ class SecretStore:
     def _init_fernet(self):
         """Return a Fernet instance or ``None`` if encryption is unavailable."""
         try:
-            from cryptography.fernet import Fernet
+            from cryptography.fernet import Fernet, MultiFernet
         except Exception:
             global _OBFUSCATION_WARNED
             if not _OBFUSCATION_WARNED:
@@ -105,17 +123,34 @@ class SecretStore:
                 _OBFUSCATION_WARNED = True
             return None
 
-        key = self._resolve_fernet_key(Fernet)
-        return Fernet(key)
+        ours = Fernet(self._resolve_fernet_key(Fernet))
+        earlier = self._earlier_key(Fernet)
+        # The first encrypts, and each is tried on what is stored.
+        return MultiFernet([ours] if earlier is None else [ours, earlier])
+
+    def _earlier_key(self, Fernet) -> Any:
+        """The key in the keyfile, where ``$RAG_SECRET_KEY`` has taken its place: what was saved
+        before that opens with no other."""
+        from src.config import secret_key
+
+        if not secret_key() or self._state.shared or not self.key_path.exists():
+            return None
+        try:
+            return Fernet(self.key_path.read_bytes().strip())
+        except (OSError, ValueError) as exc:
+            logger.warning("The key file %s cannot be used (%s). API keys saved with it do not open.", self.key_path, type(exc).__name__)
+            return None
 
     def _resolve_fernet_key(self, Fernet) -> bytes:
         """Resolve a Fernet key from env, else a persisted keyfile, else new."""
-        env_key = os.environ.get("VFR_SECRET_KEY")
+        from src.config import secret_key
+
+        env_key = secret_key()
         if env_key:
             return env_key.encode("utf-8")
 
         if self._state.shared:
-            raise RuntimeError("VFR_SECRET_KEY must be set when API keys are stored in the database.")
+            raise SecretKeyMissing()
         if self.key_path.exists():
             return self.key_path.read_bytes().strip()
 
@@ -138,14 +173,17 @@ class SecretStore:
         # Fallback: base64 obfuscation (NOT security; just not plaintext-on-disk).
         return base64.b64encode(raw).decode("ascii")
 
-    def _decode(self, token: str) -> Optional[str]:
+    def _decode(self, provider: str, token: str) -> Optional[str]:
         try:
             if self._fernet is not None:
                 return self._fernet.decrypt(token.encode("ascii")).decode("utf-8")
             return base64.b64decode(token.encode("ascii")).decode("utf-8")
         except Exception as exc:
-            # A key rotation or corrupted entry — drop it rather than crash.
-            logger.warning("Could not decode a stored secret (skipping): %s", type(exc).__name__)
+            # A key rotation or corrupted entry — go on without it rather than crash.
+            logger.warning(
+                "The saved API key of %s does not open (%s): it was saved with another RAG_SECRET_KEY, or changed since. "
+                "It is left as it is; the admin can enter it again.", provider, type(exc).__name__,
+            )
             return None
 
     # ------------------------------------------------------------------ #
@@ -153,17 +191,29 @@ class SecretStore:
     # ------------------------------------------------------------------ #
 
     def _load(self) -> None:
+        """Read the saved keys. Raises where they cannot be read: taken for none at
+        all, the next key to be saved would be written over them."""
         with self._lock:
-            self._cache = {}
             try:
                 stored = (self._state.read() or {}).get("secrets", {})
             except Exception as exc:
-                logger.warning("Failed to read secret store, starting empty: %s", exc)
-                return
+                if self._state.shared:
+                    logger.error("The saved API keys could not be read from the database (%s)", type(exc).__name__)
+                    raise SecretsUnreadable(
+                        "The saved API keys of chat models could not be read just now. Try again in a minute."
+                    ) from exc
+                logger.error("The saved API keys could not be read from %s (%s)", self.path, type(exc).__name__)
+                raise SecretsUnreadable(
+                    f"The file with the saved API keys of chat models, {self.path.name}, cannot be read. Whoever runs the "
+                    "server can put it right, or move it away and start again: the keys then have to be entered again."
+                ) from exc
+            self._cache, self._unopened = {}, {}
             for provider, token in stored.items():
-                value = self._decode(token)
+                value = self._decode(provider, token)
                 if value is not None:
                     self._cache[provider] = value
+                else:
+                    self._unopened[provider] = token
 
     def _refresh(self) -> None:
         """Another instance may have changed a key stored in the database."""
@@ -174,7 +224,7 @@ class SecretStore:
         self._state.write({
             "version": SECRETS_VERSION,
             "encrypted": self.encrypted,
-            "secrets": {p: self._encode(v) for p, v in self._cache.items()},
+            "secrets": {**self._unopened, **{p: self._encode(v) for p, v in self._cache.items()}},
         })
 
     # ------------------------------------------------------------------ #
@@ -191,8 +241,9 @@ class SecretStore:
         with self._lock:
             self._refresh()
             self._cache[provider] = value
+            self._unopened.pop(provider, None)
             self._persist()
-        logger.info("Stored API key for provider=%s (%s)", provider, redact_secret(value))
+        logger.info("Stored API key for provider=%s", provider)
 
     def get_secret(self, provider: str) -> Optional[str]:
         with self._lock:
@@ -206,8 +257,9 @@ class SecretStore:
     def delete_secret(self, provider: str) -> bool:
         with self._lock:
             self._refresh()
-            existed = provider in self._cache
+            existed = provider in self._cache or provider in self._unopened
             self._cache.pop(provider, None)
+            self._unopened.pop(provider, None)
             if existed:
                 self._persist()
         if existed:
@@ -215,15 +267,19 @@ class SecretStore:
         return existed
 
     def describe(self) -> Dict[str, Dict[str, Any]]:
-        """Frontend-safe view: which providers are configured + a redacted hint.
+        """Frontend-safe view: which providers are configured + a redacted hint,
+        and which have a key that does not open (``unreadable``).
 
         NEVER returns the raw key. This is the only thing the API surfaces.
         """
         with self._lock:
             self._refresh()
             return {
-                provider: {"configured": True, "hint": redact_secret(value)}
-                for provider, value in self._cache.items()
+                **{provider: {"configured": False, "unreadable": True} for provider in self._unopened},
+                **{
+                    provider: {"configured": True, "hint": redact_secret(value)}
+                    for provider, value in self._cache.items()
+                },
             }
 
 

@@ -1,0 +1,37 @@
+/* The Ask room is an app: it fills the window under the header, and its columns scroll on their own. In a window too low
+   for that (a phone on its side, a page made very large) it scrolls as a whole, like any other page. */
+.ask-room { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) { .ask-room[data-side] { grid-template-columns: 16rem minmax(0, 1fr); } }
+@media (min-width: 1180px) {
+  .ask-room[data-panel] { grid-template-columns: minmax(0, 1fr) 26.5rem; }
+  .ask-room[data-side][data-panel] { grid-template-columns: 16rem minmax(0, 1fr) 26.5rem; }
+}
+@media (min-height: 30.01rem) {
+  .ask-room { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .ask-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* A new question starts at the top of the column, with room under it for its answer. */
+  .ask-thread { container-type: size; }
+  .ask-thread .ask-latest:not(:first-child) { min-height: 100cqh; }
+}
+
+/* Files being added report at the foot of every page. Beside a conversation they do so over the right column, which is as wide
+   as they are and can be scrolled out from under them, so that the box to ask in stays where it is. */
+@media (min-width: 1180px) and (min-height: 30.01rem) {
+  div:has(> main > .ask-room[data-panel]) > section[aria-labelledby="uploads-dock-title"] { position: fixed; inset-inline-end: 0; bottom: 0; }
+  .ask-room > aside:last-child > .ask-scroll { padding-bottom: calc(2rem + var(--uploads-dock, 0px)); }
+}
+
+/* The side columns of a narrow window, over the conversation. */
+.ask-drawer { margin: 0; height: 100dvh; max-height: 100dvh; transition: transform 200ms ease-in, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+.ask-drawer[data-from="start"] { margin-inline-end: auto; transform: translateX(-100%); }
+.ask-drawer[data-from="end"] { margin-inline-start: auto; transform: translateX(100%); }
+.ask-drawer[data-from="start"]:dir(rtl) { transform: translateX(100%); }
+.ask-drawer[data-from="end"]:dir(rtl) { transform: translateX(-100%); }
+.ask-drawer[data-from][open] { display: flex; transform: none; transition-duration: 280ms; transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+.ask-drawer::backdrop { background: rgb(27 20 48 / 0); transition: background 200ms, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+.ask-drawer[open]::backdrop { background: rgb(27 20 48 / 0.4); }
+@starting-style {
+  .ask-drawer[data-from="start"][open] { transform: translateX(-100%); }
+  .ask-drawer[data-from="end"][open] { transform: translateX(100%); }
+  .ask-drawer[open]::backdrop { background: rgb(27 20 48 / 0); }
+}

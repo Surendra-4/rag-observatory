@@ -6,7 +6,7 @@
  * components break.
  */
 
-// ---- Common ----------------------------------------------------------- //
+import type { SearchSteps, StepsSseEvent } from "./steps";
 
 // ---- Status ----------------------------------------------------------- //
 
@@ -15,7 +15,7 @@ export interface StatusResponse {
   app_version: string;
   vector_store_backend: string;
   embedder_model: string;
-  embedder_dimension?: number;
+  embedder_dimension: number;
   embedder_device?: string | null;
   reranker_enabled: boolean;
   reranker_model?: string | null;
@@ -36,6 +36,10 @@ export interface StatusResponse {
   upload_part_bytes?: number | null;
   /** Why the stored files could not be opened at startup (admins only); null when they were. */
   library_problem?: string | null;
+  /** How many of the passages a hosted server keeps in its database are encrypted (admins only). */
+  passages_encrypted?: "all" | "some" | "none" | null;
+  /** Whether each file is read in a process of its own (admins only): "together" where none can be started, "off" by choice. */
+  files_read?: "apart" | "together" | "off" | null;
   uptime_s: number;
   request_id: string;
 }
@@ -44,6 +48,8 @@ export interface StatusResponse {
 
 export interface RetrievalResult {
   text: string;
+  /** How long the whole passage is; `text` can be only its beginning. A conversation saved before this was sent lacks it. */
+  chars?: number | null;
   chunk_id?: string | null;
   doc_id?: string | null;
   document_name?: string | null;
@@ -55,7 +61,11 @@ export interface RetrievalResult {
   vector_rank?: number | null;
   bm25_rank?: number | null;
   rerank_score?: number | null;
+  /** Its first word is only the end of one: the file was cut by an earlier version of the server, and not added again since. */
+  begins_mid_word?: boolean;
   metadata: Record<string, unknown>;
+  /** Of a saved answer: its file was cut anew since, and `text` is what stands at that place in the file now. */
+  cut_since?: boolean;
 }
 
 /** A turn of a conversation as the server keeps it. Only the last one of a conversation has its passages. */
@@ -118,6 +128,8 @@ export interface SearchRequest {
   query: string;
   k?: number;
   return_trace?: boolean;
+  /** Say how it was done as well: the answer's `steps`. */
+  return_steps?: boolean;
   /** Only search these documents. */
   document_ids?: string[];
 }
@@ -125,6 +137,7 @@ export interface SearchRequest {
 export interface SearchResponse {
   results: RetrievalResult[];
   trace?: Record<string, unknown> | null;
+  steps?: SearchSteps;
   request_id: string;
 }
 
@@ -135,10 +148,29 @@ export interface IngestionFailure {
   reason: string;
 }
 
+/** One whose text the library had already, so that nothing was stored of it, with the file that holds it. */
+export interface AlreadyHere {
+  path: string;
+  doc_id: string;
+  document_name?: string | null;
+}
+
 export interface IngestionResponse {
   successes: string[];
+  /** Not added, each with the reason: it could not be read, or there was no room for it. */
   failures: IngestionFailure[];
+  /** Of the files in `failures`, what the program that read them said. The admin only. */
+  technical?: IngestionFailure[];
+  /** Of the files in `successes`, those that nothing new was stored of. */
+  already_here?: AlreadyHere[];
+  /** Of the files in `successes`, those that could not be read whole, each with what is missing. */
+  incomplete?: IngestionFailure[];
+  /** Passages stored by this request: 0 when nothing changed. */
   chunks: number;
+  /** Stored passages that those took the place of: a file that was there already is cut differently now. With `reset`, everything that was there. */
+  chunks_replaced?: number;
+  /** With `reset`: how many places on the server may still hold some of what was there before. 0 when all of it is gone. */
+  not_cleaned?: number;
   documents_ingested: number;
   corpus_fingerprint?: string | null;
   request_id: string;
@@ -189,7 +221,8 @@ export interface AskRequest {
   document_ids?: string[];
   /** Earlier turns, oldest first, when this is a follow-up. */
   history?: ConversationTurn[];
-  stream?: boolean;
+  /** Say how it was made as well: `steps` events. */
+  return_steps?: boolean;
 }
 
 export interface AskMetrics {
@@ -225,7 +258,7 @@ export interface ErrorSseEvent {
   message: string;
   request_id?: string;
 }
-export type AskSseEvent = SourcesSseEvent | TokenSseEvent | DoneSseEvent | ErrorSseEvent;
+export type AskSseEvent = SourcesSseEvent | StepsSseEvent | TokenSseEvent | DoneSseEvent | ErrorSseEvent;
 
 // ---- Cache ----------------------------------------------------------- //
 
@@ -252,6 +285,8 @@ export interface DocumentSummary {
   can_delete?: boolean;
   /** Unix seconds, when known. */
   added_at?: number | null;
+  /** Another embedding model made its vectors: a search finds it by its words only, unless it goes through a named index. */
+  words_only?: boolean;
 }
 
 export interface DocumentsResponse {
@@ -294,9 +329,33 @@ export interface MetricsSnapshot {
   request_id: string;
 }
 
+/** A number with fewer than three accounts behind it, none included, is not sent: null stands in its place. */
+type FromThree = number | null;
+
+/** How the site was used, day by day, added up over all accounts. Every `counts` has one number for each of `days`. */
+export interface UsageReport {
+  /** Whether this server counts at all. */
+  on: boolean;
+  /** "2026-12-01", in UTC, the oldest first and today last. */
+  days: string[];
+  /** How many accounts did anything that day. */
+  active: FromThree[];
+  /** How often each thing was done, by its name in lib/usageWords. */
+  features: Array<{ name: string; counts: FromThree[] }>;
+  /** How many accounts did each of these at least once in these days. */
+  path: { signed_up: FromThree; added_a_file: FromThree; asked: FromThree; built_an_index: FromThree };
+  /** How often visitors who are not signed in opened each public page. There is no account behind these. */
+  public: Array<{ page: string; counts: number[] }>;
+  /** How many accounts have turned counting off. They are in none of the other numbers. */
+  not_counted: FromThree;
+}
+
 export interface RecentTracesResponse {
+  /** Oldest first. */
   traces: Array<Record<string, unknown>>;
   limit: number;
+  /** How many of the oldest did not fit in one answer. */
+  left_out?: number;
   request_id: string;
 }
 
@@ -318,6 +377,8 @@ export interface ProviderCapabilities {
   notes: string;
   key_configured: boolean;
   key_hint?: string | null;
+  /** A key is saved, but it does not open: it has to be entered again. */
+  key_unreadable?: boolean;
 }
 
 export interface ProviderModel {
@@ -339,12 +400,16 @@ export interface ProviderModel {
 
 export interface ProvidersResponse {
   providers: ProviderCapabilities[];
+  /** Why the saved keys could not be read, if they could not. Every `key_configured` is false then, and that means "not known". */
+  problem?: string | null;
   request_id: string;
 }
 
 export interface ModelListResponse {
   provider: string;
   models: ProviderModel[];
+  /** Why these are not what the provider itself lists, if they are not. */
+  problem?: string | null;
   request_id: string;
 }
 
@@ -352,6 +417,8 @@ export interface ApiKeyStatusResponse {
   provider: string;
   configured: boolean;
   hint?: string | null;
+  /** A key is saved, but it does not open: it has to be entered again. */
+  unreadable?: boolean;
   request_id: string;
 }
 
@@ -364,7 +431,12 @@ export interface ConnectionValidationResponse {
   request_id: string;
 }
 
+/** The model that answers now. */
 export interface ActiveModelResponse {
+  /** Why that is not the one chosen in Settings, if it is not. */
+  problem?: string | null;
+  /** Why it cannot write an answer now, and what to do about it, as far as the server knows. */
+  cannot_answer?: string | null;
   provider: string;
   model: string;
   base_url?: string | null;
@@ -377,6 +449,8 @@ export interface ActiveModelResponse {
 export interface RuntimeConfigResponse {
   version: number;
   live: Record<string, unknown>;
+  /** Why some of what was saved is not in use, if it is not. */
+  problem?: string | null;
   request_id: string;
 }
 
@@ -390,6 +464,7 @@ export interface RecipeParam {
   minimum: number;
   maximum: number;
   description: string;
+  /** "hnsw", "ivf", "pq", "opq", or "refine": that is `k_factor`, how many candidates the codes hand to the full vectors for each result. */
   group: string;
 }
 
@@ -402,6 +477,8 @@ export interface RecipeSpec {
   params: RecipeParam[];
   latency_class: string;
   training_cost: string;
+  /** Why this server cannot build it, in words for the person choosing. Empty when it can. */
+  unavailable: string;
 }
 
 export interface RecipeEstimate {
@@ -439,12 +516,13 @@ export interface IndexProfile {
   num_vectors: number;
   metrics: Record<string, unknown>;
   created_at: number;
-  last_used: number;
   description: string;
 }
 
 export interface IndexListResponse {
   indexes: IndexProfile[];
+  /** Why indexes built earlier are missing here, if any are. */
+  problem?: string | null;
   active?: string | null;
   request_id: string;
 }
@@ -539,6 +617,8 @@ export interface AuthProvidersInfo {
   password_reset?: boolean;
   /** True where signing up with an address takes a code sent to it. */
   confirm_email?: boolean;
+  /** Whether this server counts how the site is used. One that does not say so does not. */
+  usage_counted?: boolean;
   request_id: string;
 }
 

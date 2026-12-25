@@ -42,6 +42,8 @@ async function ingestText({ replace = false, share = false } = {}) {
   return spy.mock.calls[0][0];
 }
 
+const openAccountMenu = () => fireEvent.click(screen.getByRole("button", { name: /^Account:/ }));
+
 beforeEach(() => {
   vi.spyOn(statusApi, "getStatus").mockRejectedValue(new Error("offline"));
   vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
@@ -53,18 +55,12 @@ describe("member", () => {
     auth.path = "/";
   });
 
-  it("is not offered admin pages", () => {
+  it("is offered the settings, which they may read, and not the admin's traces", () => {
     render(<AskProvider><Header /></AskProvider>);
-    expect(screen.getAllByRole("link", { name: "Files" }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
+    openAccountMenu();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
     expect(screen.queryByRole("link", { name: /Traces/ })).toBeNull();
-  });
-
-  it("sees a notice instead of an admin page", () => {
-    auth.path = "/settings";
-    render(<AppFrame>secret settings</AppFrame>);
-    expect(screen.getByText(/Only the admin account/)).toBeInTheDocument();
-    expect(screen.queryByText("secret settings")).toBeNull();
   });
 
   it("adds files of their own and is never offered to replace or share", async () => {
@@ -92,10 +88,11 @@ describe("admin", () => {
     auth.path = "/settings";
   });
 
-  it("can open admin pages", () => {
-    render(<AppFrame>secret settings</AppFrame>);
-    expect(screen.getByText("secret settings")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Settings/ }).length).toBeGreaterThan(0);
+  it("can open the settings", () => {
+    render(<AppFrame>the settings</AppFrame>);
+    expect(screen.getByText("the settings")).toBeInTheDocument();
+    openAccountMenu();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
   });
 
   it("replaces the library only when asked to", async () => {

@@ -1,6 +1,6 @@
-"""Who may call what when VFR_AUTH__REQUIRED=true.
+"""Who may call what when RAG_AUTH__REQUIRED=true.
 
-The first account created is the admin, unless VFR_AUTH__ADMIN_EMAILS names the admins. Members can read, search, ask and add
+The first account created is the admin, unless RAG_AUTH__ADMIN_EMAILS names the admins. Members can read, search, ask and add
 documents; anything that changes the instance or exposes others' activity is
 admin-only.
 """
@@ -23,14 +23,16 @@ API = "/api/v1"
 PUBLIC = {
     "/auth/providers", "/auth/signup", "/auth/signup/confirm", "/auth/login", "/auth/logout",
     "/auth/reset/request", "/auth/reset/confirm", "/auth/{provider}", "/auth/{provider}/callback",
+    "/usage",  # reads of the public pages are counted too, and it always answers 204
 }
 ADMIN_ONLY = [
     ("DELETE", "/index?confirm=true", None),
     ("POST", "/cache/clear", None),
     ("GET", "/traces/recent", None),
+    ("GET", "/dashboard/usage", None),
     ("POST", "/ingest/paths", {"paths": ["x.txt"]}),
     ("GET", "/config/runtime", None),
-    ("PATCH", "/config/runtime/live", {"retrieval_k_default": 7}),
+    ("PATCH", "/config/runtime/live", {"retrieval_rrf_k": 7}),
     ("GET", "/models/providers", None),
     ("PUT", "/models/online/openai/key", {"api_key": "sk-x"}),
     ("POST", "/models/select", {"provider": "openai", "model": "m", "base_url": "http://evil.test"}),
@@ -43,9 +45,9 @@ ADMIN_ONLY = [
 @pytest.fixture
 def client(temp_dir, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/auth.db")
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
     reset_settings_cache()
     reset_engine()
     app = create_app(init_pipeline=False)
@@ -70,6 +72,19 @@ def admin(client):
 @pytest.fixture
 def member(client, admin):
     return _signup(client, "second@example.com")[0]
+
+
+def test_one_account_never_has_all_the_room_there_is(client, admin, member):
+    """Not even where only the server's own limit was set."""
+    client.app.state.pipeline.settings.ingestion.max_chunks = 6
+    client.app.state.pipeline.settings.ingestion.max_chunks_per_user = None
+
+    def add(who, n):
+        return client.post(f"{API}/ingest/text", headers=who, json={"documents": [f"Penguin {n} eats fish."]}).status_code
+
+    assert client.get(f"{API}/study/setup", headers=member).json()["limits"]["passages_per_account"] == 2
+    assert [add(member, n) for n in range(3)] == [200, 200, 400]
+    assert [add(admin, n) for n in range(4)] == [200] * 4
 
 
 def test_every_route_rejects_anonymous_callers(client):
@@ -135,6 +150,6 @@ def test_open_mode_stays_open(client, monkeypatch):
     AuthSettings().jwt_secret, "replace-with-a-long-random-string", "short",
 ])
 def test_required_auth_refuses_a_guessable_jwt_secret(secret):
-    with pytest.raises(ValidationError, match="VFR_AUTH__JWT_SECRET"):
+    with pytest.raises(ValidationError, match="RAG_AUTH__JWT_SECRET"):
         AuthSettings(required=True, jwt_secret=secret)
     assert AuthSettings(required=False, jwt_secret=secret)

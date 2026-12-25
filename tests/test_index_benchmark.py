@@ -121,7 +121,7 @@ def test_benchmark_persists_artifact(temp_dir):
                       k=5, persist_path=out)
     assert out.exists()
     payload = json.loads(out.read_text())
-    assert payload["schema_version"] == 2
+    assert payload["schema_version"] == 3
     assert payload["n_vectors"] == 120
     assert len(payload["results"]) == 2
     assert all("ndcg_at_k" in r for r in payload["results"])
@@ -134,11 +134,6 @@ def test_benchmark_progress_callback(temp_dir):
                       progress=lambda pct, msg: seen.append((pct, msg)))
     assert seen
     assert seen[-1][0] == 100.0
-
-
-# --------------------------------------------------------------------------- #
-# Manager.benchmark_index
-# --------------------------------------------------------------------------- #
 
 
 # --------------------------------------------------------------------------- #

@@ -8,19 +8,21 @@ corpora without IDs fall back to joining on text.
 A search limited to some documents scores their vectors itself, exactly,
 instead of asking the store to filter its whole index: how long a member's
 search takes then depends only on what that member may read, not on how much
-other people have stored. See ``HybridRetriever.vector_search``.
+other people have stored. See ``HybridRetriever.nearest``.
 """
 
 from __future__ import annotations
 
 import threading
+import time
 from collections import OrderedDict
-from typing import AbstractSet, Any, Callable, Collection, Dict, FrozenSet, List, NamedTuple, Optional
+from typing import AbstractSet, Any, Callable, Collection, Dict, FrozenSet, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 
 from src.config import get_settings
 from src.logging_setup import get_logger
+from src.metadata import readable_metadata
 from src.rrf import rrf_with_ranks
 
 logger = get_logger(__name__)
@@ -31,6 +33,10 @@ _PROVENANCE_KEYS = ("document_name", "source_path", "page_number", "chunk_index"
 #: Bytes of scope vectors a retriever keeps between searches, least recently
 #: used out first. A member with 1,000 passages takes 1.5 MB (384 numbers each).
 SCOPE_VECTOR_BYTES = 64 * 2**20
+#: How many passages of another embedding model a search of everything asks the store for
+#: on top, to leave them out: with ChromaDB that takes about 75 ms. Where there are more,
+#: it scores the others itself. Reading their vectors takes seconds, but only once.
+PASSED_OVER_MOST = 1_000
 
 
 class _ScopeVectors(NamedTuple):
@@ -40,6 +46,22 @@ class _ScopeVectors(NamedTuple):
     matrix: np.ndarray
     squared_norms: Optional[np.ndarray]  # only for a store that measures squared L2
     nbytes: int
+
+
+class HybridSearch(NamedTuple):
+    """One search, with everything it looked at on the way to ``results``."""
+
+    results: List[Dict[str, Any]]  # the first of ``fused``, as many as were asked for
+    fused: List[Dict[str, Any]]  # the whole merged ranking: see ``rrf_with_ranks``
+    rrf_k: int
+    candidates: int  # the most passages each of the two searches could return
+    embedding: np.ndarray  # the question as the vector that passages were compared with
+    dense: Dict[str, List[Any]]  # what the vector search found: see ``nearest``
+    asked_store: bool
+    sparse: List[Dict[str, Any]]  # what BM25 found
+    dense_ms: float  # includes turning the question into a vector
+    sparse_ms: float
+    fusion_ms: float
 
 
 def _distance_space(store: Any) -> str:
@@ -88,11 +110,17 @@ class HybridRetriever:
         rrf_k: Optional[int] = None,
         chunk_ids: Optional[AbstractSet[str]] = None,
         retrieval_settings: Optional[Callable[[], Any]] = None,
+        words_only: AbstractSet[str] = frozenset(),
     ):
         """``chunk_ids``, when given, are the passages this retriever was built
         for. A store on disk can take in new passages while a search runs (another
         request adding a file); those belong to a library nobody judged for this
         search, so vector hits outside ``chunk_ids`` are left out.
+
+        ``words_only`` are documents that another embedding model made the vectors
+        of. Next to the vector of a question those mean nothing, though the numbers
+        would not show it: the vector search passes them over, and only their words
+        are searched.
 
         ``candidates_per_modality`` and ``rrf_k`` fix those two for this
         retriever. Left out, they are read at each search from
@@ -103,6 +131,11 @@ class HybridRetriever:
         self.vector_store = vector_store
         self.bm25 = bm25_retriever
         self.chunk_ids = chunk_ids
+        self.words_only = words_only
+        # The ids of their passages.
+        self._passed_over: FrozenSet[Optional[str]] = frozenset(
+            bm25_retriever._chunk_ids[row] for doc_id in words_only for row in bm25_retriever._rows_by_doc.get(doc_id, ())
+        )
         self._retrieval_settings = retrieval_settings or (lambda: get_settings().retrieval)
         self._candidates_per_modality = candidates_per_modality
         self._rrf_k = rrf_k
@@ -135,29 +168,53 @@ class HybridRetriever:
     def rrf_k(self, value: Optional[int]) -> None:
         self._rrf_k = value
 
-    def vector_search(
+    def nearest(
         self, embedding: Any, n_results: int, doc_ids: Optional[Collection[str]] = None,
-    ) -> Dict[str, List[Any]]:
+    ) -> Tuple[Dict[str, List[Any]], bool]:
         """The store's nearest passages to ``embedding``, within ``doc_ids`` and
-        among the passages this retriever was built for.
+        among the passages this retriever was built for, and whether the store
+        was asked for them.
 
         Within ``doc_ids`` the scope's own vectors are scored here, exactly, in
         the store's measure of distance, ties in ingestion order: what an exact
         search over only those documents returns. The store is asked only when
         it cannot give the vectors back (an index that keeps them compressed).
+
+        Without ``doc_ids`` the store is asked, and for as many more as there are
+        passages of ``words_only``, since those may be among the nearest. If they are
+        many, the others are scored here, unless their vectors are too many to be kept
+        and would be read again for every search.
         """
+        on_top, others = 0, len(self.bm25.corpus) - len(self._passed_over)
+        if doc_ids is None and self._passed_over and (
+            len(self._passed_over) <= PASSED_OVER_MOST or others * 4 * len(embedding) > self.scope_vector_bytes
+        ):
+            on_top = len(self._passed_over)
+        elif self.words_only:
+            doc_ids = frozenset(self.bm25._rows_by_doc if doc_ids is None else doc_ids) - self.words_only
         if doc_ids is not None:
             found = self._scoped_search(embedding, n_results, doc_ids)
             if found is not None:
-                return found
+                return found, False
         # Only passed on when set, so a store without scoping keeps working.
         scope: Dict[str, Any] = {} if doc_ids is None else {"doc_ids": doc_ids}
-        found = self.vector_store.search(embedding, n_results=n_results, **scope)
-        if self.chunk_ids is None:
-            return found
-        keep = [i for i, cid in enumerate(found.get("ids") or []) if cid in self.chunk_ids]
+        found = self.vector_store.search(embedding, n_results=n_results + on_top, **scope)
+        found = {**found, "metadatas": [readable_metadata(meta) for meta in found.get("metadatas") or []]}
+        if self.chunk_ids is None and not on_top:
+            return found, True
+        keep = [
+            i for i, cid in enumerate(found.get("ids") or [])
+            if (self.chunk_ids is None or cid in self.chunk_ids) and cid not in self._passed_over
+        ][:n_results]
         columns = {key: list(values) for key, values in found.items()}
-        return {key: [values[i] for i in keep] for key, values in columns.items()}
+        return {key: [values[i] for i in keep] for key, values in columns.items()}, True
+
+    def similarities(self, found: Dict[str, List[Any]]) -> List[float]:
+        """The cosine similarity behind each distance that :meth:`nearest` gives.
+        The vectors have length 1, which makes a squared L2 distance
+        ``2 - 2 * cosine``."""
+        scale = 2.0 if self._space == "l2" else 1.0
+        return [1.0 - distance / scale for distance in found["distances"]]
 
     def _scoped_search(self, embedding: Any, n_results: int, doc_ids: Collection[str]) -> Optional[Dict[str, List[Any]]]:
         """The nearest passages of ``doc_ids``, from their own vectors; ``None``
@@ -233,10 +290,11 @@ class HybridRetriever:
         extra = 0 if squared_norms is None else squared_norms.nbytes
         return _ScopeVectors(rows, matrix, squared_norms, rows.nbytes + matrix.nbytes + extra)
 
-    def search(
+    def search_in_full(
         self, query: str, k: Optional[int] = None, doc_ids: Optional[Collection[str]] = None,
-    ) -> List[Dict[str, Any]]:
-        """Return the top-``k`` fused results for ``query``.
+    ) -> HybridSearch:
+        """The top-``k`` fused results for ``query``, and what was looked at on the
+        way to them, for someone who wants to see it.
 
         ``doc_ids`` limits both searches to those documents before fusion, so
         ranks and scores are the ones a corpus of only those documents gives.
@@ -247,21 +305,26 @@ class HybridRetriever:
         # Only passed on when set, so a store without scoping keeps working.
         scope: Dict[str, Any] = {} if doc_ids is None else {"doc_ids": doc_ids}
 
+        t0 = time.perf_counter()
         # input_type="query" lets asymmetric embedders (e5) apply their prefix.
         query_emb = self.embedder.encode(query, show_progress=False, input_type="query")[0]
-        dense = self.vector_search(query_emb, pool_size, doc_ids)
+        dense, asked_store = self.nearest(query_emb, pool_size, doc_ids)
+        t1 = time.perf_counter()
         dense_docs = list(dense.get("documents", []))
         dense_ids = list(dense.get("ids") or [])
         dense_metas = list(dense.get("metadatas") or [])
 
         bm25_pool = min(pool_size, len(self.bm25.corpus))
         sparse = self.bm25.search(query, k=bm25_pool, **scope) if bm25_pool > 0 else []
+        t2 = time.perf_counter()
         sparse_docs = [r["text"] for r in sparse]
         sparse_ids = [r.get("chunk_id") for r in sparse]
         sparse_metas = [r.get("metadata") for r in sparse]
 
-        # Join on IDs only when both modalities provided complete ID lists.
-        use_ids = all(ids and None not in ids for ids in (dense_ids, sparse_ids))
+        # Join on IDs unless a passage came without one. A search that found
+        # nothing has none missing: joining on text then would take the same
+        # passage in two files for one, and count it twice.
+        use_ids = len(dense_ids) == len(dense_docs) and None not in dense_ids and None not in sparse_ids
         vector_ranked = dense_ids if use_ids else dense_docs
         bm25_ranked = sparse_ids if use_ids else sparse_docs
 
@@ -273,7 +336,8 @@ class HybridRetriever:
             for key, doc, meta in zip(keys, docs, metas):
                 lookup.setdefault(key, (doc, meta or {}))
 
-        fused = rrf_with_ranks({"vector": vector_ranked, "bm25": bm25_ranked}, k=self.rrf_k)
+        rrf_k = self.rrf_k
+        fused = rrf_with_ranks({"vector": vector_ranked, "bm25": bm25_ranked}, k=rrf_k)
         results: List[Dict[str, Any]] = []
         for entry in fused[:k_final]:
             key, ranks = entry["item"], entry["ranks"]
@@ -292,4 +356,7 @@ class HybridRetriever:
             len(query), pool_size, len(vector_ranked), len(bm25_ranked),
             len(results), "ids" if use_ids else "text",
         )
-        return results
+        return HybridSearch(
+            results, fused, rrf_k, pool_size, query_emb, dense, asked_store, sparse,
+            dense_ms=(t1 - t0) * 1000, sparse_ms=(t2 - t1) * 1000, fusion_ms=(time.perf_counter() - t2) * 1000,
+        )

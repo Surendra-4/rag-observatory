@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from src.config import (
+    OLD_PREFIX,
+    PREFIX,
     AppSettings,
     BM25Settings,
     CacheSettings,
@@ -25,9 +27,9 @@ from src.config import (
 
 @pytest.fixture(autouse=True)
 def _isolate_settings(monkeypatch):
-    """Wipe VFR_* env vars and the cached singleton before each test."""
+    """Wipe every setting in the environment and the cached singleton before each test."""
     for key in list(os_environ_keys()):
-        if key.startswith("VFR_"):
+        if key.startswith((PREFIX, OLD_PREFIX)):
             monkeypatch.delenv(key, raising=False)
     reset_settings_cache()
     yield
@@ -68,7 +70,7 @@ class TestDefaults:
     def test_vector_store_defaults(self):
         vs = Settings().vector_store
         assert vs.backend == "chromadb"
-        assert vs.collection_name == "vectorflow_docs"
+        assert vs.collection_name == "documents"
         assert isinstance(vs.persist_directory, Path)
         # Path resolves to project_root/indices/chroma_db
         assert vs.persist_directory.name == "chroma_db"
@@ -78,12 +80,19 @@ class TestDefaults:
         llm = Settings().llm
         assert llm.model == "tinyllama"
         assert llm.base_url == "http://localhost:11434"
-        assert llm.max_tokens == 512
 
     def test_retrieval_defaults(self):
         r = Settings().retrieval
-        assert r.k_default == 5
+        assert r.candidates_per_modality == 10
         assert r.rrf_k == 60
+
+    def test_settings_that_are_gone_do_not_stop_a_server_that_still_has_them(self, monkeypatch):
+        for name, value in (("LLM__MAX_TOKENS", "256"), ("LLM__TEMPERATURE", "0.2"), ("RETRIEVAL__K_DEFAULT", "7")):
+            monkeypatch.setenv(f"RAG_{name}", value)
+        monkeypatch.setenv("RAG_LLM__MODEL", "some-model")
+        s = Settings()
+        assert s.llm.model == "some-model"
+        assert not {"max_tokens", "temperature"} & set(s.llm.model_dump()) and "k_default" not in s.retrieval.model_dump()
 
     def test_cache_disabled_by_default(self):
         assert Settings().cache.backend == "none"
@@ -100,28 +109,28 @@ class TestDefaults:
 
 class TestEnvironmentOverrides:
     def test_simple_override(self, monkeypatch):
-        monkeypatch.setenv("VFR_EMBEDDER__MODEL_NAME", "BAAI/bge-large-en")
+        monkeypatch.setenv("RAG_EMBEDDER__MODEL_NAME", "BAAI/bge-large-en")
         s = Settings()
         assert s.embedder.model_name == "BAAI/bge-large-en"
 
     def test_nested_override_for_path(self, monkeypatch, tmp_path):
         target = tmp_path / "custom_chroma"
-        monkeypatch.setenv("VFR_VECTOR_STORE__PERSIST_DIRECTORY", str(target))
+        monkeypatch.setenv("RAG_VECTOR_STORE__PERSIST_DIRECTORY", str(target))
         s = Settings()
         assert s.vector_store.persist_directory == target
 
     def test_logging_level_uppercased(self, monkeypatch):
-        monkeypatch.setenv("VFR_LOGGING__LEVEL", "debug")
+        monkeypatch.setenv("RAG_LOGGING__LEVEL", "debug")
         s = Settings()
         assert s.logging.level == "DEBUG"
 
     def test_bool_override(self, monkeypatch):
-        monkeypatch.setenv("VFR_RERANKER__ENABLED", "true")
+        monkeypatch.setenv("RAG_RERANKER__ENABLED", "true")
         s = Settings()
         assert s.reranker.enabled is True
 
     def test_int_override(self, monkeypatch):
-        monkeypatch.setenv("VFR_RETRIEVAL__RRF_K", "120")
+        monkeypatch.setenv("RAG_RETRIEVAL__RRF_K", "120")
         s = Settings()
         assert s.retrieval.rrf_k == 120
 
@@ -160,7 +169,7 @@ class TestCachedSingleton:
 
     def test_reset_clears_cache(self, monkeypatch):
         first = get_settings()
-        monkeypatch.setenv("VFR_LLM__MODEL", "llama3.2:1b")
+        monkeypatch.setenv("RAG_LLM__MODEL", "llama3.2:1b")
         # Without resetting, the cached instance still wins
         assert get_settings() is first
         reset_settings_cache()
@@ -178,7 +187,7 @@ def test_encrypting_passages_on_a_local_server_says_that_it_does_nothing(monkeyp
     from src.config import reset_settings_cache
     from src.db.session import reset_engine
 
-    monkeypatch.setenv("VFR_DATABASE__ENCRYPT_PASSAGES", "true")
+    monkeypatch.setenv("RAG_DATABASE__ENCRYPT_PASSAGES", "true")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/app.db")
     reset_settings_cache()
     reset_engine()
@@ -188,4 +197,4 @@ def test_encrypting_passages_on_a_local_server_says_that_it_does_nothing(monkeyp
     finally:
         reset_settings_cache()
         reset_engine()
-    assert "VFR_DATABASE__ENCRYPT_PASSAGES is on" in caplog.text and "does nothing" in caplog.text
+    assert "RAG_DATABASE__ENCRYPT_PASSAGES is on" in caplog.text and "does nothing" in caplog.text

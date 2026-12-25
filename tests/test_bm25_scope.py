@@ -273,9 +273,9 @@ API = "/api/v1"
 @pytest.fixture
 def client(temp_dir, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{temp_dir}/accounts.db")
-    monkeypatch.setenv("VFR_AUTH__REQUIRED", "true")
-    monkeypatch.setenv("VFR_AUTH__JWT_SECRET", "t" * 48)
-    monkeypatch.setenv("VFR_APP__PROJECT_ROOT", str(temp_dir))
+    monkeypatch.setenv("RAG_AUTH__REQUIRED", "true")
+    monkeypatch.setenv("RAG_AUTH__JWT_SECRET", "t" * 48)
+    monkeypatch.setenv("RAG_APP__PROJECT_ROOT", str(temp_dir))
     reset_settings_cache()
     reset_engine()
     app = create_app(init_pipeline=False)

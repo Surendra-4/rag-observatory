@@ -1,7 +1,7 @@
 import * as React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import LibraryPage from "@/app/library/page";
+import FilesPage from "@/app/files/page";
 import { UploadsDock } from "@/components/ingest/UploadsDock";
 import { ApiError, documentsApi, ingestApi, statusApi, type DocumentSummary, type IngestionResponse, type StatusResponse } from "@/lib/api";
 import { AskProvider } from "@/lib/ask/AskContext";
@@ -10,7 +10,7 @@ import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsCon
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u", email: "u@example.com", is_admin: false } }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/library" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/files" }));
 // Like the real sheet, what is inside stays mounted while it is closed.
 vi.mock("@/components/ui/Sheet", () => ({
   Sheet: ({ open, title, children }: { open: boolean; title: string; children: React.ReactNode }) => (
@@ -54,7 +54,7 @@ let people = 0;
 
 async function openPage() {
   const account = `person-${++people}`; // a queue lasts as long as the tab, so each test is someone new
-  await act(async () => { render(<UploadsProvider account={account}><AskProvider><LibraryFollowsUploads /><LibraryPage /><UploadsDock /></AskProvider></UploadsProvider>); });
+  await act(async () => { render(<UploadsProvider account={account}><AskProvider><LibraryFollowsUploads /><FilesPage /><UploadsDock /></AskProvider></UploadsProvider>); });
 }
 
 function chooseAndAdd(where: HTMLElement) {
@@ -78,12 +78,12 @@ describe("files added from the sheet", () => {
     expect(sheet).not.toBeVisible();
 
     // The small file is in while the big one is still on its way.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Open Gas bill" })).toBeInTheDocument());
     expect(screen.getByText(/^2 files, 6 passages\./)).toBeInTheDocument();
     expect(dock().getByRole("heading")).toHaveTextContent("Adding files");
 
     await act(async () => finish());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open Boiler manual" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Open Boiler manual" })).toBeInTheDocument());
     expect(dock().getByText("Added 2 files, 6 passages.")).toBeInTheDocument();
   });
 });
@@ -95,11 +95,11 @@ describe("a file that failed", () => {
     chooseAndAdd(document.body);
 
     await waitFor(() => expect(dock().getByText("Boiler manual.pdf did not finish uploading. Check your connection, then try again.")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Gas bill" })).toBeInTheDocument();
     expect(screen.getByText(/^1 file, 3 passages\./)).toBeInTheDocument();
 
     fireEvent.click(dock().getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open Boiler manual" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Open Boiler manual" })).toBeInTheDocument());
     expect(dock().getByText("Added 2 files, 6 passages.")).toBeInTheDocument();
     expect(ingestFiles).toHaveBeenCalledTimes(1);
     expect(uploadInParts).toHaveBeenCalledTimes(2);
@@ -112,7 +112,7 @@ it("on an empty Files page, gives the form's place to the gallery once the first
   await openPage();
   chooseAndAdd(document.body);
 
-  await waitFor(() => expect(screen.getByRole("button", { name: "Open Gas bill" })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("link", { name: "Open Gas bill" })).toBeInTheDocument());
   // The form is gone from the page and its "Add files" button is back in the header; the dock carries on.
   expect(screen.getByRole("button", { name: "Add files" })).not.toHaveAttribute("aria-label");
   expect(dock().getByRole("progressbar", { name: "Sending Boiler manual.pdf" })).toBeInTheDocument();

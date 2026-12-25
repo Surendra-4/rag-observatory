@@ -2,94 +2,208 @@
 @tailwind components;
 @tailwind utilities;
 
-/* White, friendly and calm. Orange is for the one main action (asking) and
-   nothing decorative. Peach marks evidence. Black is for every other button. */
+/* An old university's press, printing in one warm red. Ivory paper, ink text, and ONE colour: coral, for the main
+   action of a page, links, the current item, source numbers, rules, the mark and the lines of an engraving.
+   Gold is for a star and nothing else. Values are RGB triplets, once per theme; names are mapped in tailwind.config.ts. */
 :root {
   color-scheme: light;
-  --bg: 255 255 255;
+  --bg: 255 252 247;
   --surface: 255 255 255;
-  --surface-raised: 247 247 247;
-  --sunken: 242 242 242;
-  --border: 235 235 235;
-  --border-strong: 140 140 140;
-  --fg: 34 34 34;
-  --fg-muted: 106 106 106;
-  --ink: 34 34 34;
+  --surface-raised: 255 245 236;
+  --sunken: 247 238 228;
+  --border: 236 226 214;
+  --border-strong: 143 133 144;
+  --fg: 27 20 48;
+  --fg-muted: 86 76 95;
+  --ink: 27 20 48;
   --ink-fg: 255 255 255;
-  /* White text on this orange only at 18.66px bold or larger (3.4:1). */
-  --accent: 238 90 31;
-  --accent-strong: 214 74 18;
+  /* White text on this coral reads at any size (4.6:1). */
+  --accent: 214 60 22;
+  --accent-strong: 168 42 11;
   --accent-fg: 255 255 255;
   --accent-soft: 255 240 232;
-  --accent-text: 176 58 11;
-  --marker: 255 227 209;
-  --marker-fg: 34 34 34;
+  --accent-text: 168 42 11;
+  --marker: 255 233 214;
+  --marker-fg: 27 20 48;
+  /* What someone has selected, which must stand out from a mark too. */
+  --selection: 255 210 189;
+  --selection-fg: 27 20 48;
+  /* How something stands. Each is readable as text, on a 10% tint of itself, and filled with its -fg on top.
+     An error is a wine red, so that it is never mistaken for the coral of an action. */
+  --success: 23 108 74;
+  --success-fg: 255 255 255;
   --warning: 150 88 0;
-  --danger: 193 39 45;
+  --danger: 155 28 49;
+  --danger-fg: 255 255 255;
+  --gold: 208 140 34;
+  /* A card on the page, and what really floats (a menu, a dialog). Warm, from the one colour. */
+  --shadow-card: 0 1px 2px rgb(27 20 48 / 0.04), 0 10px 28px -14px rgb(168 42 11 / 0.18);
+  --shadow-float: 0 2px 6px rgb(27 20 48 / 0.06), 0 24px 48px -20px rgb(168 42 11 / 0.28);
+  /* How tall the header is, its double rule included (TopBar), and the bar with the contents of a long page under it. */
+  --header: calc(3.5rem + 6px);
+  --contents-bar: 3.25rem;
+  /* How wide the text of a page to read is: about 70 letters of Hanken Grotesk at the size of .reading. */
+  --measure: 34rem;
 }
+@media (min-width: 860px) { :root { --header: calc(4.9375rem + 6px); } }
 
 .dark {
   color-scheme: dark;
-  --bg: 22 22 22;
-  --surface: 30 30 30;
-  --surface-raised: 38 38 38;
-  --sunken: 44 44 44;
-  --border: 54 54 54;
-  --border-strong: 128 128 128;
-  --fg: 237 237 237;
-  --fg-muted: 168 168 168;
-  --ink: 237 237 237;
-  --ink-fg: 22 22 22;
-  --accent: 255 122 61;
-  --accent-strong: 255 146 96;
-  --accent-fg: 22 22 22;
-  --accent-soft: 64 38 26;
-  --accent-text: 255 168 128;
-  --marker: 255 214 186;
+  --bg: 22 16 32;
+  --surface: 31 24 46;
+  --surface-raised: 40 31 58;
+  --sunken: 16 11 24;
+  --border: 58 47 78;
+  --border-strong: 132 120 150;
+  --fg: 246 239 230;
+  --fg-muted: 184 174 190;
+  --ink: 246 239 230;
+  --ink-fg: 22 16 32;
+  --accent: 255 122 82;
+  --accent-strong: 255 150 115;
+  --accent-fg: 22 16 32;
+  --accent-soft: 70 30 20;
+  --accent-text: 255 158 124;
+  /* The tint of a citation, with light text: evidence must not be brighter than the button that asks. */
+  --marker: 74 40 22;
+  --marker-fg: 255 226 204;
+  --selection: 255 214 186;
+  --selection-fg: 27 20 48;
+  --success: 111 211 168;
+  --success-fg: 22 16 32;
   --warning: 240 192 98;
-  --danger: 255 140 140;
+  --danger: 255 128 150;
+  --danger-fg: 22 16 32;
+  --gold: 232 178 84;
+  /* On dark paper a warm shadow would be a red glow: here it is only darkness, and a card's edge is its hairline. */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24), 0 8px 22px -14px rgb(0 0 0 / 0.5);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 20px 40px -18px rgb(0 0 0 / 0.7);
 }
 
 @layer base {
-  html { scroll-padding-top: 6rem; }
-  body { @apply bg-bg font-sans text-base text-fg antialiased; caret-color: rgb(var(--accent)); }
+  /* What a link or the Tab key scrolls to stops below the header. */
+  html { scroll-padding-top: 6.5rem; -webkit-tap-highlight-color: transparent; }
+  /* The browser may not make up a weight or a slant: Castoro has the one weight, and both typefaces have an italic of their own. */
+  body { @apply bg-bg font-sans text-base text-fg antialiased; line-height: 1.55; font-synthesis: none; caret-color: rgb(var(--accent)); }
+  /* The title of a page and of its sections. A smaller heading is running text, in its semibold, unless it asks for `font-display`. */
+  h1, h2 { @apply font-display font-normal; line-height: 1.15; letter-spacing: -0.012em; }
+  h1 { line-height: 1.08; letter-spacing: -0.018em; }
+  h3, h4, b, strong { @apply font-semibold; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
-  td.text-right { font-variant-numeric: tabular-nums; }
-  ::selection { background: rgb(var(--marker)); color: rgb(var(--marker-fg)); }
-  :focus-visible { outline: 2px solid rgb(var(--fg)); outline-offset: 2px; }
-  input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--ink)); }
+  /* A link takes the colour of what it stands in. Where it is underlined, that is a fine line in coral. */
+  a { text-decoration-color: rgb(var(--accent) / 0.6); text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+  a:hover { text-decoration-color: rgb(var(--accent)); }
+  mark { background: rgb(var(--marker)); color: rgb(var(--marker-fg)); }
+  li::marker { color: rgb(var(--accent-text)); }
+  hr { @apply border-border; }
+  * { scrollbar-color: rgb(var(--border-strong) / 0.6) transparent; }
+  td { font-variant-numeric: tabular-nums; }
+  ::selection { background: rgb(var(--selection)); color: rgb(var(--selection-fg)); }
+  /* The ring stands off what it goes round, so it is seen around a coral button as well as on every ground. */
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+  input[type="checkbox"], input[type="radio"], progress { accent-color: rgb(var(--accent)); }
+  /* A preview build says so in a line at the bottom of a page that fills the window, which gives way to it. */
+  :root:has([data-preview-line]) { --preview-line: 2rem; }
 }
 
 @layer components {
-  .link { @apply font-semibold underline decoration-1 underline-offset-4 hover:decoration-2; }
+  /* One ring for all that can be reached with the keyboard. */
+  :focus-visible { outline-color: rgb(var(--accent)); }
+
+  /* What lies under something: a table's column that stays in place has to cover the ones that pass beneath it. */
+  body { --ground: rgb(var(--bg)); }
+  .on-card { --ground: rgb(var(--surface)); }
+
+  /* Castoro has one weight. A browser that is asked for bold would smear it. */
+  .font-display { font-synthesis: none; }
+
+  /* Text to read: a post, a lesson. What stands in line with it is as wide, by the same --measure. */
+  .reading { max-width: var(--measure); font-size: 1.0625rem; line-height: 1.7; }
+
+  .link { @apply font-medium text-accent-text underline decoration-accent/50 decoration-1 underline-offset-4 hover:decoration-accent hover:decoration-2; }
 
   .field {
-    @apply w-full rounded border border-border-strong bg-surface px-4 py-3 text-base text-fg placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60;
+    @apply w-full rounded border border-border-strong bg-surface px-3.5 py-2.5 text-base text-fg transition-colors duration-150 placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60;
   }
-  .field:hover:not(:disabled) { @apply border-fg; }
-  .field:focus-visible { @apply border-fg; outline-offset: 0; }
+  @media (hover: hover) { .field:hover:not(:disabled, :focus-visible, [aria-invalid="true"]) { @apply border-fg; } }
+  .field:focus-visible { @apply border-accent; outline: 2px solid rgb(var(--accent)); outline-offset: -1px; }
+  .field[aria-invalid="true"] { @apply border-danger; outline-color: rgb(var(--danger)); }
   select.field {
     appearance: none;
-    padding-right: 2.75rem;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 1rem center / 1.1rem, rgb(var(--surface));
+    padding-inline-end: 2.5rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.1rem, rgb(var(--surface));
+  }
+  select.field:dir(rtl) { background-position: left 0.75rem center, 0 0; }
+  /* The cross that empties a search field, in Chrome, Edge and Safari. Their own is blue in the one theme and pale in the other. */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline: 0.5rem -0.25rem;
+    cursor: pointer;
+    background: rgb(var(--fg-muted));
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / 1.25rem no-repeat;
+  }
+  input[type="search"]::-webkit-search-cancel-button:hover { background: rgb(var(--fg)); }
+
+  /* A short thing to press: a filter that can be on, an example question. One that is on has a line twice as thick. */
+  .chip {
+    @apply inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded border border-border-strong/50 bg-surface px-3.5 text-[0.9375rem] font-medium text-fg transition-colors hover:border-fg active:bg-sunken;
+  }
+  @media (pointer: coarse) { .chip { @apply min-h-11; } }
+  .chip[aria-pressed="true"], .chip[aria-current="page"], .chip[aria-selected="true"] { @apply border-accent bg-accent-soft text-accent-text; box-shadow: inset 0 0 0 1px rgb(var(--accent)); }
+
+  /* The parts of a page, and a few short choices side by side: words on a fine rule, a coral line under the chosen one.
+     Each answers to a press around it too. */
+  .tabs { @apply flex flex-wrap gap-x-6 border-b border-border; }
+  .segments { @apply inline-flex max-w-full gap-x-5 border-b border-border; }
+  .tab, .segment { @apply relative text-[0.9375rem] font-semibold text-fg-muted transition-colors hover:text-fg disabled:cursor-not-allowed disabled:opacity-50; }
+  .tab { @apply flex min-h-11 items-center text-start; }
+  .chips { @apply flex flex-wrap gap-2; }
+  .segment { @apply grid min-h-10 min-w-0 flex-auto place-items-center before:absolute before:-inset-x-2.5 before:-inset-y-0.5; }
+  .tab[aria-selected="true"], .segment[aria-checked="true"] { @apply text-accent-text; }
+  .tab[aria-selected="true"]::after, .segment[aria-checked="true"]::after { @apply absolute inset-x-0 -bottom-px h-0.5 bg-accent; content: ""; }
+
+  /* On a phone a row of tabs or filters (OneRow) stays one line: it scrolls sideways, and fades out on the side where there
+     is more of it. Such a row cuts off what stands out of it, so there the line under the tabs and the ring lie inside. */
+  @media (max-width: 639px) {
+    .one-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 2.5rem; --way: to right; --before: 0px; --after: 0px; }
+    .one-row:dir(rtl) { --way: to left; }
+    .one-row::-webkit-scrollbar { display: none; }
+    .one-row > * { flex: none; }
+    .one-row[data-more] { mask-image: linear-gradient(var(--way), transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); }
+    .one-row[data-more~="before"] { --before: 2.5rem; }
+    .one-row[data-more~="after"] { --after: 2.5rem; }
+    .chips { margin: -0.25rem; padding: 0.25rem; }
+    .tabs { @apply gap-x-4 border-b-0; box-shadow: inset 0 -1px rgb(var(--border)); }
+    .tab { @apply px-1; }
+    .tab:focus-visible { outline-offset: -2px; }
+    .tab[aria-selected="true"]::after { @apply inset-x-1 bottom-0; }
+    /* The first begins in line with what is over and under the row. */
+    .tab:first-child { @apply ps-0; }
+    .tab[aria-selected="true"]:first-child::after { @apply start-0; }
   }
 
-  .chip {
-    @apply inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface px-4 text-[0.9375rem] font-semibold text-fg transition-colors hover:border-fg;
-  }
-  .chip[aria-pressed="true"], .chip[aria-current="page"], .chip[aria-selected="true"] { @apply border-ink bg-ink text-ink-fg; }
+  /* The contents of a long page where there is no room for them beside it: a bar of its own under the header. The page begins
+     below it, and so does whatever a link in the page leads to. In a very short window the header scrolls away, and this too. */
+  .contents-bar { @apply fixed inset-x-0 z-30 bg-bg; top: var(--header); }
+  @media (max-width: 1279px) { main:has(.contents-bar) { padding-top: var(--contents-bar); } }
+  @media (max-width: 1279px) and (min-height: 30.01rem) { html:has(.contents-bar) { scroll-padding-top: calc(6.5rem + var(--contents-bar)); } }
+  @media (max-height: 30rem) { .contents-bar { position: absolute; } }
 
   /* Evidence. The highlight draws itself across once, when it appears. */
   .marked {
-    border-radius: 0.25rem;
-    padding: 0.05em 0.2em;
+    border-radius: 2px;
+    padding: 0.05em 0.15em;
+    margin-inline: -0.15em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
     background: linear-gradient(rgb(var(--marker)), rgb(var(--marker))) no-repeat left / 100% 100%;
     color: rgb(var(--marker-fg));
     animation: draw-marker 600ms cubic-bezier(0.22, 1, 0.36, 1) 150ms backwards;
   }
+  .marked:dir(rtl) { background-position: right; }
   @keyframes draw-marker { from { background-size: 0% 100%; color: inherit; } }
 
   summary { @apply inline-flex cursor-pointer list-none items-center gap-1.5 rounded; }
@@ -97,14 +211,150 @@
   summary > svg { transition: transform 150ms; }
   details[open] > summary > svg { transform: rotate(180deg); }
 
-  .waiting { @apply rounded-full bg-sunken; animation: waiting 1.2s ease-in-out infinite alternate; }
+  /* The number of a thing in a list that has an order. */
+  .numeral { @apply font-display text-xl text-accent-text; }
+  /* The number of a source stays with the word before it and the stop after it. It takes both: a joint at which no line may
+     break, and no breaks around what is a box and not a letter. */
+  .ref-mark { white-space: nowrap; }
+  .ref-mark::before { content: "\2060"; }
+
+  /* The double rule of the press: a thick line and a thin one. */
+  .rule-double { height: 6px; border: solid rgb(var(--accent)); border-width: 3px 0 1px; }
+
+  /* A numbered figure. The number is counted here, in the order of the page: it is right before any script runs, and a
+     figure that is not shown is not counted. */
+  body { counter-reset: figure; }
+  .figure:not([data-n]) { counter-increment: figure; }
+  .figure:not([data-n]) > figcaption > .figure-number::before { content: "Figure " counter(figure) "."; }
+
+  /* A table wider than its room. The side with more columns lies in shade, and so does what goes under a column that
+     stays in place: a strip that is dark at its first edge, or at its last. */
+  .table-frame { @apply relative; --first: 14px; --last: -14px; --shade: rgb(var(--ink) / 0.24); }
+  .table-frame:dir(rtl) { --first: -14px; --last: 14px; }
+  .dark .table-frame { --shade: rgb(0 0 0 / 0.9); }
+  .table-frame > [data-more] { @apply pointer-events-none absolute inset-y-px w-5 overflow-hidden; }
+  .table-frame > [data-more="before"] { @apply start-0; }
+  .table-frame > [data-more="after"] { @apply end-0; }
+  .table-frame > [data-more]::before, .table-frame > [data-under] tr > :first-child::after {
+    @apply pointer-events-none absolute inset-y-0 w-5;
+    content: "";
+    box-shadow: inset var(--first) 0 14px -14px var(--shade);
+  }
+  .table-frame > [data-more="after"]::before { box-shadow: inset var(--last) 0 14px -14px var(--shade); }
+  .table-frame > [data-under] tr > :first-child::after { inset-inline-start: 100%; }
+
+  .waiting { @apply rounded bg-sunken; animation: waiting 1.2s ease-in-out infinite alternate; }
   @keyframes waiting { to { opacity: 0.4; } }
   .rise { animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
+
+  /* The thread: a plain numbered list between fine rules, the first of them coral. A roman numeral, the step's name, what
+     it produced at the right, a chevron. */
+  .thread { container-type: inline-size; }
+  .thread-steps { @apply border-t border-accent; --numeral: 2rem; }
+  /* From VIII on the numerals are wider, and all the names move over by as much, so that they stay in one line. */
+  .thread-steps:has(> :nth-child(8)) { --numeral: 2.75rem; }
+  .thread-step { @apply relative grid grid-cols-[var(--numeral)_minmax(0,1fr)] gap-x-2 border-b border-border; }
+  .thread-node { @apply pt-[0.5625rem]; }
+  .thread-head { @apply relative grid grid-cols-[minmax(0,1fr)_1rem] gap-x-3 py-[0.6875rem]; }
+  /* What a step produced goes under its name only where it does not fit beside it. */
+  .thread-line { @apply flex min-w-0 flex-wrap items-start justify-between gap-x-5 gap-y-0.5; }
+  .thread-result { @apply min-w-0 break-words text-[0.9375rem] leading-6 text-fg-muted; font-variant-numeric: tabular-nums; }
+  .thread-result :is(a, button) { @apply relative z-[1]; }
+  .thread-fixed { @apply col-span-full min-w-0; }
+  .thread-step[data-open] .thread-toggle { @apply text-accent-text; }
+  .thread-step:is([data-status="waiting"], [data-status="skipped"]) > .thread-node { @apply text-fg-muted; }
+  .thread-step[data-status="waiting"] :is(h3, h4) { @apply font-normal text-fg-muted; }
+  .thread-step[data-status="failed"] > .thread-node { @apply text-danger; }
+
+  /* How a step stands, by its shape: a ring not yet filled, one that turns, a tick, a dash, a warning. */
+  .thread-spinner { @apply h-3.5 w-3.5 rounded-full border-2 border-border-strong/40 border-t-accent; animation: thread-spin 900ms linear infinite; }
+  @keyframes thread-spin { to { transform: rotate(1turn); } }
+
+  /* The whole step can be pressed, number included; its term, above it, opens on its own. */
+  .thread-toggle { @apply text-start; }
+  .thread-toggle::after { @apply absolute inset-y-px rounded; content: ""; inset-inline: calc(-1rem - var(--numeral)) -0.5rem; }
+  @media (hover: hover) { .thread-toggle:hover::after { @apply bg-accent/[0.05]; } }
+  .thread-toggle:active::after { @apply bg-accent/10; }
+  .thread-toggle:focus-visible { outline: none; }
+  .thread-toggle:focus-visible::after { outline: 2px solid rgb(var(--accent)); outline-offset: -2px; }
+
+  .thread-panel { display: grid; grid-template-rows: 1fr; }
+  .thread-panel[hidden] { display: none; grid-template-rows: 0fr; }
+  /* Only once someone has pressed: a step that was left open is simply open when the page comes up. */
+  .thread-panel[data-moves] {
+    transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), display 260ms allow-discrete;
+  }
+  .thread-panel[data-moves][hidden] { transition-duration: 160ms; }
+  @starting-style { .thread-panel[data-moves]:not([hidden]) { grid-template-rows: 0fr; } }
+
+  /* Panels over the page. Beside a button they appear in place; from an edge they slide in and out. */
+  .floating { animation: float-in 140ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes float-in { from { opacity: 0; transform: translateY(-0.25rem); } }
+  .from-below { animation: from-below 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .from-below::backdrop { background: rgb(27 20 48 / 0.4); animation: dim 200ms ease-out; }
+  @keyframes from-below { from { transform: translateY(100%); } }
+  @keyframes dim { from { background: rgb(27 20 48 / 0); } }
+
+  .from-side { transform: translateX(100%); transition: transform 180ms ease-in, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+  .from-side:dir(rtl) { transform: translateX(-100%); }
+  .from-side[open] { transform: none; transition-duration: 300ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  .from-side::backdrop { background: rgb(27 20 48 / 0); transition: background 180ms, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+  .from-side[open]::backdrop { background: rgb(27 20 48 / 0.4); }
+  @starting-style {
+    .from-side[open] { transform: translateX(100%); }
+    .from-side[open]:dir(rtl) { transform: translateX(-100%); }
+    .from-side[open]::backdrop { background: rgb(27 20 48 / 0); }
+  }
+
+  .checkbox {
+    @apply relative h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-[4px] border border-border-strong bg-surface transition-colors duration-150 hover:border-fg disabled:cursor-not-allowed;
+  }
+  .checkbox:checked, .checkbox:indeterminate { @apply border-ink bg-ink; }
+  .checkbox::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--ink-fg));
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 100% no-repeat;
+    transform: scale(0);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .checkbox:checked::before { transform: none; }
+  .checkbox:indeterminate::before { transform: none; mask: linear-gradient(#000, #000) center / 0.625rem 2px no-repeat; }
+
+  /* The track, the filled part and the mark are drawn behind the browser's own range input. */
+  .slider { @apply absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none bg-transparent disabled:cursor-not-allowed; touch-action: pan-y; }
+  .slider::-webkit-slider-runnable-track { height: 1.5rem; }
+  .slider::-webkit-slider-thumb { @apply box-border h-6 w-6 appearance-none rounded-full border-[1.5px] border-solid border-ink bg-surface shadow-card; }
+  .slider::-moz-range-thumb { @apply box-border h-6 w-6 rounded-full border-[1.5px] border-solid border-ink bg-surface shadow-card; }
+  .slider:active::-webkit-slider-thumb { @apply bg-ink; }
+  .slider:active::-moz-range-thumb { @apply bg-ink; }
+  .slider:focus-visible { outline: none; }
+  .slider:focus-visible::-webkit-slider-thumb { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+  .slider:focus-visible::-moz-range-thumb { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+
+  /* High contrast mode takes fills away, so what a fill says is said in the system's own colours. */
+  @media (forced-colors: active) {
+    .checkbox, .slider { appearance: auto; }
+    .checkbox::before { display: none; }
+    .thread-spinner { border-top-color: Highlight; }
+    .chip:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]), .tab[aria-selected="true"], .segment[aria-checked="true"] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+/* The page behind a panel stays where it is. Only on phones: elsewhere the vanishing scrollbar would move it. */
+@media (max-width: 639px) {
+  html:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *, ::before, ::after, ::backdrop {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;

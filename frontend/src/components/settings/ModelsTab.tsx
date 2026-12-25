@@ -4,27 +4,39 @@ import * as React from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
-import { Field, Input } from "@/components/ui/Input";
+import { TrashIcon } from "@/components/ui/icons";
+import { Input } from "@/components/ui/Input";
+import { Note } from "@/components/ui/Note";
 import { Waiting } from "@/components/ui/Section";
-import { Panel } from "@/components/ui/Page";
 import { useToast } from "@/components/ui/Toast";
-import { CheckIcon, SparkIcon } from "@/components/ui/icons";
-import { cn } from "@/lib/utils/cn";
+import { asError } from "@/lib/utils/asError";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Select } from "@/components/ui/Select";
+import { Panel } from "@/components/ui/Page";
 import { modelsApi } from "@/lib/api";
-import type {
-  ActiveModelResponse,
-  ProviderCapabilities,
-  ProviderModel,
-} from "@/lib/api/types";
+import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
+import type { ActiveModelResponse, ModelListResponse, ProviderCapabilities, ProviderModel } from "@/lib/api/types";
 import { formatBytes } from "@/lib/utils/format";
+import { StateLine } from "./ChatModelState";
+import { FieldLine, hintId, Line, LINES } from "./Lines";
 
-/** Pick a local Ollama model, or an online one through a provider key. Keys are never sent back to the browser. */
-export function ModelsTab() {
+/** The models of a provider, and why the list is not its own or not all known, if so. */
+type Listed = Pick<ModelListResponse, "models" | "problem">;
+
+/**
+ * Pick a local Ollama model, or an online one through a provider key. Keys are never sent back to the browser.
+ * `onChanged` is called once the model or a key has changed.
+ */
+export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
   const [providers, setProviders] = React.useState<ProviderCapabilities[] | null>(null);
+  /** Why it is not known which keys are saved, if it is not. */
+  const [keysUnread, setKeysUnread] = React.useState<string | null>(null);
+  /** Why the model somebody chose does not answer, if it does not. */
+  const [notInUse, setNotInUse] = React.useState<string | null>(null);
+  /** The one that is asked. It may still not be able to answer: `cannot_answer` says why. */
   const [active, setActive] = React.useState<ActiveModelResponse | null>(null);
-  const [providerName, setProviderName] = React.useState<string>("ollama");
+  /** The one that is open: at first that of the model in use, and then whichever somebody chose. */
+  const [providerName, setProviderName] = React.useState<string | null>(null);
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -32,17 +44,16 @@ export function ModelsTab() {
     setLoading(true);
     setError(null);
     try {
-      const [p, a] = await Promise.all([
-        modelsApi.listProviders(),
-        modelsApi.getActiveModel().catch(() => null),
-      ]);
+      const [p, a] = await Promise.all([modelsApi.listProviders(), modelsApi.getActiveModel()]);
       setProviders(p.providers);
+      setKeysUnread(p.problem ?? null);
+      setNotInUse(a.problem ?? null);
       // A hosted backend starts on Ollama, which it can't run or list.
-      const usable = a && p.providers.some((x) => x.name === a.provider) ? a : null;
+      const usable = p.providers.some((x) => x.name === a.provider) ? a : null;
       setActive(usable);
-      setProviderName(usable?.provider ?? p.providers[0]?.name ?? "");
+      setProviderName((open) => open ?? usable?.provider ?? p.providers[0]?.name ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setError(asError(e));
     } finally {
       setLoading(false);
     }
@@ -52,38 +63,59 @@ export function ModelsTab() {
     void load();
   }, [load]);
 
-  if (loading && !providers) return <Waiting label="Loading providers" />;
+  if (!providers) return loading ? <Waiting label="Loading providers" /> : <ErrorBox error={error} onRetry={load} />;
 
-  const current = providers?.find((p) => p.name === providerName) ?? null;
+  const changed = () => {
+    void load();
+    onChanged?.();
+  };
+  const current = providers.find((p) => p.name === providerName) ?? null;
+  const cannotAnswer = active?.cannot_answer;
 
   return (
-    <div className="space-y-6">
-      <ErrorBox error={error} onRetry={load} />
-      <Panel>
-        <div className="flex flex-wrap items-center gap-4">
-          <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full text-xl", active ? "bg-[#1E9E6A]/15 text-[#167A52] dark:text-[#6FD3A8]" : "bg-accent-soft text-accent-text")}>
-            {active ? <CheckIcon /> : <SparkIcon />}
-          </span>
-          <div className="min-w-0">
-            <h2 className="break-all text-2xl font-extrabold tracking-[-0.02em]">{active ? active.model : "No chat model yet"}</h2>
-            <p className="text-fg-muted">
-              {active ? `Writes every answer, through ${providers?.find((p) => p.name === active.provider)?.label ?? active.provider}.` : "Answers need one. Choose a provider, add its key, then pick a model."}
-            </p>
+    <div>
+      {active && cannotAnswer ? <StateLine title state="stopped" name={<Names text={active.model} />}>cannot answer now, so a question only brings up passages.</StateLine>
+        : active ? <StateLine title state="answers" name={<Names text={active.model} />}>writes every answer, through {providers.find((p) => p.name === active.provider)?.label ?? active.provider}.</StateLine>
+        : notInUse ? <StateLine title state="stopped" name="The chosen model is not in use">No answer can be written until that is put right.</StateLine>
+        : <StateLine title state="none" name="No chat model yet">Answers need one. Choose a provider, add its key, then pick a model.</StateLine>}
+      <ErrorBox error={error} onRetry={load} className="mt-4" />
+      {/* Where unread keys are why the model is not in use, the first says that too. */}
+      {(notInUse || keysUnread) && <Note tone="warning" className="mt-4"><Names text={notInUse ?? keysUnread ?? ""} /></Note>}
+      {cannotAnswer && cannotAnswer !== keysUnread && <Note tone="warning" className="mt-4"><Names text={cannotAnswer} /></Note>}
+      <div className="mt-6 space-y-6">
+        <Panel title={active ? "Change the chat model" : "Choose a chat model"}>
+          <div className={LINES}>
+            <FieldLine label="Provider" htmlFor="provider" hint={current?.location === "offline" ? current.notes : current && `${current.label} sees each question and the passages found for it.`}>
+              <Select
+                id="provider" value={providerName ?? undefined} onChange={(e) => setProviderName(e.target.value)} aria-describedby={hintId("provider")}
+                options={providers.map((p) => ({ value: p.name, label: p.location === "offline" ? p.label : `${p.label} (online)` }))}
+              />
+            </FieldLine>
+            {current && current.location !== "offline" && (keysUnread ? (
+              // Nothing of an online provider works without its key: the server refuses to list its models, and to save another.
+              <p className="py-4 text-fg-muted">It is not known whether a key for {current.label} is saved. Its key and model can be changed here once the saved keys can be read.</p>
+            ) : (
+              <OnlineModels key={current.name} provider={current} onActivated={changed} onKeyChange={changed} />
+            ))}
           </div>
-        </div>
-      </Panel>
-      <Panel title="Provider" description={current?.location === "offline" ? current.notes : current && `${current.label} sees each question and the passages found for it.`}>
-        <Field label="Provider" htmlFor="provider" className="max-w-md">
-          <Select id="provider" value={providerName} onChange={(e) => setProviderName(e.target.value)} options={(providers ?? []).map((p) => ({ value: p.name, label: p.location === "offline" ? `${p.label}` : `${p.label} (online)` }))} />
-        </Field>
-      </Panel>
-      {current?.location === "offline" ? (
-        <OfflineModels key={current.name} provider={current} onActivated={load} />
-      ) : current ? (
-        <OnlineModels key={current.name} provider={current} onActivated={load} onKeyChange={load} />
-      ) : null}
+        </Panel>
+        {current?.location === "offline" && <OfflineModels key={current.name} provider={current} inUse={active?.provider === current.name} onActivated={changed} />}
+      </div>
     </div>
   );
+}
+
+/** The name of a model, cut after each "/": “meta-llama/” and “llama-4-scout-17b-16e-instruct”. */
+const partsOf = (name: string): string[] => name.split(/(?<=\/)/);
+
+/**
+ * Words with the names of models in them. A name such as “llama-3.3-70b-versatile” goes to the next line whole where it
+ * has no room on this one, though a browser would break it at a hyphen. One that is longer than a line breaks after its
+ * first part (“meta-llama/”) before it breaks anywhere else.
+ */
+function Names({ text }: { text: string }) {
+  const isName = (word: string) => /\d/.test(word) && /[-/:]/.test(word);
+  return <>{text.split(/(\s+)/).map((word, i) => (isName(word) ? partsOf(word).map((part, p) => <span key={`${i}-${p}`} className="inline-block max-w-full break-words">{part}</span>) : word))}</>;
 }
 
 // --------------------------------------------------------------------------- //
@@ -92,31 +124,37 @@ export function ModelsTab() {
 
 function OfflineModels({
   provider,
+  inUse,
   onActivated,
 }: {
   provider: ProviderCapabilities;
+  /** Whether one of its models writes the answers now. */
+  inUse: boolean;
   onActivated: () => void;
 }) {
   const toast = useToast();
-  const [installed, setInstalled] = React.useState<ProviderModel[]>([]);
-  const [catalog, setCatalog] = React.useState<ProviderModel[]>([]);
-  const [error, setError] = React.useState<Error | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  /** Null until they are known. */
+  const [installed, setInstalled] = React.useState<ProviderModel[] | null>(null);
+  const [catalog, setCatalog] = React.useState<Listed>({ models: [] });
+  /** Why the lists are not here. */
+  const [unlisted, setUnlisted] = React.useState<Error | null>(null);
+  /** What could not be done, and to which model. */
+  const [failed, setFailed] = React.useState<{ model: string; error: Error } | null>(null);
+  /** What is being done, and to which model. Nothing else can be pressed until it is done. */
+  const [doing, setDoing] = React.useState<{ what: "use" | "delete"; model: string } | null>(null);
   const [installName, setInstallName] = React.useState<string | null>(null);
   const [installPct, setInstallPct] = React.useState(0);
   const [installMsg, setInstallMsg] = React.useState("");
 
   const load = React.useCallback(async () => {
-    setError(null);
+    setUnlisted(null);
     try {
-      const [inst, cat] = await Promise.all([
-        modelsApi.listInstalled(provider.name).catch(() => ({ models: [] as ProviderModel[] })),
-        modelsApi.listCatalog(provider.name).catch(() => ({ models: [] as ProviderModel[] })),
-      ]);
+      const [inst, cat] = await Promise.all([modelsApi.listInstalled(provider.name), modelsApi.listCatalog(provider.name)]);
       setInstalled(inst.models);
-      setCatalog(cat.models);
+      setCatalog(cat);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setInstalled(null);
+      setUnlisted(asError(e));
     }
   }, [provider.name]);
 
@@ -128,103 +166,121 @@ function OfflineModels({
     setInstallName(name);
     setInstallPct(0);
     setInstallMsg("Starting…");
-    setError(null);
+    setFailed(null);
+    let last = "";
     try {
-      await modelsApi.installModel(name, (event, data) => {
+      await modelsApi.installModel(name, provider.name, (event, data) => {
+        last = event;
         if (event === "progress") {
           if (typeof data.percent === "number") setInstallPct(data.percent);
           if (typeof data.status === "string") setInstallMsg(data.status);
         } else if (event === "error") {
-          setError(new Error(String(data.message ?? "install failed")));
+          throw new Error(`${name} was not installed. ${String(data.message ?? "The server did not say why.")}`);
         }
-      }, { provider: provider.name });
+      });
+      if (last !== "done") throw new Error(`The connection broke off before ${name} was installed.`);
       toast(`Installed ${name}`);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ model: name, error: asError(e) });
     } finally {
       setInstallName(null);
     }
   };
 
   const remove = async (name: string) => {
-    setBusy(true);
+    setDoing({ what: "delete", model: name });
+    setFailed(null);
     try {
       await modelsApi.deleteModel(name, provider.name);
       toast(`Deleted ${name}`);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ model: name, error: asError(e) });
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
   const activate = async (name: string) => {
-    setBusy(true);
+    setDoing({ what: "use", model: name });
+    setFailed(null);
     try {
       await modelsApi.selectModel({ provider: provider.name, model: name });
       toast(`Now answering with ${name}`);
       onActivated();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ model: name, error: asError(e) });
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
-  const installedIds = new Set(installed.map((m) => m.id));
-  const downloadable = catalog.filter((m) => !installedIds.has(m.id) && !m.installed);
+  const downloadable = catalog.models.filter((m) => !m.installed && !installed?.some(({ id }) => id === m.id));
+
+  const wentWrong = (model: string) => failed?.model === model && <ErrorBox error={failed.error} className="mb-2 mt-1" />;
 
   return (
-    <Panel title="Models on this computer" description="Answers are written here, so nothing leaves the machine.">
-      <div className="space-y-8">
-        <ErrorBox error={error} />
-        {installName && <ProgressBar value={installPct} label={`Installing ${installName}: ${installMsg}`} />}
-
-        <div>
-          <h3 className="font-semibold">Installed</h3>
-          {installed.length === 0 ? (
-            <p className="mt-1 text-fg-muted">None yet. Install one from the list below.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {installed.map((m) => (
-                <ModelRow
-                  key={m.id} model={m}
-                  detail={[m.kind !== "chat" && m.kind, m.parameter_size, m.quantization, m.size_bytes != null && formatBytes(m.size_bytes)]}
+    <Panel
+      title="Models on this computer"
+      description={inUse ? "Answers are written here, so no question or passage goes to a chat model elsewhere." : "If you use one of these, answers are written here, and no question or passage goes to a chat model elsewhere."}
+    >
+      {!installed ? (
+        unlisted ? <ErrorBox title="The models could not be listed. Is Ollama running?" error={unlisted} onRetry={load} /> : <Waiting label="Loading the models" />
+      ) : (
+        <div className="space-y-8">
+          <div>
+            <h3 className="mb-2 font-semibold">Installed</h3>
+            {installed.length === 0 ? (
+              <p className="text-fg-muted">None yet. Install one from the list below.</p>
+            ) : (
+              <ul className={LINES}>
+                {installed.map((m) => (
+                  <ModelLine
+                    key={m.id} model={m} under={wentWrong(m.id)}
+                    detail={[m.kind !== "chat" && m.kind, m.parameter_size, m.quantization, m.size_bytes != null && formatBytes(m.size_bytes)]}
+                  >
+                    <Button size="sm" variant="secondary" disabled={!!doing} loading={doing?.what === "use" && doing.model === m.id} onClick={() => activate(m.id)}>Use</Button>
+                    <ConfirmButton disabled={!!doing} loading={doing?.what === "delete" && doing.model === m.id} confirm="Delete model" onConfirm={() => remove(m.id)}>Delete</ConfirmButton>
+                  </ModelLine>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-2 font-semibold">Ready to install</h3>
+            {catalog.problem && <Note tone="warning" className="mb-3">{catalog.problem}</Note>}
+            <ul className={LINES}>
+              {downloadable.map((m) => (
+                <ModelLine
+                  key={m.id} model={m} detail={[m.description, m.ram_estimate_bytes != null && `needs about ${formatBytes(m.ram_estimate_bytes)} of memory`]}
+                  under={installName === m.id ? <div className="pb-3 pt-1"><ProgressBar value={installPct} label={`Installing ${installName}: ${installMsg}`} /></div> : wentWrong(m.id)}
                 >
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => activate(m.id)}>Use</Button>
-                  <ConfirmButton disabled={busy} confirm="Really delete" onConfirm={() => remove(m.id)}>Delete</ConfirmButton>
-                </ModelRow>
+                  <Button size="sm" variant="secondary" disabled={!!installName} loading={installName === m.id} onClick={() => install(m.id)}>Install</Button>
+                </ModelLine>
               ))}
             </ul>
-          )}
+          </div>
         </div>
-
-        <div>
-          <h3 className="font-semibold">Ready to install</h3>
-          <ul className="divide-y divide-border">
-            {downloadable.map((m) => (
-              <ModelRow key={m.id} model={m} detail={[m.description, m.ram_estimate_bytes != null && `needs about ${formatBytes(m.ram_estimate_bytes)} of memory`]}>
-                <Button size="sm" variant="secondary" disabled={!!installName} loading={installName === m.id} onClick={() => install(m.id)}>Install</Button>
-              </ModelRow>
-            ))}
-          </ul>
-        </div>
-      </div>
+      )}
     </Panel>
   );
 }
 
-function ModelRow({ model, detail, children }: { model: ProviderModel; detail: Array<string | false | null | undefined>; children: React.ReactNode }) {
+/** A model by its name, with what there is to know of it, and what can be done with it. `under` tells how that goes. */
+function ModelLine({ model, detail, under, children }: { model: ProviderModel; detail: Array<string | false | null | undefined>; under?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <p className="break-all font-semibold">{model.id}</p>
-        <p className="text-sm text-fg-muted">{[...detail, model.multilingual && "many languages"].filter(Boolean).join(", ")}</p>
-      </div>
-      <div className="flex gap-2">{children}</div>
-    </li>
+    <Line
+      as="li" wraps control={<div className="flex gap-2">{children}</div>}
+      name={
+        <>
+          <p className="break-words font-semibold"><Names text={model.id} /></p>
+          <p className="text-sm text-fg-muted">{[...detail, model.multilingual && "many languages"].filter(Boolean).join(", ")}</p>
+        </>
+      }
+    >
+      {under}
+    </Line>
   );
 }
 
@@ -243,19 +299,25 @@ function OnlineModels({
 }) {
   const toast = useToast();
   const [apiKey, setApiKey] = React.useState("");
-  const [models, setModels] = React.useState<ProviderModel[]>([]);
+  const [{ models, problem }, setListed] = React.useState<Listed>({ models: [] });
   const [selected, setSelected] = React.useState<string>("");
-  const [error, setError] = React.useState<Error | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  /** What went wrong, told on the line it is about. */
+  const [failed, setFailed] = React.useState<{ at: "key" | "model"; error: Error } | null>(null);
+  /** Which button is at work. No other can be pressed until it is done. */
+  const [doing, setDoing] = React.useState<"save" | "remove" | "test" | "use" | null>(null);
   const [validateMsg, setValidateMsg] = React.useState<string | null>(null);
+  const [removing, setRemoving] = React.useState(false);
+  const remove = React.useRef<HTMLButtonElement>(null);
+  const keep = React.useRef<HTMLButtonElement>(null);
+  useFocusFollows(removing, keep, remove);
 
   const loadModels = React.useCallback(async () => {
     try {
       const res = await modelsApi.listOnlineModels(provider.name);
-      setModels(res.models);
+      setListed(res);
       if (res.models.length && !selected) setSelected(res.models[0].id);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ at: "model", error: asError(e) });
     }
   }, [provider.name, selected]);
 
@@ -265,8 +327,8 @@ function OnlineModels({
 
   const saveKey = async () => {
     if (!apiKey) return;
-    setBusy(true);
-    setError(null);
+    setDoing("save");
+    setFailed(null);
     try {
       await modelsApi.setApiKey(provider.name, apiKey);
       setApiKey("");
@@ -274,27 +336,29 @@ function OnlineModels({
       onKeyChange();
       await loadModels();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ at: "key", error: asError(e) });
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
   const removeKey = async () => {
-    setBusy(true);
+    setDoing("remove");
+    setFailed(null);
     try {
       await modelsApi.deleteApiKey(provider.name);
       toast("Key removed");
+      setRemoving(false);
       onKeyChange();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ at: "key", error: asError(e) });
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
   const validate = async () => {
-    setBusy(true);
+    setDoing("test");
     setValidateMsg(null);
     try {
       const res = await modelsApi.validateConnection(provider.name);
@@ -302,59 +366,76 @@ function OnlineModels({
     } catch (e) {
       setValidateMsg((e as Error).message);
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
   const activate = async () => {
     if (!selected) return;
-    setBusy(true);
-    setError(null);
+    setDoing("use");
+    setFailed(null);
     try {
       await modelsApi.selectModel({ provider: provider.name, model: selected });
       toast(`Now answering with ${selected}`);
       onActivated();
     } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)));
+      setFailed({ at: "model", error: asError(e) });
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
+  const wentWrong = (at: "key" | "model") => failed?.at === at && <ErrorBox error={failed.error} className="mb-2 mt-3" />;
+
   return (
-    <Panel title={`${provider.label} key and model`}>
-      <div className="space-y-6">
-        <ErrorBox error={error} />
-        {provider.key_configured ? (
-          <div>
-            <p><span className="font-semibold">API key saved</span> <span className="text-fg-muted">{provider.key_hint}</span></p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={validate}>Test connection</Button>
-              <ConfirmButton disabled={busy} confirm="Really remove" onConfirm={removeKey}>Remove key</ConfirmButton>
-            </div>
-            {validateMsg && <p role="status" className="mt-2">{validateMsg}</p>}
-          </div>
-        ) : (
-          <form onSubmit={(e) => { e.preventDefault(); void saveKey(); }}>
-            <Field label="API key" htmlFor="api-key" hint="Kept encrypted on the server.">
-              <div className="flex gap-2">
-                <Input id="api-key" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={`${provider.label} API key`} autoComplete="off" />
-                <Button type="submit" disabled={busy || !apiKey}>Save key</Button>
-              </div>
-            </Field>
-          </form>
-        )}
-        <Field
-          label="Model" htmlFor="online-model"
-          hint={provider.key_configured ? models.find((m) => m.id === selected)?.description : "Save the key first. Then every model your key can use is listed here."}
+    <>
+      {provider.key_configured ? (
+        <Line
+          wraps name={<><span className="font-semibold">API key saved</span> <span className="ms-1 text-fg-muted">{provider.key_hint}</span></>}
+          control={
+            <>
+              <Button size="sm" variant="secondary" disabled={!!doing} loading={doing === "test"} onClick={validate}>Test connection</Button>
+              {!removing && <Button ref={remove} size="sm" variant="warn" disabled={!!doing} onClick={() => setRemoving(true)}>Remove key</Button>}
+            </>
+          }
         >
-          <div className="flex gap-2">
-            <Select id="online-model" value={selected} onChange={(e) => setSelected(e.target.value)} options={models.map((m) => ({ value: m.id, label: m.label ?? m.id }))} />
-            {/* Without a key the choice could not answer anything, so it cannot be made yet. */}
-            <Button disabled={busy || !selected || !provider.key_configured} onClick={activate}>Use this model</Button>
+          {removing && (
+            <div role="group" aria-labelledby="remove-key-question" className="flex flex-wrap items-center gap-2 pb-2 pt-1">
+              <p id="remove-key-question" className="me-auto font-semibold">Remove the key? Answers through {provider.label} stop for everyone.</p>
+              <Button size="sm" variant="danger" disabled={!!doing} loading={doing === "remove"} onClick={removeKey}><TrashIcon />Remove key</Button>
+              <Button ref={keep} size="sm" variant="secondary" disabled={!!doing} onClick={() => setRemoving(false)}>Keep it</Button>
+            </div>
+          )}
+          {validateMsg && <p role="status" className="pb-2 text-end text-sm">{validateMsg}</p>}
+          {wentWrong("key")}
+        </Line>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); void saveKey(); }}>
+          <FieldLine label="API key" htmlFor="api-key" hint="Kept encrypted on the server.">
+            {provider.key_unreadable && <Note tone="warning" className="mb-3">The saved key cannot be opened. Enter it again.</Note>}
+            <div className="flex gap-2">
+              <Input id="api-key" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={`${provider.label} API key`} autoComplete="off" aria-describedby={hintId("api-key")} />
+              <Button type="submit" disabled={!!doing || !apiKey} loading={doing === "save"}>Save key</Button>
+            </div>
+            {wentWrong("key")}
+          </FieldLine>
+        </form>
+      )}
+      <FieldLine
+        label="Model" htmlFor="online-model"
+        hint={provider.key_configured ? models.find((m) => m.id === selected)?.description : "Save the key first. Then every model your key can use is listed here."}
+      >
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-[13rem] flex-1">
+            <Select id="online-model" value={selected} onChange={(e) => setSelected(e.target.value)} options={models.map((m) => ({ value: m.id, label: m.label ?? m.id }))} aria-describedby={hintId("online-model")} />
           </div>
-        </Field>
-      </div>
-    </Panel>
+          {/* Without a key the choice could not answer anything, so it cannot be made yet, and saving the key is what the page is for. */}
+          <Button variant={provider.key_configured ? "primary" : "secondary"} disabled={!!doing || !selected || !provider.key_configured} loading={doing === "use"} onClick={activate}>Use this model</Button>
+        </div>
+        {/* It is about what the key could list. Without one there is nothing to go wrong. */}
+        {provider.key_configured && problem && <Note tone="warning" className="mt-3"><Names text={problem} /></Note>}
+        {wentWrong("model")}
+      </FieldLine>
+    </>
   );
 }

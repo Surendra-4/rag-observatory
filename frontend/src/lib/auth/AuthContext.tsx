@@ -3,7 +3,9 @@
 import * as React from "react";
 import { ApiError, accountApi, authApi, type AuthUser, type CodeSent, type TokenResponse } from "@/lib/api";
 import type { DeletionProof } from "@/lib/api/account";
+import { apiFetch } from "@/lib/api/client";
 import { forgetConversations } from "@/lib/ask/conversations";
+import { asError } from "@/lib/utils/asError";
 import { clearToken, getToken, onTokenChange, setToken, tokenAccount, tokenRanOut } from "./token";
 
 /** How long to wait before asking the server again who is signed in, when it could not be reached. */
@@ -26,9 +28,14 @@ async function goneAnyway(e: unknown): Promise<boolean> {
   }
 }
 
+/** Ends the session of `token` on the server. It is named, since this browser may have forgotten it by then. */
+const endSession = (token: string) => apiFetch("/api/v1/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+
 interface AuthContextValue {
   status: Status;
   user: AuthUser | null;
+  /** Why the server has not said yet who is signed in, while it is asked again and again. */
+  noAnswer: Error | null;
   /** True once the deployment's provider config is known. */
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -36,8 +43,10 @@ interface AuthContextValue {
   signup: (email: string, password: string, name?: string) => Promise<CodeSent | null>;
   /** Makes the account of a sign-up with the code sent to its address, and signs in. */
   confirmSignup: (signupId: string, code: string) => Promise<void>;
-  /** Ends this session on the server and forgets it here. */
+  /** Forgets this session here, at once, and ends it on the server. */
   logout: () => void;
+  /** The session that was signed out here last is still open on the server: why, and a way to end it after all. */
+  stillOpen: { why: Error; end: () => void } | null;
   /** Ends every session of the account, this one included. */
   signOutEverywhere: () => Promise<void>;
   /** Sets a new password. This device stays signed in; every other one is signed out. */
@@ -46,9 +55,10 @@ interface AuthContextValue {
   deleteAccount: (proof: DeletionProof) => Promise<void>;
   /** True from the moment this page deleted its account until someone signs in or the page is reloaded. */
   accountDeleted: boolean;
-  /** Adopt a token obtained out-of-band (OAuth callback / password reset). */
+  /** And how many places on the server may still hold some of its text. */
+  notCleaned: number;
+  /** Adopt a token obtained out-of-band: the answer to a Google or GitHub sign-in that this tab began. */
   adoptToken: (token: string) => Promise<void>;
-  refresh: () => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
@@ -58,6 +68,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [ready, setReady] = React.useState(false);
   const [accountDeleted, setAccountDeleted] = React.useState(false);
+  const [notCleaned, setNotCleaned] = React.useState(0);
+  const [noAnswer, setNoAnswer] = React.useState<Error | null>(null);
+  const [left, setLeft] = React.useState<{ token: string; why: Error } | null>(null);
   const signedIn = React.useRef<AuthUser | null>(null);
   signedIn.current = user;
   const retry = React.useRef<number | undefined>(undefined);
@@ -74,17 +87,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await authApi.me();
       if (getToken() !== asked) return; // another tab changed who is signed in meanwhile: it asks again
+      setNoAnswer(null);
       setUser(res.user);
       setStatus("authenticated");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         // The server says no to that token; the API client has dropped it, if
         // it was still the one in use, and the listener below did the rest.
+        setNoAnswer(null);
         if (getToken() && getToken() !== asked) void loadMe();
         return;
       }
       // The server could not be reached, or stumbled. That says nothing about
       // the session: keep it, keep what is on screen, and ask again shortly.
+      setNoAnswer(asError(e));
       setStatus((s) => (s === "authenticated" ? s : "loading"));
       retry.current = window.setTimeout(() => void loadMe(), RETRY_MS);
     }
@@ -156,13 +172,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus("anonymous");
   }, []);
 
+  /** A sign-out that the server has not heard of must be known: until then the session can still be used. */
+  const end = React.useCallback(async (token: string) => {
+    setLeft(null);
+    try {
+      await endSession(token);
+    } catch (e) {
+      setLeft({ token, why: asError(e) });
+    }
+  }, []);
+
   const logout = React.useCallback(() => {
-    // Sent first: the request takes the token with it before it is forgotten.
-    void authApi.logout().catch(() => {});
+    const token = getToken();
+    if (token) void end(token);
     // The account keeps its conversations; this browser's copy of them goes.
     if (user) forgetConversations(user.id);
     forget();
-  }, [forget, user]);
+  }, [end, forget, user]);
 
   const signOutEverywhere = React.useCallback(async () => {
     await accountApi.endAllSessions();
@@ -182,8 +208,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const sent = getToken();
     deleting.current = true;
     try {
-      await accountApi.deleteAccount(proof).catch(async (e: unknown) => {
+      const answer = await accountApi.deleteAccount(proof).catch(async (e: unknown) => {
         if (!(await goneAnyway(e))) throw e;
+        return null;
       });
       if (user) forgetConversations(user.id);
       // Another tab may have signed someone else in meanwhile. Their session
@@ -191,6 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const now = getToken();
       if (!now || tokenAccount(now) === tokenAccount(sent)) {
         setAccountDeleted(true);
+        setNotCleaned(answer?.not_cleaned ?? 0);
         clearToken();
       }
     } finally {
@@ -199,11 +227,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [forget, user]);
 
-  React.useEffect(() => { if (user) setAccountDeleted(false); }, [user]);
+  // While rendering: an effect can run late, after the next account was deleted too, and take that back.
+  if (user && accountDeleted) setAccountDeleted(false);
 
   const value: AuthContextValue = {
-    status, user, ready, login, signup, confirmSignup, logout, signOutEverywhere, changePassword, deleteAccount, accountDeleted,
-    adoptToken, refresh: loadMe,
+    status, user, noAnswer, ready, login, signup, confirmSignup, logout, signOutEverywhere, changePassword, deleteAccount, accountDeleted,
+    notCleaned, adoptToken, stillOpen: left && { why: left.why, end: () => void end(left.token) },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

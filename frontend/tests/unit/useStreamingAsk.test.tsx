@@ -129,6 +129,13 @@ describe("useStreamingAsk", () => {
     expect(result.current.sources).toHaveLength(1);
   });
 
+  it("says in plain words that the connection failed, whatever the browser calls it", async () => {
+    mocks.streamAsk.mockImplementation(async function* () { throw new TypeError("Failed to fetch"); });
+    const { result } = renderHook(() => useStreamingAsk());
+    await act(async () => { await result.current.start({ query: "q" }); });
+    expect(result.current).toMatchObject({ state: "error", cutOff: true, errorMessage: "The server could not be reached. Check your connection and try again." });
+  });
+
   describe("an answer that stops early", () => {
     const METRICS = { retrieval_time_ms: 1, generation_time_ms: 1, total_time_ms: 2, num_context_docs: 1 };
     const done = (answer: string, more = {}) => ({ type: "done", request_id: "x", answer, metrics: METRICS, ...more });

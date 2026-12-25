@@ -1,36 +1,68 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Logo } from "@/components/brand/Logo";
+import { AuthShell, SheetTitle } from "@/components/auth/AuthShell";
+import { buttonClass } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { answersOAuth, wantedByOAuth } from "@/lib/auth/oauthTab";
 import { APP_HOME } from "@/lib/utils/paths";
 
 /**
  * Where Google and GitHub sign-in ends. The token arrives in the URL fragment,
- * which never reaches a server, and is dropped from history straight away.
+ * which never reaches a server, and is dropped from history straight away. It is
+ * taken only as the answer to a sign-in that this tab began: anyone can send a
+ * link to this page with a token of their own in it.
  */
 export default function AuthCallbackPage() {
   const router = useRouter();
   const { adoptToken } = useAuth();
-  const [failed, setFailed] = React.useState(false);
+  const [refused, setRefused] = React.useState(false);
+  /** The address can be read once: after that the token is gone from it, and the sign-in is over. */
+  const read = React.useRef(false);
 
   React.useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("access_token");
-    if (!token) {
-      setFailed(true);
-      const t = setTimeout(() => router.replace("/login?error=oauth_error"), 1200);
-      return () => clearTimeout(t);
-    }
-    void adoptToken(token).then(() => router.replace(APP_HOME));
+    if (read.current) return;
+    read.current = true;
+    const answer = new URLSearchParams(window.location.hash.slice(1));
+    // The entry stays the router's own, or Back would not lead to this page.
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    const token = answer.get("access_token");
+    const asked = answersOAuth(answer.get("tab"));
+    const wanted = wantedByOAuth(); // whatever comes of it: a later sign-in has a wanted place of its own
+    if (token && asked) void adoptToken(token).then(() => router.replace(wanted));
+    else setRefused(true);
   }, [adoptToken, router]);
 
+  if (refused) return <Refused />;
   return (
-    <main className="grid min-h-dvh place-items-center p-6 text-center">
-      <div>
-        <Logo className="text-2xl" />
-        <p role="status" className="mt-4 text-lg text-fg-muted">{failed ? "That didn’t work. Taking you back to sign in." : "Signing you in"}</p>
+    <AuthShell>
+      <p role="status" className="text-center font-display text-2xl leading-snug">Signing you in</p>
+      <div aria-hidden="true" className="waiting mx-auto mt-5 h-1 w-40" />
+    </AuthShell>
+  );
+}
+
+/** Whoever was signed in before still is. */
+function Refused() {
+  const { status, ready, user } = useAuth();
+  const member = status === "authenticated" && user;
+  return (
+    <AuthShell>
+      <SheetTitle>This sign-in was not used</SheetTitle>
+      <div className="mt-5">
+        <FormError>
+          It did not start in this tab, so it could belong to someone else. If you pressed the button for Google or GitHub yourself, please press it again.
+        </FormError>
       </div>
-    </main>
+      {ready && (
+        <>
+          {member && <p className="mt-4">You are still signed in as <span className="break-words font-semibold">{user.email}</span>.</p>}
+          <Link href={member ? APP_HOME : "/login"} className={buttonClass({}, "mt-6 w-full")}>{member ? "Continue" : "Sign in"}</Link>
+        </>
+      )}
+    </AuthShell>
   );
 }

@@ -8,10 +8,10 @@ from __future__ import annotations
 import hmac
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Dict, List, Optional, cast
 
 from pydantic.networks import validate_email
-from sqlalchemy import and_, delete, select
+from sqlalchemy import CursorResult, and_, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.exc import StaleDataError
@@ -34,6 +34,8 @@ from src.db.models import (
     SessionCutoff,
     Upload,
     UploadPart,
+    UsageEvent,
+    UsageOff,
     User,
     UserStats,
 )
@@ -85,14 +87,14 @@ def get_user(db: Session, user_id: str) -> Optional[User]:
 
 
 def admin_addresses() -> frozenset[str]:
-    """The addresses ``VFR_AUTH__ADMIN_EMAILS`` names, already normalised; empty
+    """The addresses ``RAG_AUTH__ADMIN_EMAILS`` names, already normalised; empty
     when it is not set."""
     return frozenset(filter(None, get_settings().auth.admin_emails.split(",")))
 
 
 def is_admin(user: User) -> bool:
     """Whether ``user`` administers this instance: the accounts the operator
-    named in ``VFR_AUTH__ADMIN_EMAILS``, else the first account created. Only
+    named in ``RAG_AUTH__ADMIN_EMAILS``, else the first account created. Only
     the second needs the database."""
     named = admin_addresses()
     if named:
@@ -100,7 +102,14 @@ def is_admin(user: User) -> bool:
     from src.db.session import session_scope
 
     with session_scope() as db:
-        return db.query(User.id).order_by(User.created_at, User.id).limit(1).scalar() == user.id
+        return user.id in admin_ids(db)
+
+
+def admin_ids(db: Session) -> List[str]:
+    """The accounts :func:`is_admin` is true of."""
+    named, ids = admin_addresses(), select(User.id)
+    whose = ids.where(User.email.in_(named)) if named else ids.order_by(User.created_at, User.id).limit(1)
+    return list(db.scalars(whose))
 
 
 def account_exists(user_id: str) -> bool:
@@ -324,7 +333,8 @@ def delete_account(db: Session, user_id: str) -> None:
     table is named because SQLite does not enforce the foreign keys that would
     take the rows along. Uploads go before their parts, the order every request
     locks them in, and before the account, the order ``create_upload`` locks
-    those in. Conversations go after it, the order saving one locks them in.
+    those in. Conversations, and what was counted of how the site is used, go
+    after it, the order writing one locks them in.
     Rate-limit counts are left to end with their windows: they are kept under a
     keyed digest and name nobody.
     """
@@ -336,23 +346,26 @@ def delete_account(db: Session, user_id: str) -> None:
     db.execute(delete(SessionCutoff).where(SessionCutoff.user_id == user_id))
     db.execute(delete(User).where(User.id == user_id))
     db.execute(delete(SavedConversation).where(SavedConversation.user_id == user_id))
+    db.execute(delete(UsageEvent).where(UsageEvent.user_id == user_id))
+    db.execute(delete(UsageOff).where(UsageOff.user_id == user_id))
 
 
 def _email_taken() -> AuthError:
     return AuthError("An account with this email already exists.", code="email_taken", status=409)
 
 
-def check_new_account(db: Session, *, email: str, password: str) -> str:
-    """The address as it will be stored, or why no account can be made with these."""
+def check_new_account(*, email: str, password: str) -> str:
+    """The address as it will be stored, or why nobody could make an account with
+    these. Whether the address has one already is not looked at."""
     email = _valid_email(email)
     _check_new_password(password)
-    if get_user_by_email(db, email):
-        raise _email_taken()
     return email
 
 
 def create_local_user(db: Session, *, email: str, password: str, name: Optional[str] = None) -> User:
-    email = check_new_account(db, email=email, password=password)
+    email = check_new_account(email=email, password=password)
+    if get_user_by_email(db, email):
+        raise _email_taken()
     return add_local_user(db, email=email, name=name, password_hash=hash_password(password), email_verified=False)
 
 
@@ -375,7 +388,7 @@ def add_local_user(
         db.rollback()
         raise _email_taken() from None
     _forget_waiting(db, email)
-    logger.info("Created local user %s", email)
+    logger.info("Created local user %s", user.id)
     return user
 
 
@@ -385,24 +398,28 @@ def _forget_waiting(db: Session, email: str) -> None:
 
 
 def authenticate(db: Session, *, email: str, password: str) -> User:
-    """Exactly one bcrypt check whether the account is missing, has no
-    password, or has a different one, so timing does not tell them apart.
+    """As many bcrypt checks whether the account is missing, has no password, or
+    has a different one, so timing does not tell them apart.
 
-    Someone who signed up and never typed the code has no account, but the right
-    password: they are told what is missing, not that it is wrong.
+    Someone who signed up and never finished it typed the right password: they are
+    told what is missing, not that it is wrong. So are those who signed up with an
+    address that has an account: told only that the password is wrong, they would
+    know that it has one, which signing up does not say (``signups.begin``).
     """
+    from src.auth.signups import code_needed
+
     user = get_user_by_email(db, email)
-    waiting = _waiting_hash(db, email)  # looked up either way, for the same reason
-    stored = user.password_hash if user is not None else waiting
-    matches = verify_password(password, stored or _DUMMY_HASH)
-    if user is None and stored and matches:
-        raise AuthError(
-            "You haven't confirmed your email address yet. Sign up again to get a new code.",
-            code="unconfirmed", status=403,
-        )
-    if user is None or not stored or not matches:
-        raise AuthError("Invalid email or password.", code="invalid_credentials", status=401)
-    return user
+    stored = user.password_hash if user is not None else None
+    if verify_password(password, stored or _DUMMY_HASH) and user is not None and stored:
+        return user
+    if code_needed():  # else no sign-up waits
+        waiting = _waiting_hash(db, email)
+        if verify_password(password, waiting or _DUMMY_HASH) and waiting:
+            raise AuthError(
+                "You haven't finished signing up yet. Read the email we sent you, or sign up again to get a new one.",
+                code="unconfirmed", status=403,
+            )
+    raise AuthError("Invalid email or password.", code="invalid_credentials", status=401)
 
 
 def _waiting_hash(db: Session, email: str) -> Optional[str]:
@@ -439,7 +456,8 @@ def upsert_oauth_user(
         user.stats = UserStats()
         db.add(user)
         _forget_waiting(db, email)
-        logger.info("Created %s OAuth user %s", provider, email)
+        db.flush()  # gives it its id
+        logger.info("Created %s OAuth user %s", provider, user.id)
     else:
         if not user.email_verified:
             user.password_hash = None
@@ -490,7 +508,7 @@ def complete_password_reset(db: Session, *, token: str, new_password: str) -> Us
     user.reset_token = None
     user.reset_token_expires = None
     db.flush()
-    logger.info("Password reset completed for %s", user.email)
+    logger.info("Password reset completed for user %s", user.id)
     return user
 
 
@@ -502,20 +520,24 @@ def reset_user_stats(db: Session, user: User) -> UserStats:
         setattr(stats, field, 0)
     stats.reset_at = datetime.now(timezone.utc)
     db.flush()
-    logger.info("Reset stats for user %s", user.email)
+    logger.info("Reset stats for user %s", user.id)
     return stats
 
 
-def record_event(db: Session, user: User, **increments: int) -> None:
-    """Atomically bump per-user counters. Unknown keys are ignored."""
+def record_event(db: Session, user_id: str, **increments: int) -> None:
+    """Add to an account's own counters, and note that it was active, in one statement:
+    two at the same moment both count. Unknown keys are ignored."""
     from src.db.models import STAT_FIELDS
 
-    stats = ensure_stats(db, user)
-    for key, amount in increments.items():
-        if key in STAT_FIELDS and amount:
-            setattr(stats, key, (getattr(stats, key) or 0) + amount)
-    stats.last_active_at = datetime.now(timezone.utc)
-    db.flush()
+    values: Dict[str, Any] = {
+        key: getattr(UserStats, key) + amount for key, amount in increments.items() if key in STAT_FIELDS and amount
+    }
+    more = update(UserStats).where(UserStats.user_id == user_id).values({**values, "last_active_at": datetime.now(timezone.utc)})
+    if not cast(CursorResult[Any], db.execute(more, execution_options={"synchronize_session": False})).rowcount:
+        user = db.get(User, user_id)
+        if user is not None and user.stats is None:  # an account from before there were counters
+            ensure_stats(db, user)
+            record_event(db, user_id, **increments)
 
 
 def record_for_user_id(user_id: Optional[str], **increments: int) -> None:
@@ -531,8 +553,6 @@ def record_for_user_id(user_id: Optional[str], **increments: int) -> None:
 
     try:
         with session_scope() as db:
-            user = db.get(User, user_id)
-            if user is not None:
-                record_event(db, user, **increments)
+            record_event(db, user_id, **increments)
     except Exception as exc:  # pragma: no cover - defensive
-        logger.debug("record_for_user_id suppressed: %s", exc)
+        logger.warning("What account %s did could not be counted (%s)", user_id, type(exc).__name__)

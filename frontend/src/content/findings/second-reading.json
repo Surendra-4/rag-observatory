@@ -1,0 +1,1526 @@
+{
+ "made": {
+  "script": "scripts/findings/second_reading.py",
+  "on": "2026-12-24",
+  "commit": "uncommitted, 2026-12-24",
+  "seconds": 4358,
+  "data": [
+   {
+    "name": "SQuAD 1.1, development set",
+    "what": "48 Wikipedia articles, each joined into one file, and all 10,570 questions about them. People wrote the questions while looking at the paragraph with the answer, and marked the answer. Only 400 of the questions were used here, drawn at random.",
+    "license": "CC BY-SA 4.0",
+    "source": "https://rajpurkar.github.io/SQuAD-explorer/",
+    "version": "1.1, sha256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
+   },
+   {
+    "name": "Qasper 0.3, development set",
+    "what": "253 research papers on language processing, and the 645 questions about them that are answered by words of the paper. People asked after seeing its title and abstract; others answered, and marked where the answer stands. Each question is asked of its own paper alone. Only 400 of the questions were used here, drawn at random.",
+    "license": "CC BY 4.0",
+    "source": "https://allenai.org/data/qasper",
+    "version": "0.3, sha256 a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"
+   },
+   {
+    "name": "SciFact, training and development sets",
+    "what": "5,183 abstracts of research papers, each a small file, and the 693 scientific claims for which experts marked the sentences that support or contradict them. The claims were written from other papers that cite the abstract. Only 400 of the questions were used here, drawn at random.",
+    "license": "CC BY 4.0 (claims and marks), ODC-By 1.0 (abstracts)",
+    "source": "https://github.com/allenai/scifact",
+    "version": "release of January 2021, sha256 11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be"
+   }
+  ],
+  "models": {
+   "embedding": "sentence-transformers/all-MiniLM-L6-v2 on ONNX Runtime (reads the first 256 tokens of a passage)",
+   "second reading": "cross-encoder/ms-marco-MiniLM-L6-v2 on ONNX Runtime, with 8-bit weights"
+  },
+  "settings": {
+   "vector search": "exact scan",
+   "word search": "BM25 (lucene, k1 1.5, b 0.75), English stemmer and stop words",
+   "passage size": 500,
+   "overlap": 50,
+   "merge constant": 60,
+   "candidates without a second reading": 10,
+   "questions of a data set at most": 400,
+   "questions timed": 60,
+   "rounds timed": 3,
+   "processors other work kept busy while timed, at most": 1.6,
+   "draws for an interval": 10000,
+   "seed": 20261224
+  },
+  "machine": "16 virtual processors (Intel Core Processor (Skylake, IBRS, no TSX)), 57 GB of memory, no graphics card"
+ },
+ "facts": {
+  "default_size": 500,
+  "default_overlap": 50,
+  "passages_sent_by_default": 3,
+  "candidates": 10,
+  "merge_constant": 60,
+  "most_read": 20,
+  "tokens_read_by_the_reranker": 512,
+  "wikipedia_files": 48,
+  "wikipedia_questions": 400,
+  "wikipedia_characters": 1604569,
+  "wikipedia_recall_at_1_off": 0.6575,
+  "wikipedia_recall_at_3_off": 0.84,
+  "wikipedia_recall_at_5_off": 0.895,
+  "wikipedia_recall_at_10_off": 0.945,
+  "wikipedia_mrr_off": 0.7588,
+  "wikipedia_chars_read_10": 4104,
+  "wikipedia_among_10_read": 0.945,
+  "wikipedia_recall_at_1_reading_10": 0.8425,
+  "wikipedia_recall_at_1_merged_10": 0.6575,
+  "wikipedia_recall_at_1_reading_10_vs_off_points": 18.5,
+  "wikipedia_recall_at_1_reading_10_vs_off_low": 14.2,
+  "wikipedia_recall_at_1_reading_10_vs_off_high": 22.6,
+  "wikipedia_recall_at_1_reading_10_vs_merged_10_points": 18.5,
+  "wikipedia_recall_at_1_reading_10_vs_merged_10_low": 14.2,
+  "wikipedia_recall_at_1_reading_10_vs_merged_10_high": 22.6,
+  "wikipedia_recall_at_3_reading_10": 0.91,
+  "wikipedia_recall_at_3_merged_10": 0.84,
+  "wikipedia_recall_at_3_reading_10_vs_off_points": 7.0,
+  "wikipedia_recall_at_3_reading_10_vs_off_low": 4.4,
+  "wikipedia_recall_at_3_reading_10_vs_off_high": 9.9,
+  "wikipedia_recall_at_3_reading_10_vs_merged_10_points": 7.0,
+  "wikipedia_recall_at_3_reading_10_vs_merged_10_low": 4.4,
+  "wikipedia_recall_at_3_reading_10_vs_merged_10_high": 9.9,
+  "wikipedia_recall_at_5_reading_10": 0.9325,
+  "wikipedia_recall_at_5_merged_10": 0.895,
+  "wikipedia_recall_at_5_reading_10_vs_off_points": 3.8,
+  "wikipedia_recall_at_5_reading_10_vs_off_low": 1.6,
+  "wikipedia_recall_at_5_reading_10_vs_off_high": 6.3,
+  "wikipedia_recall_at_5_reading_10_vs_merged_10_points": 3.8,
+  "wikipedia_recall_at_5_reading_10_vs_merged_10_low": 1.6,
+  "wikipedia_recall_at_5_reading_10_vs_merged_10_high": 6.3,
+  "wikipedia_recall_at_10_reading_10": 0.945,
+  "wikipedia_recall_at_10_merged_10": 0.945,
+  "wikipedia_recall_at_10_reading_10_vs_off_points": 0.0,
+  "wikipedia_recall_at_10_reading_10_vs_off_low": 0.0,
+  "wikipedia_recall_at_10_reading_10_vs_off_high": 0.0,
+  "wikipedia_recall_at_10_reading_10_vs_merged_10_points": 0.0,
+  "wikipedia_recall_at_10_reading_10_vs_merged_10_low": 0.0,
+  "wikipedia_recall_at_10_reading_10_vs_merged_10_high": 0.0,
+  "wikipedia_mrr_reading_10": 0.8793,
+  "wikipedia_mrr_merged_10": 0.7588,
+  "wikipedia_mrr_reading_10_vs_off_points": 12.1,
+  "wikipedia_mrr_reading_10_vs_off_low": 9.2,
+  "wikipedia_mrr_reading_10_vs_off_high": 14.8,
+  "wikipedia_mrr_reading_10_vs_merged_10_points": 12.1,
+  "wikipedia_mrr_reading_10_vs_merged_10_low": 9.2,
+  "wikipedia_mrr_reading_10_vs_merged_10_high": 14.8,
+  "wikipedia_brought_up_at_3_reading_10": 34,
+  "wikipedia_pushed_down_at_3_reading_10": 6,
+  "wikipedia_brought_up_at_5_reading_10": 19,
+  "wikipedia_pushed_down_at_5_reading_10": 4,
+  "wikipedia_chars_read_20": 8221,
+  "wikipedia_among_20_read": 0.9825,
+  "wikipedia_recall_at_1_reading_20": 0.8575,
+  "wikipedia_recall_at_1_merged_20": 0.66,
+  "wikipedia_recall_at_1_reading_20_vs_off_points": 20.0,
+  "wikipedia_recall_at_1_reading_20_vs_off_low": 15.8,
+  "wikipedia_recall_at_1_reading_20_vs_off_high": 23.9,
+  "wikipedia_recall_at_1_reading_20_vs_merged_20_points": 19.8,
+  "wikipedia_recall_at_1_reading_20_vs_merged_20_low": 15.5,
+  "wikipedia_recall_at_1_reading_20_vs_merged_20_high": 23.7,
+  "wikipedia_recall_at_1_reading_20_vs_reading_10_points": 1.5,
+  "wikipedia_recall_at_1_reading_20_vs_reading_10_low": 0.0,
+  "wikipedia_recall_at_1_reading_20_vs_reading_10_high": 3.2,
+  "wikipedia_recall_at_3_reading_20": 0.93,
+  "wikipedia_recall_at_3_merged_20": 0.8375,
+  "wikipedia_recall_at_3_reading_20_vs_off_points": 9.0,
+  "wikipedia_recall_at_3_reading_20_vs_off_low": 5.8,
+  "wikipedia_recall_at_3_reading_20_vs_off_high": 12.2,
+  "wikipedia_recall_at_3_reading_20_vs_merged_20_points": 9.2,
+  "wikipedia_recall_at_3_reading_20_vs_merged_20_low": 5.9,
+  "wikipedia_recall_at_3_reading_20_vs_merged_20_high": 12.7,
+  "wikipedia_recall_at_3_reading_20_vs_reading_10_points": 2.0,
+  "wikipedia_recall_at_3_reading_20_vs_reading_10_low": 0.5,
+  "wikipedia_recall_at_3_reading_20_vs_reading_10_high": 3.8,
+  "wikipedia_recall_at_5_reading_20": 0.9575,
+  "wikipedia_recall_at_5_merged_20": 0.91,
+  "wikipedia_recall_at_5_reading_20_vs_off_points": 6.3,
+  "wikipedia_recall_at_5_reading_20_vs_off_low": 3.4,
+  "wikipedia_recall_at_5_reading_20_vs_off_high": 9.3,
+  "wikipedia_recall_at_5_reading_20_vs_merged_20_points": 4.8,
+  "wikipedia_recall_at_5_reading_20_vs_merged_20_low": 2.5,
+  "wikipedia_recall_at_5_reading_20_vs_merged_20_high": 7.3,
+  "wikipedia_recall_at_5_reading_20_vs_reading_10_points": 2.5,
+  "wikipedia_recall_at_5_reading_20_vs_reading_10_low": 0.6,
+  "wikipedia_recall_at_5_reading_20_vs_reading_10_high": 4.8,
+  "wikipedia_recall_at_10_reading_20": 0.9775,
+  "wikipedia_recall_at_10_merged_20": 0.955,
+  "wikipedia_recall_at_10_reading_20_vs_off_points": 3.3,
+  "wikipedia_recall_at_10_reading_20_vs_off_low": 1.0,
+  "wikipedia_recall_at_10_reading_20_vs_off_high": 6.5,
+  "wikipedia_recall_at_10_reading_20_vs_merged_20_points": 2.3,
+  "wikipedia_recall_at_10_reading_20_vs_merged_20_low": 0.9,
+  "wikipedia_recall_at_10_reading_20_vs_merged_20_high": 4.0,
+  "wikipedia_recall_at_10_reading_20_vs_reading_10_points": 3.3,
+  "wikipedia_recall_at_10_reading_20_vs_reading_10_low": 1.0,
+  "wikipedia_recall_at_10_reading_20_vs_reading_10_high": 6.5,
+  "wikipedia_mrr_reading_20": 0.8977,
+  "wikipedia_mrr_merged_20": 0.762,
+  "wikipedia_mrr_reading_20_vs_off_points": 13.9,
+  "wikipedia_mrr_reading_20_vs_off_low": 11.0,
+  "wikipedia_mrr_reading_20_vs_off_high": 16.6,
+  "wikipedia_mrr_reading_20_vs_merged_20_points": 13.6,
+  "wikipedia_mrr_reading_20_vs_merged_20_low": 10.7,
+  "wikipedia_mrr_reading_20_vs_merged_20_high": 16.4,
+  "wikipedia_mrr_reading_20_vs_reading_10_points": 1.8,
+  "wikipedia_mrr_reading_20_vs_reading_10_low": 0.3,
+  "wikipedia_mrr_reading_20_vs_reading_10_high": 3.6,
+  "wikipedia_brought_up_at_3_reading_20": 42,
+  "wikipedia_pushed_down_at_3_reading_20": 6,
+  "wikipedia_brought_up_at_5_reading_20": 30,
+  "wikipedia_pushed_down_at_5_reading_20": 5,
+  "papers_files": 253,
+  "papers_questions": 400,
+  "papers_characters": 6125678,
+  "papers_recall_at_1_off": 0.205,
+  "papers_recall_at_3_off": 0.3825,
+  "papers_recall_at_5_off": 0.48,
+  "papers_recall_at_10_off": 0.695,
+  "papers_mrr_off": 0.3319,
+  "papers_chars_read_10": 4175,
+  "papers_among_10_read": 0.695,
+  "papers_recall_at_1_reading_10": 0.22,
+  "papers_recall_at_1_merged_10": 0.205,
+  "papers_recall_at_1_reading_10_vs_off_points": 1.5,
+  "papers_recall_at_1_reading_10_vs_off_low": -2.7,
+  "papers_recall_at_1_reading_10_vs_off_high": 5.7,
+  "papers_recall_at_1_reading_10_vs_merged_10_points": 1.5,
+  "papers_recall_at_1_reading_10_vs_merged_10_low": -2.7,
+  "papers_recall_at_1_reading_10_vs_merged_10_high": 5.7,
+  "papers_recall_at_3_reading_10": 0.455,
+  "papers_recall_at_3_merged_10": 0.3825,
+  "papers_recall_at_3_reading_10_vs_off_points": 7.2,
+  "papers_recall_at_3_reading_10_vs_off_low": 2.9,
+  "papers_recall_at_3_reading_10_vs_off_high": 11.4,
+  "papers_recall_at_3_reading_10_vs_merged_10_points": 7.2,
+  "papers_recall_at_3_reading_10_vs_merged_10_low": 2.9,
+  "papers_recall_at_3_reading_10_vs_merged_10_high": 11.4,
+  "papers_recall_at_5_reading_10": 0.57,
+  "papers_recall_at_5_merged_10": 0.48,
+  "papers_recall_at_5_reading_10_vs_off_points": 9.0,
+  "papers_recall_at_5_reading_10_vs_off_low": 5.3,
+  "papers_recall_at_5_reading_10_vs_off_high": 12.8,
+  "papers_recall_at_5_reading_10_vs_merged_10_points": 9.0,
+  "papers_recall_at_5_reading_10_vs_merged_10_low": 5.3,
+  "papers_recall_at_5_reading_10_vs_merged_10_high": 12.8,
+  "papers_recall_at_10_reading_10": 0.695,
+  "papers_recall_at_10_merged_10": 0.695,
+  "papers_recall_at_10_reading_10_vs_off_points": 0.0,
+  "papers_recall_at_10_reading_10_vs_off_low": 0.0,
+  "papers_recall_at_10_reading_10_vs_off_high": 0.0,
+  "papers_recall_at_10_reading_10_vs_merged_10_points": 0.0,
+  "papers_recall_at_10_reading_10_vs_merged_10_low": 0.0,
+  "papers_recall_at_10_reading_10_vs_merged_10_high": 0.0,
+  "papers_mrr_reading_10": 0.365,
+  "papers_mrr_merged_10": 0.3319,
+  "papers_mrr_reading_10_vs_off_points": 3.3,
+  "papers_mrr_reading_10_vs_off_low": 0.4,
+  "papers_mrr_reading_10_vs_off_high": 6.2,
+  "papers_mrr_reading_10_vs_merged_10_points": 3.3,
+  "papers_mrr_reading_10_vs_merged_10_low": 0.4,
+  "papers_mrr_reading_10_vs_merged_10_high": 6.2,
+  "papers_brought_up_at_3_reading_10": 54,
+  "papers_pushed_down_at_3_reading_10": 25,
+  "papers_brought_up_at_5_reading_10": 47,
+  "papers_pushed_down_at_5_reading_10": 11,
+  "papers_chars_read_20": 8342,
+  "papers_among_20_read": 0.845,
+  "papers_recall_at_1_reading_20": 0.2275,
+  "papers_recall_at_1_merged_20": 0.2075,
+  "papers_recall_at_1_reading_20_vs_off_points": 2.3,
+  "papers_recall_at_1_reading_20_vs_off_low": -1.8,
+  "papers_recall_at_1_reading_20_vs_off_high": 6.4,
+  "papers_recall_at_1_reading_20_vs_merged_20_points": 2.0,
+  "papers_recall_at_1_reading_20_vs_merged_20_low": -2.1,
+  "papers_recall_at_1_reading_20_vs_merged_20_high": 6.1,
+  "papers_recall_at_1_reading_20_vs_reading_10_points": 0.8,
+  "papers_recall_at_1_reading_20_vs_reading_10_low": -0.7,
+  "papers_recall_at_1_reading_20_vs_reading_10_high": 2.2,
+  "papers_recall_at_3_reading_20": 0.4625,
+  "papers_recall_at_3_merged_20": 0.38,
+  "papers_recall_at_3_reading_20_vs_off_points": 8.0,
+  "papers_recall_at_3_reading_20_vs_off_low": 3.4,
+  "papers_recall_at_3_reading_20_vs_off_high": 12.6,
+  "papers_recall_at_3_reading_20_vs_merged_20_points": 8.3,
+  "papers_recall_at_3_reading_20_vs_merged_20_low": 3.5,
+  "papers_recall_at_3_reading_20_vs_merged_20_high": 12.9,
+  "papers_recall_at_3_reading_20_vs_reading_10_points": 0.8,
+  "papers_recall_at_3_reading_20_vs_reading_10_low": -1.0,
+  "papers_recall_at_3_reading_20_vs_reading_10_high": 2.5,
+  "papers_recall_at_5_reading_20": 0.585,
+  "papers_recall_at_5_merged_20": 0.49,
+  "papers_recall_at_5_reading_20_vs_off_points": 10.5,
+  "papers_recall_at_5_reading_20_vs_off_low": 6.4,
+  "papers_recall_at_5_reading_20_vs_off_high": 14.8,
+  "papers_recall_at_5_reading_20_vs_merged_20_points": 9.5,
+  "papers_recall_at_5_reading_20_vs_merged_20_low": 5.2,
+  "papers_recall_at_5_reading_20_vs_merged_20_high": 14.1,
+  "papers_recall_at_5_reading_20_vs_reading_10_points": 1.5,
+  "papers_recall_at_5_reading_20_vs_reading_10_low": -1.0,
+  "papers_recall_at_5_reading_20_vs_reading_10_high": 4.1,
+  "papers_recall_at_10_reading_20": 0.7425,
+  "papers_recall_at_10_merged_20": 0.6925,
+  "papers_recall_at_10_reading_20_vs_off_points": 4.8,
+  "papers_recall_at_10_reading_20_vs_off_low": 1.3,
+  "papers_recall_at_10_reading_20_vs_off_high": 8.4,
+  "papers_recall_at_10_reading_20_vs_merged_20_points": 5.0,
+  "papers_recall_at_10_reading_20_vs_merged_20_low": 1.7,
+  "papers_recall_at_10_reading_20_vs_merged_20_high": 8.4,
+  "papers_recall_at_10_reading_20_vs_reading_10_points": 4.8,
+  "papers_recall_at_10_reading_20_vs_reading_10_low": 1.3,
+  "papers_recall_at_10_reading_20_vs_reading_10_high": 8.4,
+  "papers_mrr_reading_20": 0.3733,
+  "papers_mrr_merged_20": 0.3333,
+  "papers_mrr_reading_20_vs_off_points": 4.1,
+  "papers_mrr_reading_20_vs_off_low": 1.2,
+  "papers_mrr_reading_20_vs_off_high": 7.1,
+  "papers_mrr_reading_20_vs_merged_20_points": 4.0,
+  "papers_mrr_reading_20_vs_merged_20_low": 1.0,
+  "papers_mrr_reading_20_vs_merged_20_high": 7.0,
+  "papers_mrr_reading_20_vs_reading_10_points": 0.8,
+  "papers_mrr_reading_20_vs_reading_10_low": -0.2,
+  "papers_mrr_reading_20_vs_reading_10_high": 1.9,
+  "papers_brought_up_at_3_reading_20": 62,
+  "papers_pushed_down_at_3_reading_20": 30,
+  "papers_brought_up_at_5_reading_20": 59,
+  "papers_pushed_down_at_5_reading_20": 17,
+  "claims_files": 5183,
+  "claims_questions": 400,
+  "claims_characters": 7791131,
+  "claims_recall_at_1_off": 0.35,
+  "claims_recall_at_3_off": 0.66,
+  "claims_recall_at_5_off": 0.7325,
+  "claims_recall_at_10_off": 0.83,
+  "claims_mrr_off": 0.5147,
+  "claims_chars_read_10": 3881,
+  "claims_among_10_read": 0.83,
+  "claims_recall_at_1_reading_10": 0.4675,
+  "claims_recall_at_1_merged_10": 0.35,
+  "claims_recall_at_1_reading_10_vs_off_points": 11.8,
+  "claims_recall_at_1_reading_10_vs_off_low": 6.7,
+  "claims_recall_at_1_reading_10_vs_off_high": 16.9,
+  "claims_recall_at_1_reading_10_vs_merged_10_points": 11.8,
+  "claims_recall_at_1_reading_10_vs_merged_10_low": 6.7,
+  "claims_recall_at_1_reading_10_vs_merged_10_high": 16.9,
+  "claims_recall_at_3_reading_10": 0.7125,
+  "claims_recall_at_3_merged_10": 0.66,
+  "claims_recall_at_3_reading_10_vs_off_points": 5.3,
+  "claims_recall_at_3_reading_10_vs_off_low": 1.3,
+  "claims_recall_at_3_reading_10_vs_off_high": 9.4,
+  "claims_recall_at_3_reading_10_vs_merged_10_points": 5.3,
+  "claims_recall_at_3_reading_10_vs_merged_10_low": 1.3,
+  "claims_recall_at_3_reading_10_vs_merged_10_high": 9.4,
+  "claims_recall_at_5_reading_10": 0.7825,
+  "claims_recall_at_5_merged_10": 0.7325,
+  "claims_recall_at_5_reading_10_vs_off_points": 5.0,
+  "claims_recall_at_5_reading_10_vs_off_low": 2.3,
+  "claims_recall_at_5_reading_10_vs_off_high": 7.9,
+  "claims_recall_at_5_reading_10_vs_merged_10_points": 5.0,
+  "claims_recall_at_5_reading_10_vs_merged_10_low": 2.3,
+  "claims_recall_at_5_reading_10_vs_merged_10_high": 7.9,
+  "claims_recall_at_10_reading_10": 0.83,
+  "claims_recall_at_10_merged_10": 0.83,
+  "claims_recall_at_10_reading_10_vs_off_points": 0.0,
+  "claims_recall_at_10_reading_10_vs_off_low": 0.0,
+  "claims_recall_at_10_reading_10_vs_off_high": 0.0,
+  "claims_recall_at_10_reading_10_vs_merged_10_points": 0.0,
+  "claims_recall_at_10_reading_10_vs_merged_10_low": 0.0,
+  "claims_recall_at_10_reading_10_vs_merged_10_high": 0.0,
+  "claims_mrr_reading_10": 0.5976,
+  "claims_mrr_merged_10": 0.5147,
+  "claims_mrr_reading_10_vs_off_points": 8.3,
+  "claims_mrr_reading_10_vs_off_low": 5.1,
+  "claims_mrr_reading_10_vs_off_high": 11.5,
+  "claims_mrr_reading_10_vs_merged_10_points": 8.3,
+  "claims_mrr_reading_10_vs_merged_10_low": 5.1,
+  "claims_mrr_reading_10_vs_merged_10_high": 11.5,
+  "claims_brought_up_at_3_reading_10": 39,
+  "claims_pushed_down_at_3_reading_10": 18,
+  "claims_brought_up_at_5_reading_10": 26,
+  "claims_pushed_down_at_5_reading_10": 6,
+  "claims_chars_read_20": 7774,
+  "claims_among_20_read": 0.8775,
+  "claims_recall_at_1_reading_20": 0.4675,
+  "claims_recall_at_1_merged_20": 0.35,
+  "claims_recall_at_1_reading_20_vs_off_points": 11.8,
+  "claims_recall_at_1_reading_20_vs_off_low": 6.7,
+  "claims_recall_at_1_reading_20_vs_off_high": 16.8,
+  "claims_recall_at_1_reading_20_vs_merged_20_points": 11.8,
+  "claims_recall_at_1_reading_20_vs_merged_20_low": 6.7,
+  "claims_recall_at_1_reading_20_vs_merged_20_high": 16.8,
+  "claims_recall_at_1_reading_20_vs_reading_10_points": 0.0,
+  "claims_recall_at_1_reading_20_vs_reading_10_low": -1.8,
+  "claims_recall_at_1_reading_20_vs_reading_10_high": 1.8,
+  "claims_recall_at_3_reading_20": 0.7175,
+  "claims_recall_at_3_merged_20": 0.6525,
+  "claims_recall_at_3_reading_20_vs_off_points": 5.8,
+  "claims_recall_at_3_reading_20_vs_off_low": 1.3,
+  "claims_recall_at_3_reading_20_vs_off_high": 10.3,
+  "claims_recall_at_3_reading_20_vs_merged_20_points": 6.5,
+  "claims_recall_at_3_reading_20_vs_merged_20_low": 2.1,
+  "claims_recall_at_3_reading_20_vs_merged_20_high": 11.1,
+  "claims_recall_at_3_reading_20_vs_reading_10_points": 0.5,
+  "claims_recall_at_3_reading_20_vs_reading_10_low": -1.5,
+  "claims_recall_at_3_reading_20_vs_reading_10_high": 2.4,
+  "claims_recall_at_5_reading_20": 0.78,
+  "claims_recall_at_5_merged_20": 0.725,
+  "claims_recall_at_5_reading_20_vs_off_points": 4.7,
+  "claims_recall_at_5_reading_20_vs_off_low": 1.2,
+  "claims_recall_at_5_reading_20_vs_off_high": 8.2,
+  "claims_recall_at_5_reading_20_vs_merged_20_points": 5.5,
+  "claims_recall_at_5_reading_20_vs_merged_20_low": 2.1,
+  "claims_recall_at_5_reading_20_vs_merged_20_high": 8.9,
+  "claims_recall_at_5_reading_20_vs_reading_10_points": -0.3,
+  "claims_recall_at_5_reading_20_vs_reading_10_low": -2.3,
+  "claims_recall_at_5_reading_20_vs_reading_10_high": 1.8,
+  "claims_recall_at_10_reading_20": 0.8525,
+  "claims_recall_at_10_merged_20": 0.825,
+  "claims_recall_at_10_reading_20_vs_off_points": 2.3,
+  "claims_recall_at_10_reading_20_vs_off_low": 0.0,
+  "claims_recall_at_10_reading_20_vs_off_high": 4.8,
+  "claims_recall_at_10_reading_20_vs_merged_20_points": 2.8,
+  "claims_recall_at_10_reading_20_vs_merged_20_low": 0.3,
+  "claims_recall_at_10_reading_20_vs_merged_20_high": 5.4,
+  "claims_recall_at_10_reading_20_vs_reading_10_points": 2.3,
+  "claims_recall_at_10_reading_20_vs_reading_10_low": 0.0,
+  "claims_recall_at_10_reading_20_vs_reading_10_high": 4.8,
+  "claims_mrr_reading_20": 0.6024,
+  "claims_mrr_merged_20": 0.5109,
+  "claims_mrr_reading_20_vs_off_points": 8.8,
+  "claims_mrr_reading_20_vs_off_low": 5.4,
+  "claims_mrr_reading_20_vs_off_high": 12.1,
+  "claims_mrr_reading_20_vs_merged_20_points": 9.1,
+  "claims_mrr_reading_20_vs_merged_20_low": 5.8,
+  "claims_mrr_reading_20_vs_merged_20_high": 12.5,
+  "claims_mrr_reading_20_vs_reading_10_points": 0.5,
+  "claims_mrr_reading_20_vs_reading_10_low": -0.8,
+  "claims_mrr_reading_20_vs_reading_10_high": 1.9,
+  "claims_brought_up_at_3_reading_20": 43,
+  "claims_pushed_down_at_3_reading_20": 20,
+  "claims_brought_up_at_5_reading_20": 30,
+  "claims_pushed_down_at_5_reading_20": 11,
+  "questions_timed": 60,
+  "rounds_timed": 3,
+  "search_ms": 4.8,
+  "search_slow_ms": 11.5,
+  "reading_10_ms": 116.7,
+  "reading_10_slow_ms": 160.3,
+  "reading_20_ms": 184.1,
+  "reading_20_slow_ms": 225.5,
+  "search_reading_10_ms": 121.5,
+  "search_reading_10_times_as_long": 25.3,
+  "search_reading_20_ms": 188.9,
+  "search_reading_20_times_as_long": 39.4
+ },
+ "sweeps": {
+  "wikipedia_at_1": {
+   "title": "The answer is in the first passage",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.6575
+      },
+      {
+       "x": 10,
+       "y": 0.8425
+      },
+      {
+       "x": 20,
+       "y": 0.8575
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.6575
+      },
+      {
+       "x": 20,
+       "y": 0.66
+      }
+     ]
+    }
+   ]
+  },
+  "wikipedia_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.84
+      },
+      {
+       "x": 10,
+       "y": 0.91
+      },
+      {
+       "x": 20,
+       "y": 0.93
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.84
+      },
+      {
+       "x": 20,
+       "y": 0.8375
+      }
+     ]
+    }
+   ]
+  },
+  "wikipedia_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.895
+      },
+      {
+       "x": 10,
+       "y": 0.9325
+      },
+      {
+       "x": 20,
+       "y": 0.9575
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.895
+      },
+      {
+       "x": 20,
+       "y": 0.91
+      }
+     ]
+    }
+   ]
+  },
+  "papers_at_1": {
+   "title": "The answer is in the first passage",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.205
+      },
+      {
+       "x": 10,
+       "y": 0.22
+      },
+      {
+       "x": 20,
+       "y": 0.2275
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.205
+      },
+      {
+       "x": 20,
+       "y": 0.2075
+      }
+     ]
+    }
+   ]
+  },
+  "papers_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.3825
+      },
+      {
+       "x": 10,
+       "y": 0.455
+      },
+      {
+       "x": 20,
+       "y": 0.4625
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.3825
+      },
+      {
+       "x": 20,
+       "y": 0.38
+      }
+     ]
+    }
+   ]
+  },
+  "papers_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.48
+      },
+      {
+       "x": 10,
+       "y": 0.57
+      },
+      {
+       "x": 20,
+       "y": 0.585
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.48
+      },
+      {
+       "x": 20,
+       "y": 0.49
+      }
+     ]
+    }
+   ]
+  },
+  "claims_at_1": {
+   "title": "The answer is in the first passage",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.35
+      },
+      {
+       "x": 10,
+       "y": 0.4675
+      },
+      {
+       "x": 20,
+       "y": 0.4675
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.35
+      },
+      {
+       "x": 20,
+       "y": 0.35
+      }
+     ]
+    }
+   ]
+  },
+  "claims_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.66
+      },
+      {
+       "x": 10,
+       "y": 0.7125
+      },
+      {
+       "x": 20,
+       "y": 0.7175
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.66
+      },
+      {
+       "x": 20,
+       "y": 0.6525
+      }
+     ]
+    }
+   ]
+  },
+  "claims_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "x": {
+    "label": "Passages read again",
+    "unit": "count"
+   },
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "series": [
+    {
+     "name": "Second reading",
+     "term": "reranker",
+     "points": [
+      {
+       "x": 0,
+       "y": 0.7325
+      },
+      {
+       "x": 10,
+       "y": 0.7825
+      },
+      {
+       "x": 20,
+       "y": 0.78
+      }
+     ]
+    },
+    {
+     "name": "Merged",
+     "term": "RRF",
+     "points": [
+      {
+       "x": 10,
+       "y": 0.7325
+      },
+      {
+       "x": 20,
+       "y": 0.725
+      }
+     ]
+    }
+   ]
+  },
+  "gain_for_time_at_1": {
+   "title": "What the added time buys, in first place",
+   "x": {
+    "label": "Time added to a question",
+    "unit": "ms"
+   },
+   "y": {
+    "label": "Percentage points gained",
+    "unit": "plain"
+   },
+   "series": [
+    {
+     "name": "Wikipedia articles",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 18.5
+      },
+      {
+       "x": 184.1,
+       "y": 20.0
+      }
+     ]
+    },
+    {
+     "name": "Research papers",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 1.5
+      },
+      {
+       "x": 184.1,
+       "y": 2.3
+      }
+     ]
+    },
+    {
+     "name": "Research abstracts",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 11.8
+      },
+      {
+       "x": 184.1,
+       "y": 11.8
+      }
+     ]
+    }
+   ]
+  },
+  "gain_for_time_at_3": {
+   "title": "What the added time buys, among the first 3",
+   "x": {
+    "label": "Time added to a question",
+    "unit": "ms"
+   },
+   "y": {
+    "label": "Percentage points gained",
+    "unit": "plain"
+   },
+   "series": [
+    {
+     "name": "Wikipedia articles",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 7.0
+      },
+      {
+       "x": 184.1,
+       "y": 9.0
+      }
+     ]
+    },
+    {
+     "name": "Research papers",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 7.2
+      },
+      {
+       "x": 184.1,
+       "y": 8.0
+      }
+     ]
+    },
+    {
+     "name": "Research abstracts",
+     "points": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 116.7,
+       "y": 5.3
+      },
+      {
+       "x": 184.1,
+       "y": 5.8
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "bars": {
+  "wikipedia_at_1": {
+   "title": "The answer is in the first passage",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.6575
+    },
+    {
+     "name": "10 read again",
+     "value": 0.8425
+    },
+    {
+     "name": "20 read again",
+     "value": 0.8575
+    }
+   ]
+  },
+  "wikipedia_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.84
+    },
+    {
+     "name": "10 read again",
+     "value": 0.91
+    },
+    {
+     "name": "20 read again",
+     "value": 0.93
+    }
+   ]
+  },
+  "wikipedia_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.895
+    },
+    {
+     "name": "10 read again",
+     "value": 0.9325
+    },
+    {
+     "name": "20 read again",
+     "value": 0.9575
+    }
+   ]
+  },
+  "papers_at_1": {
+   "title": "The answer is in the first passage",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.205
+    },
+    {
+     "name": "10 read again",
+     "value": 0.22
+    },
+    {
+     "name": "20 read again",
+     "value": 0.2275
+    }
+   ]
+  },
+  "papers_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.3825
+    },
+    {
+     "name": "10 read again",
+     "value": 0.455
+    },
+    {
+     "name": "20 read again",
+     "value": 0.4625
+    }
+   ]
+  },
+  "papers_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.48
+    },
+    {
+     "name": "10 read again",
+     "value": 0.57
+    },
+    {
+     "name": "20 read again",
+     "value": 0.585
+    }
+   ]
+  },
+  "claims_at_1": {
+   "title": "The answer is in the first passage",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.35
+    },
+    {
+     "name": "10 read again",
+     "value": 0.4675
+    },
+    {
+     "name": "20 read again",
+     "value": 0.4675
+    }
+   ]
+  },
+  "claims_at_3": {
+   "title": "The answer is in one of the first 3 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.66
+    },
+    {
+     "name": "10 read again",
+     "value": 0.7125
+    },
+    {
+     "name": "20 read again",
+     "value": 0.7175
+    }
+   ]
+  },
+  "claims_at_5": {
+   "title": "The answer is in one of the first 5 passages",
+   "y": {
+    "label": "Questions",
+    "unit": "share"
+   },
+   "bars": [
+    {
+     "name": "No second reading",
+     "value": 0.7325
+    },
+    {
+     "name": "10 read again",
+     "value": 0.7825
+    },
+    {
+     "name": "20 read again",
+     "value": 0.78
+    }
+   ]
+  }
+ },
+ "tables": {
+  "all": {
+   "title": "With and without a second reading",
+   "columns": [
+    {
+     "key": "data",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "read",
+     "label": "Passages read again",
+     "unit": "text"
+    },
+    {
+     "key": "recall_at_1",
+     "label": "In first place",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_3",
+     "label": "In the first 3",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_5",
+     "label": "In the first 5",
+     "unit": "share"
+    },
+    {
+     "key": "recall_at_10",
+     "label": "In the first 10",
+     "unit": "share"
+    },
+    {
+     "key": "mrr",
+     "label": "Mean reciprocal rank",
+     "unit": "plain"
+    }
+   ],
+   "rows": [
+    {
+     "data": "Wikipedia articles",
+     "read": "none",
+     "recall_at_1": 0.6575,
+     "recall_at_3": 0.84,
+     "recall_at_5": 0.895,
+     "recall_at_10": 0.945,
+     "mrr": 0.7588
+    },
+    {
+     "data": "Wikipedia articles",
+     "read": "10",
+     "recall_at_1": 0.8425,
+     "recall_at_3": 0.91,
+     "recall_at_5": 0.9325,
+     "recall_at_10": 0.945,
+     "mrr": 0.8793
+    },
+    {
+     "data": "Wikipedia articles",
+     "read": "20",
+     "recall_at_1": 0.8575,
+     "recall_at_3": 0.93,
+     "recall_at_5": 0.9575,
+     "recall_at_10": 0.9775,
+     "mrr": 0.8977
+    },
+    {
+     "data": "Research papers",
+     "read": "none",
+     "recall_at_1": 0.205,
+     "recall_at_3": 0.3825,
+     "recall_at_5": 0.48,
+     "recall_at_10": 0.695,
+     "mrr": 0.3319
+    },
+    {
+     "data": "Research papers",
+     "read": "10",
+     "recall_at_1": 0.22,
+     "recall_at_3": 0.455,
+     "recall_at_5": 0.57,
+     "recall_at_10": 0.695,
+     "mrr": 0.365
+    },
+    {
+     "data": "Research papers",
+     "read": "20",
+     "recall_at_1": 0.2275,
+     "recall_at_3": 0.4625,
+     "recall_at_5": 0.585,
+     "recall_at_10": 0.7425,
+     "mrr": 0.3733
+    },
+    {
+     "data": "Research abstracts",
+     "read": "none",
+     "recall_at_1": 0.35,
+     "recall_at_3": 0.66,
+     "recall_at_5": 0.7325,
+     "recall_at_10": 0.83,
+     "mrr": 0.5147
+    },
+    {
+     "data": "Research abstracts",
+     "read": "10",
+     "recall_at_1": 0.4675,
+     "recall_at_3": 0.7125,
+     "recall_at_5": 0.7825,
+     "recall_at_10": 0.83,
+     "mrr": 0.5976
+    },
+    {
+     "data": "Research abstracts",
+     "read": "20",
+     "recall_at_1": 0.4675,
+     "recall_at_3": 0.7175,
+     "recall_at_5": 0.78,
+     "recall_at_10": 0.8525,
+     "mrr": 0.6024
+    }
+   ]
+  },
+  "moved": {
+   "title": "Right passages that came into the first 3, and that fell out",
+   "columns": [
+    {
+     "key": "data",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "read",
+     "label": "Passages read again",
+     "unit": "count"
+    },
+    {
+     "key": "up",
+     "label": "Came in",
+     "unit": "count"
+    },
+    {
+     "key": "down",
+     "label": "Fell out",
+     "unit": "count"
+    },
+    {
+     "key": "questions",
+     "label": "Questions",
+     "unit": "count"
+    }
+   ],
+   "rows": [
+    {
+     "data": "Wikipedia articles",
+     "read": 10,
+     "up": 34,
+     "down": 6,
+     "questions": 400
+    },
+    {
+     "data": "Wikipedia articles",
+     "read": 20,
+     "up": 42,
+     "down": 6,
+     "questions": 400
+    },
+    {
+     "data": "Research papers",
+     "read": 10,
+     "up": 54,
+     "down": 25,
+     "questions": 400
+    },
+    {
+     "data": "Research papers",
+     "read": 20,
+     "up": 62,
+     "down": 30,
+     "questions": 400
+    },
+    {
+     "data": "Research abstracts",
+     "read": 10,
+     "up": 39,
+     "down": 18,
+     "questions": 400
+    },
+    {
+     "data": "Research abstracts",
+     "read": 20,
+     "up": 43,
+     "down": 20,
+     "questions": 400
+    }
+   ]
+  },
+  "time": {
+   "title": "The time a question takes",
+   "columns": [
+    {
+     "key": "what",
+     "label": "Step",
+     "unit": "text"
+    },
+    {
+     "key": "median",
+     "label": "Half take less than",
+     "unit": "ms"
+    },
+    {
+     "key": "slow",
+     "label": "Nine in ten take less than",
+     "unit": "ms"
+    }
+   ],
+   "rows": [
+    {
+     "what": "The search itself",
+     "median": 4.8,
+     "slow": 11.5
+    },
+    {
+     "what": "Reading 10 again",
+     "median": 116.7,
+     "slow": 160.3
+    },
+    {
+     "what": "Reading 20 again",
+     "median": 184.1,
+     "slow": 225.5
+    }
+   ]
+  },
+  "examples_brought_up": {
+   "title": "Drawn at random: brought into the first 3 by reading 20 again",
+   "columns": [
+    {
+     "key": "from",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "question",
+     "label": "Question",
+     "unit": "text"
+    },
+    {
+     "key": "passage",
+     "label": "The passage with the answer",
+     "unit": "text"
+    },
+    {
+     "key": "before",
+     "label": "Place before",
+     "unit": "text"
+    },
+    {
+     "key": "after",
+     "label": "Place after",
+     "unit": "text"
+    }
+   ],
+   "rows": [
+    {
+     "from": "Wikipedia articles",
+     "question": "Why was he unable to enroll at the university?",
+     "passage": "him leave Gospić for Prague where he was to study. Unfortunately, he arrived too late to enroll at Charles-Ferdinand University; he never studied Greek, a required subject; and he was illiterate in Czech, another required subject. Tesla did, however, attend lectures at the university, although, as an auditor, he …",
+     "before": "4",
+     "after": "1"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "What type of impact does opportunity-based entrepreneurship tend to have on economic growth?",
+     "passage": "… entrepreneurialism tends to be redistributive while the latter is expected to foster technological progress and thus have a more positive impact on economic growth. Another cause is the rate at which income is taxed coupled with the progressivity of …",
+     "before": "6",
+     "after": "1"
+    },
+    {
+     "from": "Research papers",
+     "question": "What are the results from these proposed strategies?",
+     "passage": "… knowledge-graphs in addition to either enhanced exploration method far outperform the baseline A2C and KG-A2C. KG-A2C-chained and KG-A2C-Explore both pass the bottleneck of a score of 40, whereas A2C-Explore gets to the bottleneck but cannot surpass it.",
+     "before": "not in the first 10",
+     "after": "3"
+    },
+    {
+     "from": "Research papers",
+     "question": "What is the state-of-the-art system?",
+     "passage": "… state-of-the-art baseline models, including hierarchical ones, to enable fair comparison with the hierarchical MPAD variants. doc2vec BIBREF37. Doc2vec (or paragraph vector) is an extension of word2vec that learns vectors for documents in a fully …",
+     "before": "7",
+     "after": "3"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Incidence of heart failure increased by 10% in women since 1979.",
+     "passage": "… validate the diagnosis MAIN OUTCOME MEASURES Incidence of heart failure and survival after heart failure diagnosis. RESULTS The incidence of heart failure was higher among men (378/100 000 persons; 95% confidence interval [CI], 361-395 for men; 289/100 000 persons; 95% CI, 277-300 for women) and did not change over time among men or women.",
+     "before": "4",
+     "after": "2"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Taxation of sugar-sweetened beverages reduced the incidence rate of type II diabetes in India.",
+     "passage": "Indian subpopulations facing a 20% SSB excise tax. The 20% SSB tax was anticipated to reduce overweight and obesity prevalence by 3.0% (95% CI 1.6%-5.9%) and type 2 diabetes incidence by 1.6% (95% CI 1.2%-1.9%) among various Indian subpopulations over the period 2014-2023, if SSB consumption continued to increase linearly in accordance with secular trends.",
+     "before": "6",
+     "after": "2"
+    }
+   ]
+  },
+  "examples_pushed_down": {
+   "title": "Drawn at random: pushed out of the first 3 by reading 20 again",
+   "columns": [
+    {
+     "key": "from",
+     "label": "Files",
+     "unit": "text"
+    },
+    {
+     "key": "question",
+     "label": "Question",
+     "unit": "text"
+    },
+    {
+     "key": "passage",
+     "label": "The passage with the answer",
+     "unit": "text"
+    },
+    {
+     "key": "before",
+     "label": "Place before",
+     "unit": "text"
+    },
+    {
+     "key": "after",
+     "label": "Place after",
+     "unit": "text"
+    }
+   ],
+   "rows": [
+    {
+     "from": "Wikipedia articles",
+     "question": "What is the steam engine's thermodynamic basis?",
+     "passage": "… reciprocating Diesel engines, and gas turbines, have almost entirely supplanted steam propulsion for marine applications. The Rankine cycle is the fundamental thermodynamic underpinning of the steam engine.",
+     "before": "2",
+     "after": "4"
+    },
+    {
+     "from": "Wikipedia articles",
+     "question": "Who officially opened the V&A?",
+     "passage": "… rooms opened in 1857, the museum being the first in the world to provide such a facility. The official opening by Queen Victoria was on 22 June 1857. In the following year, late night openings were introduced, made possible by the use of gas …",
+     "before": "2",
+     "after": "10"
+    },
+    {
+     "from": "Research papers",
+     "question": "What TIMIT datasets are used for testing?",
+     "passage": "with detailed phoneme segment information. Work in this paper makes use of the official training and test sets, covering in total 630 speakers with 8 utterances each. There is no speaker overlap between training and test set, which comprise of 462 and 168 speakers, respectively. …",
+     "before": "3",
+     "after": "7"
+    },
+    {
+     "from": "Research papers",
+     "question": "How many question types do they find in the datasets analyzed?",
+     "passage": "… overlaps between question-answer pairs although WikiQA comes very close. Fig. FIGREF4 shows the distributions of seven question types grouped deterministically from the lexicons.",
+     "before": "2",
+     "after": "5"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "Basophils counteract disease development in patients with systemic lupus erythematosus (SLE).",
+     "passage": "the lymph nodes and spleen of subjects with SLE. Thus, in Lyn(-/-) mice, basophils and IgE autoantibodies amplify autoantibody production that leads to lupus nephritis, and in individuals with SLE IgE autoantibodies and activated basophils are factors associated with disease activity and nephritis.",
+     "before": "3",
+     "after": "5"
+    },
+    {
+     "from": "Research abstracts",
+     "question": "NR5A2 is important in development of endometrial tissues.",
+     "passage": "… impaired endometrial decidualization, compromised placental formation, fetal growth retardation and fetal death. Lrh-1 is also expressed in the mouse and human endometrium, and in a primary culture of human endometrial stromal cells, reduction of NR5A2 transcript abundance by RNA interference abrogated decidualization.",
+     "before": "1",
+     "after": "4"
+    }
+   ]
+  }
+ }
+}
