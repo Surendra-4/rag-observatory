@@ -2,25 +2,33 @@
 
 The server here speaks just enough SMTP for one message and notes what it was
 told before and after the connection was encrypted. No outside network.
+
+No test here measures seconds: a busy machine can need more of them for a
+password hash than a mail server is given. See ``clock`` and ``allowed``.
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 import re
+import selectors
 import socket
 import ssl
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 from email import message_from_string
+from types import SimpleNamespace
 from typing import Optional
 
+import httpx
 import pytest
+from fastapi.concurrency import run_in_threadpool
 from fastapi.testclient import TestClient
 
 from src.api.app import create_app
+from src.api.routes import auth as routes
 from src.auth import emails
 from src.config import get_settings, reset_settings_cache
 from src.db.session import reset_engine
@@ -34,6 +42,9 @@ WRONG_WORD = "-".join(["not", "the", "mail", "word"])
 OLD_WORD = "-".join(["old", "word", "1"])
 NEW_WORD = "-".join(["new", "word", "2"])
 SITE = "https://reading-room.example.org"
+# Seconds a silent mail server stays silent, unless it is closed before. Then it goes on as usual, so
+# that a mail nobody gave up on is taken, and seen. Longer than any wait that the code allows.
+SILENT = 30.0
 
 
 # --------------------------------------------------------------------------- #
@@ -143,7 +154,7 @@ class MailServer:
                 continue
             except OSError:
                 return
-            conn.settimeout(5)
+            conn.settimeout(SILENT)
             try:
                 self._talk(conn)
             except (OSError, ssl.SSLError):
@@ -164,7 +175,7 @@ class MailServer:
         def say(text: str) -> None:
             conn.sendall(text.encode() + b"\r\n")
 
-        time.sleep(self.greeting_after)
+        self._closing.wait(self.greeting_after)
         say("220 mail.test ESMTP")
         sender, to = None, []
         while True:
@@ -254,6 +265,83 @@ def mail(monkeypatch, tmp_path):
     for server in servers:
         server.close()
     reset_settings_cache()
+
+
+# --------------------------------------------------------------------------- #
+# Time, without the time this machine takes
+# --------------------------------------------------------------------------- #
+
+
+class Clock(asyncio.SelectorEventLoop):
+    """An event loop with a clock on which only waiting takes time. Work takes
+    none; when all that is left is to wait, the clock jumps to the end of the
+    next wait. So how long a request took is the same on every machine."""
+
+    def __init__(self) -> None:
+        selector = selectors.DefaultSelector()
+        super().__init__(selector)
+        self.now = 0.0
+        self._at_work = 0  # threads that do something else than wait
+        select = selector.select
+
+        def select_or_jump(timeout=None):
+            if timeout and self._at_work:
+                timeout = None  # until a thread is done: it says so
+            elif timeout:
+                self.now, timeout = self.now + timeout, 0
+            return select(timeout)
+
+        selector.select = select_or_jump
+
+    def time(self) -> float:
+        return self.now
+
+    async def in_thread(self, work, *args, **kwargs):
+        self._at_work += 1
+        try:
+            return await run_in_threadpool(work, *args, **kwargs)
+        finally:
+            self._at_work -= 1
+
+    def sleep(self, seconds: float) -> None:
+        """What ``time.sleep`` is, for work ``in_thread``."""
+        over = threading.Event()
+
+        def begin() -> None:
+            self._at_work -= 1
+            self.call_later(seconds, end)
+
+        def end() -> None:
+            self._at_work += 1
+            over.set()
+
+        self.call_soon_threadsafe(begin)
+        over.wait(SILENT)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """The clock that the reset route and the mail code read, instead of the machine's."""
+    loop = Clock()
+    for module in (routes, emails):
+        monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=loop.time))
+    monkeypatch.setattr(routes, "run_in_threadpool", loop.in_thread)
+    yield loop
+    loop.close()
+
+
+@pytest.fixture
+def allowed(monkeypatch) -> list[float]:
+    """The seconds each connection to the mail server was given to say something."""
+    given: list[float] = []
+    connect = socket.create_connection
+
+    def noted(address, timeout=None, *args, **kwargs):
+        given.append(timeout)
+        return connect(address, timeout, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "create_connection", noted)
+    return given
 
 
 # --------------------------------------------------------------------------- #
@@ -353,15 +441,14 @@ def test_the_mail_goes_to_the_stored_address_however_it_is_spelt(mail):
     assert server.messages[0]["from"].partition(":")[2].startswith(f"<{MAIL_USER}>")
 
 
-def test_a_mail_server_that_takes_too_long_is_given_up_on(mail, caplog):
-    server = mail(greeting_after=0.6)
-    started = time.monotonic()
-    assert emails.send_password_reset("r@example.com", TOKEN, deadline=started + 0.2) is False
-    assert time.monotonic() - started < 0.5
+def test_a_mail_server_that_takes_too_long_is_given_up_on(mail, clock, allowed, caplog):
+    server = mail(greeting_after=SILENT)
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=clock.time() + 0.2) is False
+    assert allowed == [pytest.approx(0.2)]
     assert server.messages == []
     assert "could not be sent (SMTPServerDisconnected)" in caplog.text
 
-    assert emails.send_password_reset("r@example.com", TOKEN, deadline=time.monotonic() - 1) is False
+    assert emails.send_password_reset("r@example.com", TOKEN, deadline=clock.time() - 1) is False
     assert "could not be sent (TimeoutError)" in caplog.text
 
 
@@ -419,13 +506,23 @@ def _signup(client, email="r@example.com"):
     assert client.post(f"{API}/signup", json={"email": email, "password": OLD_WORD, "name": "R"}).status_code == 201
 
 
-def _timed_reset(client, email: str) -> float:
-    started = time.monotonic()
-    assert client.post(f"{API}/reset/request", json={"email": email}).status_code == 200
-    return time.monotonic() - started
+def _ask(clock, app, email: str) -> tuple[float, dict]:
+    """Ask for a reset link: how long the answer took on ``clock``, and the answer."""
+
+    async def ask() -> httpx.Response:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+            return await client.post(f"{API}/reset/request", json={"email": email})
+
+    started = clock.time()
+    response = clock.run_until_complete(ask())
+    took = clock.time() - started
+    if routes._resets:  # work that overran
+        clock.run_until_complete(asyncio.wait(set(routes._resets)))
+    assert response.status_code == 200
+    return took, response.json()
 
 
-def test_where_work_stops_with_the_response_the_mail_goes_first(site, monkeypatch):
+def test_where_work_stops_with_the_response_the_mail_goes_first(site, clock, monkeypatch):
     from src.auth import service
 
     events: list[str] = []
@@ -436,7 +533,7 @@ def test_where_work_stops_with_the_response_the_mail_goes_first(site, monkeypatc
         return real_begin(db, email)
 
     def slow_mail(email, token, deadline=None):
-        time.sleep(0.2)
+        clock.sleep(0.2)
         events.append("mail")
 
     monkeypatch.setattr(service, "begin_password_reset", noted_begin)
@@ -454,84 +551,74 @@ def test_where_work_stops_with_the_response_the_mail_goes_first(site, monkeypatc
     with TestClient(recording) as c:
         _signup(c)
         events.clear()
-        assert c.post(f"{API}/reset/request", json={"email": "r@example.com"}).status_code == 200
+        _ask(clock, recording, "r@example.com")
         known, events[:] = list(events), []
-        assert c.post(f"{API}/reset/request", json={"email": "ghost@example.com"}).status_code == 200
+        _ask(clock, recording, "ghost@example.com")
     assert known == ["lookup", "mail", "response"]
     assert events == ["lookup", "response"]
 
 
-def test_a_reset_request_takes_as_long_with_or_without_an_account(site, monkeypatch):
+def test_a_reset_request_takes_as_long_with_or_without_an_account(site, clock, monkeypatch):
     """The mail server's time is inside the wait, so it does not show."""
     monkeypatch.setattr(
-        "src.api.routes.auth.send_password_reset", lambda email, token, deadline=None: time.sleep(0.3)
+        "src.api.routes.auth.send_password_reset", lambda email, token, deadline=None: clock.sleep(0.3)
     )
     with site() as client:
         _signup(client)
-        _timed_reset(client, "warm-up@example.com")
-        known = _timed_reset(client, "r@example.com")
-        unknown = _timed_reset(client, "ghost@example.com")
-    assert known >= FLOOR and unknown >= FLOOR
-    assert abs(known - unknown) < 0.2, (known, unknown)
+        known, _ = _ask(clock, client.app, "r@example.com")
+        unknown, _ = _ask(clock, client.app, "ghost@example.com")
+    assert (known, unknown) == (pytest.approx(FLOOR), pytest.approx(FLOOR))
 
 
-def test_a_mail_server_that_never_answers_does_not_show_either(site, mail, caplog):
+def test_a_mail_server_that_never_answers_does_not_show_either(site, mail, clock, allowed, caplog):
     """Down, overloaded or on the wrong port: the mail is given up on in time,
     and an address with an account is answered when one without is."""
-    mail(greeting_after=FLOOR + 0.5)
+    mail(greeting_after=SILENT)
     with site() as client:
         _signup(client)
-        _timed_reset(client, "warm-up@example.com")
-        known = _timed_reset(client, "r@example.com")
-        unknown = _timed_reset(client, "ghost@example.com")
-    assert abs(known - unknown) < 0.2, (known, unknown)
-    assert known < FLOOR + 0.4
+        known, _ = _ask(clock, client.app, "r@example.com")
+        unknown, _ = _ask(clock, client.app, "ghost@example.com")
+    assert allowed == [pytest.approx(FLOOR - 0.2)]  # over before the answer goes
+    assert (known, unknown) == (pytest.approx(FLOOR), pytest.approx(FLOOR))
     assert "could not be sent (SMTPServerDisconnected)" in caplog.text
     assert "still going" not in caplog.text
 
 
-def test_the_answer_never_waits_for_work_that_overruns(site, monkeypatch, caplog):
+def test_the_answer_never_waits_for_work_that_overruns(site, clock, monkeypatch, caplog):
     """Whatever keeps the work past its time, the caller cannot tell: the
     request is answered on the floor and the overrun is logged."""
-    done = threading.Event()
-
-    def overrunning(email, token, deadline=None):
-        time.sleep(FLOOR + 0.5)
-        done.set()
-
-    monkeypatch.setattr("src.api.routes.auth.send_password_reset", overrunning)
+    monkeypatch.setattr(
+        "src.api.routes.auth.send_password_reset", lambda email, token, deadline=None: clock.sleep(FLOOR + 0.5)
+    )
     with site() as client:
         _signup(client)
-        known = _timed_reset(client, "r@example.com")
-        unknown = _timed_reset(client, "ghost@example.com")
-        assert done.wait(timeout=5)
-    assert abs(known - unknown) < 0.2, (known, unknown)
+        known, _ = _ask(clock, client.app, "r@example.com")
+        unknown, _ = _ask(clock, client.app, "ghost@example.com")
+    assert (known, unknown) == (pytest.approx(FLOOR), pytest.approx(FLOOR))
     assert "A password reset was still going when its request was answered" in caplog.text
 
 
-def test_the_answer_is_the_same_when_the_mail_fails(site, monkeypatch, caplog):
+def test_the_answer_is_the_same_when_the_mail_fails(site, clock, monkeypatch, caplog):
     def broken(email, token, deadline=None):
         raise OSError(f"mail server down while sending token {token}")
 
     monkeypatch.setattr("src.api.routes.auth.send_password_reset", broken)
     with site() as client:
         _signup(client)
-        known = client.post(f"{API}/reset/request", json={"email": "r@example.com"})
-        unknown = client.post(f"{API}/reset/request", json={"email": "ghost@example.com"})
-    assert known.status_code == unknown.status_code == 200
-    a, b = known.json(), unknown.json()
+        _, a = _ask(clock, client.app, "r@example.com")
+        _, b = _ask(clock, client.app, "ghost@example.com")
     a.pop("request_id"), b.pop("request_id")
     assert a == b
     assert "could not be sent (OSError)" in caplog.text
     assert "mail server down" not in caplog.text
 
 
-def test_a_forgotten_password_is_reset_through_the_mail(site, mail):
+def test_a_forgotten_password_is_reset_through_the_mail(site, mail, clock):
     """The whole way: ask, read the mail the server received, follow its link."""
     server = mail()
-    with site() as client:
+    with site(floor=SILENT) as client:
         _signup(client)
-        assert client.post(f"{API}/reset/request", json={"email": "r@example.com"}).status_code == 200
+        _ask(clock, client.app, "r@example.com")
         (message,) = server.messages
         body = message_from_string(message["text"]).get_payload(decode=True).decode()
         token = re.search(re.escape(SITE) + r"/reset\?token=(\S+)", body).group(1)
@@ -638,11 +725,10 @@ def test_signing_up_takes_the_code_from_the_mail(closed_site, mail):
         assert client.post(f"{API}/login", json={"email": "r@example.com", "password": OLD_WORD}).status_code == 200
 
 
-def test_a_mail_server_that_never_answers_ends_the_sign_up_in_time(closed_site, mail, monkeypatch):
-    mail(greeting_after=1.5)
+def test_a_mail_server_that_never_answers_ends_the_sign_up_in_time(closed_site, mail, clock, allowed, monkeypatch):
+    mail(greeting_after=SILENT)
     monkeypatch.setattr("src.api.routes.auth.SIGN_UP_MAIL_SECONDS", 0.3)
     with closed_site() as client:
-        started = time.monotonic()
         asked = client.post(f"{API}/signup", json={"email": "r@example.com", "password": OLD_WORD})
         assert (asked.status_code, asked.json()["code"]) == (503, "service_unavailable")
-        assert time.monotonic() - started < 1.4
+    assert allowed == [pytest.approx(0.3)]
