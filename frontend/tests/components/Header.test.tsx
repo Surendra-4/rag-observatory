@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { Header } from "@/components/layout/Header";
@@ -100,6 +100,63 @@ describe("the rooms on a phone", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(items()).toEqual([]);
     expect(roomsButton()).toHaveFocus();
+  });
+});
+
+// It is there once a way to give is set when the site is built, as the page itself is (SupportPage.test.tsx).
+describe("the Support page", () => {
+  const support = () => within(screen.getByRole("banner")).queryByRole("link", { name: "Support" });
+  const inMenu = () => {
+    fireEvent.click(roomsButton());
+    return screen.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href"), item.getAttribute("aria-current")]);
+  };
+  const FIVE = ["Ask", "Files", "Indexes", "How it works", "Findings"];
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  describe.each([
+    ["GitHub Sponsors", { NEXT_PUBLIC_GITHUB_SPONSORS_URL: "https://github.com/sponsors/someone" }],
+    ["UPI", { NEXT_PUBLIC_UPI_ID: "someone@example", NEXT_PUBLIC_UPI_NAME: "Some One" }],
+  ])("with %s set", (_, ways) => {
+    beforeEach(() => { for (const [name, value] of Object.entries(ways)) vi.stubEnv(name, value); });
+
+    it("has a link in the top row, after the rooms and not one of them, before the question and the account", async () => {
+      await at("/files");
+      expect(support()).toHaveAttribute("href", "/support");
+      expect(support()).not.toHaveAttribute("aria-current");
+      expect(nav().getAllByRole("link").map((link) => link.textContent)).toEqual(FIVE);
+      const stops = [nav().getByRole("link", { name: "Findings" }), support()!, askButton()!, accountButton()];
+      expect(stops.toSorted((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))).toEqual(stops);
+    });
+
+    it("looks like a room there, open or not", async () => {
+      await at("/files");
+      // But for its size, which the row of rooms has as a whole, and what it keeps free beside it.
+      const lookOf = (link: HTMLElement) => link.className.split(" ").filter((name) => !/^text-\[|hidden$|me-/.test(name));
+      expect(lookOf(support()!)).toEqual(lookOf(nav().getByRole("link", { name: "Ask" })));
+      const open = lookOf(nav().getByRole("link", { name: "Files" }));
+      cleanup();
+      await at("/support");
+      expect(lookOf(support()!)).toEqual(open);
+      expect(support()).toHaveAttribute("aria-current", "page");
+      expect(nav().getAllByRole("link").some((link) => link.hasAttribute("aria-current"))).toBe(false);
+    });
+
+    it("comes last in the menu of a phone, and is marked there when it is open", async () => {
+      await at("/files");
+      const items = inMenu();
+      expect(items.map(([name]) => name)).toEqual([...FIVE, "Support"]);
+      expect(items.at(-1)).toEqual(["Support", "/support", null]);
+      cleanup();
+      await at("/support");
+      expect(inMenu().filter(([, , current]) => current)).toEqual([["Support", "/support", "page"]]);
+    });
+  });
+
+  it("is named nowhere without one", async () => {
+    for (const name of ["NEXT_PUBLIC_GITHUB_SPONSORS_URL", "NEXT_PUBLIC_UPI_ID", "NEXT_PUBLIC_UPI_NAME"]) vi.stubEnv(name, "");
+    await at("/files");
+    expect(inMenu().map(([name]) => name)).toEqual(FIVE);
+    expect(document.body.innerHTML).not.toMatch(/support/i);
   });
 });
 

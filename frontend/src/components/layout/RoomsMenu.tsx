@@ -3,12 +3,13 @@
 import { usePathname } from "next/navigation";
 import { icon } from "@/components/ui/icon";
 import { Menu, MenuItem } from "@/components/ui/Menu";
+import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
 import { ROOMS, isIn } from "./rooms";
 
 const LinesIcon = icon(<path d="M4 6.5h16M4 12h16M4 17.5h16" />);
 
-/** The rooms where there is no space for them side by side: behind one button. */
+/** The rooms where there is no space for them side by side: behind one button. The Support page comes last, where there is one. */
 export function RoomsMenu({ className }: { className?: string }) {
   const pathname = usePathname();
   return (
@@ -21,6 +22,7 @@ export function RoomsMenu({ className }: { className?: string }) {
       }
     >
       {ROOMS.map(({ href, label }) => <MenuItem key={href} href={href} current={isIn(href, pathname)}>{label}</MenuItem>)}
+      {waysToGive() && <MenuItem href={SUPPORT} current={pathname === SUPPORT}>Support</MenuItem>}
     </Menu>
   );
 }

@@ -7,6 +7,7 @@ import { VisitorHeader } from "@/components/layout/VisitorHeader";
 import { buttonClass } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { cn } from "@/lib/utils/cn";
+import { QUIET } from "./look";
 
 /*
  * Someone who is signed in sees this page too: the site's address and the name at the top of every page bring them
@@ -29,8 +30,6 @@ export function RoomLink({ room, ...rest }: { room: string } & Omit<React.Compon
 
 /** The one thing to do first: the example is on this page, and asks for no account. */
 export const StartWithExample = () => <a href="#example" className={buttonClass({ size: "lg" })}>Start with the example</a>;
-
-const QUIET = "link inline-flex min-h-11 items-center rounded font-semibold underline-offset-[6px]";
 
 /** For whoever comes with files. */
 export function UseOwnFiles({ className }: { className?: string }) {

@@ -1,6 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import About from "@/app/about/page";
+import { GET as markdownOfHome } from "@/app/index.md/route";
+import HomePage from "@/app/page";
 import sitemap from "@/app/sitemap";
 import Picture from "@/app/support/opengraph-image";
 import Support, { generateMetadata } from "@/app/support/page";
@@ -13,6 +16,7 @@ import { waysToGive } from "@/lib/support";
 import { codeIn } from "../setup/appCode";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ ready: true, status: "anonymous" }) }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), usePathname: () => "/" }));
 
 const SPONSORS = "https://github.com/sponsors/Surendra-4";
 /** Nobody's: no bank has this handle. */
@@ -32,14 +36,13 @@ const MISSING = expect.objectContaining({ digest: expect.stringMatching(/;404$/)
 const inSitemap = () => sitemap().map(({ url }) => url).includes(absolute("/support"));
 /** The links to the page, from everything that has one once it is there. */
 function leadingToIt() {
-  const { container, unmount } = render(<><About /><SiteFooter /></>);
-  const names = Array.from(container.querySelectorAll('a[href="/support"]'), (link) => link.textContent);
-  unmount();
-  return names;
+  const served = document.createElement("div");
+  served.innerHTML = renderToStaticMarkup(<><About /><HomePage /></>);
+  return Array.from(served.querySelectorAll('a[href="/support"]'), (link) => link.textContent);
 }
 
 describe("with no way to give set", () => {
-  it.each([["none at all", {}], ["only blanks", { github: " ", id: "  ", name: " " }]])("there is no page and nothing that leads to one: %s", (_, ways) => {
+  it.each([["none at all", {}], ["only blanks", { github: " ", id: "  ", name: " " }]])("there is no page and nothing that leads to one: %s", async (_, ways) => {
     set(ways);
     expect(waysToGive()).toBeNull();
     expect(() => Support()).toThrow(MISSING);
@@ -48,6 +51,7 @@ describe("with no way to give set", () => {
     expect(leadingToIt()).toEqual([]);
     expect(inSitemap()).toBe(false);
     expect(llms()).not.toContain("/support");
+    await expect(markdownOfHome().text()).resolves.not.toContain("/support");
     const { container } = render(<><About /><SiteFooter /></>);
     expect(container).not.toHaveTextContent(/support|give/i);
   });
@@ -62,12 +66,13 @@ const WAYS = [
 describe.each(WAYS)("with %s set", (_, ways) => {
   beforeEach(() => set(ways));
 
-  it("there is a page, with a link in the foot and one on About, in the sitemap and in llms.txt", () => {
+  it("there is a page, with a link on About, at the top, at the end and in the foot of the home page, in the sitemap, in llms.txt and in the Markdown of the home page", async () => {
     render(<Support />);
     expect(screen.getAllByRole("heading", { level: 1 }).map((title) => title.textContent)).toEqual(["Support"]);
-    expect(leadingToIt()).toEqual(["Support", "Support"]);
+    expect(leadingToIt()).toEqual(["Support", "Support", "How to give", "Support"]);
     expect(inSitemap()).toBe(true);
     expect(llms()).toContain(`- [Support](${absolute("/support")}): `);
+    await expect(markdownOfHome().text()).resolves.toBe(llms());
   });
 
   it("shows that way and no other", () => {
@@ -104,6 +109,14 @@ describe.each(WAYS)("with %s set", (_, ways) => {
     expect(said).not.toMatch(/\btax|deduct|charit|non-?profit|foundation|donat|sponsored by|supporters|\bgoal|reward|perk|thank|\bpays? for\b|\bbuys?\b/i);
     expect(said).not.toMatch(/[$€£₹%]|\brupees?\b|\bdollars?\b/i);
   });
+});
+
+it("begins with the words that the home page has too", () => {
+  set({ github: SPONSORS });
+  const [costs, ...rest] = generateMetadata().description!.split(/(?<=\.) /);
+  expect(costs).toBe("The RAG Observatory is free to use, and running it costs money.");
+  expect(rest).toEqual(["If you want to give something, this page says how."]);
+  expect(renderToStaticMarkup(<HomePage />)).toContain(`${costs} If you want to give something, the Support page says how.`);
 });
 
 it("says of itself in its head what stands on it", () => {
