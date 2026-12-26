@@ -23,7 +23,7 @@ jobs:
     # Nothing waits for this, and nothing may fail for it.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.deployment.sha || github.sha }}
           fetch-depth: 2

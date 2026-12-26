@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 20
     steps:
       # The checks that belong to what was deployed.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.deployment.sha || github.sha }}
       # The host reports a deployment in the same second as it is done, and then points the site's address at it.

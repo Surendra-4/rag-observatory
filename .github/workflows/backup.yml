@@ -32,8 +32,8 @@ jobs:
       NEON_DATABASE: ${{ vars.NEON_DATABASE }}
       WHAT: ${{ inputs.what || (github.event.schedule == '37 4 1 * *' && 'drill') || 'copy' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - if: env.NEON_API_KEY != ''
