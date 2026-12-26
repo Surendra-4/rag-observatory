@@ -116,6 +116,12 @@ def _restarted(start: add_again.Start, rag: RAGPipeline) -> RAGPipeline:
     return start()
 
 
+def _taken_in(rag: RAGPipeline) -> None:
+    """Have ChromaDB's index of the vectors take in what waits beside it until there are a hundred. A clean-up does that."""
+    rag.vector_store._sql("PRAGMA user_version = 0")
+    assert rag.vector_store.settle()
+
+
 def _untouched(rag: RAGPipeline, *notes: str) -> None:
     """Everything but the diary is there, and is found by its words and by its meaning."""
     others = [*STAYS.items(), *((note, "bob") for note in notes)]
@@ -208,14 +214,26 @@ def test_nothing_is_left_of_a_file_in_a_large_library(start, tmp_path):
 
 
 @in_chroma
-def test_what_the_server_had_in_memory_does_not_get_into_the_files(start, tmp_path):
+def test_what_the_server_had_in_memory_does_not_get_into_the_files(start, sqlite, tmp_path):
     """ChromaDB's index of the vectors makes room for 1,000 and writes that out as it is, with what was there before."""
+
+    def read() -> None:
+        kept = [bytearray(WHO.encode() * n) for n in (5, 20, 50, 100, 200, 300, 400, 600, 800, 1_100) for _ in range(400)]
+        del kept
+
     rag = start()
-    read = [bytearray(WHO.encode() * n) for n in (5, 20, 50, 100, 200, 300, 400, 600, 800, 1_100) for _ in range(400)]
-    del read
+    read()
     _add(rag, CAMELS)
     assert _left(tmp_path) == []
-    np.testing.assert_allclose(_restarted(start, rag).get_corpus_embeddings(list(_everything(rag))), _Words().encode(CAMELS))
+    again = _restarted(start, rag)
+    np.testing.assert_allclose(again.get_corpus_embeddings(list(_everything(rag))), _Words().encode(CAMELS))
+    assert _left(tmp_path) == []
+
+    _add(again, OTTERS, _book("Storms"))
+    _taken_in(again)
+    sqlite.append(_fail(sqlite3.OperationalError("database or disk is full")))
+    read()
+    assert again.delete_documents([compute_doc_id(OTTERS)]).not_cleaned == 1  # but the index was made anew
     assert _left(tmp_path) == []
 
 
@@ -252,10 +270,12 @@ def test_what_a_delete_by_an_earlier_version_left_goes_at_the_next_start(start, 
 
 
 @in_chroma
-@pytest.mark.parametrize("moment", ["passages-gone", "log-cleaned"])
+@pytest.mark.parametrize("moment", ["passages-gone", "index-made", "old-index-away", "new-index-in", "log-cleaned"])
 def test_a_delete_cut_short_is_finished_at_the_next_start(start, moment, sqlite, tmp_path, monkeypatch):
     rag = start()
     doc_id = _with_the_diary(rag)
+    if "index" in moment:
+        _taken_in(rag)
     stopped = tmp_path / "stopped"
 
     def stop() -> None:  # what is on the disk now is what a server that stops here finds when it is back
@@ -265,6 +285,12 @@ def test_a_delete_cut_short_is_finished_at_the_next_start(start, moment, sqlite,
     with monkeypatch.context() as patch:
         if moment == "passages-gone":
             _at(patch, (CHROMA, "delete", 1), after=stop)
+        elif moment == "index-made":
+            _at(patch, ("os", "replace", 1), before=stop)
+        elif moment == "old-index-away":
+            _at(patch, ("os", "replace", 1), after=stop)
+        elif moment == "new-index-in":
+            _at(patch, ("os", "replace", 2), after=stop)
         else:
             sqlite.append(stop)
         rag.delete_documents([doc_id])
@@ -272,6 +298,7 @@ def test_a_delete_cut_short_is_finished_at_the_next_start(start, moment, sqlite,
     assert _left(stopped) != []
     _untouched(start("stopped"))
     assert _left(stopped) == []
+    assert [path.name for path in stopped.rglob("*") if path.suffix in (".new", ".old")] == []
 
 
 @in_chroma
@@ -291,6 +318,22 @@ def test_a_delete_whose_files_cannot_be_cleaned_takes_the_file_away_and_says_wha
     _add(rag, "Any change tries again.", owner_id="ann")
     assert _left(tmp_path) == []
     rag.delete_documents([compute_doc_id("Any change tries again.", owner="ann")])
+    _untouched(_restarted(start, rag))
+
+
+@in_chroma
+@pytest.mark.parametrize("step", [1, 2], ids=["old-away", "new-in"])
+def test_a_library_goes_on_with_the_index_it_had_when_a_new_one_cannot_take_its_place(start, step, tmp_path, monkeypatch):
+    rag = start()
+    doc_id = _with_the_diary(rag)
+    _taken_in(rag)
+    with monkeypatch.context() as patch:
+        _at(patch, ("os", "replace", step), before=_fail(OSError("disk full")))
+        assert rag.delete_documents([doc_id]).not_cleaned == 1
+    _untouched(rag)
+    assert rag.vector_store.settle()
+    assert _left(tmp_path) == []
+    _untouched(rag)
     _untouched(_restarted(start, rag))
 
 
