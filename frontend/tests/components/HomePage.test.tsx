@@ -585,6 +585,63 @@ describe("the way in", () => {
   });
 });
 
+describe("the way to give something", () => {
+  const SPONSORS = "https://github.com/sponsors/someone";
+  const section = (page: ParentNode) => page.querySelector<HTMLElement>('main section[aria-labelledby="support-the-site"]');
+  const served = () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<HomePage />);
+    return page;
+  };
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("is the last thing before the foot, as the server sends it too: what the site costs, and where the way is", () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", SPONSORS);
+    const page = served();
+    const sections = [...page.querySelectorAll("main section")];
+    expect(sections.at(-1)).toBe(section(page));
+    expect(sections.at(-2)!.querySelector("h2")).toHaveTextContent("Now ask your own files");
+    expect(page.querySelector("main")!.nextElementSibling!.tagName).toBe("FOOTER");
+    expect([...section(page)!.querySelectorAll("h2, p, a")].map((part) => part.textContent)).toEqual([
+      "Support the site",
+      "The RAG Observatory is free to use, and running it costs money. If you want to give something, the Support page says how.",
+      "How to give",
+    ]);
+    expect(section(page)!.textContent).toBe([...section(page)!.querySelectorAll("h2, p, a")].map((part) => part.textContent).join("")); // and not a word more
+    expect([...section(page)!.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual(["/support"]);
+  });
+
+  it("is at the top as well, before the way in", () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", SPONSORS);
+    const top = [...served().querySelectorAll("header a")].map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(top.slice(-2)).toEqual([["Support", "/support"], ["Sign in", "/login"]]);
+  });
+
+  it("is the same for a member, and the scripts have nothing to put right", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", SPONSORS);
+    const wrong: unknown[] = [];
+    vi.spyOn(console, "error").mockImplementation((...said) => { wrong.push(said); });
+    const place = document.body.appendChild(served());
+    const root = await act(async () => hydrateRoot(place, <HomePage />, { onRecoverableError: (error) => { wrong.push(error); } }));
+    expect(wrong).toEqual([]);
+    const words = section(place)!.textContent;
+    act(() => root.unmount());
+    place.remove();
+    mocks.status = "authenticated";
+    render(<HomePage />);
+    expect(section(document)!.textContent).toBe(words);
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Support" })).toHaveAttribute("href", "/support");
+  });
+
+  it("is not there where none is set, and neither is a word about it", () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "");
+    const page = served();
+    expect(section(page)).toBeNull();
+    expect([...page.querySelectorAll("main section")].at(-1)!.querySelector("h2")).toHaveTextContent("Now ask your own files");
+    expect(page.innerHTML).not.toMatch(/\/support|support the site|how to give/i);
+  });
+});
+
 it("shows how much five kinds of index find to whoever asks", () => {
   render(<HomePage />);
   const chart = () => screen.queryByRole("figure", { name: "How much five kinds of index find" });

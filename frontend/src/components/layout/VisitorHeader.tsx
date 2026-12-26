@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { waysToGive } from "@/lib/support";
 import { TopBar } from "./TopBar";
 
 const HOME = { href: "/", label: "The RAG Observatory home" };
@@ -17,7 +18,8 @@ export function VisitorHeader({ known }: { known: boolean }) {
   return (
     <TopBar home={HOME}>
       {known && (
-        <nav aria-label="Account">
+        // As far from Support as one room is from the next.
+        <nav aria-label="Account" className={waysToGive() ? "min-[860px]:ms-3 min-[920px]:ms-0 xl:ms-3" : undefined}>
           <Link href={login} className="flex min-h-11 items-center whitespace-nowrap rounded text-[0.96875rem] font-semibold text-accent hover:underline">Sign in</Link>
         </nav>
       )}

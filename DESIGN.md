@@ -337,7 +337,7 @@ The kit is in `frontend/src/components/ui/`.
 White with the control edge and 6px corners. Hover turns the edge to ink, focus gives it a coral ring, an error turns it wine red with the reason below. The label stands above in 600.
 
 ### Navigation
-Crest and name at the left, five rooms in words, then the reader. The current room is coral with a 2px line; a 1px line draws itself under the one pointed at. The header sticks, 79px over the double rule, 58px on Ask, 56px on a phone. The crest is a coral shield with an open dome and a star (`frontend/src/components/brand/Logo.tsx`).
+Crest and name at the left, five rooms in words, then the reader. Where the site has a Support page, its name stands before the reader, set like a room but apart from them, and last in the menu of a phone. The current room is coral with a 2px line; a 1px line draws itself under the one pointed at. The header sticks, 79px over the double rule, 58px on Ask, 56px on a phone. The crest is a coral shield with an open dome and a star (`frontend/src/components/brand/Logo.tsx`).
 
 ### References (signature)
 A number, the file's title in Castoro italic, the place at the end of the line, and the cited words on the Evidence tint, which draws itself across once. The number is a small coral square in a list and a superscript in an answer. One that was found but not cited is only outlined. See `frontend/src/components/ui/Reference.tsx`.

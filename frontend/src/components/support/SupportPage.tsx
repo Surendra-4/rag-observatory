@@ -3,12 +3,12 @@ import { Part } from "@/components/about/AboutPage";
 import { CopyButton } from "@/components/ui/CodeBlock";
 import { buttonClass } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/Page";
-import { MAKER, SITE_NAME } from "@/lib/site";
+import { MAKER, SITE_COSTS } from "@/lib/site";
 import type { WaysToGive } from "@/lib/support";
 import { UpiCode } from "./UpiCode";
 
 /** What the money is for, as far as the owner has said it. Also what a search result and a shared link say of the page. */
-export const WHY = `${SITE_NAME} is free to use, and running it costs money. If you want to give something, this page says how.`;
+export const WHY = `${SITE_COSTS} If you want to give something, this page says how.`;
 
 /**
  * How to give something to the site, by the ways that are set (`lib/support.ts`) and no other. The page only leads there: it has

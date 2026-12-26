@@ -29,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
@@ -112,6 +113,32 @@ describe("a page to read", () => {
     document.body.replaceChildren();
     expect(await open(path, "someone new")).toBe("opens");
     expect(screen.queryByRole("contentinfo")).toBeNull();
+  });
+
+  it("has the Support page at its top from the start, before the way in, where a way to give is set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/someone");
+    const support = ["Support", "/support"];
+    now.visitor = "someone";
+    for (const path of ["/support", ...READING, ...SIGNED_IN]) {
+      now.path = path;
+      const served = document.createElement("div");
+      served.innerHTML = renderToString(<AppFrame>the page</AppFrame>);
+      expect(linksIn(served.querySelector("header")!)).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support]);
+    }
+    await open("/support", "nobody");
+    expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support, ["Sign in", "/login?next=%2Fsupport"]]);
+    document.body.replaceChildren();
+    await open("/support", "a member");
+    expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support]);
+  });
+
+  it("has nothing at its top beside the rooms before it is known who reads it, where none is set", () => {
+    now.visitor = "someone";
+    now.path = "/learn";
+    const served = document.createElement("div");
+    served.innerHTML = renderToString(<AppFrame>the page</AppFrame>);
+    // The place for what is about the reader has an edge of its own, which would be seen.
+    expect(served.querySelector("header nav")!.nextElementSibling).toBeNull();
   });
 
   it("is served with a foot, and a room without", () => {

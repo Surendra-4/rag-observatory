@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DoubleRule } from "@/components/brand/DoubleRule";
 import { Logo } from "@/components/brand/Logo";
+import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
-import { RoomLinks } from "./RoomLinks";
+import { RoomLinks, inTopRow } from "./RoomLinks";
 import { RoomsMenu } from "./RoomsMenu";
 import { fillsWindow } from "./rooms";
 import { WRAP } from "./wrap";
@@ -14,6 +15,8 @@ import { WRAP } from "./wrap";
 /**
  * The top of every page: the name, the rooms, and at the end what is about the reader (`children`), over the double rule.
  * On a page that fills the window it is lower and goes from edge to edge. On a phone the rooms are in a menu.
+ * Where a way to give is set, the Support page is one press away too. It is no room, so it stands apart from them. For a
+ * member there is just enough width for it from 920px. Below that all in the row moves a little closer together.
  */
 export function TopBar({ home, children }: {
   /** Where the name leads, and what it is called. */
@@ -22,6 +25,7 @@ export function TopBar({ home, children }: {
 }) {
   const pathname = usePathname();
   const fills = fillsWindow(pathname);
+  const giving = waysToGive() !== null;
   return (
     // Above the uploads dock (z-40), which on a phone would lie over the end of the account menu, and below the
     // toasts (z-50). In a very short window it scrolls away with the page instead of taking a third of it.
@@ -33,8 +37,16 @@ export function TopBar({ home, children }: {
             <Logo size={cn("text-base min-[375px]:text-lg", fills ? "min-[860px]:text-xl" : "min-[860px]:text-[1.375rem]")} name="max-[349px]:sr-only" />
           </Link>
           <RoomLinks className="ml-auto hidden min-[860px]:block" />
-          {children && (
-            <div className="ml-auto flex min-h-11 items-center gap-1 min-[860px]:ml-6 min-[860px]:border-l min-[860px]:border-border min-[860px]:pl-6 xl:ml-10 xl:pl-[2.125rem]">
+          {(giving || children) && (
+            <div className={cn("ml-auto flex min-h-11 items-center gap-1 min-[860px]:ml-6 min-[860px]:border-l min-[860px]:border-border min-[860px]:pl-6 xl:ml-10 xl:pl-[2.125rem]", giving && "min-[860px]:max-[919.98px]:!ml-4 min-[860px]:max-[919.98px]:!pl-4")}>
+              {giving && (
+                <Link
+                  href={SUPPORT} prefetch={pathname === SUPPORT ? false : undefined} aria-current={pathname === SUPPORT ? "page" : undefined}
+                  className={cn(inTopRow(pathname === SUPPORT), "me-1.5 text-[0.96875rem] last:!me-0 max-[859.98px]:hidden min-[920px]:me-[1.125rem]")}
+                >
+                  Support
+                </Link>
+              )}
               {children}
             </div>
           )}
