@@ -10,15 +10,21 @@ the reranker uses 8-bit weights, so its scores differ slightly.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+from weakref import WeakValueDictionary
 
 import numpy as np
+
+#: The library's models that are in memory now, by their kind and folder: a pipeline that needs one takes it and loads no
+#: second (src/pipelines/rereading/models.py).
+OPEN: "WeakValueDictionary[Tuple[type, Path], _OnnxModel]" = WeakValueDictionary()
 
 
 class _OnnxModel:
     max_length: int
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, threads: Optional[int] = None):
+        """``threads``: how many one call takes, for a model that a pipeline brings. The library's own are opened without."""
         import onnxruntime
         from tokenizers import Tokenizer
 
@@ -33,7 +39,13 @@ class _OnnxModel:
         self._tokenizer = Tokenizer.from_file(str(model.with_name("tokenizer.json")))
         self._tokenizer.enable_truncation(self.max_length)
         self._tokenizer.enable_padding()
-        self._session = onnxruntime.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+        if threads is None:
+            self._session = onnxruntime.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+            OPEN[type(self), Path(directory)] = self
+        else:
+            options = onnxruntime.SessionOptions()
+            options.intra_op_num_threads = threads
+            self._session = onnxruntime.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
         self._inputs = [i.name for i in self._session.get_inputs()]
 
     def _run(self, batch: Sequence[Any]) -> Tuple[np.ndarray, np.ndarray]:
@@ -68,12 +80,26 @@ class OnnxSentenceModel(_OnnxModel):
     def encode(self, texts: List[str], batch_size: int = best_batch_size, normalize_embeddings: bool = True, **_: Any) -> np.ndarray:
         out = np.zeros((len(texts), self.get_sentence_embedding_dimension()), dtype=np.float32)
         for indices, batch in self._batched(texts, batch_size, len):
-            mask, hidden = self._run(batch)
-            weights = mask[..., None]
-            out[indices] = (hidden * weights).sum(1) / weights.sum(1)  # mean pooling
+            out[indices] = self._pooled(*self._run(batch))
         if normalize_embeddings and len(texts):
             out /= np.linalg.norm(out, axis=1, keepdims=True)
         return out
+
+    def _pooled(self, mask: np.ndarray, hidden: np.ndarray) -> np.ndarray:
+        """A vector for each text out of those of its word pieces: here their mean."""
+        weights = mask[..., None]
+        return (hidden * weights).sum(1) / weights.sum(1)
+
+
+class OnnxFirstPieceModel(OnnxSentenceModel):
+    """For models of the BGE family. They are trained to say what a text means in its first word piece, and read twice
+    as many. With 8-bit weights a vector depends a little on the texts of its batch, so each text is read alone."""
+
+    max_length = max_seq_length = 512
+    best_batch_size = 1
+
+    def _pooled(self, mask: np.ndarray, hidden: np.ndarray) -> np.ndarray:
+        return hidden[:, 0]
 
 
 class OnnxCrossEncoder(_OnnxModel):

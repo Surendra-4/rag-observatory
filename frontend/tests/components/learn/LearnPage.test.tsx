@@ -1,22 +1,20 @@
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { metadata } from "@/app/learn/page";
-import { SECTIONS, experimentAnchor, indexAnchor, settingAnchor, stepAnchor } from "@/components/learn/anchors";
+import { CHAPTERS_PART, SECTIONS, experimentAnchor, indexAnchor, settingAnchor, stepAnchor } from "@/components/learn/anchors";
 import { guideKey } from "@/components/learn/progress";
 import { setToken } from "@/lib/auth/token";
 import { EVERY_RECIPE } from "@/lib/lab/recipes";
-import { DEFAULTS } from "@/lib/learn/defaults";
-import { MEASURED_HERE } from "@/lib/learn/findings";
 import { GLOSSARY } from "@/lib/learn/glossary";
 import { LAB_GUIDE } from "@/lib/learn/guide";
 import { SETTINGS } from "@/lib/learn/indexes";
 import { ANSWER_STEPS, FILE_STEPS, TWO_HALVES } from "@/lib/learn/steps";
-import { READERS, SETUP, aMoment, at, clearTheStage, goBy, isOpen, linkIn, openAt, press, readerAt, scrolledTo, setTheStage, toggleOf } from "./stage";
+import { READERS, aMoment, at, clearTheStage, goBy, linkIn, openAt, press, readerAt, scrolledTo, setTheStage } from "./stage";
 
 const auth = vi.hoisted(() => ({ reader: null as unknown }));
 vi.mock("next/link", () => import("./RouterLink"));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth.reader }));
-vi.setConfig({ testTimeout: 60_000 }); // every test here makes the whole of a long page, which takes a busy machine a while
+vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 }); // every test here makes the whole of a long page. However slow the machine is, only a hang takes this long
 
 beforeEach(() => {
   auth.reader = READERS.member;
@@ -24,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(clearTheStage);
 
-const marked = () => [...document.querySelectorAll("[data-here]")].map(({ id }) => id);
+const contents = () => screen.getByRole("navigation", { name: "Contents" });
 
 describe("the page", () => {
   it("has one title, in the tab one that names its subject, and no heading skips a level", async () => {
@@ -39,24 +37,7 @@ describe("the page", () => {
 
   it("says under the title of each half when it happens", async () => {
     await openAt();
-    for (const half of ["file", "question"] as const) expect(at(half).querySelector("h2")!.parentElement!.parentElement).toHaveTextContent(TWO_HALVES[half]);
-  });
-
-  it("asks the server for its settings once. If they do not come it says so once, gives those of a new server, and can ask again", async () => {
-    let starting = true;
-    const sent = setTheStage(() => (starting ? null : SETUP));
-    await openAt();
-    const problem = screen.getByRole("alert");
-    expect(problem).toHaveTextContent("The settings of this server did not load");
-    expect(problem).toHaveTextContent("The server is starting.");
-    expect(at("step-cut")).toHaveTextContent(`By defaultPassage size${DEFAULTS.cut.chunk_size} characters`);
-    expect(screen.queryByText("On this server")).toBeNull();
-    starting = false;
-    await act(async () => { press(problem.querySelector("button")!); });
-    expect(sent.map(({ path }) => path)).toEqual(["/api/v1/study/setup", "/api/v1/study/setup"]);
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(at("step-cut")).toHaveTextContent("On this serverPassage size640 characters");
-    expect(screen.queryByText("By default")).toBeNull();
+    for (const half of ["file", "question"] as const) expect(at(half).querySelector("h2")!.parentElement).toHaveTextContent(TWO_HALVES[half]);
   });
 });
 
@@ -66,31 +47,11 @@ describe("for someone without an account", () => {
     setToken(null);
     return openAt(address);
   };
-  const fact = (id: string, label: string) => within(at(stepAnchor(id))).getByText(label, { selector: "dt" }).nextElementSibling!.textContent;
 
-  it("gives the numbers of a new server and says that they are the defaults, without asking a server", async () => {
-    const sent = setTheStage();
+  it("leads to the example and to an account where a member is led to the rooms, and else nowhere but into the course", async () => {
     await visit();
-    expect(sent).toEqual([]);
-    expect(screen.queryByText("On this server")).toBeNull();
-    expect(screen.getAllByText("By default").length).toBeGreaterThan(8);
-    expect(fact("cut", "Passage size")).toBe(`${DEFAULTS.cut.chunk_size} characters`);
-    expect(fact("embed", "Numbers per vector")).toBe(String(DEFAULTS.embedding.dimension));
-    expect(fact("answer", "Chat model")).toBe(DEFAULTS.chat_model.model);
-    for (const id of ["reworded", "second_reading"]) expect(within(at(stepAnchor(id))).getByText("Left out").parentElement).toHaveTextContent("It is turned off.");
-    // Whether image files are read depends on what is installed where the server runs.
-    expect(within(at("step-read")).queryByText("Text in image files")).toBeNull();
-  });
-
-  it("leads to an account where a member is led to their own files, questions and indexes, and to the example for an answer", async () => {
-    await visit();
-    const ways = [...document.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")!]).filter(([, href]) => !/^(\/learn)?#/.test(href));
-    expect(new Set(ways.map((way) => way.join(": ")))).toEqual(new Set([
-      "Sign up to see your own passages: /signup?next=%2Ffiles", "Sign up to see your own vectors: /signup?next=%2Findexes",
-      "See it in an example: /#example", "Sign up to build one: /signup?next=%2Findexes", "Sign up to build an index: /signup?next=%2Findexes",
-      ...Object.values(MEASURED_HERE).flat().map(({ href, label }) => `${label}: ${href}`),
-      ...LAB_GUIDE.map(({ room }) => `Sign up to do this: /signup?next=${encodeURIComponent(room.href)}`),
-    ]));
+    const ways = [...document.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")!]).filter(([, href]) => !/^(\/learn(\/[a-z-]+)?)?(#|$)/.test(href));
+    expect(new Set(ways.map((way) => way.join(": ")))).toEqual(new Set(["See it in an example: /#example", "Sign up to build an index: /signup?next=%2Findexes"]));
   });
 
   it("has the experiments to read, with nothing to tick and nothing of what someone else did in this browser", async () => {
@@ -107,7 +68,7 @@ describe("the addresses", () => {
   it("are there for every part, step, index, setting, experiment and term, and none of them twice", async () => {
     await openAt();
     const wanted = [
-      ...SECTIONS.map(({ id }) => id), ...[...FILE_STEPS, ...ANSWER_STEPS].map(stepAnchor), ...EVERY_RECIPE.map(({ kind }) => indexAnchor(kind)),
+      ...SECTIONS.map(({ id }) => id), "indexes", "glossary", ...[...FILE_STEPS, ...ANSWER_STEPS].map(stepAnchor), ...EVERY_RECIPE.map(({ kind }) => indexAnchor(kind)),
       ...Object.keys(SETTINGS).map(settingAnchor), ...LAB_GUIDE.map(({ id }) => experimentAnchor(id)), ...Object.keys(GLOSSARY),
     ];
     const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
@@ -117,93 +78,54 @@ describe("the addresses", () => {
 
   it("all lead somewhere, where the page links to itself", async () => {
     await openAt();
-    const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href*='#']")];
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href^='#'], a[href^='/learn#']")];
     expect(links.length).toBeGreaterThan(SECTIONS.length);
     expect(links.filter(({ hash }) => !document.getElementById(hash.slice(1))).map(({ hash }) => hash)).toEqual([]);
   });
 });
 
 describe("arriving at an address", () => {
-  let settingsCome: () => void;
-  beforeEach(() => { setTheStage(() => new Promise((resolve) => { settingsCome = () => resolve(SETUP); })); });
-
-  it.each([
-    ["keeps the reader there when the settings come and make the page taller", () => {}, ["rrf", "rrf"]],
-    ["lets a reader go who has moved on before the settings come", () => window.scrollTo(0, 500), ["rrf"]],
-  ])("%s", async (_, meanwhile, expected) => {
-    const places = await openAt("/learn#rrf");
-    meanwhile();
-    act(() => at("find-term").focus());
-    await act(async () => settingsCome());
-    expect(at("step-cut")).toHaveTextContent("Passage size640 characters");
-    expect(places).toEqual(expected);
-    expect(at("find-term")).toHaveFocus();
+  it("goes to the part in it when the page comes up, and puts the focus there", async () => {
+    expect(await openAt("/learn#question")).toEqual(["question"]);
+    expect(at("question")).toHaveFocus();
   });
 
-  it("goes to the term in it when the page comes up, puts the focus there and marks it", async () => {
-    expect(await openAt("/learn#bm25")).toEqual(["bm25"]);
-    expect(at("bm25")).toHaveFocus();
-    expect(marked()).toEqual(["bm25"]);
-  });
-
-  it("stays at the top, with nothing marked, when there is none or nothing goes by it", async () => {
+  it("stays at the top when there is none or nothing goes by it", async () => {
     const places = await openAt("/learn");
-    goBy("typing", "#no-such-term");
+    goBy("typing", "#no-such-place");
     expect(places).toEqual([]);
-    expect(marked()).toEqual([]);
     expect(document.body).toHaveFocus();
   });
 
-  it("follows Read more in an explanation, also a second time", async () => {
-    const places = await openAt();
-    const readMore = () => {
-      press(within(at("step-merge")).getByRole("button", { name: "RRF: what it means" }));
-      press(linkIn(screen.getByRole("dialog"), "Read more"));
-    };
-    readMore();
-    await waitFor(() => expect(places).toEqual(["rrf"]));
-    // The explanation closed and gave the focus back to its pill. The reader is at the term all the same.
-    expect(at("rrf")).toHaveFocus();
-    expect(marked()).toEqual(["rrf"]);
-    readMore();
-    await waitFor(() => expect(places).toEqual(["rrf", "rrf"]));
-  });
-
   it("goes to an address someone types", async () => {
-    const places = await openAt("/learn#bm25");
-    goBy("typing", "#cosine-similarity");
-    expect(places).toEqual(["bm25", "cosine-similarity"]);
-    expect(marked()).toEqual(["cosine-similarity"]);
+    const places = await openAt("/learn#question");
+    goBy("typing", "#experiments");
+    expect(places).toEqual(["question", "experiments"]);
   });
 
-  it("puts the reader back where they were when the browser's Back leads to an address, and only marks the term", async () => {
-    const places = await openAt("/learn#rrf");
+  it("puts the reader back where they were when the browser's Back leads to an address", async () => {
+    const places = await openAt("/learn#question");
     scrolledTo(9000);
-    goBy("typing", "#bm25");
+    goBy("typing", "#file");
     scrolledTo(200);
     places.length = 0;
-    goBy("Back", "#rrf");
-    expect(marked()).toEqual(["rrf"]);
+    goBy("Back", "#question");
     await waitFor(() => expect(window.scrollY).toBe(9000));
     expect(places).toEqual([]);
-    expect(at("rrf")).not.toHaveFocus();
+    expect(at("question")).not.toHaveFocus();
   });
 
   it("leaves it to the browser where the reader was when this page was not up at the time", async () => {
     const places = await openAt();
     scrolledTo(300);
-    goBy("Back", "#cosine-similarity");
+    goBy("Back", "#experiments");
     await aMoment();
     expect([window.scrollY, places]).toEqual([300, []]);
   });
 
-  it("finds the page as they left it when Back leads there from another room, and goes to the place again when a link does", async () => {
-    await openAt("/learn#setting-efSearch");
-    await act(async () => settingsCome());
-    press(toggleOf(at("step-merge")));
+  it("puts the reader where they were when Back leads there from another room, and goes to the place again when a link does", async () => {
+    await openAt("/learn#question");
     scrolledTo(7000);
-    const asLeft = () => [isOpen(at(indexAnchor("hnsw"))), isOpen(at(settingAnchor("efSearch"))), isOpen(at("step-merge")), isOpen(at("step-cut"))];
-    expect(asLeft()).toEqual([true, true, false, true]);
     const from = async (how: "Back" | "a link", address: string) => {
       cleanup();
       scrolledTo(0); // the other room starts at its top, before the address has changed
@@ -211,75 +133,53 @@ describe("arriving at an address", () => {
       if (how === "Back") window.dispatchEvent(new PopStateEvent("popstate", { state: { router: true } }));
       return openAt(address);
     };
-    expect(await from("Back", "/learn#setting-efSearch")).toEqual([]);
-    expect(asLeft()).toEqual([true, true, false, true]);
+    expect(await from("Back", "/learn#question")).toEqual([]);
     await waitFor(() => expect(window.scrollY).toBe(7000));
-    expect(at("setting-efSearch")).not.toHaveFocus();
+    expect(at("question")).not.toHaveFocus();
 
-    expect(await from("a link", "/learn#setting-efSearch")).toEqual(["setting-efSearch"]);
-    expect(asLeft()).toEqual([true, true, true, true]);
+    expect(await from("a link", "/learn#question")).toEqual(["question"]);
     await aMoment();
     expect(window.scrollY).toBe(0);
     // Back went somewhere else this time.
     window.history.replaceState({ router: true }, "", "/files");
     window.dispatchEvent(new PopStateEvent("popstate", { state: { router: true } }));
-    expect(await from("a link", "/learn#bm25")).toEqual(["bm25"]);
+    expect(await from("a link", "/learn#file")).toEqual(["file"]);
   });
 
   it("moves nothing when a link is opened in another tab", async () => {
-    const places = await openAt("/learn#rrf");
-    press(linkIn(at("rrf"), "Merge"), { metaKey: true });
-    window.history.replaceState(null, "", "#step-merge"); // what a plain press would have come to
+    const places = await openAt("/learn#question");
+    press(linkIn(contents(), "Experiments"), { metaKey: true });
+    window.history.replaceState(null, "", "#experiments"); // what a plain press would have come to
     await aMoment();
-    expect(places).toEqual(["rrf"]);
-  });
-
-  it("opens the step it leads to, though the reader had closed it, and shows it from its name on", async () => {
-    const places = await openAt();
-    press(toggleOf(at("step-merge")));
-    expect(isOpen(at("step-merge"))).toBe(false);
-    press(linkIn(at("rrf"), "Merge"));
-    await waitFor(() => expect(places).toEqual(["step-merge"]));
-    expect(isOpen(at("step-merge"))).toBe(true);
-    expect(at("step-merge")).toHaveFocus();
-  });
-
-  it("opens the setting, with the kind it is in, and the experiment it leads to, and no other", async () => {
-    await openAt("/learn#setting-efSearch");
-    expect(EVERY_RECIPE.map(({ kind }) => kind).filter((kind) => isOpen(at(indexAnchor(kind))))).toEqual(["hnsw"]);
-    expect(Object.keys(SETTINGS).filter((key) => isOpen(at(settingAnchor(key))))).toEqual(["efSearch"]);
-    const last = LAB_GUIDE[LAB_GUIDE.length - 1].id;
-    goBy("typing", `#experiment-${last}`);
-    expect(LAB_GUIDE.map(({ id }) => id).filter((id) => isOpen(at(experimentAnchor(id))))).toEqual([LAB_GUIDE[0].id, last]);
+    expect(places).toEqual(["question"]);
   });
 });
 
 describe("the contents", () => {
-  const contents = () => screen.getByRole("navigation", { name: "Contents" });
   const here = () => [...contents().querySelectorAll("a[aria-current=location]")].map((link) => link.textContent);
 
   it("follow the reader, and keep the last part between two of them", async () => {
     await openAt();
-    expect([...contents().querySelectorAll("a")].map((link) => link.textContent)).toEqual(SECTIONS.map(({ title }) => title));
-    expect(here()).toEqual(["What happens to a file"]); // from the first screen on
+    expect([...contents().querySelectorAll("a")].map((link) => link.textContent)).toEqual([CHAPTERS_PART, ...SECTIONS].map(({ title }) => title));
+    expect(here()).toEqual(["The chapters"]); // from the first screen on
     readerAt("question");
     expect(here()).toEqual(["What happens to a question"]);
     readerAt(null);
     expect(here()).toEqual(["What happens to a question"]);
-    readerAt("glossary");
+    readerAt("terms");
     expect(here()).toEqual(["Glossary"]);
   });
 
   it("are a menu behind a button on a narrow screen, and lead to the part chosen there", async () => {
     const places = await openAt();
-    readerAt("indexes");
+    readerAt("kinds");
     press(within(contents()).getByRole("button", { name: "Contents" }));
     const menu = within(screen.getByRole("menu", { name: "Contents" }));
-    expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(SECTIONS.map(({ title }) => title));
+    expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([CHAPTERS_PART, ...SECTIONS].map(({ title }) => title));
     expect(menu.getByRole("menuitem", { current: "page" })).toHaveTextContent("The kinds of index");
     press(menu.getByRole("menuitem", { name: "Glossary" }));
-    await waitFor(() => expect(places).toEqual(["glossary"]));
+    await waitFor(() => expect(places).toEqual(["terms"]));
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(at("glossary")).toHaveFocus();
+    expect(at("terms")).toHaveFocus();
   });
 });

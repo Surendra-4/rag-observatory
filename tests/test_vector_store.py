@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from chromadb.segment import VectorReader
 
+import src.vector_store as vector_store
 from src.vector_store import SEARCH_WIDTH, VectorStore, release_chroma_folder
 
 
@@ -312,6 +313,57 @@ def test_an_index_that_an_earlier_version_wrote_over_is_made_anew_at_the_next_st
     with closing(sqlite3.connect(temp_dir / "chroma.sqlite3")) as db:
         db.execute("PRAGMA user_version = 1")  # what they said once they had
     assert _fifty_alone(VectorStore(str(temp_dir), "one"))
+
+
+def test_the_passages_are_read_back_in_the_order_they_were_added_in(temp_dir):
+    """Chroma gives them by their ids, which are made of hashes. After a restart the files stood in an order of chance."""
+    def add(*ids):
+        store.add_documents([f"text {id_}" for id_ in ids], np.random.default_rng(0).random((len(ids), 4), dtype=np.float32), None, list(ids))
+
+    def as_read():
+        there = [[record["chunk_id"] for record in one.records()] for one in (store, VectorStore(temp_dir, "ordered"))]
+        assert there[0] == there[1]
+        return there[0]
+
+    store = VectorStore(temp_dir, "ordered")
+    other = VectorStore(temp_dir, "beside")  # another collection in the same file has numbers in between
+    add("doc_z:0", "doc_m:0")
+    other.add_documents(["text"], np.ones((1, 4), dtype=np.float32), None, ["doc_y:0"])
+    add("doc_a:0")
+    add("doc_q:0")
+    assert as_read() == ["doc_z:0", "doc_m:0", "doc_a:0", "doc_q:0"]
+    store.delete(["doc_m:0"])
+    add("doc_b:0")
+    assert as_read() == ["doc_z:0", "doc_a:0", "doc_q:0", "doc_b:0"]
+    store.exchange(["doc_z:0"], ["text"], np.ones((1, 4), dtype=np.float32), [{"n": 1}], ["doc_c:0"])
+    assert as_read() == ["doc_a:0", "doc_q:0", "doc_b:0", "doc_c:0"]
+    assert [record["chunk_id"] for record in other.records()] == ["doc_y:0"]
+
+
+@pytest.mark.parametrize("change", [
+    "ALTER TABLE embeddings RENAME TO kept_elsewhere", "ALTER TABLE embeddings RENAME COLUMN embedding_id TO called_otherwise",
+    "ALTER TABLE segments RENAME COLUMN collection TO belongs_to", None,
+], ids=["no table", "no column", "no collection", "no file"])
+def test_where_chroma_keeps_its_rows_in_another_way_they_come_as_it_gives_them_and_the_log_says_so_once(temp_dir, monkeypatch, caplog, change):
+    monkeypatch.setattr(vector_store, "_no_order_said", False)
+    store = VectorStore(temp_dir, "ordered")
+    store.add_documents(["one", "two", "three"], np.eye(3, 4, dtype=np.float32), None, ["doc_z:0", "doc_m:0", "doc_a:0"])
+    given = store.collection.get(include=["documents", "metadatas"])
+    monkeypatch.setattr(store.collection, "get", lambda **_: given, raising=False)  # another Chroma still answers by itself
+    elsewhere = Path(temp_dir) / "another"
+    elsewhere.mkdir()
+    if change:
+        with closing(sqlite3.connect(Path(temp_dir) / "chroma.sqlite3")) as old, closing(sqlite3.connect(elsewhere / "chroma.sqlite3")) as new:
+            old.backup(new)
+            new.execute(change)
+            new.commit()
+    store.persist_directory = str(elsewhere)
+    caplog.clear()
+    for _ in range(3):
+        assert [record["chunk_id"] for record in store.records()] == ["doc_a:0", "doc_m:0", "doc_z:0"]
+    [said] = [record.getMessage() for record in caplog.records if "in which order" in record.getMessage()]
+    assert "one" not in said.split() and "doc_" not in said
+    assert (elsewhere / "chroma.sqlite3").exists() is bool(change)  # looking for it makes none
 
 
 def test_a_library_can_be_emptied_and_filled_again(temp_dir):

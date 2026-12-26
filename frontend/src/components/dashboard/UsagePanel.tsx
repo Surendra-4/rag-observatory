@@ -12,7 +12,7 @@ import { metricsApi } from "@/lib/api";
 import type { UsageReport } from "@/lib/api/types";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { inARow } from "@/lib/lab/words";
-import { COUNTED, PUBLIC_PAGE_NAMES } from "@/lib/usageWords";
+import { COUNTED, COUNTED_WITH_PIPELINES, PUBLIC_PAGE_NAMES, PUBLIC_PAGE_NAMES_WITH_PIPELINES } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber, plural } from "@/lib/utils/format";
 import { dayName, DayColumns, LowMark, Trend } from "./DayColumns";
@@ -27,7 +27,7 @@ const PATH = [["signed_up", "Signed up"], ["added_a_file", "Added a file"], ["as
 const FEW = "fewer than 3 accounts";
 const accounts = (count: number | null): string => (count === null ? FEW : plural(count, "account"));
 const nameIn = (names: Readonly<Record<string, string>>, name: string): string => (Object.hasOwn(names, name) ? names[name] : name);
-const FEATURE_NAMES = Object.fromEntries(Object.entries(COUNTED).map(([name, { what }]) => [name, what]));
+const FEATURE_NAMES = Object.fromEntries(Object.entries({ ...COUNTED, ...COUNTED_WITH_PIPELINES }).map(([name, { what }]) => [name, what]));
 
 /** What all accounts but the admin's did, added up by day, for the admin. The server gives no number with fewer than 3 accounts behind it, and none of today. */
 export function UsagePanel() {
@@ -63,7 +63,7 @@ function Report({ report: { days, active, features, path, public: pages, not_cou
   const done = rowsOf(features.map(({ name, counts }) => ({ name: nameIn(FEATURE_NAMES, name), counts })));
   const told = done.filter(({ total }) => total !== null);
   const untold = done.filter(({ total }) => total === null);
-  const read = rowsOf(pages.map(({ page, counts }) => ({ name: nameIn(PUBLIC_PAGE_NAMES, page), counts })));
+  const read = rowsOf(pages.map(({ page, counts }) => ({ name: nameIn({ ...PUBLIC_PAGE_NAMES, ...PUBLIC_PAGE_NAMES_WITH_PIPELINES }, page), counts })));
   return (
     <>
       <Block title="Accounts active each day">

@@ -83,13 +83,16 @@ describe("the sentences", () => {
   });
 });
 
+/** The sentence under the chart. Every button has its own as its name, which is not on show. */
+const UNDER = { ignore: ".sr-only" };
+
 describe("RankShift", () => {
   const from = [word(["a", "b"]), meaning(["c", "a"])] as const;
 
   it("is a named figure with a button for every passage, the dropped too", () => {
     render(<RankShift label="How the searches were merged" passages={passages} from={from} to={merge(["a", "c", "b"], 2)} />);
     const figure = screen.getByRole("figure", { name: "How the searches were merged" });
-    expect(within(figure).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+    expect(within(figure).getAllByRole("button").map((button) => button.querySelector(".sr-only")!.textContent)).toEqual([
       "Handbook, passage 12: 1st in word search, 2nd in meaning search, 1st after the merge.",
       "Handbook, passage 14: no place in word search, 1st in meaning search, 2nd after the merge.",
       "Travel policy, passage 3: 2nd in word search, no place in meaning search, 3rd after the merge, left out.",
@@ -99,7 +102,7 @@ describe("RankShift", () => {
 
   it("keeps the room of its longest sentence under it, so that nothing below moves while someone points", () => {
     render(<RankShift label="Merge" passages={passages} from={from} to={merge(["a", "c", "b"])} />);
-    const sentence = screen.getByText(/^Handbook, passage 12: 1st in word search/).parentElement;
+    const sentence = screen.getByText(/^Handbook, passage 12: 1st in word search/, UNDER).parentElement;
     expect(sentence).toHaveAttribute("data-longest", "Travel policy, passage 3: 2nd in word search, no place in meaning search, 3rd after the merge.");
     expect(sentence).toHaveClass("max-w-[50ch]", "after:invisible", "after:content-[attr(data-longest)]");
   });
@@ -120,21 +123,21 @@ describe("RankShift", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Notes|^Travel/ }));
     expect(screen.queryByRole("button", { pressed: true })).toBeNull();
     rerender(<RankShift label="Merge" passages={passages} from={from} to={merge(["a", "c", "b"])} selected="c" />);
-    expect(screen.getByRole("button", { pressed: true }).getAttribute("aria-label")).toMatch(/^Handbook, passage 14/);
+    expect(screen.getByRole("button", { pressed: true })).toHaveAccessibleName(/^Handbook, passage 14/);
   });
 
   it("puts a passage in words and its line over the others while the focus or a pointer is on it", () => {
     const { container } = render(<RankShift label="Merge" passages={passages} from={from} to={merge(["a", "c", "b"])} />);
     const last = () => [...container.querySelectorAll("svg[preserveAspectRatio]")].map((svg) => svg.lastElementChild?.getAttribute("d"));
     const before = last();
-    expect(screen.getByText(/^Handbook, passage 12: 1st in word search/)).toBeTruthy();
+    expect(screen.getByText(/^Handbook, passage 12: 1st in word search/, UNDER)).toBeTruthy();
     fireEvent.focus(screen.getByRole("button", { name: /^Travel policy/ }));
-    expect(screen.getByText("Travel policy, passage 3: 2nd in word search, no place in meaning search, 3rd after the merge.")).toBeTruthy();
+    expect(screen.getByText("Travel policy, passage 3: 2nd in word search, no place in meaning search, 3rd after the merge.", UNDER)).toBeTruthy();
     expect(last()[0]).not.toBe(before[0]);
     fireEvent.blur(screen.getByRole("button", { name: /^Travel policy/ }));
-    expect(screen.queryByText(/^Travel policy, passage 3: 2nd in word search/)).toBeNull();
+    expect(screen.queryByText(/^Travel policy, passage 3: 2nd in word search/, UNDER)).toBeNull();
     fireEvent.pointerOver(container.querySelector('[aria-hidden="true"] [data-item="b"]')!);
-    expect(screen.getByText(/^Travel policy, passage 3: 2nd in word search/)).toBeTruthy();
+    expect(screen.getByText(/^Travel policy, passage 3: 2nd in word search/, UNDER)).toBeTruthy();
   });
 
   /** The figures beside each passage, for a chart too narrow for lines: its places, and which way it went from there. */
@@ -153,7 +156,8 @@ describe("RankShift", () => {
   it("with one ranking says beside the name how far it went, and not again beside its place", () => {
     const { container } = render(<RankShift label="Read again" passages={passages} from={[word(["a", "b", "c"])]} to={merge(["c", "a", "b"])} />);
     expect(figures(container)).toEqual([["3"], ["1"], ["2"]]);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["1Handbookpassage 142", "2Handbookpassage 121", "3Travel policypassage 31"]);
+    const seen = (button: HTMLElement) => [...button.querySelectorAll(':scope > [aria-hidden="true"]')].map(({ textContent }) => textContent).join("");
+    expect(screen.getAllByRole("button").map(seen)).toEqual(["1Handbookpassage 142", "2Handbookpassage 121", "3Travel policypassage 31"]);
   });
 
   it("says so when there is nothing to rank", () => {

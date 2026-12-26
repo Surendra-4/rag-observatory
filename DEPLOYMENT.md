@@ -30,7 +30,7 @@ There are two ways to put the RAG Observatory online. Both can be done on free p
 
 4. Deploy, sign up, then choose a chat provider in **Settings**, or set the chat model here as well (below).
 
-Keep `RAG_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again, and conversations saved until then cannot be opened unless the old key comes back.
+Keep `RAG_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again, and conversations saved until then cannot be opened unless the old key comes back. The same goes for pipelines, test questions and measurements, and for the text kept from files, where pipelines are on.
 
 Optional variables:
 
@@ -42,6 +42,7 @@ Optional variables:
 | `RAG_AUTH__GOOGLE_CLIENT_ID`, `…_GOOGLE_CLIENT_SECRET`, `RAG_AUTH__GITHUB_CLIENT_ID`, `…_GITHUB_CLIENT_SECRET` | an OAuth app from that provider (below). Its button appears on the sign-in page once both of its values are set |
 | `RAG_DATABASE__ENCRYPT_PASSAGES` | `true` to encrypt the files people add (below) |
 | `RAG_USAGE__COUNTED` | `false` to stop counting how the site is used (above). What was counted before stays until it is 12 months old |
+| `RAG_PIPELINES__ENABLED` | `true` to let each account put together its own way from a file to an answer, ask through it and measure it. The Privacy page then also says what is kept and sent for that. It is one setting for the whole project: the server reads it when it starts, and the site when it is built. A variable of the project reaches both, so set it once, for builds too, and deploy anew after a change. If only the server has it, the menu names the rooms Build and Evaluate as soon as the browser has asked the server, but their addresses, and that of a shared pipeline (`/p`), have no page. If only the site was built with it, the two rooms stand in the menu until the server has answered, and then go. A site that is built apart from its server (`NEXT_PUBLIC_API_BASE_URL` is another address than `/`) does not read it, and goes by what the server says. Turned off again, what accounts kept through it stays in the database: the text of their files, pipelines, passages, test questions and measurements go only with their file or their account, and the Privacy page no longer speaks of them. So turn it off for a time and not for good, or say so to the people who use the site |
 | `RAG_LLM_KEY` | `<the provider's key>`: the API key of the chat provider that `RAG_LLM__PROVIDER` names (below) |
 | `RAG_LLM__PROVIDER` | the chat provider: `anthropic`, `gemini`, `groq`, `openai` or `openrouter`. With `RAG_LLM_KEY` it fixes the chat model of the server. A name that is not known stops the server from starting |
 | `RAG_LLM__MODEL` | the id of one of that provider's models, such as `claude-sonnet-5-6`. Without it the first model on this version's list for the provider is used, and the log says which |

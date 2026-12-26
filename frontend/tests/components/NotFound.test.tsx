@@ -83,7 +83,8 @@ it("asks for an account on every page of the app but those that are for everyone
   const pages = readdirSync(app, { recursive: true, encoding: "utf8" }).filter((file) => path.basename(file) === "page.tsx")
     .map((file) => `/${path.dirname(file).replace(/^\.$/, "").replace(/\[\w+\]/g, "one")}`);
   expect(pages.length).toBeGreaterThan(12);
-  expect(pages.filter((page) => kindOf(page) !== "account").sort()).toEqual([
-    "/", "/about", "/auth/callback", "/findings", "/findings/one", "/learn", "/login", "/privacy", "/reset", "/signup", "/support",
+  // But for the page that opens the link to a pipeline, which is for everyone too, once it is written.
+  expect(pages.filter((page) => kindOf(page) !== "account" && page !== "/p").sort()).toEqual([
+    "/", "/about", "/auth/callback", "/findings", "/findings/one", "/learn", "/learn/glossary", "/learn/one", "/login", "/privacy", "/reset", "/signup", "/support",
   ]);
 });

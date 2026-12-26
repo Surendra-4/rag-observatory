@@ -4,12 +4,16 @@ import AboutRoute, { metadata as aboutHead } from "@/app/about/page";
 import ListRoute, { metadata as listHead } from "@/app/findings/page";
 import PrivacyRoute, { metadata as privacyHead } from "@/app/privacy/page";
 import { PostPage } from "@/components/findings/PostPage";
+import { ChapterPage } from "@/components/learn/course/ChapterPage";
 import { SECTIONS } from "@/components/learn/anchors";
+import { GlossaryPage } from "@/components/learn/GlossaryPage";
+import { everyPlace } from "@/components/learn/places";
 import { REPO } from "@/components/layout/SiteFooter";
+import { COURSE } from "@/content/course";
 import { POSTS } from "@/content/findings";
 import { setToken } from "@/lib/auth/token";
 import { dayInWords } from "@/lib/findings/posts";
-import { findingsGraph, learnGraph, postGraph, privacyGraph, profileGraph, type Graph, type Thing } from "@/lib/seo/schema";
+import { chapterGraph, findingsGraph, glossaryGraph, learnGraph, postGraph, privacyGraph, profileGraph, type Graph, type Thing } from "@/lib/seo/schema";
 import { SITE_URL, handleOf } from "@/lib/site";
 import { READERS, at, clearTheStage, openAt, setTheStage } from "../learn/stage";
 
@@ -34,7 +38,7 @@ function namesTheAuthor(place: Element, graph: Graph) {
 describe("the data of How it works", () => {
   afterEach(clearTheStage);
 
-  it("has the parts, the lessons and the terms that a visitor reads there, each at its place", async () => {
+  it("has the parts and the lessons that a visitor reads there, each at its place, and the glossary", async () => {
     auth.reader = READERS.visitor;
     setTheStage();
     setToken(null);
@@ -42,21 +46,43 @@ describe("the data of How it works", () => {
     const graph = learnGraph({});
     const page = the(graph, "LearningResource");
     expect(wordsOf(document.querySelector("h1"))).toBe(page.name);
-    expect(page.hasPart).toEqual(SECTIONS.map(({ id }) => ({ "@id": `${SITE_URL}/learn#${id}` })));
-    for (const { "@id": id } of page.hasPart as { "@id": string }[]) {
+    const chapters = COURSE.map(({ slug }) => ({ "@id": `${SITE_URL}/learn/${slug}#page` }));
+    const sections = SECTIONS.map(({ id }) => ({ "@id": `${SITE_URL}/learn#${id}` }));
+    expect(page.hasPart).toEqual([...chapters, { "@id": `${SITE_URL}/learn/glossary#glossary` }, ...sections]);
+    for (const { "@id": id } of sections) {
       const part = graph.find((thing) => thing["@id"] === id)!;
       expect(wordsOf(at(new URL(id).hash.slice(1)).querySelector("h2"))).toBe(part.name);
     }
     for (const lesson of page.teaches as string[]) expect(at("experiments")).toHaveTextContent(lesson);
+  });
+});
 
-    const shown = [...at("glossary").querySelectorAll("dl > div")];
+describe("the data of the glossary", () => {
+  it("defines every term that the page shows, in its order and in its words, each at its place", () => {
+    auth.reader = READERS.visitor;
+    const { container } = render(<GlossaryPage places={everyPlace()} />);
+    const graph = glossaryGraph({});
+    expect(wordsOf(container.querySelector("h1"))).toBe(the(graph, "LearningResource").name);
+    const shown = [...container.querySelectorAll("dl > div")];
     const terms = the(graph, "DefinedTermSet").hasDefinedTerm as Thing[];
-    expect(terms.map(({ url }) => url)).toEqual(shown.map(({ id }) => `${SITE_URL}/learn#${id}`));
+    expect(terms.map(({ url }) => url)).toEqual(shown.map(({ id }) => `${SITE_URL}/learn/glossary#${id}`));
     terms.forEach(({ name, alternateName, description }, i) => {
       const title = wordsOf(shown[i].querySelector("dt"));
       for (const called of [name, alternateName ?? []].flat() as string[]) expect(title).toContain(called);
       expect(shown[i].querySelector("dd")!.firstChild!.textContent).toBe(description);
     });
+  });
+});
+
+describe("the data of a chapter", () => {
+  it.each(COURSE.map((chapter) => [chapter.slug, chapter] as const))("says of %s what the chapter says", (_, chapter) => {
+    auth.reader = READERS.visitor;
+    const { container } = render(<ChapterPage chapter={chapter} />);
+    const page = the(chapterGraph(chapter, chapter.head), "LearningResource");
+    expect(wordsOf(container.querySelector("h1 > span:last-child"))).toBe(page.name);
+    const titles = [...container.querySelectorAll("h2")].map(wordsOf);
+    for (const title of page.teaches as string[]) expect(titles).toContain(title);
+    expect(page.description).toBe(chapter.head.description);
   });
 });
 

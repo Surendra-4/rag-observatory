@@ -338,6 +338,27 @@ def test_a_start_tries_a_few_passages_at_most_when_nothing_is_wrong(start, monke
 
 
 @on_every_storage
+def test_of_many_files_added_again_the_same_few_are_tried_whoever_adds_them(start, monkeypatch):
+    """Eight, spread from the first to the last. All of one request have the same time, and between them the order of a set went:
+    other files in every process, and for every account."""
+    rag = start()
+    tried: List[str] = []
+    encode = _Words.encode
+
+    def listening(self: _Words, texts: Any, **how: Any) -> np.ndarray:
+        tried.extend(texts)
+        return encode(self, texts, **how)
+
+    for owner in ("ann", "bob", "eve"):
+        assert _add(rag, *NOTES, owner_id=owner) == len(NOTES)
+        with monkeypatch.context() as patch:
+            patch.setattr(_Words, "encode", listening)
+            assert _add(rag, *reversed(NOTES), owner_id=owner) == 0  # sent in another order, and all there already
+        assert tried == [NOTES[place] for place in (0, 4, 8, 12, 17, 21, 25, 29)]
+        tried.clear()
+
+
+@on_every_storage
 def test_nobody_can_write_the_note_and_nobody_is_shown_it(start):
     rag = start()
     _add(rag, CAMELS, owner_id="ann", metadatas=[{"_embedded_by": "other-words", "tag": "mine"}])

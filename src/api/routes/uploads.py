@@ -58,17 +58,19 @@ from src.api.dependencies import (
     require_user_if_enabled,
     viewer_id,
 )
+from src.api.ingest_schemas import IngestionResponse
 from src.api.routes.ingest import (
     STARTED,
     background_jobs,
     check_may_replace,
+    check_may_take_the_place,
     ingest_saved_files,
     owner_for,
     remove_uploaded,
+    replacing,
     start_ingest_job,
 )
 from src.api.schemas import (
-    IngestionResponse,
     UploadCancelledResponse,
     UploadCreatedResponse,
     UploadCreateRequest,
@@ -368,9 +370,12 @@ def finish_upload(
     user=Depends(require_user_if_enabled),
     count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
+    replaces: Optional[str] = Depends(replacing),
 ):
     check_may_replace(body.reset, user)
     owner = owner_for(user, body.share)
+    replaces = None if body.reset else replaces
+    check_may_take_the_place(pipeline, user, owner, replaces, 1)
     tmp_dir = Path(tempfile.mkdtemp(prefix="rag_upload_"))
     handed_over = False
     try:
@@ -383,7 +388,7 @@ def finish_upload(
                     raise _no_such_upload()
             started = start_ingest_job(
                 registry, [target], tmp_dir, reset=body.reset, owner=owner, pipeline=pipeline, lock=lock,
-                user=user, request_id=request_id,
+                user=user, request_id=request_id, replaces=replaces,
             )
             handed_over = True
             return started
@@ -401,7 +406,7 @@ def finish_upload(
             # and nothing is left waiting if this instance stops halfway.
             return ingest_saved_files(
                 [target], reset=body.reset, owner=owner, pipeline=pipeline, lock=nullcontext(), user=user,
-                request_id=request_id, count=count,
+                request_id=request_id, count=count, replaces=replaces,
             )
         finally:
             lock.release()

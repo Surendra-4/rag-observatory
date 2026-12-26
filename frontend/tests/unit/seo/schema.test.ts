@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { REPO } from "@/components/layout/SiteFooter";
+import { COURSE } from "@/content/course";
 import { POSTS } from "@/content/findings";
-import { findingsGraph, homeGraph, learnGraph, postGraph, privacyGraph, profileGraph, supportGraph, type Graph, type Thing } from "@/lib/seo/schema";
+import { chapterGraph, findingsGraph, glossaryGraph, homeGraph, learnGraph, postGraph, privacyGraph, profileGraph, supportGraph, type Graph, type Thing } from "@/lib/seo/schema";
 import { MAKER, SITE_NAME, SITE_URL } from "@/lib/site";
 import { post as sample } from "../../setup/samplePost";
 
@@ -12,6 +13,8 @@ const HEAD = { title: "A title", description: "What the page is about." };
 const PAGES: Readonly<Record<string, Graph>> = {
   "/": homeGraph(HEAD),
   "/learn": learnGraph(HEAD),
+  ...Object.fromEntries(COURSE.map((chapter) => [`/learn/${chapter.slug}`, chapterGraph(chapter, HEAD)])),
+  "/learn/glossary": glossaryGraph(HEAD),
   "/findings": findingsGraph(POSTS, HEAD),
   "/about": profileGraph(HEAD),
   "/privacy": privacyGraph(HEAD),
@@ -67,6 +70,8 @@ describe("what a page says of itself", () => {
     const below = ["BreadcrumbList", "ListItem", "Person"];
     expect(typesIn(PAGES["/"])).toEqual(["Person", "SoftwareSourceCode", "WebPage", "WebSite"]);
     expect(typesIn(PAGES["/learn"])).toEqual(["DefinedTerm", "DefinedTermSet", "LearningResource", "WebPage", "WebPageElement", ...below].sort());
+    for (const { slug } of COURSE) expect(typesIn(PAGES[`/learn/${slug}`])).toEqual(["DefinedTerm", "LearningResource", "WebPage", ...below].sort());
+    expect(typesIn(PAGES["/learn/glossary"])).toEqual(["DefinedTerm", "DefinedTermSet", "LearningResource", "WebPage", ...below].sort());
     expect(typesIn(PAGES["/findings"])).toEqual(["CollectionPage", "ItemList", ...below].sort());
     expect(typesIn(PAGES["/privacy"])).toEqual(["WebPage", ...below].sort());
     expect(typesIn(PAGES["/support"])).toEqual(["WebPage", ...below].sort());

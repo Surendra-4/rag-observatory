@@ -244,6 +244,8 @@ def test_generate_joins_tokens_and_sends_grounded_prompt(provider, fake_requests
     assert kw["json"]["model"] == "tinyllama"
     assert (kw["json"]["system"], kw["json"]["prompt"]) == messages("Q?", ["a", "b"])
     assert kw["json"]["options"] == {"num_predict": 64, "temperature": 0.1}
+    # As it says of itself, which Build goes by to offer the two settings.
+    assert ollama_mod.OllamaProvider.SENDS_TEMPERATURE and ollama_mod.OllamaProvider.MIN_OUTPUT_TOKENS == 0
 
 
 def test_prompt_without_context_is_passthrough(provider, fake_requests):

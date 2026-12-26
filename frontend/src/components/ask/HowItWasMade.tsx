@@ -7,6 +7,7 @@ import { useAsk } from "@/lib/ask/AskContext";
 import { useAskAgain } from "./askAgain";
 import { countsOf, summaryOf, type Making, type Standing } from "./steps/making";
 import { StepsThread, TITLE } from "./steps/StepsThread";
+import { withSources } from "./steps/throughAPipeline";
 
 /** Why an earlier answer can come without its sources. */
 const LET_GO = "Its sources are gone too. When a conversation gets long, those of its first answers go first, and earlier versions of this site kept only those of the last answer.";
@@ -17,11 +18,13 @@ const NOT_KEPT = "The steps are not saved with an answer. They are here once it 
 export function useMaking(): { title: string; making: Making; kept: boolean; searchOnly: boolean; /** The whole of it in a line. */ line: (cited: number) => string } | null {
   const { asked, answer, passages, busy, library } = useAsk();
   const searchOnly = asked?.mode === "passages";
-  const steps: StepsSoFar | null = searchOnly ? passages.steps : answer.steps;
+  const [told, sources] = searchOnly ? [passages.steps, passages.results ?? []] : [answer.steps, answer.sources];
+  const steps: StepsSoFar | null = React.useMemo(() => told && withSources(told, sources), [told, sources]);
   const sought = asked?.lookIn;
   // As many as there were when it was searched: files may come and go while the answer is read.
   const among = React.useMemo(
-    () => (steps && library ? library.filter((d) => !sought || d.doc_id === sought).reduce((sum, d) => sum + d.chunk_count, 0) : null),
+    // A pipeline can have passages of its own, and leave some out: then only the server knows.
+    () => (steps?.narrowed ? steps.narrowed.searched : steps && library ? library.filter((d) => !sought || d.doc_id === sought).reduce((sum, d) => sum + d.chunk_count, 0) : null),
     [steps, sought],
   );
   if (!asked) return null;

@@ -28,7 +28,7 @@ function OwnFiles() {
         </div>
         <ul aria-label="Before you bring your files" className="mt-12 grid gap-x-14 border-t border-border text-[0.9375rem] leading-[1.6] text-fg-muted max-lg:divide-y max-lg:divide-border sm:mt-16 lg:grid-cols-3 [&>li]:py-5">
           <li><strong className="font-semibold text-fg">Your files are private.</strong> Only you can search, list and delete what you load.</li>
-          <li><strong className="font-semibold text-fg">Private has limits.</strong> Whoever runs the server can read or delete what is stored on it, and your questions go to the chat model its admin chose, with the passages found. <Link href="/privacy" className="link text-fg">See what it keeps</Link>.</li>
+          <li><strong className="font-semibold text-fg">Private has limits.</strong> Whoever runs the server can read or delete what is stored on it, and your questions go to the chat model that whoever runs it chose, with the passages found. <Link href="/privacy" className="link text-fg">See what it keeps</Link>.</li>
           <li><strong className="font-semibold text-fg">The code is public.</strong> <a href={REPO} className="link text-fg">Read it on GitHub</a>, or run all of it on your own computer.</li>
         </ul>
       </div>

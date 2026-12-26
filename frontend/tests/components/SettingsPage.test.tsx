@@ -194,7 +194,7 @@ describe("a member", () => {
     fireEvent.click(screen.getByRole("button", { name: "RRF k: what it means" }));
     const panel = screen.getByRole("dialog", { name: "Merging constant (RRF k)" });
     expect(panel).toHaveTextContent(GLOSSARY["rrf-k"].definition.replaceAll("\u00a0", " ")); // as the matcher reads the page
-    expect(within(panel).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#rrf-k");
+    expect(within(panel).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn/glossary#rrf-k");
   });
 
   it("is offered nothing to change, whichever tab the address asks for, and nothing of the admin's is asked for", async () => {

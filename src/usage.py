@@ -102,6 +102,34 @@ EVENTS: Mapping[str, Event] = {
     "setting_changed": Event("server", ("search", "models")),
 }
 
+# What is counted beside that where the server has pipelines (``pipelines.enabled``), and nowhere else. The Privacy page says
+# these there too, in the words of ``COUNTED_WITH_PIPELINES`` in the site's lib/usageWords.ts. Never a name, a question or a
+# setting.
+WITH_PIPELINES: Mapping[str, Event] = dict(
+    pipeline_saved=Event("server"),
+    set_made=Event("server", (), frozenset({"n", "ms"})),
+    pipeline_exported=Event("page", ("file", "link", "langchain", "llamaindex")),
+    measured=Event("server", ("searches", "answers"), frozenset({"n", "ms"})),
+    test_set_made=Event("page", ("by_hand", "asked_before", "imported", "suggested")),
+)
+#: The page that opens the link to a pipeline is there for everyone.
+PUBLIC_PAGES_WITH_PIPELINES = ("shared",)
+PAGES_WITH_PIPELINES = (*PUBLIC_PAGES_WITH_PIPELINES, "build", "evaluate")
+
+
+def what_is_counted() -> Mapping[str, Event]:
+    """Everything this server counts."""
+    if not get_settings().pipelines.enabled:
+        return EVENTS
+    read = EVENTS["page_read"]
+    return {**EVENTS, **WITH_PIPELINES, "page_read": read._replace(kinds=(*read.kinds, *PAGES_WITH_PIPELINES))}
+
+
+def public_pages() -> Tuple[str, ...]:
+    """The pages it counts of someone who is not signed in."""
+    return (*PUBLIC_PAGES, *PUBLIC_PAGES_WITH_PIPELINES) if get_settings().pipelines.enabled else PUBLIC_PAGES
+
+
 #: What follows signing up on the way to building an index, as the dashboard names its steps.
 _PATH = {"added_a_file": "file_added", "asked": "asked", "built_an_index": "index_built"}
 #: The numbers of a day that are not of one event: the accounts that did anything, and those that have counting off.
@@ -148,7 +176,7 @@ class Happened(NamedTuple):
 def _checked(name: Any, facts: Mapping[str, Any]) -> Happened:
     """The one door into the table: raise unless ``name``, and each fact that goes
     with it, is in the lists above. The errors do not repeat what was sent."""
-    event = EVENTS.get(name) if isinstance(name, str) else None
+    event = what_is_counted().get(name) if isinstance(name, str) else None
     if event is None:
         raise ValueError("No such event.")
     if not facts.keys() <= {"kind", *event.numbers}:
@@ -176,7 +204,7 @@ def from_page(sent: Any) -> List[Happened]:
             happened = _checked(one["name"], {key: value for key, value in one.items() if key != "name"})
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
-        if EVENTS[happened.name].sent_by == "page":
+        if what_is_counted()[happened.name].sent_by == "page":
             taken.append(happened)
     return taken
 
@@ -220,12 +248,12 @@ def record(
 
     def work() -> None:
         each = [facts] if kinds is None else [{**facts, "kind": kind} for kind in kinds]
-        events = [_checked(name, one) for one in each] if counting() else []
-        if events or own is not None:
+        happened = [_checked(name, one) for one in each] if counting() else []
+        if happened or own is not None:
             with writing() as db:
                 if own is not None:
                     record_event(db, user_id, **own)
-                add(db, user_id, events)
+                add(db, user_id, happened)
 
     if not quietly(work) and own is not None:
         record_for_user_id(user_id, **own)
@@ -326,7 +354,7 @@ def take_from_a_visitor(events: Iterable[Happened]) -> None:
         return
     today = _now().date()
     _waiting.add(Counter(
-        (today, event.kind) for event in events if event.name == "page_read" and event.kind in PUBLIC_PAGES
+        (today, event.kind) for event in events if event.name == "page_read" and event.kind in public_pages()
     ))
     if _waiting.is_due():
         write_out()
@@ -442,9 +470,9 @@ def totals(db: Session, period: int) -> Dict[str, Any]:
         "on": on,
         "days": [day.isoformat() for day in days],
         "active": [told.get((day, _ACTIVE)) for day in days],
-        "features": [{"name": name, "counts": [told.get((day, name)) for day in days]} for name in EVENTS],
+        "features": [{"name": name, "counts": [told.get((day, name)) for day in days]} for name in what_is_counted()],
         "path": {step: told.get((days[-1], f"{step}_{period}")) for step in ("signed_up", *_PATH)},
-        "public": [{"page": page, "counts": [reads.get((day, page), 0) for day in days]} for page in PUBLIC_PAGES],
+        "public": [{"page": page, "counts": [reads.get((day, page), 0) for day in days]} for page in public_pages()],
         "not_counted": told.get((days[-1], _NOT_COUNTED)),
     }
 
@@ -467,7 +495,7 @@ def _kept(db: Session, days: Sequence[date]) -> Dict[Tuple[date, str], Optional[
 def _numbers(db: Session, days: Sequence[date], yesterday: date) -> Dict[Tuple[date, str], Optional[int]]:
     """Every number of ``days``. Those that are not of one day are kept with ``yesterday``."""
     admins = admin_ids(db)
-    numbers: Dict[Tuple[date, str], Optional[int]] = {(day, name): None for day in days for name in (_ACTIVE, *EVENTS)}
+    numbers: Dict[Tuple[date, str], Optional[int]] = {(day, name): None for day in days for name in (_ACTIVE, *what_is_counted())}
     accounts = func.count(UsageEvent.user_id.distinct())
     these = UsageEvent.day.in_(days), UsageEvent.user_id.not_in(admins)
     for day, name, times, people in db.execute(

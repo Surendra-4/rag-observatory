@@ -99,6 +99,7 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
         password_reset=reset_links_reach_people(),
         confirm_email=signups.code_needed(),
         usage_counted=counting(),
+        pipelines=get_settings().pipelines.enabled or None,
         request_id=request_id,
     )
 

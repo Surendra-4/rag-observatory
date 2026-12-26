@@ -285,7 +285,7 @@ One column of 80.5rem, with 16px at the sides on a phone and 24px from 640px, sh
 - **Home:** a title column of 20.6rem beside the content, from 901px. Two sections ("Where to start", "Now ask your own files") lie on Warm Sheet from edge to edge; in the dark they lie on `surface`.
 - **Pages with parts:** a sticky list of the parts at the left, 12 to 15rem wide, from 1280px (Settings and Account from 1024px). Below that a post, Indexes, How it works and Privacy have a bar under the header with the current part and a menu.
 - **Ask:** fills the window. Conversations (16rem), the exchange (at most 43.5rem of text, the box at its foot), evidence (26.5rem). The right column becomes a drawer below 1180px, the left one below 860px.
-- **Phone:** the rooms go into a menu below 860px; rows of tabs and filters scroll sideways on one line and fade at the edge; tables drop columns into a second line under the title; panels rise from the bottom edge.
+- **Phone:** the rooms go into a menu below 860px, or below 1000px where Build and Evaluate make them seven; rows of tabs and filters scroll sideways on one line and fade at the edge; tables drop columns into a second line under the title; panels rise from the bottom edge.
 
 Targets are 44px for a finger: smaller controls extend their reach beyond what is seen. Every layout also runs from right to left.
 
@@ -337,7 +337,7 @@ The kit is in `frontend/src/components/ui/`.
 White with the control edge and 6px corners. Hover turns the edge to ink, focus gives it a coral ring, an error turns it wine red with the reason below. The label stands above in 600.
 
 ### Navigation
-Crest and name at the left, five rooms in words, then the reader. Where the site has a Support page, its name stands before the reader, set like a room but apart from them, and last in the menu of a phone. The current room is coral with a 2px line; a 1px line draws itself under the one pointed at. The header sticks, 79px over the double rule, 58px on Ask, 56px on a phone. The crest is a coral shield with an open dome and a star (`frontend/src/components/brand/Logo.tsx`).
+Crest and name at the left, five rooms in words (seven where the server has pipelines), then the reader. Where the site has a Support page, its name stands before the reader, set like a room but apart from them, and last in the menu of a phone. The current room is coral with a 2px line; a 1px line draws itself under the one pointed at. The header sticks, 79px over the double rule, 58px on Ask, 56px on a phone. The crest is a coral shield with an open dome and a star (`frontend/src/components/brand/Logo.tsx`).
 
 ### References (signature)
 A number, the file's title in Castoro italic, the place at the end of the line, and the cited words on the Evidence tint, which draws itself across once. The number is a small coral square in a list and a superscript in an answer. One that was found but not cited is only outlined. See `frontend/src/components/ui/Reference.tsx`.

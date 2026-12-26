@@ -1,36 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { LearnPage } from "@/components/learn/LearnPage";
 import { guideMarkdown } from "@/lib/seo/markdown";
-import { setToken } from "@/lib/auth/token";
-import { READERS, clearTheStage, openAt, setTheStage } from "../../components/learn/stage";
 import { bare, lines, tables, words } from "./reading";
 
-const auth = vi.hoisted(() => ({ reader: null as unknown }));
-vi.mock("next/link", () => import("../../components/learn/RouterLink"));
-vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth.reader }));
-// Each test opens all of the longest page there is, which took a machine with other work more than a minute.
-vi.setConfig({ testTimeout: 600_000 });
+vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ ready: false, status: "loading", user: null }) }));
 
-beforeEach(() => {
-  auth.reader = READERS.visitor;
-  setTheStage();
-  setToken(null);
-});
-afterEach(clearTheStage);
-
-/** The guide as a visitor has it, with everything in it open. */
-async function opened(): Promise<HTMLElement> {
-  await openAt();
-  for (const button of [...document.querySelectorAll("button")].filter(({ textContent }) => /Open every/.test(textContent!) && !/^Close/.test(textContent!))) fireEvent.click(button);
-  for (const button of document.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(button);
-  return document.body;
-}
+/** The page as the server sends it. What is folded is in it as well, so nothing has to be drawn and opened piece by piece. */
+const served = document.createElement("div");
+served.innerHTML = renderToString(<LearnPage />);
 
 describe("the Markdown of the guide", () => {
   const markdown = guideMarkdown();
 
-  it("says nothing that the page does not say", async () => {
-    const page = bare((await opened()).textContent!);
+  it("says nothing that the page does not say", () => {
+    const page = bare(served.textContent!);
     /** Only here: a setting that several kinds have is explained once. */
     const own = /^\*\*Settings explained with another kind:/;
     const said = lines(markdown).filter((line) => !/^The page: /.test(line) && !own.test(line)).flatMap((line) => {
@@ -45,11 +29,10 @@ describe("the Markdown of the guide", () => {
     expect([...said, ...cells].filter((text) => !page.includes(bare(text)))).toEqual([]);
   });
 
-  it("leaves nothing out that the page says, but for its drawings and its boxes of defaults", async () => {
-    const page = await opened();
+  it("leaves nothing out that the page says, but for its drawings and its boxes of defaults", () => {
     const all = bare(markdown.split("\n").map(words).join("\n"));
-    const said = [...page.querySelectorAll("h1, h2, h3, h4, .reading, dd")].filter((one) => !one.closest("figure, nav") && !one.querySelector("a, button, li, dl") && one.closest("dl")?.previousElementSibling?.textContent !== "By default");
-    expect(said.length).toBeGreaterThan(200);
+    const said = [...served.querySelectorAll("h1, h2, h3, h4, .reading, dd")].filter((one) => !one.closest("figure, nav") && !one.querySelector("a, button, li, dl") && one.closest("dl")?.previousElementSibling?.textContent !== "By default");
+    expect(said.length).toBeGreaterThan(30);
     expect([...new Set(said.map(({ textContent }) => textContent!))].filter((text) => !all.includes(bare(text)))).toEqual([]);
   });
 });

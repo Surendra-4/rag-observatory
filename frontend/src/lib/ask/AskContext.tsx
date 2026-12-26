@@ -4,7 +4,8 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { notePasted } from "@/components/files/kinds";
-import { ApiError, documentsApi, searchApi, type ConversationTurn, type DocumentSummary, type RetrievalResult } from "@/lib/api";
+import { ApiError, documentsApi, searchApi, type AskRequest, type ConversationTurn, type DocumentSummary, type RetrievalResult } from "@/lib/api";
+import type { SavedPipeline } from "@/lib/api/pipelines";
 import type { SearchSteps } from "@/lib/api/steps";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useStreamingAsk, type CutShort } from "@/lib/hooks/useStreamingAsk";
@@ -15,6 +16,7 @@ import {
   type Conversation, type SavedTurn,
 } from "./conversations";
 import { bringIn, changePending, forgetPending, pendingQuestion } from "./pendingQuestion";
+import { isNoSuchPipeline, useOwnPipelines, type AskedThrough, type OwnPipelines } from "./pipelines";
 import { QUESTION_CHARS } from "./question";
 import { deleteFromAccount, useConversationSync, type SyncProblem } from "./sync";
 
@@ -22,6 +24,7 @@ export type Mode = "answer" | "passages";
 
 /** How many passages to read for an answer, or to show for a plain search. */
 export const COUNTS: Record<Mode, number[]> = { answer: [1, 2, 3, 5, 8], passages: [3, 5, 10, 20] };
+const FIRST_COUNTS: Record<Mode, number> = { answer: 3, passages: 5 };
 
 /**
  * How much of the conversation goes along with a follow-up. These mirror what the
@@ -44,7 +47,14 @@ function historyToSend(thread: ConversationTurn[]): ConversationTurn[] {
 }
 
 /** A question already answered in this conversation. */
-export type EarlierTurn = ConversationTurn & { mode: Mode; cutShort?: CutShort };
+export type EarlierTurn = ConversationTurn & { mode: Mode; cutShort?: CutShort; pipeline?: AskedThrough };
+
+/** `c` with its last question noted as asked through `pipeline`, or as the site does it. */
+function askedThrough(c: Conversation, pipeline: SavedPipeline | null): Conversation {
+  const { pipeline: before, ...turn } = c.turns[c.turns.length - 1];
+  if (!before && !pipeline) return c;
+  return { ...c, turns: [...c.turns.slice(0, -1), pipeline ? { ...turn, pipeline: { id: pipeline.id, name: pipeline.name } } : turn] };
+}
 
 interface Asked {
   question: string;
@@ -78,7 +88,12 @@ interface AskContextValue {
   mode: Mode;
   setMode: (mode: Mode) => void;
   counts: Record<Mode, number>;
-  setCount: (mode: Mode, n: number) => void;
+  /** Those that the person chose. A pipeline says itself how many it sends, and only such a choice goes before that. */
+  picked: Partial<Record<Mode, number>>;
+  /** Null takes the choice back. */
+  setCount: (mode: Mode, n: number | null) => void;
+  /** This account's own, and which one the next question goes through. */
+  pipelines: OwnPipelines;
   asked: Asked | null;
   /** Start over with a new question. */
   ask: (question?: string) => void;
@@ -140,7 +155,9 @@ function AskState({ userId, children }: { userId: string | null; children: React
   const [chosen, setChosen] = React.useState<Conversation["lookIn"]>(null);
   const [about, setAbout] = React.useState<string | null>(null);
   const [mode, setMode] = React.useState<Mode>("answer");
-  const [counts, setCounts] = React.useState<Record<Mode, number>>({ answer: 3, passages: 5 });
+  const [picked, setPicked] = React.useState<AskContextValue["picked"]>({});
+  const counts = React.useMemo(() => ({ ...FIRST_COUNTS, ...picked }), [picked]);
+  const pipelines = useOwnPipelines(userId);
   const [conversation, setConversation] = React.useState<Conversation | null>(null);
   const [unfinished, setUnfinished] = React.useState<Unfinished | null>(null);
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
@@ -168,7 +185,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     return conversation && last ? { question: last.question, mode: last.mode, lookIn: conversation.lookIn?.id ?? null } : null;
   }, [conversation]);
   const thread = React.useMemo<EarlierTurn[]>(
-    () => conversation?.turns.slice(0, -1).map((t) => ({ question: t.question, mode: t.mode, answer: t.answer, cutShort: t.cutShort })) ?? [],
+    () => conversation?.turns.slice(0, -1).map((t) => ({ question: t.question, mode: t.mode, answer: t.answer, cutShort: t.cutShort, pipeline: t.pipeline })) ?? [],
     [conversation],
   );
   const isGone = (docId: string) => !!library && !library.some((d) => d.doc_id === docId);
@@ -299,8 +316,11 @@ function AskState({ userId, children }: { userId: string | null; children: React
     return now;
   }, [save, showSaved]);
 
-  /** Ask the last question of `next` in the light of the turns before it, or, when it repeats one, of those before that. */
-  const send = React.useCallback((next: Conversation) => {
+  /** Ask the last question of `c` in the light of the turns before it, or, when it repeats one, of those before that. */
+  const send = React.useCallback((c: Conversation) => {
+    pipelines.heard();
+    const through = pipelines.next();
+    const next = askedThrough(c, through instanceof Promise ? null : through);
     const turn = next.turns[next.turns.length - 1];
     const now = save(next, turn);
     if (!now) return; // deleted in another tab meanwhile: it stays deleted
@@ -313,20 +333,46 @@ function AskState({ userId, children }: { userId: string | null; children: React
     waiting.current = { base: now, turn };
     setUnfinished(null);
     setBar(turn);
+    /** It goes another way than was noted: which pipeline is in use was only now known, or that one is gone. */
+    const goes = (pipeline: SavedPipeline | null) => {
+      if (waiting.current?.turn.id !== turn.id) return;
+      const base = askedThrough(waiting.current.base, pipeline);
+      waiting.current = { base, turn: base.turns[base.turns.length - 1] };
+      setConversation(base);
+    };
+    /** Whether it was refused only because its pipeline has been deleted. Then it is asked as the site does it. */
+    const fallsBack = (refusal: unknown): boolean => {
+      const used = waiting.current?.turn.id === turn.id && waiting.current.turn.pipeline;
+      if (!used || !isNoSuchPipeline(refusal)) return false;
+      pipelines.gone(used.id);
+      goes(null);
+      return true;
+    };
+    const known = through instanceof Promise ? through.then((pipeline) => { goes(pipeline); return pipeline; }) : through;
     if (turn.mode === "answer") {
       setPassages(IDLE);
-      void answer.start({
+      const plain: AskRequest = {
         query: turn.question, k_docs: counts.answer, return_sources: true, document_ids: documentIds,
         history: earlier.length ? historyToSend(earlier) : undefined,
-      });
+      };
+      const request = (pipeline: SavedPipeline | null): AskRequest => (pipeline ? { ...plain, k_docs: picked.answer, pipeline: pipeline.id } : plain);
+      void answer.start(known instanceof Promise ? known.then(request) : request(known), (refusal) => (fallsBack(refusal) ? plain : null));
     } else {
       resetAnswer();
       setPassages({ ...IDLE, busy: true });
-      searchApi.searchDocuments({ query: turn.question, k: counts.passages, document_ids: documentIds, return_steps: true })
+      const search = (pipeline: SavedPipeline | null) => searchApi.searchDocuments({
+        query: turn.question, k: pipeline ? picked.passages : counts.passages, document_ids: documentIds, return_steps: true, ...(pipeline && { pipeline: pipeline.id }),
+      });
+      (known instanceof Promise ? known.then(search) : search(known))
+        .catch((e) => { if (fallsBack(e)) return search(null); throw e; })
         .then((r) => setPassages({ ...IDLE, results: r.results, steps: r.steps ?? null }))
         .catch((e) => setPassages({ ...IDLE, error: asError(e) }));
     }
-  }, [save, userId, setBar, answer, counts, resetAnswer]);
+  }, [save, userId, setBar, answer, counts, picked, pipelines, resetAnswer]);
+
+  // The last answer knows best what is left today.
+  const { tell } = pipelines;
+  React.useEffect(() => { if (answer.spent) tell(answer.spent.left_today); }, [answer.spent, tell]);
 
   // Save the answer the moment it is in (written, stopped part-way, or failed). A
   // layout effect, so it is saved before the page can take the next question.
@@ -538,7 +584,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
   }, [userId, follow, sync]);
 
   const value: AskContextValue = {
-    draft, setDraft: type, lookIn, chosen, chooseLookIn, setLookIn, mode, setMode, counts, setCount: (m, n) => setCounts((c) => ({ ...c, [m]: n })), asked, ask, thread, followUp, clear, answer, passages, busy, library, libraryError, refreshLibrary,
+    draft, setDraft: type, lookIn, chosen, chooseLookIn, setLookIn, mode, setMode, counts, picked, setCount: (m, n) => setPicked(({ [m]: _, ...others }) => (n === null ? others : { ...others, [m]: n })), pipelines, asked, ask, thread, followUp, clear, answer, passages, busy, library, libraryError, refreshLibrary,
     conversation, onlyHere: !!conversation && atRisk.includes(conversation.id), unfinished, fileGone, askAgain, conversations, syncProblem, syncConversations: sync, openConversation, deleteConversation, deleteAllConversations,
   };
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>;

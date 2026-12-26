@@ -57,7 +57,7 @@ describe("your passages as vectors", () => {
     open();
     expect(section()).toHaveTextContent("The map shows 30.6% of their differences.");
     fireEvent.click(screen.getByRole("button", { name: "PCA: what it means" }));
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#map");
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn/glossary#map");
   });
 
   it("shows how far they are on their way", () => {

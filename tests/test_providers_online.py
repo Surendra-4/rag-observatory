@@ -1686,3 +1686,27 @@ def test_numbers_that_are_about_the_question_stay(http):
     http.next_response = _refusal(_limit_body(words), status_code=400)
     with pytest.raises(ProviderError, match="8192 tokens, and the messages have 9000"):
         list(_groq().stream_generate("Q?"))
+
+
+@pytest.mark.parametrize("make", [_openai, _groq, _openrouter, _anthropic, _gemini])
+def test_what_a_provider_says_of_its_requests_is_what_it_sends(make):
+    """``SENDS_TEMPERATURE`` and ``MIN_OUTPUT_TOKENS`` are what Build goes by to offer a setting, and an exported file to send it."""
+    provider = make()
+
+    def numbers(max_tokens: int, temperature: float) -> List[float]:
+        def within(value: Any) -> List[float]:
+            if isinstance(value, dict):
+                return [number for one in value.values() for number in within(one)]
+            return [value] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
+
+        return within(provider._build_chat_payload("Rules.", "Q?", max_tokens, temperature, stream=False))
+
+    least = type(provider).MIN_OUTPUT_TOKENS
+    assert (0.123 in numbers(64, 0.123)) is type(provider).SENDS_TEMPERATURE
+    assert least in numbers(1, 0.123) and least in numbers(least - 1, 0.123) and least + 1 in numbers(least + 1, 0.123)
+    assert 1 not in numbers(1, 0.123)
+
+
+def test_every_online_provider_is_among_those_that_are_held_to_what_they_say():
+    online = {c.name for c in list_provider_capabilities() if c.requires_api_key}
+    assert online == {make().name for make in (_openai, _groq, _openrouter, _anthropic, _gemini)}

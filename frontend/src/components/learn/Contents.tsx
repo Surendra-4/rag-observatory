@@ -6,7 +6,6 @@ import { ListIcon } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { Numeral } from "@/components/ui/Numeral";
 import { cn } from "@/lib/utils/cn";
-import { SECTIONS } from "./anchors";
 import styles from "./learn.module.css";
 import { PartLinks, useCurrentPart, type PagePart } from "./PartLinks";
 
@@ -17,7 +16,7 @@ import { PartLinks, useCurrentPart, type PagePart } from "./PartLinks";
  * the page is listed. How it works, a post and Privacy have it, in the first column of the same grid. `numbered` gives each
  * part its number: I, II, III.
  */
-export function Contents({ parts = SECTIONS, numbered, children }: { parts?: readonly PagePart[]; numbered?: boolean; children?: React.ReactNode }) {
+export function Contents({ parts, numbered, children }: { parts: readonly PagePart[]; numbered?: boolean; children?: React.ReactNode }) {
   const current = useCurrentPart(parts);
   const at = parts.findIndex(({ id }) => id === current);
   return (

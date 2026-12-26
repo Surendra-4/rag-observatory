@@ -81,11 +81,18 @@ jobs:
       - run: python scripts/fetch_models.py
       - run: >-
           pytest tests/test_account.py tests/test_add_again.py tests/test_auth_api.py tests/test_auth_takeover.py
+          tests/test_evaluation_runs.py tests/test_evaluation_suggest.py tests/test_evaluation_together.py tests/test_pipelines_ask_pipeline.py
           tests/test_conversations.py tests/test_db.py tests/test_delete_account.py tests/test_empty_vocabulary.py
           tests/test_files_of_one_name.py tests/test_hosted_mode.py tests/test_ingest_metadata.py
-          tests/test_lab_api.py tests/test_model_changed.py tests/test_preview_schema.py tests/test_ratelimit.py
-          tests/test_sealed_passages.py tests/test_signup_code.py tests/test_store_faults.py tests/test_study_api.py
-          tests/test_uploads.py
+          tests/test_lab_api.py tests/test_model_changed.py tests/test_pipelines_api.py tests/test_pipelines_cuts.py
+          tests/test_pipelines_desk.py tests/test_pipelines_export_out.py tests/test_pipelines_kept.py tests/test_pipelines_measures.py
+          tests/test_pipelines_models.py tests/test_pipelines_modes_together.py tests/test_pipelines_question_together.py
+          tests/test_pipelines_run.py
+          tests/test_pipelines_run_accounts.py tests/test_pipelines_run_sets.py tests/test_pipelines_run_together.py
+          tests/test_pipelines_texts.py tests/test_pipelines_texts_together.py tests/test_pipelines_whole_way.py
+          tests/test_preview_schema.py tests/test_ratelimit.py tests/test_sealed_passages.py tests/test_signup_code.py
+          tests/test_spent.py tests/test_store_faults.py tests/test_study_api.py tests/test_tables.py
+          tests/test_uploads.py tests/test_vector_length.py
 
   frontend:
     runs-on: ubuntu-latest

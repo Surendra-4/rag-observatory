@@ -55,6 +55,7 @@ async function* eventsOf(req: AskRequest, signal: AbortSignal | undefined): Asyn
     switch (evt.event) {
       case "sources":
       case "steps":
+      case "waiting":
       case "done":
       case "error":
         yield { type: evt.event, ...parsed } as AskSseEvent;

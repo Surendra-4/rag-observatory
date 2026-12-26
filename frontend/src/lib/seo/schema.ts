@@ -8,17 +8,23 @@
 
 import type { Metadata } from "next";
 import { SECTIONS } from "@/components/learn/anchors";
+import { termsIn } from "@/components/learn/terms";
 import { ACCOUNT_PAGES, ROOMS } from "@/components/layout/rooms";
 import { REPO } from "@/components/layout/SiteFooter";
 import { dayInWords } from "@/lib/findings/posts";
 import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
 import { withCommas } from "@/lib/findings/units";
+import { COURSE } from "@/content/course";
+import { GLOSSARY_PATH, chapterPath } from "@/lib/learn/addresses";
+import type { Chapter } from "@/lib/learn/course";
 import { GLOSSARY, GLOSSARY_GROUPS, type GlossaryId } from "@/lib/learn/glossary";
 import { LAB_GUIDE } from "@/lib/learn/guide";
 import { learnHref } from "@/lib/learn/terms";
 import { MAKER, SITE_NAME, absolute, handleOf } from "@/lib/site";
 import { SUPPORT } from "@/lib/support";
+import { chapterTitle } from "./chapterText";
+import { TERMS } from "./guideText";
 
 export type Thing = { readonly "@type": string | readonly string[]; readonly "@id"?: string; readonly [property: string]: unknown };
 export type Graph = readonly Thing[];
@@ -112,28 +118,65 @@ function termAt(id: GlossaryId): Thing {
   };
 }
 
+/** The glossary as a set of terms, which stands whole on its own page. */
+const TERM_SET: Thing = { "@type": "DefinedTermSet", "@id": absolute(`${GLOSSARY_PATH}#glossary`), url: absolute(GLOSSARY_PATH), name: TERMS.title };
+
 export function learnGraph(head: Head): Graph {
   const path = "/learn";
-  const ids = Object.keys(GLOSSARY) as GlossaryId[];
-  const parts = SECTIONS.map(({ id, title }): Thing => ({ "@type": id === "glossary" ? "DefinedTermSet" : "WebPageElement", "@id": absolute(learnHref(id)), url: absolute(learnHref(id)), name: title }));
+  const chapters = COURSE.map((chapter): Thing => ({ "@type": "LearningResource", "@id": absolute(`${chapterPath(chapter.slug)}#page`), url: absolute(chapterPath(chapter.slug)), name: chapterTitle(chapter) }));
+  const parts = SECTIONS.map(({ id, title }): Thing => ({ "@type": "WebPageElement", "@id": absolute(`${path}#${id}`), url: absolute(`${path}#${id}`), name: title }));
   const trail = trailTo(path, { name: nameOf(path), path });
+  const about = termAt("rag");
   const page = pageAt(path, head, {
     "@type": ["WebPage", "LearningResource"],
     learningResourceType: "Guide",
-    about: refTo(termAt("rag")),
+    about: refTo(about),
     teaches: LAB_GUIDE.map(({ learn }) => learn),
     isAccessibleForFree: true,
     author: refTo(AUTHOR),
     publisher: refTo(AUTHOR),
     breadcrumb: refTo(trail),
-    hasPart: parts.map(refTo),
+    hasPart: [...chapters, TERM_SET, ...parts].map(refTo),
   });
-  return [
-    AUTHOR, page, trail,
-    ...parts.map((part) => (part["@type"] === "DefinedTermSet"
-      ? { ...part, inLanguage: LANGUAGE, hasDefinedTerm: GLOSSARY_GROUPS.flatMap(({ id }) => ids.filter((term) => GLOSSARY[term].group === id)).map(termAt) }
-      : part)),
-  ];
+  return [AUTHOR, page, trail, about, ...chapters, TERM_SET, ...parts];
+}
+
+/** The glossary: a page about its set of terms, each defined there. */
+export function glossaryGraph(head: Head): Graph {
+  const trail = trailTo(GLOSSARY_PATH, { name: nameOf("/learn"), path: "/learn" }, { name: TERMS.title, path: GLOSSARY_PATH });
+  const set: Thing = { ...TERM_SET, inLanguage: LANGUAGE, hasDefinedTerm: GLOSSARY_GROUPS.flatMap(({ id }) => termsIn(id)).map(termAt) };
+  const page = pageAt(GLOSSARY_PATH, head, {
+    "@type": ["WebPage", "LearningResource"],
+    name: TERMS.title,
+    learningResourceType: "Glossary",
+    isPartOf: { "@type": "LearningResource", name: nameOf("/learn"), url: absolute("/learn") },
+    mainEntity: refTo(set),
+    isAccessibleForFree: true,
+    author: refTo(AUTHOR),
+    publisher: refTo(AUTHOR),
+    breadcrumb: refTo(trail),
+  });
+  return [AUTHOR, page, trail, set];
+}
+
+/** A chapter of the course: a text to learn from, a part of the guide, with its own sections. */
+export function chapterGraph(chapter: Chapter, head: Head): Graph {
+  const [path, name] = [chapterPath(chapter.slug), chapterTitle(chapter)];
+  const trail = trailTo(path, { name: nameOf("/learn"), path: "/learn" }, { name, path });
+  const about = termAt(chapter.about);
+  const page = pageAt(path, head, {
+    "@type": ["WebPage", "LearningResource"],
+    name,
+    learningResourceType: "Chapter",
+    isPartOf: { "@type": "LearningResource", name: nameOf("/learn"), url: absolute("/learn") },
+    about: refTo(about),
+    teaches: chapter.sections.map(({ title }) => title),
+    isAccessibleForFree: true,
+    author: refTo(AUTHOR),
+    publisher: refTo(AUTHOR),
+    breadcrumb: refTo(trail),
+  });
+  return [AUTHOR, page, trail, about];
 }
 
 // ---- Findings ---- //

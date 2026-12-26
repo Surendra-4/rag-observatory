@@ -4,12 +4,13 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { UploadsDock } from "@/components/ingest/UploadsDock";
 import { Header } from "@/components/layout/Header";
-import { fillsWindow, kindOf } from "@/components/layout/rooms";
+import { fillsWindow } from "@/components/layout/rooms";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { StillOpen } from "@/components/layout/StillOpen";
 import { UsageNotice } from "@/components/layout/UsageNotice";
 import { useCountedPages } from "@/components/layout/useCountedPages";
 import { usePlaceLinks } from "@/components/layout/usePlaceLinks";
+import { useKindOf } from "@/components/layout/useRooms";
 import { VisitorHeader } from "@/components/layout/VisitorHeader";
 import { WRAP } from "@/components/layout/wrap";
 import { Note } from "@/components/ui/Note";
@@ -33,7 +34,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { status, ready, user, noAnswer, accountDeleted } = useAuth();
-  const kind = kindOf(pathname);
+  const kind = useKindOf(pathname);
   useTheme(); // keeps every page in step with the device when set to "system"
   usePlaceLinks(pathname);
   useCountedPages(pathname, ready && status !== "loading");

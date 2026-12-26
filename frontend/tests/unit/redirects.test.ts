@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 const SITE = "https://app.example";
 
 async function leadsTo(address: string) {
-  const { default: nextConfig } = await vi.importActual<{ default: NextConfig }>("../../next.config.mjs");
+  const { default: nextConfig } = await vi.importActual<{ default: NextConfig }>("../../next.config");
   const response = await answerTo({ url: SITE + address, nextConfig });
   return { status: response.status, to: getRedirectUrl(response)?.replace(SITE, "") ?? null };
 }

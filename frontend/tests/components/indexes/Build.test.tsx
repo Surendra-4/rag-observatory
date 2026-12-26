@@ -256,7 +256,7 @@ describe("the recipes", () => {
   it("explain their usual name", () => {
     open(roomOf());
     press("HNSW: what it means");
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#hnsw");
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn/glossary#hnsw");
   });
 
   it.each([

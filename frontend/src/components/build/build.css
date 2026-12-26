@@ -1,0 +1,5 @@
+/* The two lists of stages count on, from I to XII, so both have room for "VIII". The kit gives it to a list of eight (.thread-steps in globals.css). */
+.build-stages .thread-steps { --numeral: 2.75rem; }
+
+/* The bar at the foot of the Build room lies over the page. What the keyboard reaches stops above it. */
+html:has(.build-bar) { scroll-padding-bottom: 8rem; }

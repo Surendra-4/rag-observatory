@@ -8,7 +8,7 @@ import { Popover } from "./Popover";
 /** What pressing a term shows. */
 export interface Explanation {
   text: React.ReactNode;
-  /** Where the longer version is, such as "/learn#bm25". */
+  /** Where the longer version is, such as "/learn/glossary#bm25". */
   more?: string;
 }
 
@@ -58,7 +58,7 @@ export function TermPill({ name, term, explanation, className }: { name?: string
 export function Help({ title, more, className, children }: {
   /** What it is about, and the title of what opens. */
   title: string;
-  /** Where the longer version is, such as "/learn#bm25". */
+  /** Where the longer version is, such as "/learn/glossary#bm25". */
   more?: string;
   className?: string;
   children: React.ReactNode;

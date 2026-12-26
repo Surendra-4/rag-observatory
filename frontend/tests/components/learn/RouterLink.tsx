@@ -2,9 +2,12 @@ import * as React from "react";
 
 /**
  * The router's link as the page "How it works" meets it: a press changes the address a moment later, and no event says
- * so. In a file without the page, which imports next/link itself.
+ * so. What it is told about fetching a page beforehand is not for the browser. In a file without the page, which imports next/link
+ * itself.
  */
-export default React.forwardRef<HTMLAnchorElement, React.AnchorHTMLAttributes<HTMLAnchorElement>>(function RouterLink({ onClick, ...rest }, ref) {
+type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean };
+
+export default React.forwardRef<HTMLAnchorElement, Props>(function RouterLink({ onClick, prefetch: _, ...rest }, ref) {
   return (
     <a
       ref={ref} {...rest}

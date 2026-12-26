@@ -22,6 +22,9 @@ A passage is stored as its id and scores, never its text: that is read from the
 library when a browser asks (``RAGPipeline.passages``), so a deleted file's words
 are not kept here, and nobody is shown a passage they may not read.
 
+A turn that was asked through a pipeline (:mod:`src.pipelines`) has a ``pipeline``: its id, and its name as it was
+then. Any other has no such key, and is stored as it always was.
+
 With ``RAG_SECRET_KEY`` set, what was asked and answered is sealed (see
 :mod:`src.sealing`): a copy of the database cannot be read on its own.
 """
@@ -264,7 +267,7 @@ def _merged(here: Sequence[Turn], sent: Sequence[Mapping[str, Any]]) -> List[Tur
         if one["id"] in ids:
             continue
         place = ids.index(one["before"]) if one.get("before") in ids else len(turns)
-        turns.insert(place, {key: value for key, value in one.items() if key != "before"})
+        turns.insert(place, {key: value for key, value in one.items() if key != "before" and (key, value) != ("pipeline", None)})
     return turns
 
 

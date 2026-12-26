@@ -1,20 +1,20 @@
-import { EVERY_RECIPE } from "@/lib/lab/recipes";
-import type { GlossaryId } from "@/lib/learn/glossary";
-import { ANSWER_STEPS, FILE_STEPS, STEPS } from "@/lib/learn/steps";
-import { learnHref } from "@/lib/learn/terms";
-import { indexAnchor, recipeWith, settingAnchor, stepAnchor } from "./anchors";
+import { GLOSSARY, GLOSSARY_GROUPS, type GlossaryId } from "@/lib/learn/glossary";
 
-type Place = { name: string; href: string };
+const IDS = Object.keys(GLOSSARY) as GlossaryId[];
 
-/** Where else on the page a term comes up: the step or the index that goes by it first, then the others. */
-export function placesOf(id: GlossaryId): Place[] {
-  const steps = [...FILE_STEPS, ...ANSWER_STEPS];
-  const named = steps.filter((step) => STEPS[step].term === id);
-  const using = steps.filter((step) => STEPS[step].term !== id && STEPS[step].words.includes(id));
-  const set = recipeWith(id);
-  return [
-    ...[...named, ...using].map((step) => ({ name: STEPS[step].name, href: learnHref(stepAnchor(step)) })),
-    ...EVERY_RECIPE.filter((recipe) => recipe.kind === id).map(({ kind, name }) => ({ name, href: learnHref(indexAnchor(kind)) })),
-    ...(set ? [{ name: set.name, href: learnHref(settingAnchor(id)) }] : []),
-  ];
+export type GroupId = (typeof GLOSSARY_GROUPS)[number]["id"];
+/** The terms of a part of the glossary, in the order to show them. */
+export const termsIn = (group: GroupId): GlossaryId[] => IDS.filter((id) => GLOSSARY[id].group === group);
+
+/** "Top-k", "top k" and "top_k" are the same word to whoever looks for one. */
+const plain = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, " ").trim();
+/** Whether the usual term of an entry only says its plain name again. */
+export const saysTheSame = (id: GlossaryId): boolean => plain(GLOSSARY[id].term) === plain(GLOSSARY[id].name);
+
+/** The terms that go by these words, and after them the ones that only speak of them. None for no words. */
+export function findTerms(words: string): GlossaryId[] {
+  const wanted = plain(words);
+  if (!wanted) return [];
+  const named = IDS.filter((id) => plain(`${GLOSSARY[id].name} ${GLOSSARY[id].term} ${id}`).includes(wanted));
+  return [...named, ...IDS.filter((id) => !named.includes(id) && plain(GLOSSARY[id].definition).includes(wanted))];
 }

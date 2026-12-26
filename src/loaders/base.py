@@ -53,6 +53,9 @@ class LoadedPage:
     text: str
     page_number: Optional[int] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
+    # Where headings stand in ``text``, if the file marks them in another way than in its text, as Word does:
+    # [from, to, level] of the words of each, 1 the highest. For cutting by headings (src/pipelines); no passage has them.
+    headings: List[List[int]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

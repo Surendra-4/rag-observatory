@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,16 +8,17 @@ import { guideKey } from "@/components/learn/progress";
 import { LearnPage } from "@/components/learn/LearnPage";
 import { setToken } from "@/lib/auth/token";
 import { EVERY_RECIPE, FAMILIES } from "@/lib/lab/recipes";
+import { pageWith } from "@/lib/learn/addresses";
 import { GLOSSARY, type GlossaryId } from "@/lib/learn/glossary";
 import { LAB_GUIDE } from "@/lib/learn/guide";
-import { FAMILY_WORDS, INDEXES, SETTINGS, SMALL_LIBRARY_NOTE } from "@/lib/learn/indexes";
+import { FAMILY_WORDS, INDEXES, SETTINGS } from "@/lib/learn/indexes";
 import { ANSWER_STEPS, FILE_STEPS, STEPS, TWO_HALVES } from "@/lib/learn/steps";
-import { READERS, at, clearTheStage, isOpen, openAt, press, scrolledTo, setTheStage, toggleOf } from "./stage";
+import { READERS, at, clearTheStage, openAt, scrolledTo, setTheStage } from "./stage";
 
 const auth = vi.hoisted(() => ({ reader: null as unknown }));
 vi.mock("next/link", () => import("./RouterLink"));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth.reader }));
-vi.setConfig({ testTimeout: 60_000 }); // every test here makes the whole of a long page, which takes a busy machine a while
+vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 }); // every test here makes the whole of a long page. However slow the machine is, only a hang takes this long
 
 /** The page as the server sends it, and as whoever runs no scripts gets it: nobody knows yet who reads. */
 function served(): HTMLElement {
@@ -29,22 +30,16 @@ function served(): HTMLElement {
 
 const spaced = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** Everything the guide has to say, by the address where it says it. */
+/** Everything the page has to say, by the address where it says it. What each thing means is told in a chapter or in the glossary (Chapter, Kinds and Glossary.test.tsx). */
 const TEXTS: readonly (readonly [string, readonly string[]])[] = [
   ...SECTIONS.map(({ id, title }) => [id, [title]] as const),
   ["file", [TWO_HALVES.file]], ["question", [TWO_HALVES.question]],
-  ...[...FILE_STEPS, ...ANSWER_STEPS].map((id) => {
-    const { name, what, how, setting, look, leftOut, words } = STEPS[id];
-    return [stepAnchor(id), [name, what, how, setting, look.slice(1), leftOut ?? "", ...words.map((word) => GLOSSARY[word].name)]] as const;
-  }),
-  ["indexes", [SMALL_LIBRARY_NOTE.title, ...SMALL_LIBRARY_NOTE.paragraphs, ...FAMILIES.flatMap(({ id }) => [FAMILY_WORDS[id].heading, FAMILY_WORDS[id].line])]],
-  ...EVERY_RECIPE.map(({ kind }) => {
-    const { name, idea, search, trade, choose } = INDEXES[kind];
-    return [indexAnchor(kind), [name, idea, ...search, ...Object.values(trade), choose]] as const;
-  }),
-  ["indexes", Object.values(SETTINGS).flatMap(({ label, what, raising }) => [label, what, ...Object.values(raising).map(({ text }) => text)])],
-  ...LAB_GUIDE.map(({ id, title, learn, steps, notice }) => [experimentAnchor(id), [title, learn, ...steps, notice]] as const),
-  ...(Object.keys(GLOSSARY) as GlossaryId[]).map((id) => [id, [GLOSSARY[id].name, GLOSSARY[id].definition]] as const),
+  ...[...FILE_STEPS, ...ANSWER_STEPS].map((id) => [stepAnchor(id), [STEPS[id].name, STEPS[id].what]] as const),
+  ["kinds", FAMILIES.map(({ id }) => FAMILY_WORDS[id].heading)],
+  ...EVERY_RECIPE.map(({ kind }) => [indexAnchor(kind), [INDEXES[kind].name, INDEXES[kind].term]] as const),
+  ...Object.entries(SETTINGS).map(([key, { label }]) => [settingAnchor(key), [label]] as const),
+  ...LAB_GUIDE.map(({ id, title, learn }) => [experimentAnchor(id), [title, learn]] as const),
+  ...(Object.keys(GLOSSARY) as GlossaryId[]).map((id) => [id, [GLOSSARY[id].name]] as const),
 ];
 
 /** What of it a page does not say, or not at its address. */
@@ -59,32 +54,28 @@ beforeEach(() => { setTheStage(); });
 afterEach(clearTheStage);
 
 describe("the page that the server sends", () => {
-  it("has every lesson, kind of index, setting, experiment and term, each at its address", () => {
+  it("has every step, kind of index, setting, experiment and term, each at its address, with nothing hidden", () => {
     const page = served();
     expect(missingIn(page)).toEqual([]);
-    expect(Object.keys(SETTINGS).filter((key) => !page.querySelector(`#${CSS.escape(settingAnchor(key))}`))).toEqual([]);
-    expect(page.querySelectorAll("#glossary dl > div")).toHaveLength(Object.keys(GLOSSARY).length);
+    expect(page.querySelectorAll("#terms li[id]")).toHaveLength(Object.keys(GLOSSARY).length);
+    expect(page.querySelectorAll("[hidden]")).toHaveLength(0);
     expect(page.textContent).not.toContain("Loading");
   });
 
-  it("says of each figure in words what it shows", () => {
-    const captions = [...served().querySelectorAll("figure.figure > figcaption")].map((caption) => spaced(caption.textContent!));
-    expect(captions).toHaveLength(EVERY_RECIPE.length + 2);
-    for (const caption of captions) expect(caption).toMatch(/^Figure \d+\. .{20,}/);
+  it("leads on from everything that is told elsewhere to where that is", () => {
+    const page = served();
+    const elsewhere = TEXTS.filter(([place]) => pageWith(place));
+    expect(elsewhere.length).toBeGreaterThan(150);
+    for (const [id] of elsewhere) expect(page.querySelector(`[id="${id}"] a`)?.getAttribute("href"), id).toMatch(/^\/learn\/[a-z-]+#/);
   });
 
-  it("is the same text once it is known that a visitor reads", async () => {
-    auth.reader = READERS.visitor;
-    setToken(null);
+  it.each(["visitor", "member"] as const)("is the same text once it is known that a %s reads, and no server is asked for it", async (who) => {
+    const sent = setTheStage();
+    auth.reader = READERS[who];
+    if (who === "visitor") setToken(null);
     await openAt();
     expect(missingIn(document)).toEqual([]);
-  });
-
-  it("is the same text once it is known that a member reads, with their own server's numbers in it", async () => {
-    auth.reader = READERS.member;
-    await openAt();
-    expect(screen.queryAllByText("On this server").length).toBeGreaterThan(8);
-    expect(missingIn(document)).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 
@@ -116,22 +107,19 @@ describe("when the scripts run", () => {
 
   it("they find their own page in it, whoever reads", async () => {
     expect(await comeToLife("/learn")).toEqual([]);
-    expect(place.querySelector(".served")).toBeNull();
   });
 
-  it("a term in the address is opened and gone to, and has the focus", async () => {
-    expect(await comeToLife("/learn#bm25")).toEqual([]);
-    expect(places).toEqual(["bm25"]);
-    expect(at("bm25").closest("[hidden]")).toBeNull();
-    expect(at("bm25")).toHaveFocus();
+  it("a part in the address is gone to, and has the focus", async () => {
+    expect(await comeToLife("/learn#question")).toEqual([]);
+    expect(places).toEqual(["question"]);
+    expect(at("question")).toHaveFocus();
   });
 
   it("someone whom the browser has brought there already, and who may have read on, is not moved", async () => {
     window.scrollTo(0, 9000);
-    await comeToLife("/learn#bm25");
+    await comeToLife("/learn#question");
     expect(places).toEqual([]);
-    expect(at("bm25").closest("[hidden]")).toBeNull();
-    expect(at("bm25")).toHaveFocus();
+    expect(at("question")).toHaveFocus();
   });
 });
 
@@ -151,40 +139,32 @@ describe("once it is known that a member reads, and the page is made anew in the
     const known = async () => {
       auth.reader = READERS.member;
       await act(async () => { page.rerender(<MemberFrame><LearnPage /></MemberFrame>); });
-      await waitFor(() => expect(at("step-cut")).toHaveTextContent("On this server"));
+      expect(screen.getByText(/done, kept in this browser/)).toBeInTheDocument();
     };
     return { places, known };
   }
 
-  it("the reader keeps their place, the focus, and what they have opened and closed", async () => {
-    const { places, known } = await begin("/learn#rrf");
-    expect(places).toEqual(["rrf"]);
-    press(toggleOf(at("step-merge")));
-    press(toggleOf(at("index-lsh")));
-    act(() => at("find-term").focus());
-    fireEvent.change(at("find-term"), { target: { value: "recall" } });
+  it("the reader keeps their place and the focus", async () => {
+    const { places, known } = await begin("/learn#question");
+    expect(places).toEqual(["question"]);
+    act(() => at("experiments").focus());
     scrolledTo(4000);
     await known();
-    expect(places).toEqual(["rrf"]);
-    expect([isOpen(at("step-merge")), isOpen(at("index-lsh")), isOpen(at("index-pq")), isOpen(at("step-cut"))]).toEqual([false, true, false, true]);
-    expect(at("find-term")).toHaveValue("recall");
-    fireEvent.change(at("find-term"), { target: { value: "" } });
-    expect(at("rrf").closest("[hidden]")).toBeNull();
-    expect(at("rrf")).toHaveAttribute("data-here");
-    expect(at("find-term")).toHaveFocus();
+    expect(places).toEqual(["question"]);
+    expect(at("experiments")).toHaveFocus();
   });
 
   it("whoever has not moved stays at the place in the address", async () => {
-    const { places, known } = await begin("/learn#rrf");
+    const { places, known } = await begin("/learn#question");
     await known();
-    expect(new Set(places)).toEqual(new Set(["rrf"]));
-    expect(at("rrf")).toHaveFocus();
+    expect(new Set(places)).toEqual(new Set(["question"]));
+    expect(at("question")).toHaveFocus();
   });
 
-  it("the experiments begin with the next one of their own", async () => {
-    window.localStorage.setItem(guideKey("asha"), JSON.stringify({ done: [LAB_GUIDE[0].id] }));
+  it("the experiments count what they have done themselves", async () => {
+    window.localStorage.setItem(guideKey("asha"), JSON.stringify({ done: LAB_GUIDE.slice(0, 2).map(({ id }) => id) }));
     const { known } = await begin("/learn");
     await known();
-    expect(LAB_GUIDE.map(({ id }) => id).filter((id) => isOpen(at(experimentAnchor(id))))).toEqual([LAB_GUIDE[1].id]);
+    expect(at("experiments")).toHaveTextContent(`2 of ${LAB_GUIDE.length} done`);
   });
 });

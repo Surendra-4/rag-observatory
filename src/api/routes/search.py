@@ -18,8 +18,11 @@ from src.api.dependencies import (
 )
 from src.api.first_words import begin_inside_a_word, marked
 from src.api.routes.conversations import PASSAGE_CHARS
-from src.api.schemas import QUESTION_CHARS, RetrievalResult, SearchRequest, SearchResponse
+from src.api.schemas import QUESTION_CHARS, RetrievalResult, SearchRequest, SearchResponse, Spent
 from src.api.upload_names import NAME_BYTES
+from src.config import get_settings
+from src.pipelines.contracts import Spending
+from src.pipelines.registry import FOR_A_QUESTION, THROUGH
 from src.retrieval_trace import short_name, size_of, start_of
 
 router = APIRouter(tags=["retrieval"])
@@ -35,6 +38,26 @@ def refuse_long(question: str) -> None:
         raise HTTPException(status_code=422, detail=(
             f"A question can have at most {QUESTION_CHARS:,} characters, and this one has {len(question):,}. Shorten it, then ask again."
         ))
+
+
+def spending_for(library: Any, user: Any) -> Optional[Spending]:
+    """The desk for one question, which counts what it takes and says so in the answer (``src/chat_desk.py``). None where
+    pipelines are off: then nothing about a question is any different."""
+    if not get_settings().pipelines.enabled:
+        return None
+    opens = FOR_A_QUESTION.if_there()
+    return opens(library, user) if opens else None
+
+
+def library_for(library: Any, chosen: Any, user: Any, spending: Optional[Spending]) -> Any:
+    """What answers a request: ``library``, which searches as the site does it, or the same through the pipeline that the
+    request names (``src/pipelines/run.py``). Where pipelines are off none is ever named: see ``AskRequest``."""
+    return library if chosen is None else THROUGH()(library, chosen, user, spending)
+
+
+def spent_on(spending: Optional[Spending], stages: Dict[str, float], *, exact: bool) -> Optional[Spent]:
+    """What goes with an answer: what it took, where that is counted."""
+    return None if spending is None else Spent.model_validate(spending.told(stages, exact=exact))
 
 
 def to_results(found: Sequence[Dict[str, Any]], cut: Collection[str] = ()) -> List[RetrievalResult]:
@@ -81,19 +104,25 @@ def search(
     """The passages for a question, and no answer. In the count of how the site is used
     (:mod:`src.usage`) that is a question asked too."""
     refuse_long(req.query)
+    chosen = req.draft or req.pipeline
+    spending = None if chosen is None else spending_for(pipeline, user)
+    pipeline = library_for(pipeline, chosen, user, spending)
+    # A pipeline says itself how many passages it sends, unless the request does.
+    k = req.k if chosen is None or "k" in req.model_fields_set else None
     # What the caller may read is decided by the search itself, when it runs;
     # with nothing to read (or nothing ingested yet) it finds nothing.
     within = {"document_ids": req.document_ids or None, "viewer": viewer_id(user)}
     if req.return_steps:
-        steps = within["steps"] = pipeline.new_steps(req.query, req.k)
+        steps = within["steps"] = pipeline.new_steps(req.query, k)
         steps.did_not_run("first_question", "restated")  # a search is not part of a conversation
     t0 = time.perf_counter()
     try:
-        found = pipeline.search(req.query, k=req.k, return_trace=req.return_trace, **within)
+        found = pipeline.search(req.query, k=k, return_trace=req.return_trace, **within)
     except Exception:
         # Here and not later: what waits for the answer is dropped when there is an error in its place.
         usage.record(viewer_id(user), "asked", kind="failed", n=0, ms=usage.ms_since(t0))
         raise
+    found_at = time.perf_counter()
     results, trace = found if req.return_trace else (found, None)
     count(
         viewer_id(user), "asked", kind="passages_only" if results else "nothing_to_read", n=len(results), ms=usage.ms_since(t0),
@@ -110,5 +139,7 @@ def search(
         results=to_results(results, cut),
         trace=trace_dict,
         steps=None if shown is None else marked(shown, cut),
+        # Who administers the server can be a question to the database: not asked where nothing is counted.
+        spent=None if spending is None else spent_on(spending, {"searching": (found_at - t0) * 1000}, exact=can_administer(user)),
         request_id=request_id,
     )

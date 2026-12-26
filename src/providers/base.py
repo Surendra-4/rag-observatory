@@ -318,6 +318,11 @@ class ModelProvider(abc.ABC):
     """
 
     capabilities: ProviderCapabilities  # set as a class attribute by subclasses
+    #: What becomes of two things that a caller asks for. Whether a request says how much room there is for chance (a
+    #: temperature): False where the provider's current models refuse one, so that none is sent.
+    SENDS_TEMPERATURE: bool = True
+    #: And the least room for a reply that is ever asked for, in tokens, whatever the caller says. 0: just what they say.
+    MIN_OUTPUT_TOKENS: int = 0
     # Why the models last listed are not what the provider itself says it has, in
     # words for the admin; None when they are.
     list_problem: Optional[str] = None

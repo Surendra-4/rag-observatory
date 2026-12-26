@@ -1,24 +1,30 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Tick } from "@/components/learn/course/Tick";
 import { Experiments } from "@/components/learn/Experiments";
 import { GuideStrip } from "@/components/learn/GuideStrip";
 import { guideKey, tick } from "@/components/learn/progress";
 import { ToastProvider } from "@/components/ui/Toast";
 import { setToken } from "@/lib/auth/token";
 import { LAB_GUIDE } from "@/lib/learn/guide";
+import { learnHref } from "@/lib/learn/terms";
 import { signInAs } from "../../setup/accountServer";
-import { NOWHERE, READERS, at, press } from "./stage";
+import { READERS, at, press } from "./stage";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => READERS.member }));
 
 const IDS = LAB_GUIDE.map(({ id }) => id);
 
-/** The strip as another room has it, beside the experiments as How it works has them. */
-const open = () => render(<ToastProvider><main id="main" tabIndex={-1}><GuideStrip /><Experiments arrival={NOWHERE} /></main></ToastProvider>);
+/** The strip as another room has it, beside the experiments as How it works has them, and the boxes that the chapters have. */
+const open = () => render(
+  <ToastProvider><main id="main" tabIndex={-1}>
+    <GuideStrip /><Experiments />{IDS.map((id) => <div key={id} id={`in-chapter-${id}`}><Tick id={id} /></div>)}
+  </main></ToastProvider>,
+);
 
 const strip = () => screen.queryByRole("complementary", { name: "The next experiment" });
 const experiment = (id: string) => within(at(`experiment-${id}`));
-const doneBox = (id: string) => experiment(id).getByRole("checkbox", { name: "I have done this" });
+const doneBox = (id: string) => within(at(`in-chapter-${id}`)).getByRole("checkbox", { name: "I have done this" });
 const stripBox = () => screen.getByRole("checkbox", { name: "Show the next experiment in Ask and Indexes" });
 const store = (kept: string, account = "asha") => window.localStorage.setItem(guideKey(account), kept);
 
@@ -34,13 +40,11 @@ afterEach(() => {
 });
 
 describe("the experiments", () => {
-  it("each say what to do, where, and what to notice", () => {
+  it("each say what they teach, and lead to the chapter that has them", () => {
     open();
-    press(screen.getByRole("button", { name: "Open every step" }));
-    for (const { id, title, learn, room, steps, notice } of LAB_GUIDE) {
-      const said = at(`experiment-${id}`);
-      for (const text of [title, learn, ...steps, notice]) expect(said).toHaveTextContent(text);
-      expect(experiment(id).getByRole("link", { name: `Go to ${room.name}` })).toHaveAttribute("href", room.href);
+    for (const { id, title, learn } of LAB_GUIDE) {
+      for (const text of [title, learn]) expect(at(`experiment-${id}`)).toHaveTextContent(text);
+      expect(experiment(id).getByRole("link")).toHaveAttribute("href", learnHref(`experiment-${id}`));
     }
   });
 
@@ -53,7 +57,6 @@ describe("the experiments", () => {
     cleanup();
     open();
     expect(screen.getByText("1 of 6 done, kept in this browser.")).toBeInTheDocument();
-    press(screen.getByRole("button", { name: "Open every step" }));
     expect(doneBox(IDS[0])).toBeChecked();
     press(doneBox(IDS[0]));
     expect(screen.getByText("0 of 6 done, kept in this browser.")).toBeInTheDocument();
@@ -71,15 +74,6 @@ describe("the experiments", () => {
     expect(strip()).toHaveTextContent("Experiment 1 of 6");
     act(() => signInAs("asha"));
     expect(screen.getByText("1 of 6 done, kept in this browser.")).toBeInTheDocument();
-  });
-
-  it("begin with the next one open, and ticking it opens and closes nothing", () => {
-    store(JSON.stringify({ done: [IDS[0]] }));
-    open();
-    const opened = () => IDS.filter((id) => within(at(`experiment-${id}`)).queryByRole("button", { expanded: true }));
-    expect(opened()).toEqual([IDS[1]]);
-    press(doneBox(IDS[1]));
-    expect(opened()).toEqual([IDS[1]]);
   });
 
   it("follow what was done in another tab", () => {
@@ -123,7 +117,7 @@ describe("the strip", () => {
     store(JSON.stringify({ done: [IDS[0], IDS[2]] }));
     open();
     expect(strip()).toHaveTextContent(`Experiment 2 of 6: ${LAB_GUIDE[1].title}`);
-    expect(within(strip()!).getByRole("link", { name: LAB_GUIDE[1].title })).toHaveAttribute("href", `/learn#experiment-${IDS[1]}`);
+    expect(within(strip()!).getByRole("link", { name: LAB_GUIDE[1].title })).toHaveAttribute("href", learnHref(`experiment-${IDS[1]}`));
     press(doneBox(IDS[1]));
     expect(strip()).toHaveTextContent(`Experiment 4 of 6: ${LAB_GUIDE[3].title}`);
   });

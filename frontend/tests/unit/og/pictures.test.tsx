@@ -8,12 +8,15 @@ import * as home from "@/app/opengraph-image";
 import * as findings from "@/app/findings/opengraph-image";
 import * as finding from "@/app/findings/[slug]/opengraph-image";
 import * as learn from "@/app/learn/opengraph-image";
+import * as chapter from "@/app/learn/[slug]/opengraph-image";
+import * as glossary from "@/app/learn/glossary/opengraph-image";
 import * as privacy from "@/app/privacy/opengraph-image";
 import * as support from "@/app/support/opengraph-image";
 import { WHO } from "@/components/about/AboutPage";
 import { Crest } from "@/components/brand/Logo";
 import { EntryChart } from "@/components/findings/EntryChart";
 import { WHY } from "@/components/support/SupportPage";
+import { COURSE } from "@/content/course";
 import { POSTS } from "@/content/findings";
 import { dayInWords } from "@/lib/findings/posts";
 import { firstSentence, plainText } from "@/lib/findings/text";
@@ -35,9 +38,11 @@ const close = (text: string) => text.replace(/\s+/g, "");
 const PAGES = [
   { path: "/", page: "page.tsx", file: home, draw: () => home.default() },
   { path: "/learn", page: "learn/page.tsx", file: learn, draw: () => learn.default() },
+  { path: "/learn/glossary", page: "learn/glossary/page.tsx", file: glossary, draw: () => glossary.default() },
   { path: "/findings", page: "findings/page.tsx", file: findings, draw: () => findings.default() },
   { path: "/about", page: "about/page.tsx", file: about, draw: () => about.default() },
   { path: "/privacy", page: "privacy/page.tsx", file: privacy, draw: () => privacy.default() },
+  ...COURSE.map(({ slug }) => ({ path: `/learn/${slug}`, page: "learn/[slug]/page.tsx", file: chapter, draw: () => chapter.default({ params: Promise.resolve({ slug }) }) })),
   { path: "/support", page: "support/page.tsx", file: support, draw: () => support.default() },
   ...POSTS.map(({ slug }) => ({ path: `/findings/${slug}`, page: "findings/[slug]/page.tsx", file: finding, draw: () => finding.default({ params: Promise.resolve({ slug }) }) })),
 ];
@@ -66,7 +71,9 @@ describe("the picture of a public page", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it("is made in the build for every post, and for no other address", () => {
+  it("is made in the build for every post and every chapter, and for no other address", () => {
+    expect(chapter.generateStaticParams()).toEqual(COURSE.map(({ slug }) => ({ slug })));
+    expect(chapter.dynamicParams).toBe(false);
     expect(finding.generateStaticParams()).toEqual(POSTS.map(({ slug }) => ({ slug })));
     expect(finding.dynamicParams).toBe(false);
   });
@@ -75,7 +82,8 @@ describe("the picture of a public page", () => {
     expect(words(<HomePicture />)).toContain(close("Learn how AI finds its answers."));
     expect(read("components/home/Opening.tsx").replace(/<br[^>]*>/, "")).toContain("Learn how AI finds its answers.");
     const said = (alt: string, title: string) => alt.slice(title.length + 2, alt.indexOf(". The RAG Observatory"));
-    expect(read("components/learn/LearnPage.tsx")).toContain(said(learn.alt, "How it works"));
+    expect(read("components/learn/anchors.ts")).toContain(said(learn.alt, "How it works"));
+    expect(read("components/learn/anchors.ts")).toContain(glossary.alt.slice("Glossary. ".length, glossary.alt.indexOf(" How it works, The RAG Observatory")));
     expect(read("components/privacy/PrivacyPage.tsx")).toContain(said(privacy.alt, "Privacy"));
     expect(read("app/findings/page.tsx").replace("retrieval-augmented generation (RAG)", "RAG")).toContain(said(findings.alt, "Findings"));
     expect(about.alt).toContain(WHO);

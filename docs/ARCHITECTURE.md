@@ -102,7 +102,7 @@ They go to the person who asked, inside the response, and are kept nowhere: not 
 
 **Setup** is the same for everyone who may read it. It names no key and no address, and says nothing about what is stored. A step the server leaves out comes with a code (`switched_off`, `not_downloaded`, `not_installed`, `no_chat_model`, `chat_model_not_in_use`, `not_running` or `no_disk`) and a sentence for people. Where the chat model runs in Ollama, Ollama is asked whether it is there and has the model. A hosted model is not asked: the server goes by the key it has and by what became of its last question (`ModelProvider.trouble`), and says `chat_model_not_in_use` if that failed for a reason that lasts. The admin reads why in `cannot_answer` of `GET /models/active`.
 
-**The lab's vectors** come from the store that files are added to, even while a named index answers the searches, because that index may keep them compressed. They are little-endian float32 rows in base64: 1,000 of 384 numbers are about 2 MB, under the 4.5 MB a serverless host sends. Where a vector has more numbers, a page holds fewer passages. The oldest document comes first, so one added while someone reads the pages lands after them all. Passages whose vectors another embedding model made are on no page and not in `total`; `left_out` says how many there are. Reading them is not a search: it counts for nobody's usage and is not among the recent searches.
+**The lab's vectors** come from the store that files are added to, even while a named index answers the searches, because that index may keep them compressed. They are little-endian float32 rows in base64: 1,000 of 384 numbers are about 2 MB, under the 4.5 MB a serverless host sends. Where a vector has more numbers, a page holds fewer passages. The oldest document comes first, so one added while someone reads the pages lands after them all. That goes by the order the passages were stored in and not by the time, which is in whole seconds; ChromaDB gives them back by their ids, so there the order is read from its own table (`VectorStore.records`). Passages whose vectors another embedding model made are on no page and not in `total`; `left_out` says how many there are. Reading them is not a search: it counts for nobody's usage and is not among the recent searches.
 
 ## Vector stores and named indexes
 
@@ -168,6 +168,7 @@ Requests already past their sign-in check could still leave such files, here or 
 - Deleting empties the row and leaves it as a mark, for the 100 deleted last, so that a device that has not heard of it cannot bring the conversation back. The browser removes it only once the server has.
 - The 30 most recent are kept, and the latest 100,000 characters of one, as in the browser. Of a longer one the passages of the first answers go first, then its first turns. One that made room leaves no mark: a browser that asks in it again is told that the server no longer has it, and hands in all of it.
 - A passage is stored as its id and scores, for every answer, and its words are read from the library when a browser asks, by the reader's rights at that moment. The passages of a file that was deleted are therefore not kept here; they keep their number, because the answer cites it, and say that they are gone. If the file was only cut anew since, the passage with the same text takes its place or, where there is none, what stands at that place in the file now: that one is marked `cut_since`, and the page says so. Up to 20,000 characters of a passage go along (one stored by an earlier version can be that long, see Known gaps), and one answer holds at most about 3 MB of conversations with their passages, under the 4.5 MB a serverless host sends. The passages of the last answer take at most 1 MB, and those of all the earlier ones together as much. The browser asks again for the conversations that did not fit.
+- On a server with pipelines a turn that was asked through one notes it, by its id and the name it had then, so that the page can say which it was, also once it is deleted. A turn without one is stored as it always was. The passages that a pipeline cut for itself are not in the library: their words are read from its set of passages (`sets.own_passages`), by the same rights, and are gone once that set is, or was made anew from other words. On another device such a passage is the one that was found, also where the answer was written from the larger piece around it.
 - With `RAG_SECRET_KEY` set, each conversation is sealed as passages are (Hosted mode, below) and bound to its account and id. One that does not open is left as it is, because the right key may come back: it is not counted among the 30, makes no room for newer ones, does not hold up the others, and the person is told. "Delete all" is how its owner is rid of it.
 - Every request goes out only if the token in use is that account's, checked just before it leaves, so a tab whose browser was meanwhile signed in to another account neither hands its conversations to it nor deletes that account's.
 
@@ -262,6 +263,16 @@ The site counts which of its pages and features are used, to show the admin what
 | `benchmark_run`, `stress_run` | | indexes compared; vectors tried |
 | `page_read` | which page | |
 | `setting_changed` (admin) | search or models | |
+
+A server with pipelines counts five more, and three more pages under `page_read` (`shared`, `build`, `evaluate`):
+
+| Event | Its `kind` | Also |
+|---|---|---|
+| `pipeline_saved` | | |
+| `set_made` (the passages of a pipeline) | | passages made, time |
+| `pipeline_exported` | file, link, LangChain or LlamaIndex | |
+| `test_set_made` | by hand, asked before, imported or suggested | |
+| `measured` | searches or answers | questions, time |
 
 A row has the account's id, the day and the hour in UTC but not the minute, the event, and at most those three facts: a word (`kind`), a count (`n`) and a time in milliseconds (`ms`). Its own id is random, because a running number would tell the order within the hour. One function (`_checked`) lets nothing into the table that is not on the list, whether it comes from a page or from the server itself, and there is no column for a text, an address or a browser. So no question, answer, passage, file name or search word can be in it. `tests/test_usage.py` holds the list and the columns a second time.
 

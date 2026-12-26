@@ -277,7 +277,7 @@ class DatabaseVectorStore:
             bump_version(db, VECTORS, self._noted)
 
     def _write(self, texts, embeddings, metadatas, ids, *, replace: bool) -> None:
-        rows = self._rows(texts, embeddings, metadatas, ids)
+        rows = self._rows(texts, embeddings, metadatas, ids, beside=bool(self.ids) and not replace)
         with session_scope() as db:
             if replace:
                 db.execute(delete(Chunk))
@@ -285,13 +285,20 @@ class DatabaseVectorStore:
             bump_version(db, CORPUS)
         self.reload()  # also picks up anything another instance added meanwhile
 
-    def _rows(self, texts, embeddings, metadatas, ids) -> List[Dict[str, Any]]:
-        """These chunks as rows of the table."""
+    def _rows(self, texts, embeddings, metadatas, ids, *, beside: bool) -> List[Dict[str, Any]]:
+        """These chunks as rows of the table. ``beside``: some of those stored now stay beside them, so their vectors must
+        be as long. A single one that is not would be written, and then neither this server nor the next to start could
+        put the vectors together."""
         vectors = np.asarray(embeddings, dtype=np.float32)
         metas = list(metadatas) if metadatas is not None else [{} for _ in texts]
         keys = list(ids) if ids is not None else [f"id_{len(self.ids) + i}" for i in range(len(texts))]
         if not len(texts) == len(vectors) == len(metas) == len(keys):
             raise ValueError("texts, embeddings, metadatas and ids must have the same length")
+        if beside and len(vectors) and vectors.shape[-1] != self._matrix.shape[1]:
+            raise ValueError(
+                f"The vectors stored here have {self._matrix.shape[1]} numbers each, and the new ones {vectors.shape[-1]}: "
+                "another embedding model made them. Nothing was stored."
+            )
         return [
             self._row(key, text, _from_caller(meta), vector.tobytes())
             for key, text, meta, vector in zip(keys, texts, metas, vectors)
@@ -337,7 +344,7 @@ class DatabaseVectorStore:
         version: Optional[int] = None,
     ) -> None:
         """See ``VectorStoreProtocol``. One transaction, and instances take turns at it."""
-        rows = self._rows(texts, embeddings, metadatas, ids)
+        rows = self._rows(texts, embeddings, metadatas, ids, beside=gone is not None and not set(self.ids) <= set(gone))
         with session_scope() as db:
             _alone(db)
             self._check_version(db, version)

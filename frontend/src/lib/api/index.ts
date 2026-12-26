@@ -17,3 +17,6 @@ export * as authApi from "./auth";
 export * as accountApi from "./account";
 export * as labApi from "./lab";
 export * as studyApi from "./study";
+export * as pipelinesApi from "./pipelines";
+export * as evaluateApi from "./evaluate";
+export * as budgetApi from "./budget";
