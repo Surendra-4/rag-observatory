@@ -273,6 +273,7 @@ KEY_PLACEHOLDER = "[key removed]"
 _MASK = r"[*•#]{2,}|\.{3,}|…|[xX]{4,}"
 _MASKED = re.compile(rf"(?<![\w*•#.…-])[\w*•#.…-]*(?:{_MASK})[\w*•#.…-]*")
 _PART_OF_A_KEY = 3  # characters: fewer say nothing
+_SHARED_WITH_A_KEY = 4  # characters in a row that the key has too, anywhere in what is masked: hardly a word has them
 
 #: The line an OpenAI-style stream closes with, after its last event.
 STREAM_DONE = "[DONE]"
@@ -410,7 +411,12 @@ class HTTPChatProvider(ModelProvider):
 
         def unless_part_of_it(found: "re.Match[str]") -> str:
             left = [piece.strip(".") for piece in re.split(_MASK, found[0])]
-            return KEY_PLACEHOLDER if any(len(piece) >= _PART_OF_A_KEY and piece in key for piece in left) else found[0]
+            if any(len(piece) >= _PART_OF_A_KEY and piece in key for piece in left):
+                return KEY_PLACEHOLDER
+            # A mask of x takes the x that the key begins or ends with to itself, and can leave too little to know it by.
+            masked = found[0]
+            shared = any(masked[at:at + _SHARED_WITH_A_KEY] in key for at in range(len(masked) - _SHARED_WITH_A_KEY + 1))
+            return KEY_PLACEHOLDER if shared else masked
 
         return _MASKED.sub(unless_part_of_it, text.replace(repr(key)[1:-1], KEY_PLACEHOLDER))
 

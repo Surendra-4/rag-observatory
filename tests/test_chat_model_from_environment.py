@@ -404,6 +404,19 @@ def test_no_part_of_the_key_is_in_what_a_provider_says_of_it(sonnet, provider, c
         sonnet.complete("Q?")
 
 
+@pytest.mark.parametrize("key", ["QZWVJKQZWVJKQZWVJKQZWVJKQZWVJKQZWVJKXXZZ", "XXZZXQZWVJKQZWVJKQZWVJKQZWVJKQZWVJKQXXXQ"])
+def test_a_mask_of_x_that_runs_into_the_x_of_the_key_hides_none_of_it(give, provider, key):
+    """A provider that masks with x, and a key that goes on with x: "xxxxxxxxxXXZZ" reads as a longer mask before "ZZ"."""
+    give(key, **ANTHROPIC)
+    made = make_chat_provider(ChatModelConfig(provider="anthropic", model=SONNET))
+    for quoted in (f"{'x' * 9}{key[-4:]}", f"{key[:5]}{'X' * 6}{key[-6:]}", f"{key[:4]}{'x' * 4}"):
+        provider.says = lambda _: (401, {"type": "error", "error": {"type": "x", "message": f"Key provided: {quoted}. See the docs..."}})
+        with pytest.raises(online_base.ProviderError) as failed:
+            made.complete("Q?")
+        assert _parts_in(failed.value.message, key) == _parts_in(failed.value.for_admin, key) == []
+        assert "See the docs..." in failed.value.for_admin
+
+
 def test_a_key_with_a_line_break_in_it_is_not_quoted_either(give, provider, caplog):
     """``requests`` refuses to send it, and shows it in its error with the break written as ``\\n``."""
     key = give(f"{_made_up()}\n{_made_up()}", **ANTHROPIC)

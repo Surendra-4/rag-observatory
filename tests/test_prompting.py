@@ -103,6 +103,14 @@ def test_every_provider_sends_the_rules_apart_and_shows_what_it_sent(wire, provi
     assert RULES not in str(note.settings) and user not in str(note.settings)
 
 
+def test_the_rules_ask_for_an_answer_that_the_page_can_show():
+    """The page shows the words of an answer as they are, so "**" and the lines of a table would stand in it as they were written."""
+    first = RULES.split("\n\n")[0]
+    assert "as plain text, in sentences and short paragraphs" in first
+    assert "Do not use Markdown: no headings, no bold or italics, no bullet points and no tables." in first
+    assert "*" not in RULES and "#" not in RULES and "|" not in RULES  # nor do they show it what they forbid
+
+
 @pytest.mark.parametrize("provider", PROVIDERS, ids=lambda provider: provider.capabilities.name)
 def test_a_question_without_passages_goes_alone(wire, provider):
     """That is how a model is asked to restate or reword one."""

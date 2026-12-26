@@ -40,7 +40,7 @@ describe("the thread", () => {
       "4 passages, 3 in both lists",
       `skipped: ${NOT_RUN.switched_off}`,
       "The best 2 of 4 passages",
-      "2 passages and your question, 1,128 characters in all",
+      "2 passages and your question, 1,281 characters in all",
       "Finished. 64 tokens written",
     ]);
   });
