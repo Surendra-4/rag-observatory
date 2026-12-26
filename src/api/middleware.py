@@ -1,14 +1,17 @@
-"""HTTP middleware: correlation IDs + per-request timing."""
+"""HTTP middleware: correlation IDs, per-request timing, and keeping what failed."""
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from src import failures
 from src.logging_setup import get_logger
 from src.observability import get_metrics
 
@@ -20,6 +23,10 @@ REQUEST_ID_HEADER = "X-Request-ID"
 def _route_template(request: Request) -> str:
     """The route template (``/api/v1/jobs/{job_id}``), or the raw path for 404s."""
     return getattr(request.scope.get("route"), "path", None) or request.url.path
+
+
+#: What an answer says to every cache on its way: for this person alone, and not to be stored.
+NOT_TO_BE_KEPT = "private, no-store"
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
@@ -40,6 +47,9 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
 
         response: Response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request_id
+        # An answer can hold a person's files or questions. One that names no rule of its own gets "public" from a
+        # host, and a cache between the server and the person may then keep it. The few that stream say their own.
+        response.headers.setdefault("Cache-Control", NOT_TO_BE_KEPT)
         return response
 
 
@@ -103,3 +113,35 @@ class TimingMiddleware(BaseHTTPMiddleware):
             request.method, request.url.path, response.status_code, elapsed_ms, request_id,
         )
         return response
+
+
+class FailuresMiddleware:
+    """
+    Has what fails kept for the admin (:mod:`src.failures`): an answer with a
+    status of 500 or above, and an error that breaks one off which has begun.
+
+    It has to be the outermost, so that it sees what the others make of an error.
+    Of every other answer it looks at the status, and that is all: no task, no
+    thread, no write. What failed is written down before its answer goes, because
+    a host may stop a server's work once that has gone.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def answer(message: Message) -> None:
+            if message["type"] == "http.response.start" and message["status"] >= 500:
+                await asyncio.to_thread(failures.answered, scope, message["status"])
+            await send(message)
+
+        with failures.serving(scope):
+            try:
+                await self.app(scope, receive, answer)
+            except Exception as exc:
+                await asyncio.to_thread(failures.unforeseen, exc)
+                raise

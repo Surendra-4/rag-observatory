@@ -288,3 +288,13 @@ class TestConcurrentCollection:
         # All 40 searches recorded.
         r = client.get("/api/v1/metrics/retrieval").json()
         assert r["retrievals_total"] >= 40
+
+
+def test_no_answer_may_be_kept_by_a_cache_on_the_way(client: TestClient):
+    """A host puts "public" into an answer that names no rule of its own, and an answer of the API can hold a person's files."""
+    answers = [
+        client.get("/health"), client.get("/api/v1/nothing-here"), client.post("/api/v1/search", json={}),
+        client.post("/api/v1/search", json={"query": "BM25", "k": 1}), client.get("/api/v1/traces/recent?limit=1"),
+    ]
+    assert {answer.status_code for answer in answers} >= {200, 404, 422}
+    assert [answer.headers["cache-control"] for answer in answers] == ["private, no-store"] * len(answers)

@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/pageErrors", () => ({ tellOfPageError: vi.fn() }));
+
 const source = readFileSync(path.join(process.cwd(), "src/app/global-error.tsx"), "utf8");
 const boom = new Error("boom");
 const reset = vi.fn();
@@ -43,6 +45,20 @@ describe("the page for when the frame of the site broke", () => {
     if (chosen) window.localStorage.setItem("rag_theme", chosen);
     await show();
     expect(document.documentElement.getAttribute("data-theme")).toBe(shown);
+  });
+
+  it("tells the server of it, with what is fetched only then", async () => {
+    await show();
+    const { tellOfPageError } = await import("@/lib/pageErrors");
+    await vi.waitFor(() => expect(tellOfPageError).toHaveBeenCalledWith(boom));
+    expect(source).toMatch(/import\("@\/lib\/pageErrors"\)\.then\(.*\)\.catch\(\(\) => \{\}\);/);
+  });
+
+  it("stands where even that cannot be had", async () => {
+    vi.doMock("@/lib/pageErrors", () => { throw new Error("no such file"); });
+    await show();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This page stopped working");
+    vi.doUnmock("@/lib/pageErrors");
   });
 
   it("needs nothing of the site's own, which may be what broke", async () => {

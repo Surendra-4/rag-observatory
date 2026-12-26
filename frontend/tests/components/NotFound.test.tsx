@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const now = vi.hoisted(() => ({ path: "/no-such-page", replace: vi.fn(), auth: {} as object }));
 vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }) }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => now.auth }));
+// The page that broke tells the server so, and would load itself afresh: neither goes anywhere from a test.
+vi.mock("@/lib/pageErrors", () => ({ tellOfPageError: vi.fn() }));
+vi.mock("@/lib/loadAfresh", () => ({ loadAfresh: vi.fn() }));
 
 import PageError from "@/app/error";
 import NotFound from "@/app/not-found";
@@ -19,7 +22,10 @@ beforeEach(() => {
   now.path = "/no-such-page";
   now.auth = NOBODY;
   now.replace.mockReset();
+  // The frame asks its server a thing or two. No server is there in a test, and none on this machine is to be asked instead.
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("no server in a test")));
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const places = () => within(screen.getByRole("navigation", { name: "Places to go", hidden: true })).getAllByRole("link", { hidden: true }).map((link) => [link.textContent, link.getAttribute("href")]);
 

@@ -24,12 +24,14 @@ PUBLIC = {
     "/auth/providers", "/auth/signup", "/auth/signup/confirm", "/auth/login", "/auth/logout",
     "/auth/reset/request", "/auth/reset/confirm", "/auth/{provider}", "/auth/{provider}/callback",
     "/usage",  # reads of the public pages are counted too, and it always answers 204
+    "/page-errors",  # a page can break for anyone
 }
 ADMIN_ONLY = [
     ("DELETE", "/index?confirm=true", None),
     ("POST", "/cache/clear", None),
     ("GET", "/traces/recent", None),
     ("GET", "/dashboard/usage", None),
+    ("GET", "/dashboard/errors", None),
     ("POST", "/ingest/paths", {"paths": ["x.txt"]}),
     ("GET", "/config/runtime", None),
     ("PATCH", "/config/runtime/live", {"retrieval_rrf_k": 7}),
