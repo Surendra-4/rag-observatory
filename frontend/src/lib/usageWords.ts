@@ -1,4 +1,4 @@
-import type { PageEvent, PUBLIC_PAGES } from "./usage";
+import type { PageEvent, PUBLIC_PAGES, SENT_WITH_PIPELINES } from "./usage";
 
 /** What the server counts by itself, as it does the work. */
 export type ServerEvent = "signed_in" | "file_added" | "file_deleted" | "asked" | "cut_tried" | "setting_changed";
@@ -32,3 +32,26 @@ export const COUNTED: Readonly<Record<PageEvent | ServerEvent, { what: string; f
 export const PUBLIC_PAGE_NAMES: Readonly<Record<(typeof PUBLIC_PAGES)[number], string>> = {
   home: "Home", learn: "How it works", findings: "Findings", post: "Posts of Findings", privacy: "Privacy",
 };
+
+/** What the server counts by itself beside that, where it has pipelines. */
+export type ServerEventWithPipelines = "pipeline_saved" | "set_made" | "measured";
+
+/**
+ * The same for what is counted only on a server with pipelines (WITH_PIPELINES in src/usage.py). The Privacy page does not say
+ * these yet, and has to before pipelines are turned on for anyone: `page_read` with the words here in place of its own, the others
+ * beside those above.
+ */
+export const COUNTED_WITH_PIPELINES: Readonly<Record<keyof typeof SENT_WITH_PIPELINES | ServerEventWithPipelines | "page_read", { what: string; facts: string }>> = {
+  page_read: {
+    what: "Pages opened",
+    facts: "Which page: home, How it works, Findings, a post, Privacy, a shared pipeline, Ask, Files, a file, Build, Evaluate, Indexes, Settings, Account or Dashboard. Not which post, not which file, and not which pipeline.",
+  },
+  pipeline_saved: { what: "Pipelines saved", facts: "Only that you saved or changed one. Not its name, and not what you chose in it." },
+  set_made: { what: "Passages made for a pipeline", facts: "How many passages were made, and how long that took." },
+  pipeline_exported: { what: "Pipelines taken elsewhere", facts: "Whether as a file, as a link, or as code for LangChain or LlamaIndex. Not what is in it." },
+  test_set_made: { what: "Test questions made", facts: "Whether you wrote them by hand, took ones you had asked before, imported them, or had them suggested by the chat model. Not the questions." },
+  measured: { what: "Pipelines measured", facts: "Whether the searches or the answers were measured, on how many questions, and how long it took." },
+};
+
+/** A page more that everyone can read, on such a server. */
+export const PUBLIC_PAGE_NAMES_WITH_PIPELINES = { shared: "Shared pipelines" } as const;

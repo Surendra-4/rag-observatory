@@ -162,6 +162,10 @@ _ACTIONS: Dict[str, _Action] = {
         ("usage_by_visitors_per_caller", ("caller",)),
         ("usage_by_visitors", ("server",)),
     )),
+    # Pipelines of one's own and test sets, and the slices of work behind them.
+    "saving": _Action("Too many changes at once.", (("saving", ("account",)),)),
+    "making": _Action("Too many passages were asked for.", (("making", ("account",)),)),
+    "measuring": _Action("Too much was measured.", (("measuring", ("account",)),)),
     "password_change": _Action("Too many password change attempts.", (("password_change", ("account",)),)),
     # The same count: both are guesses at the account's current password.
     "account_deletion": _Action("Too many attempts to delete this account.", (("password_change", ("account",)),)),
@@ -559,3 +563,61 @@ async def adding(request: Request, user: "Optional[User]" = Depends(require_user
     action = {"POST": "adding", "PUT": "upload_parts"}.get(request.method)
     if action is not None:
         await _for_account(request, action, user)
+
+
+async def saving(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
+    """Saving, changing or deleting a pipeline, a test set or a run. Reading them is not limited."""
+    if request.method != "GET":
+        await _for_account(request, "saving", user)
+
+
+async def making(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
+    """One slice of making the passages of a set."""
+    await _for_account(request, "making", user)
+
+
+async def measuring(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
+    """One slice of a run, or suggesting test questions."""
+    await _for_account(request, "measuring", user)
+
+
+# --------------------------------------------------------------------------- #
+# What one account, or everyone, may use up of something that runs out
+# --------------------------------------------------------------------------- #
+
+
+class Taken(NamedTuple):
+    wait_s: int  # 0: it fits, and is counted. Else how many seconds until it does, and nothing is counted
+    counted: List[_Window]  # for :func:`give_back`, when it was not used after all
+
+
+def take(name: str, limit: Limit, *, account: Optional[str] = None, counts_as: int = 1) -> Taken:
+    """Count something that is there only so often, such as passages made in a day or calls to the chat model in a
+    minute: for one account or, without one, for everyone together. Take it before the work, not after.
+
+    ``name`` is a word of the code, of at most 40 characters. Unlike the actions above this counts on every server, and
+    of the admin too: whether there is such a limit, and whom it is for, is for the caller to know. Raises when the
+    database is away.
+    """
+    now = _now()
+    window = _window_of(name, limit, account, counts_as, now)
+    if counts_as > limit.times or _count([window]):
+        return Taken(window.ends - now, [])
+    _sweep_if_due(now)
+    return Taken(0, [window])
+
+
+def taken(name: str, limit: Limit, *, account: Optional[str] = None) -> int:
+    """How much of it is used up in the window that runs now."""
+    window = _window_of(name, limit, account, 1, _now())
+    with session_scope() as db:
+        return _counts(db, [window]).get(window.key, 0)
+
+
+def _window_of(name: str, limit: Limit, account: Optional[str], counts_as: int, now: int) -> _Window:
+    start = now - now % limit.seconds
+    who = ("account", account) if account is not None else ("server",)
+    key = f"{name}:{limit.seconds}:{start}"
+    return _Window(
+        _STAGE[who[0]], f"{key}:{_digest(key, *who)}", start + limit.seconds, name, limit.times, counts_as, earlier="",
+    )

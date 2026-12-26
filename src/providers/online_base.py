@@ -49,7 +49,7 @@ import dataclasses
 import json
 import re
 import time
-from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Mapping, NamedTuple, Optional, Tuple
 from urllib.parse import urlsplit
 
 import requests
@@ -280,6 +280,57 @@ def dig(data: Any, *keys: str) -> Any:
     return data
 
 
+class Allowed(NamedTuple):
+    """How much a provider says it allows, as it says beside each reply. Numbers and nothing else."""
+
+    at: float  # when it said so, in Unix time
+    calls_per_day: Optional[int] = None
+    calls_left: Optional[int] = None  # of those
+    calls_full_in_s: Optional[float] = None  # until all of them are there again
+    tokens_per_minute: Optional[int] = None
+    retry_after_s: Optional[float] = None  # with a refusal: when to come back
+
+
+# Where a provider says it. No other header of a reply is ever read: some hold keys and accounts. Groq alone says what its
+# numbers are of, requests a day and tokens a minute (https://console.groq.com/docs/rate-limits, read on 2026-12-25).
+_SAID_IN: Dict[str, Dict[str, str]] = {
+    "groq": {
+        "calls_per_day": "x-ratelimit-limit-requests",
+        "calls_left": "x-ratelimit-remaining-requests",
+        "calls_full_in_s": "x-ratelimit-reset-requests",
+        "tokens_per_minute": "x-ratelimit-limit-tokens",
+        "retry_after_s": "retry-after",
+    },
+}
+_A_COUNT = re.compile(r"\d{1,9}", re.A)
+# "2m59.56s", "7.66ms", "1d2h".
+_A_WAIT = re.compile(r"(?:(\d{1,3})d)?(?:(\d{1,3})h)?(?:(\d{1,4})m)?(?:(\d{1,6}(?:\.\d{1,9})?)s)?(?:(\d{1,6}(?:\.\d{1,9})?)ms)?", re.A)
+
+
+def _now() -> float:
+    """Tests replace it."""
+    return time.time()
+
+
+def _seconds(said: str) -> Optional[float]:
+    if _A_COUNT.fullmatch(said):
+        return float(said)
+    found = _A_WAIT.fullmatch(said)
+    if found is None or not said:
+        return None
+    return float(sum(float(part) * each for part, each in zip(found.groups(), (86_400, 3_600, 60, 1, 0.001)) if part))
+
+
+def allowed_by(provider: str, headers: Optional[Mapping[str, Any]]) -> Optional[Allowed]:
+    """What the named headers of a reply say, and only where what they hold is a number: anything else is passed over."""
+    numbers: Dict[str, Any] = {}
+    for name, header in _SAID_IN.get(provider, {}).items():
+        said = headers.get(header) if headers else None
+        if isinstance(said, str):
+            numbers[name] = _seconds(said) if name.endswith("_s") else int(said) if _A_COUNT.fullmatch(said) else None
+    return Allowed(at=_now(), **numbers) if any(number is not None for number in numbers.values()) else None
+
+
 def forget_what_models_need() -> None:
     """Start finding out again what each model needs changed (for tests)."""
     _LEARNED.clear()
@@ -313,6 +364,8 @@ class HTTPChatProvider(ModelProvider):
         super().__init__(config, api_key=api_key)
         self.base_url = (config.base_url or self.DEFAULT_BASE_URL).rstrip("/")
         self.request_timeout_s = config.request_timeout_s
+        #: What the provider said last of how much it allows. The chat desk goes by it (src/chat_desk.py).
+        self.allowed: Optional[Allowed] = None
 
     # -- provider-specific hooks (override) ---------------------------------- #
 
@@ -346,6 +399,9 @@ class HTTPChatProvider(ModelProvider):
 
     def _parse_models(self, data: Dict[str, Any]) -> List[ProviderModel]:
         raise NotImplementedError
+
+    def _hold_to(self, payload: Dict[str, Any], form: Mapping[str, Any]) -> None:
+        """Have the API itself see to it that the reply fits ``form``, a JSON schema, where it can."""
 
     def _refusable(self) -> Dict[str, Refusable]:
         """Settings in the chat payload that some models refuse, by name."""
@@ -481,6 +537,8 @@ class HTTPChatProvider(ModelProvider):
         except requests.exceptions.RequestException as exc:
             # Not chained: a traceback would print the original text, key and all.
             raise self._out_of_reach(exc) from None
+        if method == "POST":
+            self.allowed = allowed_by(self.name, getattr(resp, "headers", None)) or self.allowed
         if resp.status_code >= 400:
             body = ""
             try:
@@ -510,6 +568,8 @@ class HTTPChatProvider(ModelProvider):
             response = self._send_chat(payload, stream=stream, asked=asked, note=note)
         except ProviderError as exc:
             self._trouble = self._trouble_in(exc)
+            if note is not None:
+                note.error = exc  # the provider did not take the call: the chat desk gives it back
             raise
         self._trouble = None
         return response
@@ -786,6 +846,22 @@ class HTTPChatProvider(ModelProvider):
         ``NoAnswerError`` when the model wrote nothing or was declined partway."""
         self._require_api_key()
         payload = self._build_chat_payload(*messages(prompt, context, history), max_tokens, temperature, stream=False)
+        return self._whole(payload, max_tokens, note)
+
+    def reply(
+        self, system: str, user: str, *, form: Optional[Mapping[str, Any]] = None,
+        max_tokens: int = 512, temperature: float = 0.2, note: Optional[ChatNote] = None,
+    ) -> str:
+        """The model's reply to a system part and a user part of the caller's own: what the chat desk asks with
+        (src/chat_desk.py). ``form`` is a JSON schema, and whether the reply fits it is for the caller to see: not every
+        API and model can be held to one. Raises as :meth:`complete` does."""
+        self._require_api_key()
+        payload = self._build_chat_payload(system, user, max_tokens, temperature, stream=False)
+        if form is not None:
+            self._hold_to(payload, form)
+        return self._whole(payload, max_tokens, note)
+
+    def _whole(self, payload: Dict[str, Any], max_tokens: int, note: Optional[ChatNote]) -> str:
         data = self._json(self._post_chat(payload, stream=False, asked=max_tokens, note=note))
         self._note_reply(note, data)
         text = self._extract_nonstream_text(data).strip()

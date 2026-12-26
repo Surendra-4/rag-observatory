@@ -20,7 +20,7 @@ reports identify the caller.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from src.providers.base import (
     ModelKind,
@@ -37,6 +37,37 @@ _NOT_CHAT = (
     "embed", "whisper", "tts", "speech", "transcribe", "audio", "realtime", "dall-e", "image", "sora",
     "moderation", "guard", "orpheus", "rerank",
 )
+
+
+def _leaves_nothing_open(form: Any) -> bool:
+    """Whether a JSON schema is one that a model can be held to strictly: every object in it names all its fields, needs
+    all of them and allows no other."""
+    if isinstance(form, list):
+        return all(_leaves_nothing_open(part) for part in form)
+    if not isinstance(form, Mapping):
+        return True
+    if form.get("type") == "object" and (
+        form.get("additionalProperties") is not False or set(form.get("properties", ())) != set(form.get("required", ()))
+    ):
+        return False
+    return all(_leaves_nothing_open(part) for part in form.values())
+
+
+# How many or how much there may be. Groq does not say whether it takes these (its page on structured outputs, read on
+# 2026-12-25), and an API that takes none refuses the whole request. The desk looks at them itself.
+_BOUNDS = {"minItems", "maxItems", "minimum", "maximum"}
+
+
+def _without_bounds(form: Any) -> Any:
+    if isinstance(form, list):
+        return [_without_bounds(part) for part in form]
+    if not isinstance(form, Mapping):
+        return form
+    return {
+        name: {field: _without_bounds(part) for field, part in said.items()} if name == "properties" else _without_bounds(said)
+        for name, said in form.items() if name not in _BOUNDS
+    }
+
 
 # --------------------------------------------------------------------------- #
 # Shared OpenAI-compatible implementation
@@ -87,8 +118,15 @@ class OpenAICompatibleProvider(HTTPChatProvider):
     def _messages_in(self, request: Dict[str, Any]) -> List[Dict[str, str]]:
         return request["messages"]
 
+    def _hold_to(self, payload: Dict[str, Any], form: Mapping[str, Any]) -> None:
+        schema = {"name": "reply", "strict": _leaves_nothing_open(form), "schema": _without_bounds(form)}
+        payload["response_format"] = {"type": "json_schema", "json_schema": schema}
+
     def _refusable(self) -> Dict[str, Refusable]:
         return {
+            "response_format": (
+                ("response_format", "response format", "json_schema"), lambda payload: payload.pop("response_format", None),
+            ),
             "temperature": (("temperature",), lambda payload: payload.pop("temperature", None)),
             "stream_options": (("stream_options", "include_usage"), lambda payload: payload.pop("stream_options", None)),
             "reasoning_effort": (("reasoning_effort", "reasoning effort"), lambda payload: payload.pop("reasoning_effort", None)),

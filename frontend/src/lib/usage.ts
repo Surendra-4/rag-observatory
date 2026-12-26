@@ -11,6 +11,7 @@ import { accountApi, authApi } from "@/lib/api";
 import { defaultHeaders, resolveBaseUrl } from "@/lib/api/client";
 import { getToken, onAccountChange } from "@/lib/auth/token";
 import type { IndexKind } from "@/lib/lab/types";
+import { hasPipelines } from "@/lib/serverSays";
 
 /** As in lib/lab/recipes.ts, which every page would have to load for these names alone. */
 const INDEX_KINDS = [
@@ -30,13 +31,35 @@ export const SENT_BY_PAGES = {
   page_read: { kinds: [...PUBLIC_PAGES, "ask", "files", "file", "indexes", "settings", "account", "dashboard"], numbers: [] },
 } as const satisfies Record<string, { kinds: readonly string[]; numbers: readonly ("n" | "ms")[] }>;
 
-type Sent = typeof SENT_BY_PAGES;
-export type PageEvent = keyof Sent;
-export type CountedPage = Sent["page_read"]["kinds"][number];
-type Facts<E extends PageEvent> = ([Sent[E]["kinds"][number]] extends [never] ? unknown : { kind: Sent[E]["kinds"][number] }) & Record<Sent[E]["numbers"][number], number>;
+/** Pages that are there only on a server with pipelines. The first, which opens the link to one, is for everyone. */
+export const PAGES_WITH_PIPELINES = ["shared", "build", "evaluate"] as const;
+const PUBLIC_WITH_PIPELINES = "shared";
+
+/** What a page can send besides, on such a server. `COUNTED_WITH_PIPELINES` says it in words. */
+export const SENT_WITH_PIPELINES = {
+  pipeline_exported: { kinds: ["file", "link", "langchain", "llamaindex"], numbers: [] },
+  test_set_made: { kinds: ["by_hand", "asked_before", "imported", "suggested"], numbers: [] },
+} as const satisfies Record<string, { kinds: readonly string[]; numbers: readonly ("n" | "ms")[] }>;
+
+/** The words and numbers of an event, whichever list it is in. Null for one that is in neither. */
+function listed(name: string): { kinds: readonly string[]; numbers: readonly ("n" | "ms")[] } | null {
+  if (Object.hasOwn(SENT_WITH_PIPELINES, name)) return SENT_WITH_PIPELINES[name as keyof typeof SENT_WITH_PIPELINES];
+  if (!Object.hasOwn(SENT_BY_PAGES, name)) return null;
+  const event = SENT_BY_PAGES[name as PageEvent];
+  return name === "page_read" ? { ...event, kinds: [...event.kinds, ...PAGES_WITH_PIPELINES] } : event;
+}
+
+/** Whether an event is only for a server with pipelines. It is dropped on one that has none, which would drop it too. */
+const ofPipelines = ({ name, kind }: UsageEvent): boolean =>
+  Object.hasOwn(SENT_WITH_PIPELINES, name) || (name === "page_read" && (PAGES_WITH_PIPELINES as readonly string[]).includes(kind ?? ""));
+
+type Sent = Omit<typeof SENT_BY_PAGES, "page_read"> & typeof SENT_WITH_PIPELINES & { page_read: { kinds: readonly CountedPage[]; numbers: readonly [] } };
+export type PageEvent = keyof typeof SENT_BY_PAGES;
+export type CountedPage = (typeof SENT_BY_PAGES)["page_read"]["kinds"][number] | (typeof PAGES_WITH_PIPELINES)[number];
+type Facts<E extends keyof Sent> = ([Sent[E]["kinds"][number]] extends [never] ? unknown : { kind: Sent[E]["kinds"][number] }) & Record<Sent[E]["numbers"][number], number>;
 
 interface UsageEvent {
-  name: PageEvent;
+  name: keyof Sent;
   kind?: string;
   n?: number;
   ms?: number;
@@ -105,9 +128,10 @@ export async function setCounted(on: boolean): Promise<Counting> {
 }
 
 /** The event as the server takes it: only names, words and whole numbers from the list above. Null for anything else. */
-function eventOf(name: PageEvent, facts: Omit<UsageEvent, "name">): UsageEvent | null {
-  if (!Object.hasOwn(SENT_BY_PAGES, name)) return null;
-  const { kinds, numbers }: { kinds: readonly string[]; numbers: readonly ("n" | "ms")[] } = SENT_BY_PAGES[name];
+function eventOf(name: keyof Sent, facts: Omit<UsageEvent, "name">): UsageEvent | null {
+  const takes = listed(name);
+  if (!takes) return null;
+  const { kinds, numbers } = takes;
   const event: UsageEvent = { name };
   if (kinds.length) {
     if (!kinds.includes(facts.kind ?? "")) return null;
@@ -121,10 +145,10 @@ function eventOf(name: PageEvent, facts: Omit<UsageEvent, "name">): UsageEvent |
   return event;
 }
 
-const isPublic = ({ name, kind }: UsageEvent): boolean => name === "page_read" && (PUBLIC_PAGES as readonly string[]).includes(kind ?? "");
+const isPublic = ({ name, kind }: UsageEvent): boolean => name === "page_read" && ([...PUBLIC_PAGES, PUBLIC_WITH_PIPELINES] as readonly string[]).includes(kind ?? "");
 
 /** Counts one thing that was done. */
-export function count<E extends PageEvent>(name: E, facts: Facts<E>): void {
+export function count<E extends keyof Sent>(name: E, facts: Facts<E>): void {
   if (typeof window === "undefined" || here === false) return;
   const event = eventOf(name, facts);
   // Before the server has said whether it counts, only so many wait.
@@ -143,7 +167,7 @@ async function send(): Promise<void> {
       await counting();
       if (here === null) return; // somebody else is signed in by now
     }
-    const events = waiting;
+    const events = waiting.filter((event) => !ofPipelines(event) || hasPipelines());
     waiting = [];
     if (!here || !events.length) return;
     const base = resolveBaseUrl();

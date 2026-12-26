@@ -16,7 +16,21 @@ from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Collection, Dict, FrozenSet, Iterator, List, Literal, Optional, Sequence, Set, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Collection,
+    Dict,
+    FrozenSet,
+    Iterator,
+    List,
+    Literal,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    Union,
+)
 from uuid import uuid4
 
 import numpy as np
@@ -42,6 +56,9 @@ from src.reranker import CrossEncoderReranker, reranker_is_missing
 from src.retrieval_trace import RecordedTrace, RetrievalTrace, Steps, StrategyCandidates
 from src.rrf import rrf_with_ranks
 from src.vector_store import make_vector_store
+
+if TYPE_CHECKING:
+    from src.pipelines.contracts import Spending
 
 logger = get_logger(__name__)
 
@@ -274,6 +291,7 @@ class Added(int):
     replaced: int
     not_cleaned: int
     documents: FrozenSet[str]
+    kept: int = 0  # of a file that took the place of another: how many passages are the same, so that no vector was made for them
 
     def __new__(cls, stored: int, replaced: int = 0, not_cleaned: int = 0, documents: Collection[str] = ()) -> Added:
         added = super().__new__(cls, stored)
@@ -472,6 +490,9 @@ class RAGPipeline:
             else data_path(Path("indices") / "rag_system", self.settings)
         )
         self.index_dir = str(index_path)
+        # The text of the files is kept in the accounts' database, and only for the server's own library: one in a folder of
+        # its own holds other files.
+        self._has_texts = index_dir is None or self.settings.vector_store.backend == "database"
         # Named indexes are snapshots of the library, so they must forget what
         # the library forgets. Set by the app where named indexes exist.
         self.index_manager: Optional[Any] = None
@@ -548,6 +569,9 @@ class RAGPipeline:
             self.index_dir, self.llm.model, self.enable_reranker, self.enable_expansion,
             self.cache.backend_name,
         )
+        texts = self._texts()
+        if texts is not None:
+            texts.sweep(self)
 
     # ------------------------------------------------------------------ #
     # The live library, read whole. Each property reads it once; code that
@@ -650,6 +674,7 @@ class RAGPipeline:
         reset: bool = False,
         owner_id: Optional[str] = None,
         owner_cap: Optional[int] = None,
+        instead_of: Optional[str] = None,
     ) -> Added:
         """Chunk raw text and add it to the library. One that is there already is not
         stored twice (see :meth:`_index_chunks`). With ``reset`` the documents take the
@@ -657,7 +682,8 @@ class RAGPipeline:
 
         ``owner_id`` makes the documents private to that account; without it
         they are shared with everyone. ``owner_cap`` bounds how many chunks the
-        owner may hold in total.
+        owner may hold in total. ``instead_of`` is a document of the same owner that the
+        only one given takes the place of, in one step.
         """
         logger.info("Ingesting %d documents (reset=%s)", len(documents), reset)
         added_at = int(time.time())
@@ -667,7 +693,11 @@ class RAGPipeline:
             meta.setdefault("document_name", f"document_{i}")
             doc_id = compute_doc_id(doc, owner=owner_id)
             cuts[doc_id] = self.chunker.chunk_text(doc, metadata=_stamped(meta, owner_id, added_at), doc_id=doc_id)
-        return self._index_chunks(cuts, reset=reset, owner_id=owner_id, owner_cap=owner_cap)
+        added = self._index_chunks(cuts, reset=reset, owner_id=owner_id, owner_cap=owner_cap, instead_of=instead_of)
+        texts = self._texts()
+        if texts is not None:
+            texts.keep_texts(self, documents, metadatas, owner_id, added, instead_of)
+        return added
 
     def ingest_files(
         self,
@@ -678,6 +708,7 @@ class RAGPipeline:
         fail_fast: Optional[bool] = None,
         owner_id: Optional[str] = None,
         owner_cap: Optional[int] = None,
+        instead_of: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Load and index files of any registered format.
@@ -689,7 +720,9 @@ class RAGPipeline:
         "doc_id", "document_name"}…], "chunks": int, "replaced": int, "not_cleaned": int}``, the
         last three as in :class:`Added`. ``incomplete`` are those of the successes that could not
         be read whole, and ``already_here`` those whose text the library had, each with the document
-        that holds it. ``reset``, ``owner_id`` and ``owner_cap`` work as in :meth:`ingest_documents`.
+        that holds it. ``reset``, ``owner_id``, ``owner_cap`` and ``instead_of``
+        work as in :meth:`ingest_documents`; with the last there is also ``kept``, as in :class:`Added`, and ``by``, the document
+        that the one file is, or None if it was not stored.
         """
         from src.loaders import LoaderError, default_registry
 
@@ -704,6 +737,7 @@ class RAGPipeline:
         failures: List[Dict[str, str]] = []
         incomplete: List[Dict[str, str]] = []
         cuts: Dict[str, List[Dict[str, Any]]] = {}
+        texts, texts_read = self._texts(), {}
         added_at = int(time.time())
         # The log names a file by its place in the batch: an uploaded file's name
         # is its owner's business, and the reason quotes it.
@@ -723,6 +757,8 @@ class RAGPipeline:
                 if not chunks:  # else it would pass for one that was added, or was there already
                     raise LoaderError(document.problem or NO_TEXT)
                 cuts[doc_id] = chunks
+                if texts is not None:
+                    texts_read[doc_id] = texts.of_a_file(document)
                 read.append((str(path), str(resolved), doc_id))
                 missing = [document.problem, UNREAD_CHARACTERS if "\ufffd" in document.total_text else None]
                 if any(missing):
@@ -740,7 +776,10 @@ class RAGPipeline:
         if any(cuts.values()):
             added = self._index_chunks(
                 cuts, reset=reset, owner_id=owner_id, owner_cap=owner_cap, no_room=None if fail_fast else no_room,
+                instead_of=instead_of,
             )
+            if texts is not None:
+                texts.keep(self, texts_read, owner_id, added, instead_of)
         else:
             logger.warning("No chunks produced (all files failed or empty); index untouched")
         if no_room:
@@ -759,7 +798,26 @@ class RAGPipeline:
             "successes": [resolved for _, resolved, _ in read], "failures": failures, "incomplete": incomplete,
             "already_here": already_here,
             "chunks": int(added), "replaced": added.replaced, "not_cleaned": added.not_cleaned,
+            **({} if instead_of is None else {"kept": added.kept, "by": read[0][2] if read else None}),
         }
+
+    def _texts(self) -> Any:
+        """What keeps the text of the files, for pipelines of one's own (``src/pipelines/sources.py``). None while those are off:
+        then nothing is read or written for it."""
+        if not (self.settings.pipelines.enabled and self._has_texts):
+            return None
+        from src.pipelines import sources
+
+        return sources
+
+    def _forget_texts(self, doc_ids: Optional[Collection[str]], owners: Collection[Optional[str]] = ()) -> int:
+        """Take away what is kept there of these documents (None: of all). Also while pipelines are off, since they may have been
+        on: whoever deletes a file is told that it is gone. Returns how many places may still hold some of it."""
+        if not self._has_texts:
+            return 0
+        from src.pipelines import sources
+
+        return sources.forget(self, doc_ids, owners)
 
     def known_as(self, doc_id: str) -> Dict[str, Any]:
         """A stored document by its id and its name, for whoever adds the same text again."""
@@ -812,6 +870,7 @@ class RAGPipeline:
     def _index_chunks(
         self, cuts: Dict[str, List[Dict[str, Any]]], reset: bool,
         owner_id: Optional[str] = None, owner_cap: Optional[int] = None, no_room: Optional[Dict[str, str]] = None,
+        instead_of: Optional[str] = None,
     ) -> Added:
         """Embed and store documents, each given by its id as the chunks it is cut
         into now, then rebuild BM25.
@@ -823,7 +882,8 @@ class RAGPipeline:
         A document that is stored with just these chunks is left alone. One that is
         stored with others (it was cut by an earlier version, or before the passage
         size was changed), or with the vectors of another embedding model, has all
-        of them replaced.
+        of them replaced. The document ``instead_of``, if it is the owner's and another one, goes as they come:
+        the vectors of the passages that they have in common are taken over.
 
         Nothing live changes until the new vectors are safely written, all in one
         step, so a failed ingest leaves the current corpus searchable.
@@ -834,24 +894,34 @@ class RAGPipeline:
             raise ValueError("No text content to index.")
 
         vectors: Dict[str, Any] = {}  # by chunk id: starting over does not embed again
+        kept = 0
         while True:
             if self._changed_elsewhere():
                 self.reload_corpus()
                 self._check_may_add(reset)
             stored = self._library.records
+            replaced = set() if instead_of is None or instead_of in cuts else {
+                r["chunk_id"] for r in stored
+                if r["metadata"].get("document_id") == instead_of and r["metadata"].get("owner_id") == owner_id
+            }
+            if replaced:
+                stored = [r for r in stored if r["chunk_id"] not in replaced]
             embed_again = set() if reset else self._embedded_otherwise(cuts)
             fitting = cuts
             if no_room is not None:
                 no_room.clear()
                 fitting = self._that_fit(cuts, [] if reset else stored, embed_again, owner_id, owner_cap, no_room)
             coming, gone = _to_exchange(fitting, stored, reset, embed_again)
-            if not coming:
+            if replaced and fitting:  # if it does not fit, the old one stays
+                gone |= replaced
+            elif not coming:
                 logger.info("Nothing to add: every chunk is already indexed")
                 return Added(0)
             stays = [r for r in stored if r["chunk_id"] not in gone]
             self._check_room(stays, coming, owner_id, owner_cap)
             to_embed = [c for c in coming if c["chunk_id"] not in vectors]
-            at_hand = {} if reset else self._vectors_at_hand(to_embed, embed_again)
+            at_hand = {} if reset else self._vectors_at_hand(to_embed, embed_again, instead_of if replaced else None)
+            kept += len(at_hand)
             vectors.update(self._embed(to_embed, owner_id, at_hand))
 
             store = self._open_default_store()
@@ -879,12 +949,19 @@ class RAGPipeline:
             if reset:  # the text of the library just replaced is not to stay on the disk
                 if self.index_manager is not None:
                     not_cleaned = self.index_manager.forget_all().not_cleaned
+                not_cleaned += (not store.settle()) + self._forget_texts(None)
+            elif replaced:  # nor that of the file whose place was taken
+                if self.index_manager is not None:
+                    not_cleaned = self.index_manager.forget_documents({instead_of}).not_cleaned
                 not_cleaned += not store.settle()
             logger.info(
                 "Ingestion complete: %d chunks added, %d replaced, %d documents and %d chunks in total, fingerprint=%s",
                 len(coming), len(gone), self.document_count, len(self.corpus), self.corpus_fingerprint,
             )
-            return Added(len(coming), replaced=len(gone), not_cleaned=not_cleaned, documents=_documents_of(coming))
+            added = Added(len(coming), replaced=len(gone), not_cleaned=not_cleaned, documents=_documents_of(coming))
+            if replaced:
+                added.kept = kept
+            return added
 
     def _that_fit(
         self, cuts: Dict[str, List[Dict[str, Any]]], stored: List[Dict[str, Any]], embed_again: Collection[str],
@@ -929,14 +1006,20 @@ class RAGPipeline:
                 coming, " on this server", "it", cap - len(stays), f"the server holds up to {cap:,} passages in all",
             ))
 
-    def _vectors_at_hand(self, chunks: List[Dict[str, Any]], embed_again: Collection[str]) -> Dict[str, Any]:
+    def _vectors_at_hand(
+        self, chunks: List[Dict[str, Any]], embed_again: Collection[str], instead_of: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """The vectors, by the id of the chunk, of those of ``chunks`` that their document
         is stored with already, by text, under another id: it was cut anew, and they moved.
-        About a fifth of a file from an earlier version. Not of the documents ``embed_again``."""
+        About a fifth of a file from an earlier version. Not of the documents ``embed_again``.
+        Likewise those that the document ``instead_of`` is stored with, whose place they take."""
         library = self._library
         passages: Dict[Tuple[str, str], Dict[str, Any]] = {}
         for doc_id in (_documents_of(chunks) & library.documents.keys()) - library.words_only - set(embed_again):
             passages.update({(doc_id, p["text"]): p for p in library.passages_of(doc_id)})
+        if instead_of is not None and instead_of not in library.words_only:
+            for doc_id in _documents_of(chunks):
+                passages = {**{(doc_id, p["text"]): p for p in library.passages_of(instead_of)}, **passages}
         at_hand = {c["chunk_id"]: passages.get((c["metadata"]["document_id"], c["text"])) for c in chunks}
         found = {chunk_id: p for chunk_id, p in at_hand.items() if p is not None}
         others, _ = self._told_apart(library.default_store, [*{p["metadata"]["document_id"]: p for p in found.values()}.values()])
@@ -1273,6 +1356,8 @@ class RAGPipeline:
                 self._library = Library(store=store)
         # What the first round could not remove, this one tries again: only what it leaves is left.
         not_cleaned = 0 if self.index_manager is None else self.index_manager.forget_documents(wanted).not_cleaned
+        owners = {r["metadata"].get("owner_id") for r in records if (r["metadata"] or {}).get("document_id") in wanted}
+        not_cleaned += self._forget_texts(wanted, owners)
         logger.info("Deleted %d documents (%d chunks); %d chunks remain", len(wanted), len(gone), len(self.corpus))
         return Removed(len(gone), not_cleaned + (not cleaned))
 
@@ -1428,7 +1513,7 @@ class RAGPipeline:
         if self.corpus_version is not None:
             self._adopt(self.vector_store)  # which holds what another instance has added since
         not_cleaned = 0 if self.index_manager is None else self.index_manager.forget_all().not_cleaned
-        not_cleaned += (not (cleaned or self.vector_store.settle())) + (not self.cache.clear())
+        not_cleaned += (not (cleaned or self.vector_store.settle())) + (not self.cache.clear()) + self._forget_texts(None)
         logger.info("Index reset: %d chunks removed", removed)
         return Removed(removed, not_cleaned)
 
@@ -1846,6 +1931,7 @@ class RAGPipeline:
 
     def standalone_question(
         self, question: str, history: Sequence[Tuple[str, str]], steps: Optional[Steps] = None,
+        *, spending: Optional[Spending] = None,
     ) -> str:
         """Restate a follow-up so that it can be searched for on its own.
 
@@ -1862,10 +1948,12 @@ class RAGPipeline:
         fallback = f"{recent[-1][0]} {question}"
         turns = "\n".join(f"Question: {q}\nAnswer: {a}" for q, a in recent)
         prompt = f"{_REWRITE_ASK}\n\n{turns}\n\nLast question: {question}\nRewritten question:"
-        llm, note = self.llm, None if steps is None else ChatNote()
+        llm, note = self.llm, None if steps is None and spending is None else ChatNote()
         reply: Optional[str] = None
         picked: Optional[str] = None
         problem: Optional[str] = None
+        if spending is not None:
+            spending.turn("follow_up", len(prompt))
         t0 = time.perf_counter()
         try:
             reply = "".join(llm.stream_generate(prompt, None, max_tokens=120, temperature=0.0, **noting(note)))
@@ -1882,6 +1970,8 @@ class RAGPipeline:
             if picked is None:
                 logger.info("The rewrite of a follow-up held no usable question; searching with the previous one in front")
                 problem = "no_usable_question"
+        if spending is not None:
+            spending.noted("follow_up", llm, note)
         if steps is not None and note is not None:
             steps.ran(
                 "restated", method="previous_question" if problem else "chat_model", problem=problem, model=llm.model,
@@ -1894,31 +1984,42 @@ class RAGPipeline:
         """The conversation so far as an argument of a chat call, and no argument without one."""
         return {"history": _earlier_turns(history, HISTORY_ANSWER_CHARS)} if history else {}
 
+    @staticmethod
+    def length_of(question: str, passages: Sequence[str], history: Sequence[Tuple[str, str]]) -> int:
+        """About how many characters the chat model is sent to answer from, for whoever counts what it takes."""
+        turns = _earlier_turns(history, HISTORY_ANSWER_CHARS)
+        return len(question) + sum(map(len, passages)) + sum(len(part) for turn in turns for part in turn)
+
     def ask(
         self, question: str, k_docs: int = 3, return_sources: bool = True,
         document_ids: Optional[Collection[str]] = None, history: Sequence[Tuple[str, str]] = (),
-        *, viewer: Viewer = NO_FILTER, steps: Optional[Steps] = None,
+        *, viewer: Viewer = NO_FILTER, steps: Optional[Steps] = None, spending: Optional[Spending] = None,
     ) -> Dict[str, Any]:
         """Retrieve relevant chunks and generate a grounded answer.
 
         The answer cites its passages by number: ``[1]`` is the first source.
         ``history`` holds the earlier ``(question, answer)`` turns when this is
         a follow-up. ``viewer``, ``document_ids`` and ``steps`` work as in :meth:`search`.
+        ``spending`` is told of each call to the chat model (``src/pipelines/contracts.py``).
         With no passages to go on the chat model is not asked: the answer says
         there is nothing to read.
         """
         t0 = time.perf_counter()
         search_query, results = question, []
         if self.can_read_anything(viewer, document_ids):  # else restating the question is wasted
-            search_query = self.standalone_question(question, history, steps)
+            search_query = self.standalone_question(question, history, steps, spending=spending)
             results = self.search(search_query, k=k_docs, document_ids=document_ids, viewer=viewer, steps=steps)
         t1 = time.perf_counter()
-        llm, note = self.llm, None if steps is None else ChatNote()
+        llm, note = self.llm, None if steps is None and spending is None else ChatNote()
+        if results and spending is not None:
+            spending.turn("answer", self.length_of(question, [r["text"] for r in results], history))
         answer = (self.library_notice or NOTHING_TO_READ) if not results else llm.generate(
             prompt=question, context=[r["text"] for r in results],
             max_tokens=512, temperature=0.7, **self.after(history), **noting(note),
         )
         t2 = time.perf_counter()
+        if results and spending is not None:
+            spending.noted("answer", llm, note)
         if steps is not None and note is not None and results:
             steps.prompted(llm, note)
             steps.answered(llm, note, answer, cut_short=isinstance(answer, CutShort))

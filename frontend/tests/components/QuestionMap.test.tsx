@@ -144,7 +144,7 @@ describe("the map in meaning search", () => {
     await theMap();
     expect(screen.getByText(/^The two directions of the map hold [\d.]+% of the differences between the vectors\.$/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "PCA: what it means" }));
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#map");
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn/glossary#map");
   });
 
   it("lets only the file stand out that the question was limited to", async () => {
@@ -163,11 +163,11 @@ describe("the map in meaning search", () => {
     await theMap();
     expect(screen.queryByText(NO_DOT, { exact: false })).toBeNull();
     const choose = (value: string) => fireEvent.change(screen.getByLabelText("Searched for"), { target: { value } });
-    choose("variant_1");
+    choose("1");
     expect(screen.getByText(NO_DOT, { exact: false })).toBeInTheDocument();
     expect(question()).toBeNull();
     expect(drawn.with!.found!.map(({ id }) => ROWS[id])).toEqual([OTTERS, CAMELS]);
-    choose("original");
+    choose("0");
     expect(question()).toBeInTheDocument();
   });
 

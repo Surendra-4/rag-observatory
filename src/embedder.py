@@ -12,7 +12,8 @@ resolve to empty strings, so the English path is byte-identical.
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional, Union
+from typing import Any, Iterable, Optional, Tuple, Union
+from weakref import WeakValueDictionary
 
 from src.config import ENGLISH_EMBEDDER_MODEL, PROJECT_ROOT, get_settings
 from src.logging_setup import get_logger, why_not
@@ -23,6 +24,10 @@ InputType = Optional[str]  # "query" | "passage" | None
 
 #: The most characters of one token. The default model reads a longer word as a single unknown one.
 TOKEN_CHARS = 100
+
+#: The embedders that somebody has in memory now, by engine and model: a pipeline with the library's model takes that
+#: one and loads no second (src/embedding_models.py).
+OPEN: "WeakValueDictionary[Tuple[str, str], Embedder]" = WeakValueDictionary()
 
 
 def as_far_as_read(text: str, tokens: Optional[int]) -> str:
@@ -115,6 +120,7 @@ class Embedder:
         self.dimension = dimension()
         self._reads: Optional[int] = getattr(self.model, "max_seq_length", None)
         logger.debug("Embedder ready: dim=%d", self.dimension)
+        OPEN[engine, self.model_name] = self
 
     def _load_model(self, engine: str) -> Any:
         if engine == "onnx":

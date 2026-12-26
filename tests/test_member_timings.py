@@ -241,6 +241,30 @@ def test_the_admin_gets_them_exactly(tmp_path, monkeypatch):
         assert all(t > 0 for t in _search_times(c, admin))
 
 
+def _stage_times(client: TestClient, who: Headers) -> List[float]:
+    """How long each stage of an answer took, by what goes with it as JSON and with the stream's last event."""
+    assert client.post(f"{API}/ingest/text", headers=who, json={"documents": [TEXT], "reset": False}).status_code == 200
+    asked = {"query": QUESTION, "k_docs": 3}
+    whole = client.post(f"{API}/ask", headers=who, json=asked).json()
+    streamed = client.post(f"{API}/ask", headers=who, json={**asked, "stream": True})
+    done = json.loads(streamed.text.split("event: done\ndata: ")[1].split("\n")[0])
+    stages = whole["spent"]["stages"] + done["spent"]["stages"]
+    assert [stage["stage"] for stage in stages] == ["searching", "writing"] * 2
+    return [stage["ms"] for stage in stages]
+
+
+def test_the_stages_of_what_an_answer_took_keep_to_the_same_rule(tmp_path, monkeypatch):
+    """On a server with pipelines (src/chat_desk.py)."""
+    monkeypatch.setenv("RAG_PIPELINES__ENABLED", "true")
+    with _server(tmp_path / "required", monkeypatch, required=True) as c:
+        admin, ann = _signup(c, "admin@example.com"), _signup(c, "ann@example.com")
+        assert any(t % 50 for t in _stage_times(c, admin))
+        times = _stage_times(c, ann)
+        assert all(t % 50 == 0 for t in times) and times[0] >= 50  # up, so never "0 ms" for a search
+    with _server(tmp_path / "open", monkeypatch, required=False) as c:
+        assert any(t % 50 for t in _stage_times(c, {}))
+
+
 def test_everyone_gets_them_exactly_on_an_open_server(tmp_path, monkeypatch):
     with _server(tmp_path, monkeypatch, required=False) as c:
         for who in ({}, _signup(c, "ann@example.com")):

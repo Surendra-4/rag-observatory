@@ -11,10 +11,12 @@ import { STEPS, TIMINGS_WITHHELD } from "@/lib/learn/steps";
 import { cn } from "@/lib/utils/cn";
 import { AnswerDetail, PromptDetail } from "./answerDetails";
 import { countOf, linesOf, rowsOf, standingOf, type Line, type Making, type ThreadStepId } from "./making";
+import { NotUsed, OwnSetting, OwnStep, SET_IN_BUILD, saysOf, withOwnRows } from "./ofAPipeline";
 import type { Shown } from "./passages";
 import { QuestionMap } from "./QuestionMap";
 import { MeaningSearchDetail, MergeDetail, QuestionDetail, SecondReadingDetail, SentOnDetail, WordSearchDetail } from "./searchDetails";
-import { HowItWorks, Notes, pillOf } from "./words";
+import { isThrough, ofAnotherCut, reasonsIn } from "./throughAPipeline";
+import { HowItWorks, Notes, NotRunWords } from "./words";
 
 /** What a step holds when it is opened. Null for one that did not run, or has not come yet. `onMap` is for `MeaningSearchDetail`. */
 export function detailOf(id: ThreadStepId, shown: Shown & { steps: NonNullable<Making["steps"]> }, metrics: AskMetrics | null, onMap?: (list: RankedList) => React.ReactNode): React.ReactNode {
@@ -50,13 +52,16 @@ export function StepsThread({ title = "Step by step", searchOnly, metrics = null
   const { steps, question } = making;
   const lines = linesOf(making);
   const heading = React.useId();
-  const inside = (id: ThreadStepId) => steps && lines[id].status !== "skipped" && detailOf(id, { steps, onShow }, metrics, (list) => <QuestionMap step={steps.meaning_search} list={list} />);
+  const onMap = steps && !ofAnotherCut(steps) ? (list: RankedList) => <QuestionMap step={steps.meaning_search} list={list} /> : undefined;
+  const inside = (id: ThreadStepId) => steps && lines[id].status !== "skipped" && detailOf(id, { steps, onShow }, metrics, onMap);
+  const became = inside("question");
   return (
     <div>
       <h2 id={heading} className={TITLE}>{title}</h2>
-      <Asked question={question} line={lines.question} onOpen={onOpen}>{inside("question")}</Asked>
+      <Asked question={question} line={lines.question} onOpen={onOpen}>{became && <NotRunWords.Provider value={reasonsIn(steps!)}>{became}</NotRunWords.Provider>}</Asked>
       <Thread labelledBy={heading} remember="answer">
-        {rowsOf(searchOnly).map((row, i) => {
+        {withOwnRows(rowsOf(searchOnly), steps).map((row, i) => {
+          if (typeof row === "string") return <OwnStep key={row} id={row} n={i + 1} steps={steps!} onOpen={onOpen} />;
           const { id, parts } = row;
           const standing = standingOf(row, lines);
           const told = parts.map((part) => ({ part, detail: inside(part) }));
@@ -66,13 +71,14 @@ export function StepsThread({ title = "Step by step", searchOnly, metrics = null
             <ThreadStep key={id} id={id} n={i + 1} name={STEPS[id].name} status={standing.status} result={standing.status ? standing.said : early || (steps && countOf(id, steps))} onOpenChange={onOpen}>
               {told.some(({ detail }) => detail) && (
                 <div className="space-y-7">
-                  {told.map(({ part, detail }) => <Part key={part} id={part} line={lines[part]} titled={parts.length > 1}>{detail}</Part>)}
+                  {told.map(({ part, detail }) => <Part key={part} id={part} line={lines[part]} titled={parts.length > 1} steps={steps}>{detail}</Part>)}
                 </div>
               )}
             </ThreadStep>
           );
         })}
       </Thread>
+      <NotUsed steps={steps} className="mt-3 text-pretty text-[0.8125rem] leading-5 text-fg-muted" />
       {steps?.timings === "withheld" && <p className="mt-3 text-pretty text-[0.8125rem] leading-5 text-fg-muted">{TIMINGS_WITHHELD}</p>}
     </div>
   );
@@ -101,21 +107,22 @@ function Asked({ question, line, onOpen, children }: { question: string; line: L
       >
         {said}<ChevronIcon className="mt-1 text-fg-muted" />
       </summary>
-      {made && <div className="pb-4 pt-4"><Part id="question" line={line}>{children}</Part></div>}
+      {made && <div className="pb-4 pt-4"><Part id="question" line={line} steps={null}>{children}</Part></div>}
     </details>
   );
 }
 
 /** What one step did: what came of it in a line, what such a step is for, and all of it. Help is one press away. */
-function Part({ id, line, titled, children }: {
+function Part({ id, line, titled, steps, children }: {
   id: ThreadStepId;
   line: Line;
   /** For one of several under one row: its own name, and how it stands. */
   titled?: boolean;
+  steps: Making["steps"];
   children: React.ReactNode;
 }) {
-  const { name, what } = STEPS[id];
-  const pill = pillOf(id);
+  const { name } = STEPS[id];
+  const { what, pill } = saysOf(id, steps);
   const title = React.useId();
   return (
     <div role={titled ? "group" : undefined} aria-labelledby={titled ? title : undefined} className="space-y-4">
@@ -130,7 +137,7 @@ function Part({ id, line, titled, children }: {
       {children && (
         <details className="text-[0.9375rem]">
           <summary className="relative text-sm font-semibold text-fg-muted before:absolute before:-inset-x-2 before:-inset-y-2.5 hover:text-fg">Its setting, and one thing to try<ChevronIcon /></summary>
-          <div className="space-y-3 pt-3"><Notes id={id} /><HowItWorks id={id} /></div>
+          <div className="space-y-3 pt-3">{isThrough(steps) && SET_IN_BUILD.has(id) ? <OwnSetting id={id} /> : <Notes id={id} />}<HowItWorks id={id} /></div>
         </details>
       )}
     </div>

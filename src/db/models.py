@@ -293,3 +293,121 @@ class RateLimit(Base):
     count: Mapped[int] = mapped_column(Integer, nullable=False)
     # Unix seconds when the window ends. Indexed for the sweep.
     expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+
+
+# --------------------------------------------------------------------------- #
+# Pipelines of one's own, and measuring them (src/pipelines, src/evaluation)
+#
+# Made on every server, used only where RAG_PIPELINES__ENABLED is on. There are no
+# migrations: once a table is on the live site its columns stay as they are, and a
+# new one breaks every query of it there. So what may still change is in the sealed
+# bodies, which say their own version (tests/test_tables.py holds the columns).
+#
+# Every body is sealed where the server has a key (src/pipelines/keeping.py). What
+# comes from the words of a file is stored under a keyed stand-in, as passages are:
+# the hash of a text alone would tell whoever has a guess at the text that it is here.
+# --------------------------------------------------------------------------- #
+
+
+class SourceText(Base):
+    """What was read out of a file, page by page, with its headings and facts, so that it can be cut another way."""
+
+    __tablename__ = "source_texts"
+
+    # The keyed stand-in for the document's id (the id itself where the server has no key).
+    document: Mapped[str] = mapped_column(String(80), primary_key=True)
+    # Whose file it is. Null: one that is shared with everyone.
+    user_id: Mapped[Optional[str]] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    # When it was stored, in Unix seconds: the sweep for texts without a document
+    # leaves the latest alone, whose passages may be on their way in.
+    at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class SavedPipeline(Base):
+    """A pipeline of an account. Its name is in the sealed body: a person typed it."""
+
+    __tablename__ = "pipelines"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Goes up with every change: how a browser is told that its copy is an old one.
+    rev: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    at: Mapped[int] = mapped_column(BigInteger, nullable=False)  # when it was last changed, in Unix seconds
+    in_use: Mapped[bool] = mapped_column(Boolean, nullable=False)  # of at most one of an account's
+    # Pipeline.set_key, so that a set nobody uses any more is found without opening everyone's.
+    set_key: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class PassagePart(Base):
+    """Up to 64 passages of one set, from one stretch of one file: texts, places, headings and vectors."""
+
+    __tablename__ = "passage_parts"
+
+    # Whose file it is made from; empty for a shared one. No foreign key, then: whoever
+    # writes a part holds the account (src.auth.service.hold_account) in that transaction.
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    set_key: Mapped[str] = mapped_column(String(16), primary_key=True)
+    # As in SourceText. In the key, so that deleting a file is one statement, and two
+    # files that share a page each have it.
+    document: Mapped[str] = mapped_column(String(80), primary_key=True)
+    n: Mapped[int] = mapped_column(Integer, primary_key=True)  # its place among the parts of the file, from 0
+    # The keyed stand-in for the hash of what it was made from. After a change to the file
+    # a part with the same one is taken over instead of made again.
+    made_from: Mapped[str] = mapped_column(String(80), nullable=False)
+    start: Mapped[int] = mapped_column(BigInteger, nullable=False)  # where it begins in the file, in ink
+    passages: Mapped[int] = mapped_column(Integer, nullable=False)  # how many it holds
+    # When its set was last searched, in Unix seconds, written once a day at most.
+    used_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class SavedTestSet(Base):
+    """Test questions of an account, with their right answers and quoted words."""
+
+    __tablename__ = "test_sets"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    rev: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # What a list shows (name, how many questions), sealed by itself: 200 questions need not be opened for it.
+    head: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class SavedTestRun(Base):
+    """One measurement: the pipeline and the questions as they were, and what became of each question."""
+
+    __tablename__ = "test_runs"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    test_set: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Goes up with every slice of work: of two tabs that go on with a run at once, one finds it changed.
+    rev: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    at: Mapped[int] = mapped_column(BigInteger, nullable=False)  # when it was made
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    # What a list shows (names, how far it is, the averages): a whole run can take a megabyte.
+    head: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class Spent(Base):
+    """One number a day (UTC) of what all accounts together have used up: calls to the chat model, tokens,
+    passages made. It holds no account; see :mod:`src.spent`."""
+
+    __tablename__ = "spent"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    what: Mapped[str] = mapped_column(String(40), primary_key=True)
+    n: Mapped[int] = mapped_column(BigInteger, nullable=False)

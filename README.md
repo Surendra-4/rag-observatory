@@ -151,6 +151,7 @@ Names that begin with `VFR_`, as they all did before, are still read. Where a se
 ```bash
 pip install -r requirements-dev.txt
 python scripts/fetch_models.py      # the models of the hosted form; tests that need them are skipped without
+                                    # with the name bge_small: another model for the vectors of a pipeline
 ruff check . && mypy && pytest -m "not slow"
 cd frontend && npm run typecheck && npm test
 ```

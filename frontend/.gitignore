@@ -6,7 +6,7 @@ node_modules/
 # Next
 .next/
 out/
-build/
+/build/
 *.tsbuildinfo
 
 # Env

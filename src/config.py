@@ -493,6 +493,11 @@ class LimitsSettings(BaseModel):
     usage_by_visitors_per_caller: Limit = Limit(60, 15 * 60)
     usage_by_visitors_per_block: Limit = Limit(180, 15 * 60)
     usage_by_visitors: Limit = Limit(600, 60)
+    # Pipelines of one's own (section ``pipelines`` below): saving pipelines and test sets, and the slices of work
+    # that making passages and measuring are done in. The admin is exempt.
+    saving: Limit = Limit(60, 60)
+    making: Limit = Limit(240, 60 * 60)
+    measuring: Limit = Limit(240, 60 * 60)
     # Per account, the admin included: each try is a guess at the current password.
     # Trying to delete the account counts here too.
     password_change: Limit = Limit(10, 15 * 60)
@@ -510,6 +515,61 @@ class UsageSettings(BaseModel):
 
     # False: nothing is counted, for anyone. What was counted before stays until it is a year old.
     counted: bool = True
+
+
+class PipelinesSettings(BaseModel):
+    """Pipelines of one's own, and measuring them (src/pipelines, src/evaluation).
+
+    ``None`` is no limit, which is right for a server of one's own. The hosted site sets all of them in
+    src/api/hosted.py: its processor time and its database are small, and shared.
+    """
+
+    # False: no route of it answers, no page shows it, and nothing of it is read or written.
+    enabled: bool = False
+    # What one account may have.
+    per_account: Optional[int] = Field(default=None, ge=1)
+    sets_per_account: Optional[int] = Field(default=None, ge=1)  # sets of passages, for pipelines that cut in their own way
+    passages_per_set: Optional[int] = Field(default=None, ge=1)
+    # How many passages are made in a day (UTC): for one account, and for everyone together, the admin included.
+    passages_per_account_per_day: Optional[int] = Field(default=None, ge=1)
+    passages_per_day: Optional[int] = Field(default=None, ge=1)
+    # A set that was not searched for so many days goes. It can be made again.
+    unused_days: Optional[int] = Field(default=None, ge=1)
+    # Making a set, and measuring, are done in slices, each of them one request: at most so long, and so many passages.
+    slice_seconds: float = Field(default=15.0, gt=0)
+    slice_passages: int = Field(default=64, ge=1)
+    # How much the sets that a running server keeps at hand take together; the least used go first.
+    memory_mb: int = Field(default=64, ge=1)
+    # How many models a running server keeps in memory beside those of the library. A pipeline can need two: one for its
+    # vectors, and one that reads the best passages again (src/pipelines/extra_models.py).
+    extra_models: int = Field(default=2, ge=1)
+    # The most one question may take, however many steps its pipeline has: calls to the chat model, and seconds.
+    most_calls: int = Field(default=6, ge=1)
+    most_seconds: float = Field(default=60.0, gt=0)
+    # Measuring: what one account may keep. Of the runs the oldest goes when there is one too many.
+    test_sets_per_account: int = Field(default=10, ge=1)
+    questions_per_test_set: int = Field(default=200, ge=1)
+    runs_per_account: int = Field(default=30, ge=1)
+
+
+class ChatBudgetSettings(BaseModel):
+    """How the calls to the chat model are shared out, where its provider allows only so many (src/chat_desk.py).
+
+    In use where ``pipelines.enabled`` is on and ``calls_per_day`` is set. The provider says with every reply how many it
+    really allows; these numbers count until it has.
+    """
+
+    calls_per_day: Optional[int] = Field(default=None, ge=1)
+    tokens_per_day: Optional[int] = Field(default=None, ge=1)
+    calls_per_minute: Optional[int] = Field(default=None, ge=1)
+    tokens_per_minute: Optional[int] = Field(default=None, ge=1)
+    # So many of a hundred calls are kept for questions, which may use the others too. Measuring and suggesting may use only the others.
+    share_for_questions: int = Field(default=60, ge=0, le=100)
+    # What one account may use of each share in a day.
+    questions_per_account_per_day: Optional[int] = Field(default=None, ge=1)
+    measuring_per_account_per_day: Optional[int] = Field(default=None, ge=1)
+    # How long a question waits for its turn. Everything else is told at once when to come back.
+    wait_seconds: float = Field(default=20.0, ge=0)
 
 
 # --------------------------------------------------------------------------- #
@@ -584,6 +644,8 @@ class Settings(BaseSettings):
     auth: AuthSettings = Field(default_factory=AuthSettings)
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
     usage: UsageSettings = Field(default_factory=UsageSettings)
+    pipelines: PipelinesSettings = Field(default_factory=PipelinesSettings)
+    chat_budget: ChatBudgetSettings = Field(default_factory=ChatBudgetSettings)
 
     @classmethod
     def settings_customise_sources(

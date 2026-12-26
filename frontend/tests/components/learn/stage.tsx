@@ -99,10 +99,6 @@ export const at = (id: string): HTMLElement => {
   return place;
 };
 
-/** The button that opens and closes a step, a kind of index or a setting. The explanation of its term opens in a dialog. */
-export const toggleOf = (place: HTMLElement) => place.querySelector<HTMLButtonElement>("button[aria-expanded]:not([aria-haspopup])")!;
-export const isOpen = (place: HTMLElement) => toggleOf(place).getAttribute("aria-expanded") === "true";
-
 export const linkIn = (place: HTMLElement, name: string): HTMLAnchorElement => {
   const link = [...place.querySelectorAll("a")].find(({ textContent }) => textContent === name);
   if (!link) throw new Error(`No link "${name}" in #${place.id}`);

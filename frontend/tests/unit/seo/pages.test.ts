@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import sitemap from "@/app/sitemap";
 import { kindOf } from "@/components/layout/rooms";
 import { POSTS } from "@/content/findings";
+import { CHAPTER_SLUGS, GLOSSARY_PATH } from "@/lib/learn/addresses";
 import { HOME_PICTURE } from "@/lib/og/home";
 import { SITE_NAME, SITE_URL, absolute } from "@/lib/site";
 
@@ -31,12 +32,13 @@ async function headsOf(file: string): Promise<{ path: string; head: Head }[]> {
   if (!page.metadata && !page.generateMetadata && existsSync(join(folder, "layout.tsx"))) page = await import(join(folder, "layout.tsx"));
   if (!page.generateMetadata) return [{ path, head: page.metadata }];
   if (!path.includes("[slug]")) return [{ path, head: page.generateMetadata() }];
-  return Promise.all(POSTS.map(async ({ slug }) => ({ path: path.replace("[slug]", slug), head: await page.generateMetadata({ params: Promise.resolve({ slug }) }) })));
+  const slugs = path.startsWith("/learn/") ? CHAPTER_SLUGS : POSTS.map(({ slug }) => slug);
+  return Promise.all(slugs.map(async (slug) => ({ path: path.replace("[slug]", slug), head: await page.generateMetadata({ params: Promise.resolve({ slug }) }) })));
 }
 
 const pages = (await Promise.all(files.map(headsOf))).flat();
 const found = pages.filter(({ head }) => head?.robots?.index);
-const TO_FIND = ["/", "/learn", "/findings", "/about", "/support", "/privacy", ...POSTS.map(({ slug }) => `/findings/${slug}`)];
+const TO_FIND = ["/", "/learn", "/findings", "/about", "/support", "/privacy", ...CHAPTER_SLUGS.map((slug) => `/learn/${slug}`), GLOSSARY_PATH, ...POSTS.map(({ slug }) => `/findings/${slug}`)];
 
 describe("the head of a page", () => {
   it("is looked at here for every page there is", () => {
@@ -58,10 +60,10 @@ describe("the head of a page", () => {
     expect(head.alternates.canonical).toBe(address);
     expect(head.openGraph).toMatchObject({ url: address, siteName: SITE_NAME, locale: "en_US", title: name, description });
     expect(head.twitter).toEqual({ card: "summary_large_image", title: name, description });
-    // The picture is a file beside the page. Named here as well, it would take the place of that file: only a post does so, for
-    // an alt text of its own (lib/og/post.ts), and a room, which has no such file.
+    // The picture is a file beside the page. Named here as well, it would take the place of that file: only a post and a chapter do so, for
+    // an alt text of their own (lib/og/post.ts, lib/og/chapter.tsx), and a room, which has no such file.
     if (!head.robots.index) expect(head.openGraph).toHaveProperty("images", [HOME_PICTURE]);
-    else if (!address.startsWith(`${SITE_URL}/findings/`)) expect(head.openGraph).not.toHaveProperty("images");
+    else if (path === GLOSSARY_PATH || ![`${SITE_URL}/findings/`, `${SITE_URL}/learn/`].some((under) => address.startsWith(under))) expect(head.openGraph).not.toHaveProperty("images");
     expect(head.twitter).not.toHaveProperty("images");
   });
 
@@ -86,6 +88,7 @@ describe("the head of a page", () => {
     expect(also).toEqual({
       "/": { "text/markdown": absolute("/index.md") },
       "/learn": { "text/markdown": absolute("/learn.md") },
+      ...Object.fromEntries([...CHAPTER_SLUGS.map((slug) => `/learn/${slug}`), GLOSSARY_PATH].map((page) => [page, { "text/markdown": absolute(`${page}.md`) }])),
       "/findings": feed,
       ...Object.fromEntries(POSTS.map(({ slug }) => [`/findings/${slug}`, { ...feed, "text/markdown": absolute(`/findings/${slug}.md`) }])),
     });

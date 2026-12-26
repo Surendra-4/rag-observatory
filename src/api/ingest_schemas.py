@@ -1,12 +1,39 @@
-"""Request and response models for adding files in the background."""
+"""Request and response models for adding files in the background, and for putting one in the place of another."""
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, GetJsonSchemaHandler, model_serializer
 
-from src.api.schemas import IngestionResponse
+from src.api import schemas
+from src.config import get_settings
+
+
+# What adding files answers, as in schemas.py, and what the file took the place of. That is there only if it took one, which
+# is only on a server with pipelines: any other neither sends it nor names it in its description of the API. (No docstring,
+# and no model for what is in it: both would be in that description.)
+class IngestionResponse(schemas.IngestionResponse):
+    replaced: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="With ?replaces=: that this file took the place of another. ``doc_id`` had the place and ``by`` has it now (the "
+                    "same one, if the text did not change); ``kept`` passages of it stood in the old one word for word.",
+    )
+
+    # No return type: with one, that would be documented in place of the fields.
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_there(self, handler):
+        response = handler(self)
+        if self.replaced is None:
+            response.pop("replaced", None)
+        return response
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: GetJsonSchemaHandler) -> Dict[str, Any]:
+        described = handler(core_schema)
+        if not get_settings().pipelines.enabled:
+            handler.resolve_ref_schema(described)["properties"].pop("replaced")
+        return described
 
 
 class IngestJobState(BaseModel):

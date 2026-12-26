@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
-import { ROOMS } from "./rooms";
+import { FooterRooms } from "./FooterRooms";
 import { WRAP } from "./wrap";
 
 export const REPO = "https://github.com/Surendra-4/rag-observatory";
@@ -18,7 +18,7 @@ export function SiteFooter() {
         <Logo size="text-base sm:text-lg" className="text-fg" />
         <ThemeToggle />
         <nav aria-label="Footer" className="flex w-full flex-wrap gap-x-7">
-          {ROOMS.map(({ href, label }) => <Link key={href} href={href} className={LINK}>{label}</Link>)}
+          <FooterRooms className={LINK} />
           <Link href="/about" className={LINK}>About</Link>
           {waysToGive() && <Link href={SUPPORT} className={LINK}>Support</Link>}
           <Link href="/privacy" className={LINK}>Privacy</Link>

@@ -18,9 +18,14 @@ import { useSetup } from "@/lib/hooks/useSetup";
 import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import { splitCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
-import { isGone } from "@/lib/utils/evidence";
-import { formatTime, plural } from "@/lib/utils/format";
+import { isGone, whyGone } from "@/lib/utils/evidence";
+import { formatNumber, formatTime, plural } from "@/lib/utils/format";
 import { AskAgain } from "./Interrupted";
+import { Through } from "./PipelineChoice";
+import { Spent } from "./Spent";
+import { Unmade } from "./steps/ofAPipeline";
+import { notMadeOf } from "./steps/throughAPipeline";
+import { WaitsItsTurn } from "./WaitsItsTurn";
 
 /** Said under an answer that stops early: its words alone read as if they were all of it. */
 export const STOPS_EARLY: Record<CutShort, string> = {
@@ -41,7 +46,7 @@ function lastSentence(text: string): number {
 
 /** The answer with each "[1]" turned into a small number that shows passage 1. What `lit` is cited for is marked. */
 export function CitedAnswer({ answer, sources, onCite, lit }: { answer: string; sources: RetrievalResult[]; onCite?: (passage: number) => void; lit?: number | null }) {
-  const from = (passage: RetrievalResult) => (isGone(passage) ? "no longer in your files" : `from ${fileTitle(passage.document_name)}`);
+  const from = (passage: RetrievalResult) => (isGone(passage) ? whyGone(passage).toLowerCase() : `from ${fileTitle(passage.document_name)}`);
   const parts = splitCitations(answer, sources.length);
   /** Whether the words at `i` are followed by the number that is lit, alone or among others. */
   const backs = (i: number): boolean => {
@@ -62,6 +67,9 @@ export function CitedAnswer({ answer, sources, onCite, lit }: { answer: string; 
   );
 }
 
+/** The server says by the second how long it is, and the wait can be another. */
+const waiting = (seconds: number): string => `Waiting for the chat model, ${seconds >= 1 ? `about ${formatNumber(Math.round(seconds))} s` : "a moment"}`;
+
 /** The answer to the last question, whatever became of it: being written, written, stopped, failed. */
 export function AnswerBody({ onCite, lit }: { onCite: (passage: number) => void; lit: number | null }) {
   const { asked, answer, passages } = useAsk();
@@ -72,8 +80,9 @@ export function AnswerBody({ onCite, lit }: { onCite: (passage: number) => void;
     return <AnswerText>{passages.results?.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched. Try other words."}</AnswerText>;
   }
   if (answer.state === "error") return <Problem message={answer.errorMessage ?? ""} found={answer.sources.length} step={answer.steps?.answer} />;
+  if (answer.asksAgainAt) return <WaitsItsTurn at={answer.asksAgainAt} />;
   if (answer.answer) return <CitedAnswer answer={answer.answer} sources={answer.sources} onCite={onCite} lit={lit} />;
-  if (answer.state === "streaming") return <Thinking text={answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
+  if (answer.state === "streaming") return <Thinking text={answer.waitsFor != null ? waiting(answer.waitsFor) : answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
   return <p className="text-[1.0625rem] text-fg-muted">Stopped.</p>;
 }
 
@@ -89,6 +98,7 @@ export function AnswerNotes() {
       {done && answer.cutShort && <p>{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>}
       {onlyHere && <p>This browser could not store this conversation, and it has not reached your account yet. Until it does, it is gone when you reload or close the page.{done && " Copy the answer if you need it."}</p>}
       {done && fileGone && <p>The file it looked in has been deleted, so it can’t be followed up.</p>}
+      <Unmade files={notMadeOf(asked.mode === "answer" ? answer.steps : passages.steps)} />
     </div>
   );
 }
@@ -105,12 +115,14 @@ export function AnswerFoot({ files }: { files: number }) {
   const onlyIn = asked.lookIn && (library?.find((d) => d.doc_id === asked.lookIn)?.document_name ?? conversation?.lookIn?.name);
   const where = onlyIn ? `Looked in ${fileTitle(onlyIn)} only` : files ? `Found in ${plural(files, "file")}` : null;
   const took = answer.metrics && !busy && asked.mode === "answer";
-  if (!where && !done && !took) return null;
+  const pipeline = conversation?.turns.at(-1)?.pipeline;
+  if (!where && !done && !took && (busy || !pipeline)) return null;
   return (
     <div aria-live="off" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-fg-muted">
       {done && <CopyButton text={answer.answer} />}
       {where && <p>{where}</p>}
-      {took && <Took metrics={answer.metrics!} written={done} />}
+      <Through pipeline={pipeline} />
+      {took && (done && answer.spent ? <Spent spent={answer.spent} metrics={answer.metrics!} /> : <Took metrics={answer.metrics!} written={done} />)}
     </div>
   );
 }

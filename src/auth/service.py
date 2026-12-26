@@ -29,9 +29,14 @@ from src.auth.security import (
 from src.config import get_settings
 from src.db.models import (
     EndedSession,
+    PassagePart,
     PendingSignup,
     SavedConversation,
+    SavedPipeline,
+    SavedTestRun,
+    SavedTestSet,
     SessionCutoff,
+    SourceText,
     Upload,
     UploadPart,
     UsageEvent,
@@ -333,8 +338,8 @@ def delete_account(db: Session, user_id: str) -> None:
     table is named because SQLite does not enforce the foreign keys that would
     take the rows along. Uploads go before their parts, the order every request
     locks them in, and before the account, the order ``create_upload`` locks
-    those in. Conversations, and what was counted of how the site is used, go
-    after it, the order writing one locks them in.
+    those in. Conversations, what was counted of how the site is used, and pipelines
+    with all that belongs to them go after it, the order writing one locks them in.
     Rate-limit counts are left to end with their windows: they are kept under a
     keyed digest and name nobody.
     """
@@ -348,6 +353,9 @@ def delete_account(db: Session, user_id: str) -> None:
     db.execute(delete(SavedConversation).where(SavedConversation.user_id == user_id))
     db.execute(delete(UsageEvent).where(UsageEvent.user_id == user_id))
     db.execute(delete(UsageOff).where(UsageOff.user_id == user_id))
+    # Of its pipelines and measurements, also where they are turned off now: they may have been on.
+    for table in (SourceText, SavedPipeline, PassagePart, SavedTestSet, SavedTestRun):
+        db.execute(delete(table).where(table.user_id == user_id))
 
 
 def _email_taken() -> AuthError:

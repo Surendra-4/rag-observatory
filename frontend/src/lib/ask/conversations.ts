@@ -3,6 +3,7 @@ import type { CutShort } from "@/lib/hooks/useStreamingAsk";
 import { deletedFromOldCopy } from "@/lib/carryOver";
 import type { Mode } from "./AskContext";
 import { forgetPending } from "./pendingQuestion";
+import type { AskedThrough } from "./pipelines";
 
 /*
  * This browser's copy of the conversations kept with the account, one list per
@@ -41,6 +42,8 @@ export interface SavedTurn {
   cutShort?: CutShort;
   /** Asked once more: the turn it was asked in first, so that it is read in the light of what came before that one. Only this browser knows. */
   again?: string;
+  /** The pipeline of this account that it was asked through. Not there: as the site does it. */
+  pipeline?: AskedThrough;
   /** The server has it. */
   kept?: true;
 }
@@ -185,6 +188,7 @@ export function toSend(userId: string): ConversationSyncRequest {
         vector_rank: p.vector_rank, bm25_rank: p.bm25_rank, rerank_score: p.rerank_score,
       })),
       before: c.turns.slice(i + 1).find((later) => later.kept)?.id ?? null,
+      ...(t.pipeline && { pipeline: { id: t.pipeline.id, name: clean(t.pipeline.name) } }),
     }]));
     if (!turns.length || size >= SEND_CHARS) continue;
     const one: SentConversation = { id: c.id, at: c.at, look_in: c.lookIn && { id: c.lookIn.id, name: c.lookIn.name && clean(c.lookIn.name) }, turns };
@@ -482,7 +486,8 @@ function turn(x: unknown): SavedTurn | null {
   return {
     id: x.id, question: x.question, mode: x.mode, answer: x.answer, sources: sources as RetrievalResult[], searchQuery: x.searchQuery ?? null, state: x.state,
     ...(isText(x.error) && { error: x.error }), ...((x.cutShort === "room" || x.cutShort === "stopped") && { cutShort: x.cutShort }),
-    ...(isText(x.again) && { again: x.again }), ...(x.kept === true && { kept: true }),
+    ...(isText(x.again) && { again: x.again }), ...(isRecord(x.pipeline) && isText(x.pipeline.id) && isText(x.pipeline.name) && { pipeline: { id: x.pipeline.id, name: x.pipeline.name } }),
+    ...(x.kept === true && { kept: true }),
   };
 }
 

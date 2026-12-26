@@ -261,6 +261,7 @@ export const NOT_RUN = {
   nothing_to_read: "There was no file to search: none that you may read, or none among those chosen.",
   nothing_found: "The searches found no passage to go on with.",
   not_sent: "The chat model could not be asked.",
+  not_chosen: "This pipeline does not use it.",
 } as const;
 
 /** Said in place of the times when a server keeps them back. */

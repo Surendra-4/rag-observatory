@@ -65,15 +65,15 @@ export function HomePicture() {
   );
 }
 
-/** The title page of a room: its plate, its title, its sentence. A page without a plate has the crest in its place. */
-export function RoomPicture({ title, sentence, plate }: { title: string; sentence: string; plate?: Drawing }) {
-  const tall = 264;
+/** The title page of a room: its plate, its title, its sentence. A page without a plate has the crest in its place. A `long` title, as of a chapter, is set smaller. */
+export function RoomPicture({ title, sentence, plate, long }: { title: string; sentence: string; plate?: Drawing; long?: boolean }) {
+  const tall = long ? 176 : 264;
   return (
     <Sheet>
       <div style={{ position: "absolute", left: COLUMN.left, top: 28, width: COLUMN.width, height: 490, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
         {plate ? <img src={plate.src} width={(tall * plate.width) / plate.height} height={tall} /> : <Crest height={170} />}
-        <div style={{ marginTop: plate ? 20 : 44, fontFamily: "Castoro", fontSize: 92, lineHeight: 1, letterSpacing: "-0.015em" }}>{title}</div>
-        <div style={{ marginTop: 20, fontSize: 29, lineHeight: 1.4, color: INKS["fg-muted"], textAlign: "center", textWrap: "balance" }}>{sentence}</div>
+        <div style={{ marginTop: plate ? 20 : 44, fontFamily: "Castoro", fontSize: long ? 58 : 92, lineHeight: long ? 1.1 : 1, letterSpacing: "-0.015em", textAlign: "center", textWrap: "balance" }}>{title}</div>
+        <div style={{ marginTop: 20, fontSize: long ? 26 : 29, lineHeight: 1.4, color: INKS["fg-muted"], textAlign: "center", textWrap: "balance" }}>{sentence}</div>
       </div>
       <Imprint crest={!!plate} />
     </Sheet>

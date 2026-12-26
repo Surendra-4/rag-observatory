@@ -37,20 +37,25 @@ import platform
 import threading
 import time
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from src import usage
 from src.api import ratelimit
-from src.api.dependencies import get_current_user, require_admin_if_enabled, require_user_if_enabled
+from src.api.dependencies import get_current_user, get_request_id, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
+from src.api.schemas import ErrorResponse, Spent, SpentCall, SpentCost, SpentStage
 from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
 from src.logging_setup import configure_from_settings, get_logger, why_not
+from src.pipelines import spec
+from src.pipelines.contracts import Refused
 
 logger = get_logger(__name__)
 
@@ -308,6 +313,17 @@ def create_app(
     app.include_router(auth.router, prefix="/api/v1")
     # Its routes say who may use them: anyone, the account itself, or the admin.
     app.include_router(usage_routes.router, prefix="/api/v1")
+    if resolved.pipelines.enabled:
+        # Loaded only here: without them the server is what it was. Each router is filled in by one package. They come
+        # before the others, since GET /documents/copies is no document. All of it belongs to an account, so it takes
+        # one also on a server that asks nobody to sign in.
+        from src.api.routes import budget, copies, cut, evaluate, export, pipelines, test_sets
+
+        app.add_exception_handler(Refused, refused)
+        for router in (copies.router, pipelines.router, cut.router, export.router, budget.router, test_sets.router, evaluate.router):
+            app.include_router(router, prefix="/api/v1", dependencies=[Depends(get_current_user)])
+    else:
+        app.openapi = partial(_described_without_pipelines, app)  # type: ignore[method-assign]
     # Access control lives here, so a new route is never open by accident. Single
     # admin-only routes inside the member routers declare it themselves. Rate
     # limits for what costs money or fills the server follow the guard.
@@ -335,3 +351,23 @@ def create_app(
         app.include_router(router, prefix="/api/v1", dependencies=[Depends(guard) for guard in guards])
 
     return app
+
+
+def _described_without_pipelines(app: FastAPI) -> Dict[str, Any]:
+    """``/openapi.json`` of a server without pipelines. The fields that are for them leave themselves out
+    (``OfPipelines`` in src/api/schemas.py), and here go the models that would stay behind with nothing that uses them."""
+    described = FastAPI.openapi(app)
+    of_pipelines = [Spent, SpentCall, SpentCost, SpentStage, *(model for model in vars(spec).values() if isinstance(model, type))]
+    for model in of_pipelines:
+        described["components"]["schemas"].pop(model.__name__, None)
+    return described
+
+
+async def refused(request: Request, exc: Exception) -> JSONResponse:
+    """Something of a pipeline that is not done, in the app's usual error shape: see ``Refused``."""
+    assert isinstance(exc, Refused)
+    body = ErrorResponse(code=exc.code, message=exc.message, details=exc.details, request_id=get_request_id(request))
+    wait = (exc.details or {}).get("retry_after_s")
+    return JSONResponse(
+        status_code=exc.status, content=body.model_dump(mode="json"), headers=None if wait is None else {"Retry-After": str(wait)},
+    )

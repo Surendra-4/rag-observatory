@@ -72,6 +72,27 @@ const NAMES: Record<string, string> = {
   "/jobs/{job_id}": "One piece of work",
   "/jobs/{job_id}/stream": "Work as it goes on",
   "/jobs/{job_id}/cancel": "Work to stop",
+  // Only on a server with pipelines.
+  "/pipelines": "The pipelines of a person",
+  "/pipelines/{pipeline_id}": "One pipeline",
+  "/pipelines/check": "Pipelines to check",
+  "/pipelines/cut": "Other cuts for a pipeline",
+  "/pipelines/{pipeline_id}/make": "Passages being made for a pipeline",
+  "/pipelines/{pipeline_id}/export": "Pipelines to take elsewhere",
+  "/pipelines/read": "Files with a pipeline to open",
+  "/documents/copies": "Passages that say the same",
+  "/budget": "What is left of the chat model today",
+  "/evaluate/test-sets": "The test sets of a person",
+  "/evaluate/test-sets/{test_set_id}": "One test set",
+  "/evaluate/test-sets/{test_set_id}/import": "Test questions to import",
+  "/evaluate/test-sets/{test_set_id}/suggest": "Test questions to suggest",
+  "/evaluate/find": "Places of quoted words",
+  "/evaluate/runs": "The measurements of a person",
+  "/evaluate/runs/check": "What a measurement would take",
+  "/evaluate/runs/{run_id}": "One measurement",
+  "/evaluate/runs/{run_id}/go": "Measurements as they go on",
+  "/evaluate/runs/{run_id}/export": "Measurements to take elsewhere",
+  "/evaluate/compare": "Measurements compared",
 };
 
 /** What pages and hosts ask only to see how the server is doing, this page included. Answered, they say nothing about its use. */

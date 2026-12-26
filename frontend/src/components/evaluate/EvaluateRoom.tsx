@@ -1,0 +1,62 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Contents } from "@/components/learn/Contents";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/Page";
+import { useAsk } from "@/lib/ask/AskContext";
+import { room, type Way } from "@/lib/evaluate/room";
+import { plural } from "@/lib/utils/format";
+import { Compare } from "./Compare";
+import { Results } from "./Results";
+import { goTo, keepFocus, PARTS } from "./RoomPart";
+import { RunIt } from "./RunIt";
+import { Sheets, type Opened } from "./Sheets";
+import { TestQuestions } from "./TestQuestions";
+import { useRoom } from "./useRoom";
+import { WhatToMeasure } from "./WhatToMeasure";
+
+/**
+ * Where a person measures their pipeline: with test questions of their own, on the metrics they choose. One page of parts in the
+ * order of the work. The state is that of lib/evaluate/room.ts, which outlasts a look at another room.
+ */
+export function EvaluateRoom() {
+  const { said } = useRoom();
+  const [opened, setOpened] = React.useState<Opened | null>(null);
+  React.useEffect(() => { void room.load(); }, []);
+  const make = (way: Way) => { if (way !== "suggested") setOpened({ way }); };
+  return (
+    <>
+      <PageHeader
+        title="Evaluate"
+        description="Ask your pipeline questions whose answers you know, and see what it finds, what it misses and what it takes."
+        actions={<MainAction onWrite={() => make("by_hand")} />}
+      />
+      <p role="status" className="sr-only">{said}</p>
+      {/* The list is as narrow as in the Indexes room: the results want the width. */}
+      <div className="xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-x-12">
+        <Contents parts={PARTS} numbered />
+        <div className="min-w-0 space-y-14">
+          <TestQuestions onChoose={make} onEdit={(question) => setOpened({ way: "by_hand", question })} quiet={opened !== null} />
+          <WhatToMeasure />
+          <RunIt onWrite={() => make("by_hand")} />
+          <Results />
+          <Compare />
+        </div>
+      </div>
+      {/* The button that opened one can be gone with the first question. */}
+      <Sheets opened={opened} onClose={() => { setOpened(null); keepFocus("test-questions"); }} />
+    </>
+  );
+}
+
+/** The one main action of the room: the next step of the work. */
+function MainAction({ onWrite }: { onWrite: () => void }) {
+  const { open } = useRoom();
+  const { library } = useAsk();
+  const n = open.answer?.questions.length ?? 0;
+  if (library && !library.length && !n) return <Link href="/files" className={buttonClass()}>Add a file</Link>;
+  if (!n) return <Button onClick={onWrite}>Write a test question</Button>;
+  return <Button onClick={() => goTo("run")}>Measure {plural(n, "question")}</Button>;
+}

@@ -6,34 +6,22 @@
 
 /* One thing with its name. On a phone its number stands beside the name only, and the text takes the whole width. */
 .entry { display: grid; grid-template-columns: 2rem minmax(0, 1fr); }
-.entry > *, .panel > * { grid-column: 1 / -1; min-width: 0; }
+.entry > * { grid-column: 1 / -1; min-width: 0; }
 .entry > .mark { grid-column: 1; grid-row: 1; }
 .entry > .head { grid-column: 2; grid-row: 1; }
 .entry + .entry { margin-top: 2.5rem; border-top: 1px solid rgb(var(--border)); padding-top: 2.25rem; }
-/* What opens takes its places in the grid of its entry. */
-.panel:not([hidden]) { display: contents; }
-.panel > *, .entry > .after { margin-top: 1rem; }
+.entry > .after { margin-top: 1rem; }
 .side { font-size: 0.9375rem; line-height: 1.5; }
 
 @container (min-width: 40rem) {
   .entry { grid-template-columns: 3.25rem minmax(0, var(--measure)); }
-  .entry > *, .panel > * { grid-column: 2; }
+  .entry > * { grid-column: 2; }
   .indent { margin-inline-start: 3.25rem; }
-  .toggle::after { left: -3.75rem; }
 }
 @container (min-width: 56rem) {
   /* The margin runs beside all of the text and never holds a line of it apart: what it is longer by goes to the last row. */
   .entry { grid-template-columns: 3.25rem minmax(0, var(--measure)) minmax(0, 1fr); grid-template-rows: repeat(9, auto) 1fr; }
   .entry .side { grid-column: 3; grid-row: 1 / -1; align-self: start; margin-top: 0.375rem; padding-inline-start: 3rem; max-width: 25rem; }
-}
-
-/* The whole head can be pressed, its number too. The term in it lies above that and opens on its own. */
-.toggle { text-align: start; }
-.toggle::after { content: ""; position: absolute; inset: -0.375rem -0.5rem -0.375rem -2.75rem; border-radius: 0.375rem; }
-.toggle:focus-visible { outline: none; }
-.toggle:focus-visible::after { outline: 2px solid rgb(var(--accent)); outline-offset: -2px; }
-@media (hover: hover) {
-  .toggle:hover { text-decoration: underline; text-decoration-color: rgb(var(--accent)); text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
 }
 
 /* A small title that runs into its paragraph, as in a textbook: "Setting. The passage size and ..." */
@@ -51,13 +39,6 @@
   font-family: var(--font-display), Georgia, serif;
   font-size: 1.125rem;
 }
-
-/* Until the scripts run, what holds the place in the address stands open, and so does what opens for whoever is sent to it:
-   the browser finds the place by itself, and nothing moves once the scripts open the same. */
-.served :is([hidden]:has(:target), :target > [hidden]) { display: block; }
-.served :target > .panel[hidden] { display: contents; }
-.served :target + tr[hidden] { display: table-row; }
-@media (max-width: 639px) { .served :target + tr[hidden] { display: block; } }
 
 /* A term and what it means, as in the glossary of a book. */
 @container (min-width: 40rem) {

@@ -13,6 +13,7 @@ import { SeeAll, type Showing } from "./Conversation";
 import { evidenceOf, filesOf, type Exchange } from "./exchange";
 import { HowItWasMade, NotKept } from "./HowItWasMade";
 import { TITLE } from "./steps/StepsThread";
+import { notMadeOf } from "./steps/throughAPipeline";
 
 const TABS: Array<{ id: Showing["tab"]; label: string }> = [{ id: "sources", label: "Sources" }, { id: "steps", label: "Steps" }];
 
@@ -78,17 +79,21 @@ function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boo
 
 /** The files the last question looked in, those with a part in the answer first. */
 function LookedIn({ exchange }: { exchange: Exchange }) {
-  const { asked, library, libraryError, fileGone, conversation } = useAsk();
+  const { asked, library, libraryError, fileGone, conversation, answer, passages } = useAsk();
   const { written, busy } = exchange;
   const used = filesOf(exchange);
+  // A pipeline can keep to some files, and which those are the server does not say: only where it left none out are they all of them.
+  const steps = exchange.mode === "passages" ? passages.steps : answer.steps;
+  const all = !conversation?.turns.at(-1)?.pipeline || (!!steps?.narrowed && !notMadeOf(steps) && !steps.narrowed.by.some(({ setting, count }) => count > 0 && !setting.startsWith("copies.")));
   if (!library) return libraryError ? null : <div className="mt-8"><Waiting label="Loading your files" /></div>;
   if (!library.length && !fileGone) return null;
   const files = asked?.lookIn ? library.filter((d) => d.doc_id === asked.lookIn)
-    : [...library].sort((a, b) => Number(used.has(b.doc_id)) - Number(used.has(a.doc_id))).slice(0, 6);
+    : [...library].filter((d) => all || used.has(d.doc_id)).sort((a, b) => Number(used.has(b.doc_id)) - Number(used.has(a.doc_id))).slice(0, 6);
+  if (!files.length && !fileGone) return null;
   return (
     <section aria-labelledby="looked" className="mt-8">
       <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2">
-        <h2 id="looked" className="font-display text-lg">Files it looked in</h2>
+        <h2 id="looked" className="font-display text-lg">{all || asked?.lookIn ? "Files it looked in" : "Files it found something in"}</h2>
         {library.length > 0 && <SeeAll n={library.length} />}
       </div>
       <ul className="divide-y divide-border text-sm text-fg-muted">

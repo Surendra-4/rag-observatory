@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_serializer
 
-from src.api.schemas import NOT_CLEANED
+from src.api.schemas import NOT_CLEANED, OfPipelines
 
 
 class SignupRequest(BaseModel):
@@ -107,7 +107,7 @@ class UserStatsResponse(BaseModel):
     request_id: str
 
 
-class ProvidersAvailable(BaseModel):
+class ProvidersAvailable(OfPipelines):
     """Which login methods the deployment has configured (drives the UI)."""
 
     password: bool = True
@@ -120,4 +120,14 @@ class ProvidersAvailable(BaseModel):
     confirm_email: bool = False
     # Whether this server counts how it is used (RAG_USAGE__COUNTED). Here because it takes no sign-in to read.
     usage_counted: bool = False
+    # There, and true, only where the server has pipelines (RAG_PIPELINES__ENABLED): the site then shows their rooms.
+    pipelines: Optional[bool] = None
     request_id: str
+
+    # No return type: see ``_WithSteps`` in src/api/schemas.py.
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_there(self, handler):
+        response = handler(self)
+        if self.pipelines is None:
+            response.pop("pipelines", None)
+        return response

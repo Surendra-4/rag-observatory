@@ -25,7 +25,9 @@ export type NotRun =
   /** The searches found no passage, so there was nothing to go on with. */
   | "nothing_found"
   /** The chat model could not be asked at all; `answer.message` says why. */
-  | "not_sent";
+  | "not_sent"
+  /** The pipeline does without it. Said only of a question that went through one. */
+  | "not_chosen";
 
 export interface Step {
   ran: boolean;
@@ -103,7 +105,7 @@ export interface Ranked {
 
 /** What one search found for one text, best first. */
 export interface RankedList {
-  /** "bm25:original", "vector:original"; with rewording also "bm25:variant_1", "vector:variant_1", "vector:hyde_0". */
+  /** "bm25:original", "vector:original"; with rewording also "bm25:variant_1", "vector:variant_1", "vector:hyde_0". Of the second search of a mode "vector:round_2", "vector:round_2_variant_1", and so on: no two are the same. */
   label: string;
   /** The text it searched with. */
   query: string;
@@ -152,6 +154,8 @@ export interface Merged extends Ranked {
 
 /** Reciprocal rank fusion. */
 export interface MergeStep extends Step {
+  /** Only there when a mode searched more than once. Of which search this is, by its number among the `rounds`, from 1: the last that found something. */
+  of_search?: number;
   rrf_k: number;
   /** Every merged passage, best first. */
   passages: Merged[];
@@ -162,6 +166,8 @@ export interface MergeStep extends Step {
 
 /** The reranker. */
 export interface SecondReadingStep extends Step {
+  /** As in `MergeStep`. */
+  of_search?: number;
   /** Named even when it is switched off. */
   model: string | null;
   /** The question it read each passage with. */
@@ -171,6 +177,8 @@ export interface SecondReadingStep extends Step {
   /** The first `kept` were sent on. */
   kept: number;
   latency_ms?: number | null;
+  /** Why the chat model did not sort them, in a sentence. Only there through a pipeline that has it do so, with the reason "not_sent" or, where the step ran, for a later search of a mode. */
+  problem?: string;
 }
 
 export interface SentOnStep extends Step {
@@ -178,6 +186,52 @@ export interface SentOnStep extends Step {
   k: number;
   /** In order: rank 1 is what an answer cites as "[1]". The same passages as the results or the sources. */
   passages: Array<{ chunk_id: string; rank: number }>;
+}
+
+// ---- Only through a pipeline ------------------------------------------- //
+
+interface StepOfAPipeline {
+  ran: boolean;
+  reason: NotRun | null;
+}
+
+/** A setting of the pipeline that did something, by its path ("searching.only.kinds"), and to how many passages. */
+export interface DidSomething {
+  setting: string;
+  count: number;
+}
+
+/** Which passages were searched at all. */
+export interface NarrowedStep extends StepOfAPipeline {
+  by: DidSomething[];
+  /** So many of the `of` that this person may read. */
+  searched: number | null;
+  of: number | null;
+  /** Files that the pipeline has no passages of yet, so that they were not searched. Only there when there are any. */
+  not_made?: number;
+}
+
+/** What became of the best passages before they were sent. */
+export interface ChosenStep extends StepOfAPipeline {
+  by: DidSomething[];
+  /** Of all that was sent. */
+  characters: number;
+  /** In the order of the prompt. "large": the piece it was cut from went in its place. */
+  passages: Array<{ chunk_id: string; rank: number; sent: "passage" | "large" | "neighbours"; chars: number }>;
+}
+
+/** The searches of a mode, one after the other. */
+export interface RoundsStep extends StepOfAPipeline {
+  mode: string | null;
+  rounds: Array<{ question: string; why: string; new: number }>;
+  /** To the chat model. */
+  calls: number;
+  /**
+   * "calls", "seconds": it had used all it may. "no_fit": a reply did not fit its form. "not_now": the chat model had no call
+   * left for now. "failed": it gave none. In each case the answer is written from what had been found.
+   */
+  stopped: "done" | "calls" | "seconds" | "no_fit" | "not_now" | "failed" | null;
+  latency_ms?: number | null;
 }
 
 // ---- 7 and 8. The prompt and the answer ------------------------------ //
@@ -226,6 +280,9 @@ export interface SearchSteps {
   merge: MergeStep;
   second_reading: SecondReadingStep;
   sent_on: SentOnStep;
+  narrowed?: NarrowedStep;
+  chosen?: ChosenStep;
+  rounds?: RoundsStep;
   /** Every passage a list above names, by its chunk_id. */
   passages: Record<string, StepPassage>;
 }

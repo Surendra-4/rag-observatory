@@ -1,0 +1,1737 @@
+{
+ "version": 1,
+ "defaults": {
+  "version": 1,
+  "cleaning": {
+   "tidy": false,
+   "repeated_lines": null,
+   "column_names": false,
+   "hide": []
+  },
+  "cutting": {
+   "by": "sentences",
+   "size": 500,
+   "overlap": 50,
+   "deepest_heading": 3,
+   "jump": 95,
+   "large": null
+  },
+  "vectors": {
+   "model": "all-MiniLM-L6-v2",
+   "in_front": []
+  },
+  "copies": {
+   "exact": false,
+   "near": null
+  },
+  "question": {
+   "follow_up_turns": 4,
+   "clean_up": false,
+   "abbreviations": {},
+   "wordings": 0,
+   "imagined": 0,
+   "wider": false,
+   "parts": 0,
+   "route": "off"
+  },
+  "searching": {
+   "by": "both",
+   "shortlist": 10,
+   "merge": "place",
+   "constant": 60,
+   "meaning_weight": 0.5,
+   "scale": "range",
+   "k1": 1.5,
+   "b": 0.75,
+   "only": {
+    "documents": [],
+    "kinds": [],
+    "labels": [],
+    "added_after": null,
+    "names_year": null
+   }
+  },
+  "second_reading": {
+   "by": "off",
+   "reads": 10
+  },
+  "sent": {
+   "count": 3,
+   "characters": null,
+   "nothing_below": null,
+   "variety": null,
+   "variety_among": 20,
+   "neighbours": 0,
+   "order": "best_first"
+  },
+  "answer": {
+   "strict": true,
+   "say_where_from": false,
+   "add": "",
+   "temperature": 0.7,
+   "max_tokens": 512
+  },
+  "steps": {
+   "mode": "straight",
+   "files": 3,
+   "hops": 1,
+   "good_enough": 0.0,
+   "rounds": 2
+  }
+ },
+ "stages": [
+  {
+   "id": "cleaning",
+   "side": "files",
+   "settings": [
+    {
+     "id": "cleaning.tidy",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "cleaning.repeated_lines",
+     "kind": "whole",
+     "default": null,
+     "can_be_off": true,
+     "least": 30,
+     "most": 90
+    },
+    {
+     "id": "cleaning.column_names",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "cleaning.hide",
+     "kind": "list",
+     "default": [],
+     "longest": 3,
+     "choices": [
+      "email",
+      "phone",
+      "card"
+     ]
+    }
+   ],
+   "options": [
+    {
+     "id": "cleaning.tidy",
+     "when": {
+      "setting": "cleaning.tidy",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cleaning.repeated_lines",
+     "when": {
+      "setting": "cleaning.repeated_lines",
+      "how": "set"
+     },
+     "reads": [
+      "cleaning.repeated_lines"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cleaning.column_names",
+     "when": {
+      "setting": "cleaning.column_names",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cleaning.hide",
+     "when": {
+      "setting": "cleaning.hide",
+      "how": "set"
+     },
+     "reads": [
+      "cleaning.hide"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "side": "files",
+   "settings": [],
+   "options": [
+    {
+     "id": "facts.from_the_file",
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "facts.in_the_text",
+     "when": {
+      "setting": "searching.only.names_year",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "changed_file",
+   "side": "files",
+   "settings": [],
+   "options": [
+    {
+     "id": "changed_file.replace",
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "changed_file.keep_both",
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "cutting",
+   "side": "files",
+   "settings": [
+    {
+     "id": "cutting.by",
+     "kind": "choice",
+     "default": "sentences",
+     "choices": [
+      "length",
+      "sentences",
+      "breaks",
+      "headings",
+      "meaning"
+     ]
+    },
+    {
+     "id": "cutting.size",
+     "kind": "whole",
+     "default": 500,
+     "least": 200,
+     "most": 2000
+    },
+    {
+     "id": "cutting.overlap",
+     "kind": "whole",
+     "default": 50,
+     "least": 0,
+     "most": 500
+    },
+    {
+     "id": "cutting.deepest_heading",
+     "kind": "whole",
+     "default": 3,
+     "least": 1,
+     "most": 6
+    },
+    {
+     "id": "cutting.jump",
+     "kind": "whole",
+     "default": 95,
+     "least": 80,
+     "most": 99
+    },
+    {
+     "id": "cutting.large",
+     "kind": "part",
+     "default": null,
+     "can_be_off": true
+    },
+    {
+     "id": "cutting.large.size",
+     "kind": "whole",
+     "default": 1500,
+     "least": 1000,
+     "most": 3000
+    },
+    {
+     "id": "cutting.large.swap",
+     "kind": "choice",
+     "default": "most",
+     "choices": [
+      "always",
+      "most"
+     ]
+    }
+   ],
+   "options": [
+    {
+     "id": "cutting.length",
+     "when": {
+      "setting": "cutting.by",
+      "how": "equals",
+      "value": "length"
+     },
+     "reads": [
+      "cutting.size",
+      "cutting.overlap"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cutting.sentences",
+     "when": {
+      "setting": "cutting.by",
+      "how": "equals",
+      "value": "sentences"
+     },
+     "reads": [
+      "cutting.size",
+      "cutting.overlap"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cutting.breaks",
+     "when": {
+      "setting": "cutting.by",
+      "how": "equals",
+      "value": "breaks"
+     },
+     "reads": [
+      "cutting.size",
+      "cutting.overlap"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cutting.headings",
+     "when": {
+      "setting": "cutting.by",
+      "how": "equals",
+      "value": "headings"
+     },
+     "reads": [
+      "cutting.size",
+      "cutting.overlap",
+      "cutting.deepest_heading"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cutting.meaning",
+     "when": {
+      "setting": "cutting.by",
+      "how": "equals",
+      "value": "meaning"
+     },
+     "reads": [
+      "cutting.size",
+      "cutting.jump"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "cutting.large",
+     "when": {
+      "setting": "cutting.large",
+      "how": "set"
+     },
+     "reads": [
+      "cutting.large.size",
+      "cutting.large.swap"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "vectors",
+   "side": "files",
+   "settings": [
+    {
+     "id": "vectors.model",
+     "kind": "text",
+     "default": "all-MiniLM-L6-v2",
+     "longest": 200
+    },
+    {
+     "id": "vectors.in_front",
+     "kind": "list",
+     "default": [],
+     "longest": 2,
+     "choices": [
+      "name",
+      "heading"
+     ]
+    }
+   ],
+   "options": [
+    {
+     "id": "vectors.minilm",
+     "when": {
+      "setting": "vectors.model",
+      "how": "equals",
+      "value": "all-MiniLM-L6-v2"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "vectors.bge_small",
+     "when": {
+      "setting": "vectors.model",
+      "how": "equals",
+      "value": "bge-small-en-v1.5"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "vectors.any_other",
+     "when": {
+      "setting": "vectors.model",
+      "how": "other"
+     },
+     "reads": [
+      "vectors.model"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "no"
+    },
+    {
+     "id": "vectors.name_in_front",
+     "when": {
+      "setting": "vectors.in_front",
+      "how": "has",
+      "value": "name"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "vectors.heading_in_front",
+     "when": {
+      "setting": "vectors.in_front",
+      "how": "has",
+      "value": "heading"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "copies",
+   "side": "question",
+   "settings": [
+    {
+     "id": "copies.exact",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "copies.near",
+     "kind": "whole",
+     "default": null,
+     "can_be_off": true,
+     "least": 80,
+     "most": 99
+    }
+   ],
+   "options": [
+    {
+     "id": "copies.exact",
+     "when": {
+      "setting": "copies.exact",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "copies.near",
+     "when": {
+      "setting": "copies.near",
+      "how": "set"
+     },
+     "reads": [
+      "copies.near"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "question",
+   "side": "question",
+   "settings": [
+    {
+     "id": "question.follow_up_turns",
+     "kind": "whole",
+     "default": 4,
+     "least": 0,
+     "most": 4
+    },
+    {
+     "id": "question.clean_up",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "question.abbreviations",
+     "kind": "pairs",
+     "default": {},
+     "longest": 100,
+     "typed": true
+    },
+    {
+     "id": "question.wordings",
+     "kind": "whole",
+     "default": 0,
+     "least": 0,
+     "most": 5
+    },
+    {
+     "id": "question.imagined",
+     "kind": "whole",
+     "default": 0,
+     "least": 0,
+     "most": 3
+    },
+    {
+     "id": "question.wider",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "question.parts",
+     "kind": "whole",
+     "default": 0,
+     "least": 0,
+     "most": 4
+    },
+    {
+     "id": "question.route",
+     "kind": "choice",
+     "default": "off",
+     "choices": [
+      "off",
+      "rules",
+      "model"
+     ]
+    }
+   ],
+   "options": [
+    {
+     "id": "question.follow_up",
+     "when": {
+      "setting": "question.follow_up_turns",
+      "how": "set"
+     },
+     "reads": [
+      "question.follow_up_turns"
+     ],
+     "calls": [
+      0,
+      1
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "question.clean_up",
+     "when": {
+      "setting": "question.clean_up",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "question.abbreviations",
+     "when": {
+      "setting": "question.abbreviations",
+      "how": "set"
+     },
+     "reads": [
+      "question.abbreviations"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "question.route_by_rules",
+     "when": {
+      "setting": "question.route",
+      "how": "equals",
+      "value": "rules"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "question.route_by_model",
+     "when": {
+      "setting": "question.route",
+      "how": "equals",
+      "value": "model"
+     },
+     "reads": [],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small"
+    },
+    {
+     "id": "question.wordings",
+     "when": {
+      "setting": "question.wordings",
+      "how": "set"
+     },
+     "reads": [
+      "question.wordings"
+     ],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small"
+    },
+    {
+     "id": "question.imagined",
+     "when": {
+      "setting": "question.imagined",
+      "how": "set"
+     },
+     "reads": [
+      "question.imagined"
+     ],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small"
+    },
+    {
+     "id": "question.wider",
+     "when": {
+      "setting": "question.wider",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small"
+    },
+    {
+     "id": "question.parts",
+     "when": {
+      "setting": "question.parts",
+      "how": "set"
+     },
+     "reads": [
+      "question.parts"
+     ],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small"
+    }
+   ]
+  },
+  {
+   "id": "searching",
+   "side": "question",
+   "settings": [
+    {
+     "id": "searching.by",
+     "kind": "choice",
+     "default": "both",
+     "choices": [
+      "both",
+      "words",
+      "meaning"
+     ]
+    },
+    {
+     "id": "searching.shortlist",
+     "kind": "whole",
+     "default": 10,
+     "least": 5,
+     "most": 50
+    },
+    {
+     "id": "searching.merge",
+     "kind": "choice",
+     "default": "place",
+     "choices": [
+      "place",
+      "score"
+     ]
+    },
+    {
+     "id": "searching.constant",
+     "kind": "whole",
+     "default": 60,
+     "least": 1,
+     "most": 1000
+    },
+    {
+     "id": "searching.meaning_weight",
+     "kind": "number",
+     "default": 0.5,
+     "least": 0,
+     "most": 1
+    },
+    {
+     "id": "searching.scale",
+     "kind": "choice",
+     "default": "range",
+     "choices": [
+      "range",
+      "spread"
+     ]
+    },
+    {
+     "id": "searching.k1",
+     "kind": "number",
+     "default": 1.5,
+     "least": 0.5,
+     "most": 2.0
+    },
+    {
+     "id": "searching.b",
+     "kind": "number",
+     "default": 0.75,
+     "least": 0.3,
+     "most": 0.9
+    },
+    {
+     "id": "searching.only.documents",
+     "kind": "list",
+     "default": [],
+     "longest": 200,
+     "typed": true
+    },
+    {
+     "id": "searching.only.kinds",
+     "kind": "list",
+     "default": [],
+     "longest": 20
+    },
+    {
+     "id": "searching.only.labels",
+     "kind": "list",
+     "default": [],
+     "longest": 20,
+     "typed": true
+    },
+    {
+     "id": "searching.only.added_after",
+     "kind": "whole",
+     "default": null,
+     "can_be_off": true,
+     "least": 0,
+     "typed": true
+    },
+    {
+     "id": "searching.only.names_year",
+     "kind": "whole",
+     "default": null,
+     "can_be_off": true,
+     "least": 1,
+     "most": 9999
+    }
+   ],
+   "options": [
+    {
+     "id": "searching.words",
+     "when": {
+      "setting": "searching.by",
+      "how": "equals",
+      "value": "words"
+     },
+     "reads": [
+      "searching.shortlist",
+      "searching.k1",
+      "searching.b"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "searching.meaning",
+     "when": {
+      "setting": "searching.by",
+      "how": "equals",
+      "value": "meaning"
+     },
+     "reads": [
+      "searching.shortlist"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "searching.both",
+     "when": {
+      "setting": "searching.by",
+      "how": "equals",
+      "value": "both"
+     },
+     "reads": [
+      "searching.shortlist",
+      "searching.k1",
+      "searching.b"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "searching.by_place",
+     "when": {
+      "setting": "searching.merge",
+      "how": "equals",
+      "value": "place"
+     },
+     "reads": [
+      "searching.constant",
+      "searching.meaning_weight"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "searching.by_score",
+     "when": {
+      "setting": "searching.merge",
+      "how": "equals",
+      "value": "score"
+     },
+     "reads": [
+      "searching.meaning_weight",
+      "searching.scale"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "second_reading",
+   "side": "question",
+   "settings": [
+    {
+     "id": "second_reading.by",
+     "kind": "choice",
+     "default": "off",
+     "choices": [
+      "off",
+      "reader",
+      "small_reader",
+      "chat_model"
+     ]
+    },
+    {
+     "id": "second_reading.reads",
+     "kind": "whole",
+     "default": 10,
+     "least": 5,
+     "most": 50
+    }
+   ],
+   "options": [
+    {
+     "id": "second_reading.reader",
+     "when": {
+      "setting": "second_reading.by",
+      "how": "equals",
+      "value": "reader"
+     },
+     "reads": [
+      "second_reading.reads"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes",
+     "most_hosted": {
+      "second_reading.reads": 20
+     }
+    },
+    {
+     "id": "second_reading.small_reader",
+     "when": {
+      "setting": "second_reading.by",
+      "how": "equals",
+      "value": "small_reader"
+     },
+     "reads": [
+      "second_reading.reads"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes",
+     "most_hosted": {
+      "second_reading.reads": 20
+     }
+    },
+    {
+     "id": "second_reading.chat_model",
+     "when": {
+      "setting": "second_reading.by",
+      "how": "equals",
+      "value": "chat_model"
+     },
+     "reads": [
+      "second_reading.reads"
+     ],
+     "calls": [
+      1,
+      1
+     ],
+     "hosted": "small",
+     "most_hosted": {
+      "second_reading.reads": 20
+     }
+    }
+   ]
+  },
+  {
+   "id": "sent",
+   "side": "question",
+   "settings": [
+    {
+     "id": "sent.count",
+     "kind": "whole",
+     "default": 3,
+     "least": 1,
+     "most": 20
+    },
+    {
+     "id": "sent.characters",
+     "kind": "whole",
+     "default": null,
+     "can_be_off": true,
+     "least": 1000,
+     "most": 12000
+    },
+    {
+     "id": "sent.nothing_below",
+     "kind": "number",
+     "default": null,
+     "can_be_off": true,
+     "least": 0,
+     "most": 1
+    },
+    {
+     "id": "sent.variety",
+     "kind": "number",
+     "default": null,
+     "can_be_off": true,
+     "least": 0.3,
+     "most": 1
+    },
+    {
+     "id": "sent.variety_among",
+     "kind": "whole",
+     "default": 20,
+     "least": 10,
+     "most": 50
+    },
+    {
+     "id": "sent.neighbours",
+     "kind": "whole",
+     "default": 0,
+     "least": 0,
+     "most": 2
+    },
+    {
+     "id": "sent.order",
+     "kind": "choice",
+     "default": "best_first",
+     "choices": [
+      "best_first",
+      "both_ends",
+      "as_in_the_file"
+     ]
+    }
+   ],
+   "options": [
+    {
+     "id": "sent.count",
+     "when": {
+      "setting": "sent.count",
+      "how": "set"
+     },
+     "reads": [
+      "sent.count"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "sent.characters",
+     "when": {
+      "setting": "sent.characters",
+      "how": "set"
+     },
+     "reads": [
+      "sent.characters"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "sent.nothing_below",
+     "when": {
+      "setting": "sent.nothing_below",
+      "how": "set"
+     },
+     "reads": [
+      "sent.nothing_below"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "sent.variety",
+     "when": {
+      "setting": "sent.variety",
+      "how": "set"
+     },
+     "reads": [
+      "sent.variety",
+      "sent.variety_among"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "sent.neighbours",
+     "when": {
+      "setting": "sent.neighbours",
+      "how": "set"
+     },
+     "reads": [
+      "sent.neighbours"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "sent.order",
+     "when": {
+      "setting": "sent.order",
+      "how": "set"
+     },
+     "reads": [
+      "sent.order"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "answer",
+   "side": "question",
+   "settings": [
+    {
+     "id": "answer.strict",
+     "kind": "switch",
+     "default": true
+    },
+    {
+     "id": "answer.say_where_from",
+     "kind": "switch",
+     "default": false
+    },
+    {
+     "id": "answer.add",
+     "kind": "text",
+     "default": "",
+     "longest": 500,
+     "typed": true
+    },
+    {
+     "id": "answer.temperature",
+     "kind": "number",
+     "default": 0.7,
+     "least": 0,
+     "most": 1
+    },
+    {
+     "id": "answer.max_tokens",
+     "kind": "whole",
+     "default": 512,
+     "least": 128,
+     "most": 2048
+    }
+   ],
+   "options": [
+    {
+     "id": "answer.instructions",
+     "when": {
+      "setting": "answer.add",
+      "how": "set"
+     },
+     "reads": [
+      "answer.add"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "answer.helpful",
+     "when": {
+      "setting": "answer.strict",
+      "how": "equals",
+      "value": false
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "answer.say_where_from",
+     "when": {
+      "setting": "answer.say_where_from",
+      "how": "set"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "side": "question",
+   "settings": [
+    {
+     "id": "steps.mode",
+     "kind": "choice",
+     "default": "straight",
+     "choices": [
+      "straight",
+      "files_first",
+      "names",
+      "look_again",
+      "step_by_step",
+      "model_decides"
+     ]
+    },
+    {
+     "id": "steps.files",
+     "kind": "whole",
+     "default": 3,
+     "least": 1,
+     "most": 10
+    },
+    {
+     "id": "steps.hops",
+     "kind": "whole",
+     "default": 1,
+     "least": 1,
+     "most": 2
+    },
+    {
+     "id": "steps.good_enough",
+     "kind": "number",
+     "default": 0.0,
+     "least": 0,
+     "most": 1
+    },
+    {
+     "id": "steps.rounds",
+     "kind": "whole",
+     "default": 2,
+     "least": 1,
+     "most": 5
+    }
+   ],
+   "options": [
+    {
+     "id": "steps.straight",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "straight"
+     },
+     "reads": [],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "steps.files_first",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "files_first"
+     },
+     "reads": [
+      "steps.files"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "steps.names",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "names"
+     },
+     "reads": [
+      "steps.hops"
+     ],
+     "calls": [
+      0,
+      0
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "steps.look_again",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "look_again"
+     },
+     "reads": [
+      "steps.good_enough"
+     ],
+     "calls": [
+      0,
+      1
+     ],
+     "hosted": "yes"
+    },
+    {
+     "id": "steps.step_by_step",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "step_by_step"
+     },
+     "reads": [
+      "steps.rounds"
+     ],
+     "calls": [
+      0,
+      5
+     ],
+     "hosted": "small",
+     "most_hosted": {
+      "steps.rounds": 2
+     }
+    },
+    {
+     "id": "steps.model_decides",
+     "when": {
+      "setting": "steps.mode",
+      "how": "equals",
+      "value": "model_decides"
+     },
+     "reads": [
+      "steps.rounds"
+     ],
+     "calls": [
+      1,
+      5
+     ],
+     "hosted": "small",
+     "most_hosted": {
+      "steps.rounds": 2
+     }
+    }
+   ]
+  }
+ ],
+ "metrics": [
+  {
+   "id": "hit",
+   "number": "M1",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "recall",
+   "number": "M2",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "precision",
+   "number": "M3",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "f1",
+   "number": "M4",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "within_a_prompt",
+   "number": "M5",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true,
+   "characters": 1500
+  },
+  {
+   "id": "prompt_precision",
+   "number": "M6",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "prompt_iou",
+   "number": "M6",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "mrr",
+   "number": "M7",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "map",
+   "number": "M8",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "ndcg",
+   "number": "M9",
+   "kind": "search",
+   "needs": [
+    "marks"
+   ],
+   "at_k": true,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "similarity",
+   "number": "M18",
+   "kind": "answer",
+   "needs": [
+    "answer",
+    "right_answer",
+    "alike"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "exact_match",
+   "number": "M18",
+   "kind": "answer",
+   "needs": [
+    "answer",
+    "right_answer"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "word_f1",
+   "number": "M18",
+   "kind": "answer",
+   "needs": [
+    "answer",
+    "right_answer"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "citations_present",
+   "number": "M19",
+   "kind": "answer",
+   "needs": [
+    "answer"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "declined_rightly",
+   "number": "M20",
+   "kind": "answer",
+   "needs": [
+    "answer"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "declined_wrongly",
+   "number": "M20",
+   "kind": "answer",
+   "needs": [
+    "answer"
+   ],
+   "at_k": false,
+   "more_is_better": false,
+   "share": true
+  },
+  {
+   "id": "context_precision",
+   "number": "M10",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "context_recall",
+   "number": "M11",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "right_answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "names_covered",
+   "number": "M12",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "right_answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "faithfulness",
+   "number": "M14",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "answer_relevancy",
+   "number": "M15",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "noise",
+   "number": "M16",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "right_answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": false,
+   "share": true
+  },
+  {
+   "id": "answer_correctness",
+   "number": "M17",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "right_answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "citation_recall",
+   "number": "M19",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "citation_precision",
+   "number": "M19",
+   "kind": "judged",
+   "needs": [
+    "answer",
+    "judge"
+   ],
+   "at_k": false,
+   "more_is_better": true,
+   "share": true
+  },
+  {
+   "id": "time_to_find",
+   "number": "M22",
+   "kind": "cost",
+   "needs": [],
+   "at_k": false,
+   "more_is_better": false,
+   "share": false
+  },
+  {
+   "id": "time_to_answer",
+   "number": "M22",
+   "kind": "cost",
+   "needs": [
+    "answer"
+   ],
+   "at_k": false,
+   "more_is_better": false,
+   "share": false
+  },
+  {
+   "id": "tokens",
+   "number": "M23",
+   "kind": "cost",
+   "needs": [
+    "answer"
+   ],
+   "at_k": false,
+   "more_is_better": false,
+   "share": false
+  },
+  {
+   "id": "cost",
+   "number": "M23",
+   "kind": "cost",
+   "needs": [
+    "answer",
+    "price"
+   ],
+   "at_k": false,
+   "more_is_better": false,
+   "share": false
+  }
+ ]
+}

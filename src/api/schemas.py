@@ -19,11 +19,16 @@ from pydantic import (
     ConfigDict,
     Field,
     FiniteFloat,
+    GetJsonSchemaHandler,
     StringConstraints,
     field_validator,
     model_serializer,
 )
 from pydantic_core import PydanticCustomError
+from typing_extensions import TypedDict  # pydantic takes the one of ``typing`` only from Python 3.12 on
+
+from src.config import get_settings
+from src.pipelines.spec import Pipeline
 
 # --------------------------------------------------------------------------- #
 # Common
@@ -241,21 +246,89 @@ class RetrievalResult(BaseModel):
     )
 
 
-class _WithSteps(BaseModel):
+class SpentCall(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    purpose: str = Field(alias="for", description="answer, follow_up, question, rereading, steps, judging or suggesting.")
+    model: Optional[str] = None
+    read: int = Field(description="Tokens, as the provider counted them.")
+    wrote: int
+
+
+class SpentCost(BaseModel):
+    usd: float
+    prices_of: str = Field(description="The day the price was looked up: 2026-12-25.")
+
+
+class SpentStage(BaseModel):
+    stage: str
+    ms: float = Field(description="For a member rounded up to the next 50, as all times.")
+
+
+class Spent(BaseModel):
+    """What an answer took: every call to the chat model, tokens, about what they cost, and the time."""
+
+    calls: List[SpentCall] = []
+    read: int = 0
+    wrote: int = 0
+    cost: Optional[SpentCost] = Field(default=None, description="Null where the price of a model is not known: none is guessed.")
+    stages: List[SpentStage] = []
+    left_today: Optional[int] = Field(default=None, description="Questions this account has left today. Null: no limit.")
+    under_way: int = Field(
+        default=0, description="Calls that a mode stopped waiting for. They count, but what they take is in none of these numbers.",
+    )
+
+
+class OfPipelines(BaseModel):
+    """A model with fields that mean something only on a server with pipelines (src/pipelines). On any other the
+    description of the API does not name them either (``/openapi.json``): there they are neither read nor sent."""
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: GetJsonSchemaHandler) -> Dict[str, Any]:
+        return handler(core_schema if get_settings().pipelines.enabled else _without_pipelines(core_schema))
+
+    @field_validator("pipeline", "draft", mode="before", check_fields=False)
+    @classmethod
+    def _only_where_there_are_pipelines(cls, sent: Any) -> Any:
+        return sent if get_settings().pipelines.enabled else None
+
+
+def _without_pipelines(core_schema: Any) -> Any:
+    if core_schema["type"] == "model-fields":
+        fields = {name: said for name, said in core_schema["fields"].items() if name not in ("pipeline", "draft", "spent", "pipelines")}
+        return {**core_schema, "fields": fields}
+    return {**core_schema, "schema": _without_pipelines(core_schema["schema"])} if "schema" in core_schema else core_schema
+
+
+class _MayNameAPipeline(OfPipelines):
+    """A request that can name a pipeline to go through, in place of the site's own way (src/pipelines).
+
+    Where ``pipelines.enabled`` is off, whatever a request says of one is left out before anybody looks at it, as every
+    field is that the server does not know."""
+
+    pipeline: Optional[Annotated[str, StringConstraints(min_length=1, max_length=64)]] = Field(
+        default=None, description="The id of a pipeline of this account. Not there: as the site does it. Only where the server has pipelines.",
+    )
+
+
+class _WithSteps(OfPipelines):
     """A response that holds ``steps`` only when they were asked for. Without
-    them it has no such key, not an empty one."""
+    them it has no such key, not an empty one. So it is with ``spent``."""
 
     # Every step of the person's own search or answer, with what it found: see
     # ``Steps`` in src/retrieval_trace.py. For a member on a server with sign-in,
     # without its ``*_ms`` timings.
     steps: Optional[Dict[str, Any]] = None
+    # What it took (src/chat_desk.py), where the server has pipelines.
+    spent: Optional[Spent] = None
 
     # No return type: with one, that would be documented in place of the fields.
     @model_serializer(mode="wrap")
-    def _leave_out_steps_not_asked_for(self, handler):
+    def _leave_out_what_is_not_there(self, handler):
         response = handler(self)
-        if self.steps is None:
-            response.pop("steps", None)
+        for name in ("steps", "spent"):
+            if getattr(self, name) is None:
+                response.pop(name, None)
         return response
 
 
@@ -266,7 +339,7 @@ QUESTION_CHARS = 2000
 _LONGEST: Dict[str, Any] = {"maxLength": QUESTION_CHARS}  # for whoever reads the schema
 
 
-class SearchRequest(BaseModel):
+class SearchRequest(_MayNameAPipeline):
     query: str = Field(..., min_length=1, json_schema_extra=_LONGEST)
     k: int = Field(default=5, ge=1, le=100)
     return_trace: bool = False
@@ -275,6 +348,8 @@ class SearchRequest(BaseModel):
     # Limit the search to these documents (ids from GET /documents). Empty or
     # missing means every document the caller may see.
     document_ids: Optional[List[str]] = Field(default=None, max_length=200)
+    # A pipeline that is not saved, to try a change to one. It counts, if both are sent.
+    draft: Optional[Pipeline] = None
 
 
 class SearchResponse(_WithSteps):
@@ -304,7 +379,7 @@ class ConversationTurn(BaseModel):
     answer: str
 
 
-class AskRequest(BaseModel):
+class AskRequest(_MayNameAPipeline):
     query: str = Field(..., min_length=1, json_schema_extra=_LONGEST)
     k_docs: int = Field(default=3, ge=1, le=20)
     return_sources: bool = True
@@ -397,7 +472,15 @@ class SentPassage(BaseModel):
     rerank_score: Optional[FiniteFloat] = None
 
 
-class _Turn(BaseModel):
+class AskedThrough(TypedDict):
+    """A pipeline by its id, and by the name it had then, for when it is gone. Not a model: every model of a route is in
+    ``/openapi.json``, also where no field that is named there has it."""
+
+    id: Annotated[str, _first(64)]
+    name: Annotated[str, _first(100)]
+
+
+class _Turn(OfPipelines):
     id: MadeUpId
     question: Annotated[str, _first(QUESTION_CHARS)]
     mode: Literal["answer", "passages"]
@@ -408,6 +491,7 @@ class _Turn(BaseModel):
     # Why the answer is not whole, when it stops early.
     cut_short: Optional[Literal["room", "stopped"]] = None
     search_query: Optional[Annotated[str, _first(2000)]] = None
+    pipeline: Optional[AskedThrough] = Field(default=None, description="Not there: it was asked as the site does it.")
 
 
 class SentTurn(_Turn):
@@ -453,6 +537,14 @@ class SavedTurn(_Turn):
     # Of the last turn only. A passage whose file is gone keeps its place, since
     # the answer cites by number, but its ``text`` is empty.
     sources: List[SavedPassage]
+
+    # No return type: with one, that would be documented in place of the fields.
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_there(self, handler):
+        turn = handler(self)
+        if self.pipeline is None:
+            turn.pop("pipeline", None)
+        return turn
 
 
 class SavedConversationResponse(BaseModel):

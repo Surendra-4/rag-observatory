@@ -26,7 +26,7 @@ export function Track({ at, mark, className, children }: { at: number; /** Where
  * A number between two ends, set by dragging or with the keyboard: arrows move one step, Page Up and Page Down
  * ten, Home and End go to the ends. `suggested` puts a mark on the track, and right under it a button that goes there.
  */
-export function Slider({ label, description, value, min, max, step = 1, onChange, suggested, format = formatNumber, aside, disabled, className }: {
+export function Slider({ label, description, value, min, max, step = 1, onChange, suggested, suggestedAs = "Suggested", format = formatNumber, aside, disabled, className }: {
   label: string;
   /** What moving it trades, in one line. */
   description?: React.ReactNode;
@@ -36,6 +36,8 @@ export function Slider({ label, description, value, min, max, step = 1, onChange
   step?: number;
   onChange: (value: number) => void;
   suggested?: number;
+  /** What the button calls it, where "Suggested" would say too much: "As the site does it". */
+  suggestedAs?: string;
   /** How a value reads: `(n) => plural(n, "cell")`. */
   format?: (value: number) => string;
   /** Beside the label, such as the setting's usual name as a `TermPill`. */
@@ -83,7 +85,7 @@ export function Slider({ label, description, value, min, max, step = 1, onChange
           type="button" disabled={disabled || value === suggested} onClick={() => { go(suggested); document.getElementById(id)?.focus(); }}
           className="link relative -mt-1.5 block rounded text-sm before:absolute before:-inset-x-2 before:-bottom-2.5 before:top-0 disabled:cursor-default disabled:text-fg-muted disabled:no-underline"
         >
-          Suggested: {format(suggested)}
+          {suggestedAs}: {format(suggested)}
         </button>
       )}
       {/* The measure is that of the text around it: in its own small letters it would end lines that have room. */}

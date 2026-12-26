@@ -6,6 +6,7 @@
  * components break.
  */
 
+import type { SomeOfAPipeline } from "./pipelines";
 import type { SearchSteps, StepsSseEvent } from "./steps";
 
 // ---- Status ----------------------------------------------------------- //
@@ -78,6 +79,8 @@ export interface KeptTurn {
   error?: string | null;
   cut_short?: "room" | "stopped" | null;
   search_query?: string | null;
+  /** The pipeline it was asked through, by the name it had then. Not there: as the site does it. */
+  pipeline?: { id: string; name: string };
   /** A passage whose file is gone keeps its place, with an empty `text`. */
   sources: RetrievalResult[];
 }
@@ -132,12 +135,18 @@ export interface SearchRequest {
   return_steps?: boolean;
   /** Only search these documents. */
   document_ids?: string[];
+  /** Search through a pipeline of this account, by its id. Without it: as the site does it. Only on a server with pipelines. */
+  pipeline?: string;
+  /** The same with one that is not saved, to try a change. It counts, if both are sent. */
+  draft?: SomeOfAPipeline;
 }
 
 export interface SearchResponse {
   results: RetrievalResult[];
   trace?: Record<string, unknown> | null;
   steps?: SearchSteps;
+  /** Through a pipeline only. */
+  spent?: Spent;
   request_id: string;
 }
 
@@ -173,6 +182,11 @@ export interface IngestionResponse {
   not_cleaned?: number;
   documents_ingested: number;
   corpus_fingerprint?: string | null;
+  /**
+   * With `replaces`: the file took the place of the document `doc_id`, and is `by` now (the same, if its text did not change). `kept`
+   * of its passages stood in the old one word for word. Not there if the old one kept its place.
+   */
+  replaced?: { doc_id: string; by: string; kept: number };
   request_id: string;
 }
 
@@ -219,6 +233,8 @@ export interface AskRequest {
   return_sources?: boolean;
   /** Only search these documents. */
   document_ids?: string[];
+  /** Ask through a pipeline of this account, by its id. Without it: as the site does it. Without `k_docs` it says itself how many passages are sent. */
+  pipeline?: string;
   /** Earlier turns, oldest first, when this is a follow-up. */
   history?: ConversationTurn[];
   /** Say how it was made as well: `steps` events. */
@@ -232,6 +248,23 @@ export interface AskMetrics {
   num_context_docs: number;
 }
 
+/** What an answer took. */
+export interface Spent {
+  /** Every call to the chat model, and what it was for: "answer", "follow_up", "question", "rereading" or "steps". */
+  calls: Array<{ for: string; model: string | null; read: number; wrote: number }>;
+  /** Tokens, of all calls together. */
+  read: number;
+  wrote: number;
+  /** Null where the price of a model is not known. */
+  cost: { usd: number; prices_of: string } | null;
+  /** Rounded up to the next 50 ms for a member, as all times. */
+  stages: Array<{ stage: string; ms: number }>;
+  /** Questions this account has left today. Null: no limit. */
+  left_today: number | null;
+  /** Calls that a mode stopped waiting for. They count, but what they take is in none of these numbers. */
+  under_way: number;
+}
+
 // SSE event payloads from /api/v1/ask?stream=true
 export interface SourcesSseEvent {
   type: "sources";
@@ -240,6 +273,13 @@ export interface SourcesSseEvent {
   search_query?: string;
   /** The answer cites these by position: "[1]" is the first. */
   sources: RetrievalResult[];
+}
+/** It is not this question's turn at the chat model yet. After it the words come, or another one of these. */
+export interface WaitingSseEvent {
+  type: "waiting";
+  request_id: string;
+  for: "answer";
+  wait_s: number;
 }
 export interface TokenSseEvent {
   type: "token";
@@ -252,13 +292,21 @@ export interface DoneSseEvent {
   /** The model ran out of room, so the answer stops early. */
   cut_short?: boolean;
   metrics: AskMetrics;
+  /** On a server with pipelines. */
+  spent?: Spent;
 }
 export interface ErrorSseEvent {
   type: "error";
   message: string;
+  /**
+   * "not_now": no call to the chat model is left for the moment. `details.retry_after_s` says when to come back. "not_made": the
+   * pipeline's passages are not made yet. "cannot_be_used": `details.field` names the setting. "not_found": there is no such pipeline.
+   */
+  code?: string;
+  details?: Record<string, unknown> | null;
   request_id?: string;
 }
-export type AskSseEvent = SourcesSseEvent | StepsSseEvent | TokenSseEvent | DoneSseEvent | ErrorSseEvent;
+export type AskSseEvent = SourcesSseEvent | StepsSseEvent | WaitingSseEvent | TokenSseEvent | DoneSseEvent | ErrorSseEvent;
 
 // ---- Cache ----------------------------------------------------------- //
 
@@ -619,6 +667,8 @@ export interface AuthProvidersInfo {
   confirm_email?: boolean;
   /** Whether this server counts how the site is used. One that does not say so does not. */
   usage_counted?: boolean;
+  /** There, and true, only where the server has pipelines: see lib/serverSays.ts. */
+  pipelines?: boolean;
   request_id: string;
 }
 

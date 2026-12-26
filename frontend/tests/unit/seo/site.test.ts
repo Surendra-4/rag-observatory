@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { MetadataRoute } from "next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +23,14 @@ describe("the address of the site", () => {
     ["https://rag.example.org/ask?from=mail", "https://rag.example.org/learn"],
     ["http://localhost:3000", "http://localhost:3000/learn"],
   ])("is one setting: %o", async (value, address) => { expect(await addressWith(value)).toBe(address); });
+
+  it("is the only one that anything of the site names: the old one stands in the names of the feed alone, which stay for good", () => {
+    const src = join(__dirname, "../../../src");
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((file) => /\.(tsx?|json|css|mjs|md)$/.test(file) && statSync(join(src, file)).isFile());
+    expect(files.length).toBeGreaterThan(300);
+    const named = files.flatMap((file) => readFileSync(join(src, file), "utf8").split("\n").filter((line) => line.includes("vercel.app")).map((line) => [file, line.trim()]));
+    expect(named).toEqual([["lib/seo/feed.ts", "const idOf = (path: string): string => `tag:rag-observatory.vercel.app,2026-12-24:${path}`;"]]);
+  });
 
   it("is refused when it is none, so that the build stops", async () => {
     await expect(addressWith("https://")).rejects.toThrow(/Invalid URL/);

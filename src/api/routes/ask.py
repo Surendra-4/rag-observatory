@@ -7,6 +7,8 @@ Two response modes:
 2. ``stream=true``: ``text/event-stream`` SSE with event types:
    - ``sources`` — JSON-encoded retrieval results (sent once at start), with
      the ``search_query`` they were found with
+   - ``waiting`` — only where the calls to the chat model are counted: it is not
+     this question's turn yet, and will be in ``wait_s`` seconds
    - ``token``   — one event per LLM token
    - ``steps``   — only with ``return_steps``, and in parts, each step in one
      of them: the search after ``sources``, the prompt before the first
@@ -54,10 +56,11 @@ from src.api.dependencies import (
 )
 from src.api.errors import UNEXPECTED
 from src.api.first_words import begin_inside_a_word, marked
-from src.api.routes.search import refuse_long, shown_passages, to_results
+from src.api.routes.search import library_for, refuse_long, shown_passages, spending_for, spent_on, to_results
 from src.api.schemas import AskMetrics, AskRequest, AskResponse
 from src.auth import service as auth_service
 from src.logging_setup import get_logger
+from src.pipelines.contracts import Refused, Spending
 from src.providers import CutShort, ProviderError
 from src.providers.base import ChatNote, NoAnswerError, noting
 
@@ -91,6 +94,11 @@ def _timings_for(metrics: Dict[str, Any], precise: bool) -> Dict[str, Any]:
     return coarse
 
 
+def counting(spending: Optional[Spending]) -> Dict[str, Any]:
+    """``spending`` as an argument, and no argument without one: as with a note (``src.providers.base.noting``)."""
+    return {} if spending is None else {"spending": spending}
+
+
 @router.post("/ask", response_model=AskResponse)
 def ask(
     req: AskRequest,
@@ -100,12 +108,17 @@ def ask(
     request_id: str = Depends(get_request_id),
 ):
     refuse_long(req.query)
+    # Both leave everything as it is unless pipelines are on: the desk that counts what the question takes, and the
+    # library through the pipeline that the request names.
+    spending = spending_for(pipeline, user)
+    pipeline = library_for(pipeline, req.pipeline, user, spending)
+    k = req.k_docs if req.pipeline is None or "k_docs" in req.model_fields_set else None  # else the pipeline says how many
     viewer, document_ids = viewer_id(user), req.document_ids or None
     history = [(turn.question, turn.answer) for turn in (req.history or [])]
 
     precise = can_administer(user)
     if req.stream:
-        return _stream_ask_response(req, pipeline, request_id, viewer, document_ids, history, precise)
+        return _stream_ask_response(req, pipeline, request_id, viewer, document_ids, history, precise, k, spending)
 
     # Saying there is nothing to read needs no chat model.
     missing = pipeline.chat_model_missing
@@ -115,17 +128,18 @@ def ask(
 
     # With no passages the chat model is not asked: the answer says there is
     # nothing to read, and the sources are empty.
-    steps = pipeline.new_steps(req.query, req.k_docs) if req.return_steps else None
+    steps = pipeline.new_steps(req.query, k) if req.return_steps else None
     t0 = time.perf_counter()
     try:
         response = pipeline.ask(
             question=req.query,
-            k_docs=req.k_docs,
+            k_docs=k,
             document_ids=document_ids,
             return_sources=req.return_sources,
             history=history,
             viewer=viewer,
             steps=steps,
+            **counting(spending),
         )
     except Exception:
         # Here and not later: what waits for the answer is dropped when there is an error in its place.
@@ -148,6 +162,10 @@ def ask(
         sources=sources_payload,
         metrics=AskMetrics(**_timings_for(response["metrics"], precise)),
         steps=None if steps is None or shown is None else {**marked(shown, cut), **steps.part("prompt", "answer")},
+        spent=spent_on(
+            spending, {"searching": response["metrics"]["retrieval_time_ms"], "writing": response["metrics"]["generation_time_ms"]},
+            exact=precise,
+        ),
         request_id=request_id,
     )
 
@@ -193,7 +211,8 @@ def _failed(exc: Exception, request_id: str) -> str:
     The log gets the kind of error and, for one nobody planned for, where it came
     from. Never its text, which can quote the question or a passage.
     """
-    if isinstance(exc, NoAnswerError):  # the model answered, with nothing: no failure of the server's
+    # The model answered, with nothing, or there is no call to it left: no failure of the server's.
+    if isinstance(exc, (NoAnswerError, Refused)):
         return str(exc)
     if isinstance(exc, ProviderError):
         logger.error(
@@ -211,7 +230,7 @@ def _failed(exc: Exception, request_id: str) -> str:
 def _stream_ask_response(
     req: AskRequest, pipeline, request_id: str,
     viewer: Optional[str], document_ids: Optional[Collection[str]], history: List[Tuple[str, str]],
-    precise: bool,
+    precise: bool, k: Optional[int], spending: Optional[Spending],
 ) -> StreamingResponse:
     # Lazy import to keep observability optional at the route level —
     # this whole route still works if the registry isn't initialized.
@@ -240,15 +259,15 @@ def _stream_ask_response(
             # may be read is decided by the search itself.
             t_ret = time.perf_counter()
             missing = pipeline.chat_model_missing
-            steps = pipeline.new_steps(req.query, req.k_docs) if req.return_steps else None
+            steps = pipeline.new_steps(req.query, k) if req.return_steps else None
             search_query, retrieval_results = req.query, []
             if pipeline.can_read_anything(viewer, document_ids):
                 if not missing:
-                    search_query = pipeline.standalone_question(req.query, history, steps)
+                    search_query = pipeline.standalone_question(req.query, history, steps, **counting(spending))
                 elif steps is not None:
                     steps.did_not_run(missing[0] if history else "first_question", "restated")
                 retrieval_results = pipeline.search(
-                    search_query, k=req.k_docs, return_trace=False, document_ids=document_ids, viewer=viewer, steps=steps,
+                    search_query, k=k, return_trace=False, document_ids=document_ids, viewer=viewer, steps=steps,
                 )
             retrieval_ms = (time.perf_counter() - t_ret) * 1000
             read = len(retrieval_results)
@@ -284,12 +303,15 @@ def _stream_ask_response(
             # Generation phase — stream tokens via the LLM client.
             context_texts = [r["text"] for r in retrieval_results]
             full_text, cut_short, went_wrong = "", False, None
-            llm, note = pipeline.llm, None if steps is None else ChatNote()
+            llm, note = pipeline.llm, None if steps is None and spending is None else ChatNote()
             prompt_shown = False
             t_gen = time.perf_counter()
             try:
                 if missing:
                     raise _NoChatModel(missing[1])
+                if spending is not None:
+                    for wait_s in spending.waits("answer", pipeline.length_of(req.query, context_texts, history)):
+                        yield _sse_event("waiting", {"for": "answer", "wait_s": wait_s, "request_id": request_id})
                 for token in llm.stream_generate(
                     prompt=req.query,
                     context=context_texts,
@@ -307,6 +329,10 @@ def _stream_ask_response(
                 _count_answer(llm, full_text)
             except _NoChatModel as exc:  # no model was asked
                 yield _sse_event("error", {"message": str(exc), "request_id": request_id})
+            except Refused as exc:  # there is a model, and no call to it left for now
+                if note is not None:
+                    note.error = exc
+                yield _sse_event("error", {"message": str(exc), "code": exc.code, "details": exc.details, "request_id": request_id})
             except Exception as exc:
                 went_wrong = exc
                 _count_answer(llm, full_text, exc)
@@ -318,6 +344,8 @@ def _stream_ask_response(
                         yield steps_event(steps.part("prompt"))
                 yield _sse_event("error", {"message": message, "request_id": request_id})
             gen_ms = (time.perf_counter() - t_gen) * 1000
+            if spending is not None and not missing:
+                spending.noted("answer", llm, note)
             if steps is not None:
                 if missing:
                     steps.did_not_run(missing[0], "prompt", "answer")
@@ -328,6 +356,7 @@ def _stream_ask_response(
 
             total_ms = (time.perf_counter() - t_total) * 1000
             ended = "passages_only" if missing else _how_it_ended(full_text, went_wrong, cut_short)
+            spent = spent_on(spending, {"searching": retrieval_ms, "writing": gen_ms}, exact=precise)
             yield _sse_event(
                 "done",
                 {
@@ -340,6 +369,7 @@ def _stream_ask_response(
                         "total_time_ms": round(total_ms, 2),
                         "num_context_docs": len(retrieval_results),
                     }, precise),
+                    **({} if spent is None else {"spent": spent.model_dump(mode="json", by_alias=True)}),
                 },
             )
         except GeneratorExit:  # whoever asked has gone, or stopped it
@@ -347,7 +377,8 @@ def _stream_ask_response(
             raise
         except Exception as exc:  # the search failed: without this the stream would just stop, and say nothing
             ended = "failed"
-            yield _sse_event("error", {"message": _failed(exc, request_id), "request_id": request_id})
+            refused = {"code": exc.code, "details": exc.details} if isinstance(exc, Refused) else {}  # only through a pipeline
+            yield _sse_event("error", {"message": _failed(exc, request_id), **refused, "request_id": request_id})
             yield _sse_event("done", {"request_id": request_id})
         finally:
             if m is not None:

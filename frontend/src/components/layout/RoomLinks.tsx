@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { cn } from "@/lib/utils/cn";
-import { ROOMS, isIn, kindOf } from "./rooms";
+import { isIn, kindOf } from "./rooms";
+import { useRooms } from "./useRooms";
 
 /**
  * The way to every room, side by side. A line is drawn under the one that is open, and under the one that is pointed at. The
@@ -16,7 +17,7 @@ export function RoomLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Main" className={className}>
       <ul className="flex gap-x-[1.375rem] text-[0.96875rem] xl:gap-x-[2.125rem]">
-        {ROOMS.map(({ href, label }) => {
+        {useRooms().map(({ href, label }) => {
           const here = isIn(href, pathname);
           return (
             <li key={href}>

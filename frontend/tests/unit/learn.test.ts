@@ -81,7 +81,7 @@ const SOURCES: Record<string, Source> = {
   station: { entries: STATION_WORDS, limits: STATION_LIMITS, notText: [] },
   measure: { entries: MEASURES, limits: MEASURE_LIMITS, notText: [] },
   note: { entries: [SMALL_LIBRARY_NOTE], limits: NOTE_LIMITS, notText: [] },
-  glossary: { entries: GLOSSARY, limits: GLOSSARY_LIMITS, notText: ["group"] },
+  glossary: { entries: GLOSSARY, limits: GLOSSARY_LIMITS, notText: ["group", "told"] },
   experiment: { entries: LAB_GUIDE, limits: GUIDE_LIMITS, notText: ["id", "room"] },
 };
 
@@ -169,7 +169,8 @@ describe("the texts that teach", () => {
   it("names nothing twice", () => {
     expect(repeated([...FILE_STEPS, ...ANSWER_STEPS])).toEqual([]);
     expect(repeated(LAB_GUIDE.map((experiment) => experiment.id))).toEqual([]);
-    expect(repeated(Object.values(GLOSSARY).map((entry) => entry.term))).toEqual([]);
+    // Two metrics are called the same everywhere, for an index and for a whole search or answer. Here each has a plain name of its own.
+    expect(repeated(Object.values(GLOSSARY).map((entry) => entry.term))).toEqual(["mean reciprocal rank (MRR)", "latency"]);
     expect(repeated(Object.values(GLOSSARY).map((entry) => entry.name))).toEqual([]);
     expect(repeated(Object.values(STEPS).map((step) => step.name))).toEqual([]);
   });
@@ -518,8 +519,8 @@ describe("the glossary", () => {
   });
 
   it("gives an entry as the kit's terms take it: the short form where there is one, and the way to the rest", () => {
-    expect(termOf("rrf")).toEqual({ name: "Merge", term: "RRF", explanation: { text: GLOSSARY.rrf.definition, more: "/learn#rrf" } });
-    expect(termOf("bm25")).toEqual({ name: "Word search", term: "BM25", explanation: { text: GLOSSARY.bm25.definition, more: "/learn#bm25" } });
+    expect(termOf("rrf")).toEqual({ name: "Merge", term: "RRF", explanation: { text: GLOSSARY.rrf.definition, more: "/learn/glossary#rrf" } });
+    expect(termOf("bm25")).toEqual({ name: "Word search", term: "BM25", explanation: { text: GLOSSARY.bm25.definition, more: "/learn/glossary#bm25" } });
   });
 });
 

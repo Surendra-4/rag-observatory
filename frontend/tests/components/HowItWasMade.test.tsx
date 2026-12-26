@@ -10,6 +10,7 @@ import { setToken } from "@/lib/auth/token";
 import { DEFAULTS } from "@/lib/learn/defaults";
 import { GLOSSARY } from "@/lib/learn/glossary";
 import { NOT_RUN, STEPS, TIMINGS_WITHHELD } from "@/lib/learn/steps";
+import { learnHref } from "@/lib/learn/terms";
 import { count } from "@/lib/usage";
 import { MODEL_NOT_IN_USE } from "../setup/serverSetup";
 import { setWindow } from "../setup/window";
@@ -419,7 +420,7 @@ describe("what a step shows", () => {
     const more = told.getByText("Its setting, and one thing to try").closest("details")!;
     expect(more).not.toHaveAttribute("open"); // help is one press away
     expect(more).toHaveTextContent(`Setting${inShort}Try this${tryThis}How it works`);
-    expect(within(more).getByRole("link", { hidden: true })).toHaveAttribute("href", `/learn#step-${id}`);
+    expect(within(more).getByRole("link", { hidden: true })).toHaveAttribute("href", learnHref(`step-${id}`));
     const panel = more.parentElement!;
     for (const elsewhere of [how, lookAt]) expect(panel).not.toHaveTextContent(elsewhere);
   });
@@ -560,7 +561,7 @@ describe("what a step shows", () => {
   it("only the way to how a step works, where there is nothing to set and nothing to try", () => {
     const { container } = render(<Notes id="meaning_search" example />);
     expect(container).toHaveTextContent(/^How it works$/);
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/learn#step-meaning_search");
+    expect(screen.getByRole("link")).toHaveAttribute("href", learnHref("step-meaning_search"));
   });
 
   it("says once why there are no times, and gives them where there are", async () => {
@@ -578,11 +579,11 @@ describe("what a step shows", () => {
     const question = look("The question");
     expect(texts(question.getAllByRole("listitem"))).toEqual(["What do penguins eat?", "What is the diet of a penguin?"]);
     const meaning = look("Meaning search");
-    fireEvent.change(meaning.getByLabelText("Searched for"), { target: { value: "variant_1" } });
+    fireEvent.change(meaning.getByLabelText("Searched for"), { target: { value: "1" } });
     expect(meaning.getAllByRole("listitem")[0]).toHaveTextContent("0.691");
     // An imagined answer is searched for by meaning only.
     const merge = look("Merge");
-    fireEvent.change(merge.getByLabelText("Searched for"), { target: { value: "hyde_0" } });
+    fireEvent.change(merge.getByLabelText("Searched for"), { target: { value: "2" } });
     const chart = merge.getByRole("figure", { name: "How the two searches were merged" });
     expect(chart).toHaveTextContent("Meaning search");
     expect(chart).not.toHaveTextContent("Word search");

@@ -48,21 +48,22 @@ def messages(question: str, passages: Optional[Sequence[str]] = None, history: T
     """
     if not passages and not history:
         return None, question
-    mark = _mark(question, passages or (), history)
+    own = mark(question, passages or (), history)
     numbered = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(passages or (), 1))
-    parts = [_block(mark, "passages", numbered), f"Question: {question}"]
+    parts = [block(own, "passages", numbered), f"Question: {question}"]
     if history:
         turns = "\n\n".join(f"Question: {asked}\nAnswer: {answer}" for asked, answer in history)
-        parts.insert(0, _block(mark, "earlier turns", turns))
+        parts.insert(0, block(own, "earlier turns", turns))
     return RULES, "\n\n".join(parts)
 
 
-def _block(mark: str, what: str, text: str) -> str:
-    """The site finds the passages in a prompt by these lines (``components/ask/steps/prompt.ts``)."""
-    return f"=== {mark} {what} begin ===\n{text}\n=== {mark} {what} end ==="
+def block(own: str, what: str, text: str) -> str:
+    """``text`` between two lines with the mark ``own``. The site finds the passages in a prompt by these lines
+    (``components/ask/steps/prompt.ts``)."""
+    return f"=== {own} {what} begin ===\n{text}\n=== {own} {what} end ==="
 
 
-def _mark(question: str, passages: Sequence[str], history: Turns) -> str:
+def mark(question: str, passages: Sequence[str], history: Turns) -> str:
     """Letters and digits that stand in none of the texts, so that none of them can end its block.
 
     They come from a hash of all the texts. A file that held them would have to hold a part
