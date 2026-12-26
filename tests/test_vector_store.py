@@ -5,6 +5,8 @@ Uses pathlib for cross-platform compatibility and temp_dir fixture
 for automatic cleanup.
 """
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -251,12 +253,17 @@ class TestVectorStoreErrorHandling:
         assert len(results["documents"]) > 0
 
 
+def _index(store):
+    """ChromaDB's index of the vectors, as a search gets it."""
+    return store.client._server._manager.get_segment(store.collection.id, VectorReader)._index
+
+
 def test_a_search_weighs_up_more_passages_than_it_returns(temp_dir):
     """ChromaDB weighs up ten unless it is told, and then misses some that are stored: now and then
     one of a few, about one in twenty of a thousand."""
 
-    def width(store):  # of the index that its searches use
-        return store.client._server._manager.get_segment(store.collection.id, VectorReader)._index.ef
+    def width(store):
+        return _index(store).ef
 
     vectors = np.eye(2, 8, dtype=np.float32)
     store = VectorStore(str(temp_dir), "one")
@@ -268,3 +275,55 @@ def test_a_search_weighs_up_more_passages_than_it_returns(temp_dir):
     store = VectorStore(str(temp_dir), "one")
     assert store.search(vectors[0], n_results=2)["ids"] == ["a", "c"]
     assert width(store) == SEARCH_WIDTH
+    store.delete(["a"])
+    assert width(store) == SEARCH_WIDTH
+    _index(store).set_ef(10)  # as ChromaDB opens it, whatever way it comes to that
+    assert store.search(vectors[0], n_results=1)["ids"] == ["c"]
+    assert width(store) == SEARCH_WIDTH
+
+
+IDS = [str(n) for n in range(150)]
+VECTORS = np.random.default_rng(0).normal(size=(150, 64)).astype(np.float32)
+VECTORS /= np.linalg.norm(VECTORS, axis=1, keepdims=True)
+
+
+def _fifty_alone(store):
+    """Whether the index holds the first fifty and nothing else, and each is found by its own vector."""
+    found = [store.search(vector, n_results=1)["ids"] for vector in VECTORS[:50]]
+    return found == [[i] for i in IDS[:50]] and _index(store).get_current_count() == 50
+
+
+def test_what_is_deleted_leaves_the_index_of_the_vectors(temp_dir):
+    """It was written over with random numbers there, which now and then took the last link that leads to a
+    passage that stays: no search by meaning found it then, however many it weighed up."""
+    store = VectorStore(str(temp_dir), "one")
+    store.add_documents(IDS, VECTORS, None, IDS)
+    assert store.delete(IDS[50:])
+    assert _fifty_alone(store)
+    release_chroma_folder(str(temp_dir))
+    assert _fifty_alone(VectorStore(str(temp_dir), "one"))
+
+
+def test_an_index_that_an_earlier_version_wrote_over_is_made_anew_at_the_next_start(temp_dir):
+    store = VectorStore(str(temp_dir), "one")
+    store.add_documents(IDS, VECTORS, None, IDS)
+    store.collection.delete(ids=IDS[50:])
+    release_chroma_folder(str(temp_dir))
+    with closing(sqlite3.connect(temp_dir / "chroma.sqlite3")) as db:
+        db.execute("PRAGMA user_version = 1")  # what they said once they had
+    assert _fifty_alone(VectorStore(str(temp_dir), "one"))
+
+
+def test_a_library_can_be_emptied_and_filled_again(temp_dir):
+    """An index of fewer than two vectors is a case of its own: it is not written whole."""
+    store = VectorStore(str(temp_dir), "one")
+    for stay in (1, 0, 1, 0):
+        store.add_documents(IDS[:3], VECTORS[:3], None, IDS[:3])
+        assert store.delete(IDS[stay:3])
+        for _ in range(2):
+            assert store.search(VECTORS[0], n_results=3)["ids"] == IDS[:stay]
+            release_chroma_folder(str(temp_dir))
+            store = VectorStore(str(temp_dir), "one")
+        if stay:
+            np.testing.assert_allclose(store.get_embeddings(IDS[:1]), VECTORS[:1], rtol=1e-6)
+            assert store.delete(IDS[:1])

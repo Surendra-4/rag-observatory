@@ -12,6 +12,7 @@ the ChromaDB-backed implementation for backward compatibility.
 from __future__ import annotations
 
 import os
+import shutil
 import sqlite3
 import struct
 import sys
@@ -28,10 +29,21 @@ from src.logging_setup import get_logger, why_not
 
 logger = get_logger(__name__)
 
+# Beside the folder of an index of Chroma's: the one that is to take its place, and the one that had it.
+_NEW, _OLD = ".new", ".old"
+
 # How many passages a search of Chroma's index weighs up on its way to the nearest, as many as FAISS does here.
 # With Chroma's own 10 a passage that is stored was at times not found by its own words: in a small library where
 # several threads had filled the index at once (they do not see what the others are adding), in a large one often.
 SEARCH_WIDTH = 64
+# How many others each passage is linked to where this server makes the index, again as in FAISS here. Chroma's 16 take as
+# long, and where many passages are much alike they leave a few without any link that leads to them.
+LINKS = 32
+
+# What the database of a folder says of itself (``user_version``, which Chroma does not use) once nothing deleted is
+# left there. Earlier versions said 1, and wrote random numbers over deleted vectors in the index: that took away the
+# links to some of the others, which no search by meaning found then. Such an index is made anew at the next start.
+CLEARED = 2
 
 
 def rebuild_without(
@@ -54,6 +66,12 @@ def rebuild_without(
         [*(r["metadata"] for r in stay), *metadatas],
         [*(r["chunk_id"] for r in stay), *ids],
     )
+
+
+def _to_the_disk(folder: Path) -> None:
+    for path in folder.iterdir():
+        with open(path, "r+b") as file:
+            os.fsync(file.fileno())
 
 
 class VectorStore:
@@ -181,7 +199,8 @@ class VectorStore:
                 metadatas=sanitized[part],
                 ids=ids[part],
             )
-        self._blank_unset(self._vector_index(self.collection))
+        vectors = self._vector_index(self.collection)
+        self._blank_unset(Path(vectors._get_storage_folder()), vectors._params.space)
 
         self.documents.extend(texts)
         self.embedding_dim = len(embeddings[0]) if embeddings else 0
@@ -225,11 +244,11 @@ class VectorStore:
             found[self._replaced_name].modify(name=self.collection_name)
         return self._cleared()
 
-    def _cleared(self, labels: Optional[List[int]] = None) -> bool:
+    def _cleared(self) -> bool:
         """Run :meth:`_clear`. False if that failed, as on a full disk: no search finds
         any of what is left, and the next change or start tries again."""
         try:
-            self._clear(labels)
+            self._clear()
         except Exception as exc:
             logger.error(
                 "What was deleted could not all be cleared out of the files in %s, so its text may still be "
@@ -238,15 +257,13 @@ class VectorStore:
             return False
         return True
 
-    def _clear(self, labels: Optional[List[int]] = None) -> None:
+    def _clear(self) -> None:
         """Leave nothing in the folder but the chunks of this collection.
 
         Chroma forgets a deleted chunk, but its text and vector stay in the files.
-        Whether any may be left there, the database says itself, in a number that
-        Chroma does not use (``user_version``): 1 if not. ``labels`` are those that the
-        index of the vectors had for the chunks that went; without them it is asked
-        which are no longer in use.
+        Whether any may be left there, the database says itself: see ``CLEARED``.
         """
+        self._finish_exchanges()
         found = self._collections()
         for name in (self._staging_name, self._replaced_name):
             if name in found:
@@ -254,14 +271,14 @@ class VectorStore:
                 del found[name]
         collection = found.get(self.collection_name)
         vectors = self._vector_index(collection) if collection is not None else None
-        if not self._sql("PRAGMA user_version"):
+        if self._sql("PRAGMA user_version") < CLEARED:
             # The number is for the whole folder, and a library that an earlier version
             # stored is in it under another name: see ``RAGPipeline._open_library``.
             taken_in: List[str] = []
             for name, other in found.items():
                 try:
                     other.count()  # Chroma catches up with its log, if it was stopped before it had
-                    self._blot_out(self._vector_index(other), labels if name == self.collection_name else None)
+                    self._leave_out_deleted(self._vector_index(other))
                     taken_in.append(f"(topic LIKE '%{other.id}' AND seq_id <= {self._taken_in(other)})")
                 except Exception as exc:
                     if name == self.collection_name:
@@ -282,10 +299,10 @@ class VectorStore:
                 "INSERT INTO embedding_fulltext_search(embedding_fulltext_search) VALUES ('rebuild')",
                 # What SQLite deletes stays in the file until that is written anew.
                 "VACUUM",
-                "PRAGMA user_version = 1",
+                f"PRAGMA user_version = {CLEARED}",
             )
         if vectors is not None:
-            self._blank_unset(vectors)
+            self._blank_unset(Path(vectors._get_storage_folder()), vectors._params.space)
 
     def _sql(self, *statements: str) -> Any:
         """Run these on the file in which Chroma keeps all but its index of the vectors,
@@ -301,6 +318,7 @@ class VectorStore:
 
         client: Any = self.client
         vectors = client._server._manager.get_segment(collection.id, VectorReader)
+        vectors._params.search_ef = SEARCH_WIDTH  # for when it is read from the disk
         if vectors._index is not None:  # there is a vector
             vectors._index.set_ef(SEARCH_WIDTH)
         return vectors
@@ -314,11 +332,14 @@ class VectorStore:
         rest = client._server._manager.get_segment(collection.id, MetadataReader)
         return min(int(self._vector_index(collection)._persist_data.max_seq_id), int(rest.max_seqid()))
 
-    @staticmethod
-    def _blot_out(vectors: Any, labels: Optional[List[int]]) -> None:
-        """Write random numbers over deleted vectors: from the vector of a text one can
-        guess at the text. Chroma only marks them as deleted, because searches find
-        their way to the others by them, and so they stay, as places that mean nothing."""
+    def _leave_out_deleted(self, vectors: Any) -> None:
+        """Have the index of the vectors hold those that are stored and no others, and all of it
+        on the disk. From the vector of a text one can guess at the text, and Chroma only marks
+        it as deleted.
+
+        With anything deleted in it the index is made anew, beside the one in use, which
+        searches go on reading meanwhile, and takes its place whole.
+        """
         from chromadb.segment.impl.vector.batch import Batch
         from chromadb.utils.read_write_lock import WriteRWLock
 
@@ -329,36 +350,86 @@ class VectorStore:
                 vectors._apply_batch(vectors._curr_batch)
                 vectors._curr_batch = Batch()
                 vectors._brute_force_index.clear()
-            if labels is None:
-                labels = [label for label in vectors._index.get_ids_list() if label not in vectors._label_to_id]
-            if labels:
-                noise = np.random.default_rng().normal(size=(len(labels), vectors._dimensionality)).astype(np.float32)
-                vectors._index.add_items(noise / np.linalg.norm(noise, axis=1, keepdims=True), labels)
-                for label in labels:
-                    vectors._index.mark_deleted(label)
+        place = Path(vectors._get_storage_folder())
+        if vectors._index.get_current_count() == len(vectors._label_to_id):
             # An index of one vector is never written whole, and then could not be read back.
             # Without it on the disk, Chroma makes it from its log at the next start.
             if vectors._index.get_current_count() > 1:
-                vectors._persist()
+                with WriteRWLock(vectors._lock):
+                    vectors._persist()
+                _to_the_disk(place)
+            return
+
+        new, old = place.with_name(place.name + _NEW), place.with_name(place.name + _OLD)
+        new.mkdir()
+        try:
+            self._index_of_the_stored(vectors, new)
+            self._blank_unset(new, vectors._params.space)
+            with WriteRWLock(vectors._lock):
+                vectors._persist()  # what Chroma notes beside an index: which passage has which place in it
+                shutil.copyfile(vectors._get_metadata_file(), new / Path(vectors._get_metadata_file()).name)
                 # The log is about to lose what is in these files, so a power cut must not take them.
-                for path in Path(vectors._get_storage_folder()).iterdir():
-                    with open(path, "r+b") as file:
-                        os.fsync(file.fileno())
+                _to_the_disk(new)
+                vectors.close_persistent_index()
+                try:
+                    os.replace(place, old)
+                    os.replace(new, place)
+                finally:
+                    if not place.exists():
+                        os.replace(old, place)
+                    vectors._init_index(vectors._dimensionality)  # reads the one that is there
+        finally:
+            shutil.rmtree(new, ignore_errors=True)  # gone already, if all went well
+        shutil.rmtree(old)
 
     @staticmethod
-    def _blank_unset(vectors: Any) -> None:
-        """Zero what the index of the vectors wrote to its files without having set it.
+    def _index_of_the_stored(vectors: Any, folder: Path) -> None:
+        """Write an index of what ``vectors`` has stored, without what is deleted, to ``folder``."""
+        import hnswlib
+
+        labels = list(vectors._label_to_id)
+        index = hnswlib.Index(space=vectors._params.space, dim=vectors._dimensionality)
+        index.init_index(
+            max_elements=max(1000, int(len(labels) * vectors._params.resize_factor)), M=LINKS,
+            ef_construction=vectors._params.construction_ef, is_persistent_index=True, persistence_location=str(folder),
+        )
+        index.set_num_threads(vectors._params.num_threads)
+        if labels:
+            index.add_items(np.array(vectors._index.get_items(labels), dtype=np.float32), labels)
+        # One of fewer than two would not be written whole: random numbers fill it up, marked as deleted.
+        # Chroma counts its places from 1, and there was a deleted one.
+        unused = sorted({0, *vectors._index.get_ids_list()} - vectors._label_to_id.keys())
+        for label in unused[:max(2 - len(labels), 0)]:
+            index.add_items(np.random.default_rng().random((1, vectors._dimensionality), dtype=np.float32), [label])
+            index.mark_deleted(label)
+        index.persist_dirty()
+        index.close_file_handles()
+
+    def _finish_exchanges(self) -> None:
+        """Where :meth:`_leave_out_deleted` was cut short, put the index in its place, or away what is not one."""
+        for new in Path(self.persist_directory).glob(f"*{_NEW}"):
+            place = new.with_name(new.name[:-len(_NEW)])
+            if place.exists():  # it was still being made
+                shutil.rmtree(new)
+            else:
+                os.replace(new, place)
+        for old in Path(self.persist_directory).glob(f"*{_OLD}"):
+            shutil.rmtree(old)
+
+    @staticmethod
+    def _blank_unset(folder: Path, space: str) -> None:
+        """Zero what the index of the vectors wrote to its files in ``folder`` without having set it.
 
         It makes room for 1,000 vectors at once and writes that out as it got it from
         the system: over a megabyte of what this process had in memory before, which
         can be anyone's text.
         """
-        header = Path(vectors._get_storage_folder()) / "header.bin"
+        header = folder / "header.bin"
         if not header.exists():
             return  # there never was a vector
         _, _, _, stored, size = struct.unpack("<i4Q", header.read_bytes()[:36])
         # A length for each vector, which is only ever set where they are made one long.
-        lengths = 4 * stored if vectors._params.space == "cosine" else 0
+        lengths = 4 * stored if space == "cosine" else 0
         for name, used in (("data_level0.bin", stored * size), ("length.bin", lengths)):
             with open(header.with_name(name), "r+b") as file:
                 file.seek(used)
@@ -404,6 +475,7 @@ class VectorStore:
 
         where = {"document_id": {"$in": sorted(doc_ids)}} if doc_ids is not None else None
         try:
+            self._vector_index(self.collection)  # with the width of a search, whoever opened it
             res = self.collection.query(query_embeddings=[q_emb], n_results=n_results, where=where)
         except Exception as exc:
             if self.collection.id not in {collection.id for collection in self.client.list_collections()}:
@@ -499,10 +571,6 @@ class VectorStore:
         ids = list(ids)
         if not ids:
             return True
-        # Unless a delete was cut short: its chunks have lost their labels.
-        clear = self._sql("PRAGMA user_version")
-        vectors = self._vector_index(self.collection)
-        labels = [vectors._id_to_label[i] for i in ids if i in vectors._id_to_label] if clear else None
         self._sql("PRAGMA user_version = 0")
         for start in range(0, len(ids), 1000):
             part = ids[start:start + 1000]
@@ -510,7 +578,7 @@ class VectorStore:
             # Chroma logs what it could not delete, and carries on.
             if self.collection.get(ids=part, include=[])["ids"]:
                 raise RuntimeError("Not every passage could be deleted.")
-        return self._cleared(labels)
+        return self._cleared()
 
     def annotate(self, notes: Mapping[str, Mapping[str, Any]], version: Optional[int] = None) -> None:
         """See ``VectorStoreProtocol``. Chroma adds to the metadata it has."""
