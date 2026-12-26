@@ -25,6 +25,7 @@ import Stemmer
 
 from src.config import get_settings
 from src.logging_setup import get_logger
+from src.ranking import best_first
 
 logger = get_logger(__name__)
 
@@ -157,11 +158,11 @@ class BM25Retriever:
                 ids[row] = [here[word] for word in words]
         return ids, vocab
 
-    def _tokenize(self, text_or_texts):
+    def _tokenize(self, text_or_texts, return_ids: bool = True):
         if self.use_stemmer:
-            return bm25s.tokenize(text_or_texts, stemmer=self.stemmer, show_progress=False)
+            return bm25s.tokenize(text_or_texts, stemmer=self.stemmer, show_progress=False, return_ids=return_ids)
         return bm25s.tokenize(
-            text_or_texts, stemmer=None, stopwords=None, show_progress=False
+            text_or_texts, stemmer=None, stopwords=None, show_progress=False, return_ids=return_ids
         )
 
     def search(self, query: str, k: int = 5, doc_ids: Optional[Collection[str]] = None) -> List[Dict[str, Any]]:
@@ -174,19 +175,23 @@ class BM25Retriever:
         ``doc_ids`` keeps only chunks of those documents and scores them with
         an index of just those chunks: ranks and scores are exactly what a
         corpus of only those documents gives, and nothing about other chunks
-        shows through. ``None`` searches the whole corpus.
+        shows through. ``None`` searches the whole corpus. Of chunks with the same
+        score the one that comes first in the corpus comes first.
         """
         scope = self._everything if doc_ids is None else self._scope(doc_ids)
         if scope is None or k <= 0:
             return []
-        qt = self._tokenize(_nfc(query))
-        docs, scores = scope.index.retrieve(qt, k=min(k, len(scope.rows)), show_progress=False)
+        words = self._tokenize(_nfc(query), return_ids=False)[0]
+        if not words:
+            return []
+        # What ``retrieve`` does, but for the choice of the best: that is ours, so that ties keep corpus order.
+        scores = scope.index.get_scores(words)
         results: List[Dict[str, Any]] = []
-        for i in range(docs.shape[1]):
-            score = float(scores[0, i])
+        for i in best_first(scores, k).tolist():
+            score = float(scores[i])
             if score <= 0:
-                continue
-            idx = scope.rows[int(docs[0, i])]
+                break
+            idx = scope.rows[i]
             results.append(
                 {
                     "text": self.corpus[idx],

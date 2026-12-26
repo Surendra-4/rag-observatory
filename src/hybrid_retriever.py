@@ -16,6 +16,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import OrderedDict
+from functools import cached_property
 from typing import AbstractSet, Any, Callable, Collection, Dict, FrozenSet, List, NamedTuple, Optional, Tuple
 
 import numpy as np
@@ -23,6 +24,7 @@ import numpy as np
 from src.config import get_settings
 from src.logging_setup import get_logger
 from src.metadata import readable_metadata
+from src.ranking import DECIMALS, best_first, products
 from src.rrf import rrf_with_ranks
 
 logger = get_logger(__name__)
@@ -37,6 +39,9 @@ SCOPE_VECTOR_BYTES = 64 * 2**20
 #: on top, to leave them out: with ChromaDB that takes about 75 ms. Where there are more,
 #: it scores the others itself. Reading their vectors takes seconds, but only once.
 PASSED_OVER_MOST = 1_000
+#: Two passages that a store says are no further apart than this can have one and the same vector: a store that counts in
+#: single precision can be off by a few ten-millionths.
+AS_NEAR = 1e-6
 
 
 class _ScopeVectors(NamedTuple):
@@ -183,7 +188,9 @@ class HybridRetriever:
         Without ``doc_ids`` the store is asked, and for as many more as there are
         passages of ``words_only``, since those may be among the nearest. If they are
         many, the others are scored here, unless their vectors are too many to be kept
-        and would be read again for every search.
+        and would be read again for every search. What the store finds is put in the
+        same order, though an index that looks at only some of its vectors can still
+        miss one of several ties.
         """
         on_top, others = 0, len(self.bm25.corpus) - len(self._passed_over)
         if doc_ids is None and self._passed_over and (
@@ -196,25 +203,67 @@ class HybridRetriever:
             found = self._scoped_search(embedding, n_results, doc_ids)
             if found is not None:
                 return found, False
+        wanted = max(1, int(n_results))
+        found = self._ask_store(embedding, wanted + on_top, doc_ids)
+        found = {**found, "metadatas": [readable_metadata(meta) for meta in found.get("metadatas") or []]}
+        ids = found.get("ids") or [None] * len(found["documents"])
+        keep = [
+            i for i, cid in enumerate(ids) if (self.chunk_ids is None or cid in self.chunk_ids) and cid not in self._passed_over
+        ]
+        distances = found["distances"]
+        keep = keep[:wanted] + [i for i in keep[wanted:] if distances[i] - distances[keep[wanted - 1]] <= AS_NEAR]
+        return self._in_order({key: [values[i] for i in keep] for key, values in found.items()}, embedding, wanted), True
+
+    def _ask_store(self, embedding: Any, wanted: int, doc_ids: Optional[Collection[str]]) -> Dict[str, List[Any]]:
+        """The ``wanted`` nearest passages by the store's own search, and behind them all that are as near as the last
+        of these: which of those it would leave out hangs on how its index lies."""
         # Only passed on when set, so a store without scoping keeps working.
         scope: Dict[str, Any] = {} if doc_ids is None else {"doc_ids": doc_ids}
-        found = self.vector_store.search(embedding, n_results=n_results + on_top, **scope)
-        found = {**found, "metadatas": [readable_metadata(meta) for meta in found.get("metadatas") or []]}
-        if self.chunk_ids is None and not on_top:
-            return found, True
-        keep = [
-            i for i, cid in enumerate(found.get("ids") or [])
-            if (self.chunk_ids is None or cid in self.chunk_ids) and cid not in self._passed_over
-        ][:n_results]
-        columns = {key: list(values) for key, values in found.items()}
-        return {key: [values[i] for i in keep] for key, values in columns.items()}, True
+        reach = wanted
+        while True:
+            found = self.vector_store.search(embedding, n_results=reach + 1, **scope)
+            distances = found["distances"]
+            if len(distances) <= reach or distances[-1] - distances[wanted - 1] > AS_NEAR:
+                return found
+            reach *= 2
+
+    def _in_order(self, found: Dict[str, List[Any]], embedding: Any, most: int) -> Dict[str, List[Any]]:
+        """The first ``most`` of what a store found, ties in the order of the library. The distances are worked out from
+        the vectors, as for a scope, where the store gives them back."""
+        ids = found.get("ids") or [None] * len(found["documents"])
+        vectors = self.vector_store.get_embeddings(ids) if None not in ids and self._space in ("ip", "l2") else None
+        distances = found["distances"]
+        if vectors is not None and len(vectors):
+            matrix = np.asarray(vectors, dtype=np.float32)
+            distances = self._distances(matrix, self._squared_norms(matrix), embedding).tolist()
+        behind = len(self._row_of)
+        order = sorted(range(len(ids)), key=lambda i: (distances[i], self._row_of.get(ids[i], behind), i))[:most]
+        return {key: [values[i] for i in order] for key, values in {**found, "distances": distances}.items()}
+
+    @cached_property
+    def _row_of(self) -> Dict[Optional[str], int]:
+        """Where each passage stands in the library, by its id."""
+        return {chunk_id: row for row, chunk_id in enumerate(self.bm25._chunk_ids) if chunk_id is not None}
+
+    def _squared_norms(self, matrix: np.ndarray) -> Optional[np.ndarray]:
+        """Only for a store that measures squared L2."""
+        return np.einsum("ij,ij->i", matrix, matrix, dtype=np.float64) if self._space == "l2" else None
+
+    @staticmethod
+    def _distances(matrix: np.ndarray, squared_norms: Optional[np.ndarray], embedding: Any) -> np.ndarray:
+        """How far each row is from ``embedding``: the same for equal rows, wherever they stand (src/ranking.py)."""
+        near = products(matrix, embedding)
+        if squared_norms is None:
+            return 1.0 - near
+        query = np.asarray(embedding, dtype=np.float64)
+        return np.round(squared_norms - 2 * near + query @ query, DECIMALS)
 
     def similarities(self, found: Dict[str, List[Any]]) -> List[float]:
         """The cosine similarity behind each distance that :meth:`nearest` gives.
         The vectors have length 1, which makes a squared L2 distance
         ``2 - 2 * cosine``."""
         scale = 2.0 if self._space == "l2" else 1.0
-        return [1.0 - distance / scale for distance in found["distances"]]
+        return [round(1.0 - distance / scale, DECIMALS) for distance in found["distances"]]
 
     def _scoped_search(self, embedding: Any, n_results: int, doc_ids: Collection[str]) -> Optional[Dict[str, List[Any]]]:
         """The nearest passages of ``doc_ids``, from their own vectors; ``None``
@@ -231,16 +280,13 @@ class HybridRetriever:
         scope = self._scope_vectors(key)
         if scope is None:
             return None
-        query = np.asarray(embedding, dtype=np.float32)
-        similarity = scope.matrix @ query
-        distances = None if scope.squared_norms is None else scope.squared_norms - 2 * similarity + query @ query
-        # Stable, and the rows are in ingestion order: ties keep that order, as in the stores.
-        order = np.argsort(-similarity if distances is None else distances, kind="stable")[:max(1, int(n_results))]
+        distances = self._distances(scope.matrix, scope.squared_norms, embedding)
+        order = best_first(-distances, max(1, int(n_results)))  # the rows are in ingestion order: ties keep that order
         rows = scope.rows[order].tolist()
         texts, chunk_ids, metadatas = self.bm25.corpus, self.bm25._chunk_ids, self.bm25._metadatas
         return {
             "documents": [texts[r] for r in rows],
-            "distances": [float(1.0 - similarity[i] if distances is None else distances[i]) for i in order],
+            "distances": distances[order].tolist(),
             "metadatas": [metadatas[r] for r in rows],
             "ids": [chunk_ids[r] for r in rows],
         }
@@ -286,7 +332,7 @@ class HybridRetriever:
         matrix = np.ascontiguousarray(found, dtype=np.float32)
         if matrix.ndim != 2 or len(matrix) != len(ids):
             return None
-        squared_norms = np.einsum("ij,ij->i", matrix, matrix) if self._space == "l2" else None
+        squared_norms = self._squared_norms(matrix)
         extra = 0 if squared_norms is None else squared_norms.nbytes
         return _ScopeVectors(rows, matrix, squared_norms, rows.nbytes + matrix.nbytes + extra)
 

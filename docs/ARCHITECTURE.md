@@ -72,6 +72,8 @@ The **corpus fingerprint** is a hash of all chunk IDs. It keys the retrieval cac
 
 **Why RRF.** BM25 scores are unbounded and cosine similarity is not, so a weighted sum needs per-corpus normalization and tuning. RRF uses ranks only. It favours agreement: a document ranked 5th by both retrievers (2/65) beats one ranked 1st by only one (1/61). The cost is that it ignores *how much* better one result is, which is what the reranker is for.
 
+**Ties.** Passages with the same score come in the order of the library, in both searches and for every length of the list, so a question finds the same on every machine. That takes more than a stable sort (`src/ranking.py`): a product of vectors in single precision adds up in another order by where a row stands, by the processor and by the number of threads, and then the same text in two files is not a tie. So it is worked out in double precision and rounded to nine decimals. A store that searches by an index of its own (FAISS, ChromaDB) is asked for one passage more than is needed, and for others while the last ones are equally near, and what it finds is put in this order.
+
 **Expansion trade-off.** Extra phrasings improve recall on short queries but can pull in a generic term that shifts the top result. Reranking against the original query corrects for that.
 
 ## Looking inside
