@@ -1,24 +1,28 @@
 /**
  * What the site says to programs that read text and not pages: `/llms.txt` in the format of https://llmstxt.org (v2.1),
- * `/llms-full.txt`, and a Markdown copy of the guide and of every post, at the address of its page with `.md` at the end.
- * A program that asks for the page itself with `Accept: text/markdown` gets the copy too (`next.config.mjs`). All of it is
+ * `/llms-full.txt`, and a Markdown copy of the guide, of every chapter, of the glossary and of every post, at the address of its page with `.md` at the end.
+ * A program that asks for the page itself with `Accept: text/markdown` gets the copy too (`next.config.ts`). All of it is
  * made when the site is built, from the modules that the pages are made of.
  */
 
 import { REPO } from "@/components/layout/SiteFooter";
-import { SECTIONS } from "@/components/learn/anchors";
+import { CHAPTERS_PART, SECTIONS } from "@/components/learn/anchors";
 import libraryFile from "@/content/example/library.json";
 import questionsFile from "@/content/example/questions.json";
+import { COURSE } from "@/content/course";
 import { POSTS } from "@/content/findings";
 import type { ExampleLibrary, ExampleQuestion } from "@/lib/example/types";
 import { dayInWords } from "@/lib/findings/posts";
 import { plainText } from "@/lib/findings/text";
 import type { Post } from "@/lib/findings/types";
+import { GLOSSARY_PATH, chapterPath } from "@/lib/learn/addresses";
+import { plainly, type Chapter } from "@/lib/learn/course";
 import { MAKER, SITE_NAME, absolute } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { formatBytes } from "@/lib/utils/format";
+import { chapterTitle, textOfChapter } from "./chapterText";
 import { heading, link, list, p, toMarkdown, type Block, type Words } from "./document";
-import { GUIDE, inPart, textOfGuide } from "./guideText";
+import { GLOSSARY_IN_SHORT, GUIDE, TERMS, inPart, textOfGlossary, textOfGuide } from "./guideText";
 import { textOfPost } from "./postText";
 
 /** What the site is and for whom, in the words of the README's first paragraphs. `tests/unit/seo/llms.test.ts` holds them to it. */
@@ -37,7 +41,14 @@ export const answerOf = ({ answer, results }: Post): string => plainText(answer,
 const page = (title: string, path: string, blocks: readonly Block[], by?: Words): string =>
   toMarkdown([heading(1, title), ...(by ? [p(...by)] : []), p(`The page: ${absolute(path)}`), ...blocks]);
 
-export const guideMarkdown = (): string => page(GUIDE.title, "/learn", [p(GUIDE.line), ...textOfGuide()]);
+/** The chapters with what each teaches, as a list of links. `ending` is what their addresses have at the end. */
+const chapters = (ending = ""): Block => list(COURSE.map((chapter) => [link(absolute(chapterPath(chapter.slug) + ending), chapterTitle(chapter)), `: ${plainly(chapter.line)}`]), true);
+
+export const guideMarkdown = (): string => page(GUIDE.title, "/learn", [p(GUIDE.line), heading(2, CHAPTERS_PART.title), chapters(), p(link(absolute(GLOSSARY_PATH), TERMS.title), `: ${GLOSSARY_IN_SHORT}`), ...textOfGuide()]);
+
+export const chapterMarkdown = (chapter: Chapter): string => page(chapterTitle(chapter), chapterPath(chapter.slug), textOfChapter(chapter));
+
+export const glossaryMarkdown = (): string => page(TERMS.title, GLOSSARY_PATH, textOfGlossary());
 
 export const postMarkdown = (post: Post): string =>
   page(titleOf(post), pathOf(post), textOfPost(post), ["By ", link(absolute(MAKER.page), MAKER.name), `, ${dayInWords(post.date)}. About ${new Intl.ListFormat("en-GB").format(post.topics)}.`]);
@@ -68,6 +79,10 @@ const alone = (text: string, more: readonly Block[] = []): string =>
 
 export const guideCopy = (): string => alone(guideMarkdown());
 
+export const chapterCopy = (chapter: Chapter): string => alone(chapterMarkdown(chapter), [heading(2, CHAPTERS_PART.title), chapters(".md")]);
+
+export const glossaryCopy = (): string => alone(glossaryMarkdown(), [heading(2, CHAPTERS_PART.title), chapters(".md")]);
+
 export const postCopy = (post: Post): string => alone(postMarkdown(post), [
   heading(2, "Other questions"),
   list(POSTS.filter((other) => other !== post).map((other) => [link(absolute(`${pathOf(other)}.md`), titleOf(other))])),
@@ -76,7 +91,7 @@ export const postCopy = (post: Post): string => alone(postMarkdown(post), [
 /** The public text of the site in one file, in the order to read it. */
 export const llmsFull = (): string => [
   toMarkdown([heading(1, SITE_NAME), p(ABOUT.what), p(ABOUT.rag), p(ABOUT.open), p(`The site: ${absolute("/")}. Its code: ${REPO}`)]),
-  exampleMarkdown(), guideMarkdown(), ...POSTS.map(postMarkdown),
+  exampleMarkdown(), guideMarkdown(), ...COURSE.map(chapterMarkdown), glossaryMarkdown(), ...POSTS.map(postMarkdown),
 ].join("\n");
 
 export const llms = (): string => {
@@ -86,13 +101,15 @@ export const llms = (): string => {
     `# ${SITE_NAME}\n\n> ${ABOUT.what}\n`,
     toMarkdown([
       p(ABOUT.rag),
-      p(`${ABOUT.open} The guide and every post are also there as Markdown, at the address of the page with .md at its end. To cite one of them, or to send a person there, use the address without it.`),
+      p(`${ABOUT.open} The guide, its chapters, the glossary and every post are also there as Markdown, at the address of the page with .md at its end. To cite one of them, or to send a person there, use the address without it.`),
 
       heading(2, GUIDE.title),
       p(GUIDE.line),
       list([
-        entry("/learn.md", "The whole guide", "how retrieval-augmented generation works, from the file to the answer, in one text."),
-        ...SECTIONS.map(({ id, title }) => entry(`/learn#${id}`, title, inPart[id]())),
+        ...COURSE.map((chapter) => entry(`${chapterPath(chapter.slug)}.md`, chapterTitle(chapter), plainly(chapter.line))),
+        entry(`${GLOSSARY_PATH}.md`, TERMS.title, GLOSSARY_IN_SHORT),
+        entry("/learn.md", "The first page", "the list of the chapters, every step from the file to the answer, and experiments to do, each with the way to its chapter."),
+        ...SECTIONS.flatMap(({ id, title }) => { const about = inPart[id]; return about ? [entry(`/learn#${id}`, title, about())] : []; }),
       ]),
 
       heading(2, "Findings"),
@@ -113,7 +130,7 @@ export const llms = (): string => {
       heading(2, "If there is room for more"),
       p("Nothing here is missing from the pages above."),
       list([
-        entry("/llms-full.txt", "Everything in one file", `the example, the guide and every post, one after another. ${full}.`),
+        entry("/llms-full.txt", "Everything in one file", `the example, the guide, its chapters, the glossary and every post, one after another. ${full}.`),
         entry("/findings/feed.xml", "Feed", "the Findings as an Atom feed, with their full text."),
       ]),
     ]),

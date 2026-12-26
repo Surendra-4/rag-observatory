@@ -2,9 +2,9 @@
 
 import { fileTitle } from "@/components/files/kinds";
 import type { StepStatus } from "@/components/ui/Thread";
-import type { AnswerStep, NotRun, QuestionStep, RankedList, SearchSteps, StepPassage, StepsSoFar } from "@/lib/api/steps";
-import { NOT_RUN } from "@/lib/learn/steps";
+import type { AnswerStep, QuestionStep, RankedList, SearchSteps, StepPassage, StepsSoFar } from "@/lib/api/steps";
 import { formatNumber, formatPlace, formatTime, modelName, plural } from "@/lib/utils/format";
+import { mergedOf, onlySearch, reasonIn } from "./throughAPipeline";
 
 /** The steps of the thread, in the order the server takes them. The first six are the search. */
 export const THREAD = ["question", "meaning_search", "word_search", "merge", "second_reading", "sent_on", "prompt", "answer"] as const;
@@ -46,8 +46,6 @@ export function nameOf(passage: StepPassage): { title: string; detail?: string }
   return { title: fileTitle(passage.document_name), detail: where.filter(Boolean).join(", ") || undefined };
 }
 
-const because = (reason: NotRun | null): string => (reason ? NOT_RUN[reason] : "");
-
 /** " · 9.8 ms" at the end of a line, for whoever is told the times. */
 const took = (ms: number | null | undefined): string => (ms == null ? "" : ` · ${formatTime(ms)}`);
 
@@ -66,9 +64,10 @@ function foundLine(lists: readonly RankedList[], passages: SearchSteps["passages
   return lists.length > 1 ? naming(`${all} in ${lists.length} lists, best from `, from) : naming(`${all}, best from `, from, took(lists[0].latency_ms));
 }
 
-function mergeLine({ merge, meaning_search, word_search }: SearchSteps): string {
+function mergeLine(steps: SearchSteps): string {
+  const { merge, meaning_search, word_search } = steps;
   const all = plural(merge.passages.length, "passage");
-  const lists = meaning_search.lists.length + word_search.lists.length;
+  const lists = mergedOf(steps, meaning_search.lists).length + mergedOf(steps, word_search.lists).length;
   const both = merge.passages.filter(({ ranks }) => Object.keys(ranks).length > 1).length;
   const said = lists > 2 ? `${all} out of ${lists} lists` : `${all}, ${both === merge.passages.length ? "all" : both || "none"} in both lists`;
   return `${said}${took(merge.latency_ms)}`;
@@ -82,8 +81,9 @@ function secondReadingLine({ second_reading: { passages, latency_ms }, merge, pa
   return naming(again, known[first.chunk_id].document_name, `${detail ? `, ${detail}` : ""} is now first${time}`);
 }
 
-function sentOnLine({ sent_on, merge }: SearchSteps): string {
+function sentOnLine({ sent_on, merge, chosen }: SearchSteps): string {
   const [kept, all] = [sent_on.passages.length, merge.passages.length];
+  if (chosen?.ran) return `${plural(kept, "passage")}, chosen from ${formatNumber(all)}`;
   if (kept === all) return all === 1 ? "The only passage" : `All ${plural(all, "passage")}`;
   return `The best ${kept === 1 ? "" : `${kept} `}of ${plural(all, "passage")}`;
 }
@@ -137,9 +137,12 @@ function lineOf(id: Exclude<ThreadStepId, "question">, steps: StepsSoFar, standi
 /** Why a step did not run, in words; null for one that did, or that is still to come. */
 function whyNot(id: Exclude<ThreadStepId, "question">, steps: StepsSoFar): string | null {
   const step = steps[id];
+  const only = onlySearch(steps);
+  if (only && id === "merge" && step?.ran) return "Only one search ran, so there was nothing to merge.";
   if (!step || step.ran) return null;
-  // When the chat model could not be asked, the message says more than the reason does.
-  return (id === "answer" && steps.answer?.message) || because(step.reason);
+  if (only && (id === "meaning_search" || id === "word_search")) return `This pipeline searches by ${only === "meaning_search" ? "meaning" : "words"} alone.`;
+  // When the chat model could not be asked, or its reply was no use, the message says more than the reason does.
+  return (id === "answer" && steps.answer?.message) || (id === "second_reading" && steps.second_reading.problem) || reasonIn(steps, step.reason);
 }
 
 
@@ -148,7 +151,7 @@ export function linesOf({ question, steps, standing }: Making): Record<ThreadSte
   const lines = Object.fromEntries(THREAD.map((id): [ThreadStepId, Line] => [id, { status: "waiting" }])) as Record<ThreadStepId, Line>;
   if (!steps) return { ...lines, question: { status: "running", said: `“${question}”` } };
   const { reason } = steps.question.restated;
-  let before = reason === "nothing_to_read" ? because(reason) : null;
+  let before = reason === "nothing_to_read" ? reasonIn(steps, reason) : null;
   lines.question = before === null ? { said: questionLine(steps.question) } : { status: "skipped", said: before };
   for (const id of THREAD) {
     if (id === "question") continue;
@@ -162,13 +165,13 @@ export function linesOf({ question, steps, standing }: Making): Record<ThreadSte
 /** The whole of it in a sentence, for when the thread is closed. `failed`: the chat model was asked, and there is no answer. */
 export function summaryOf({ steps }: Making, failed = false): string {
   if (!steps) return "Searching your files";
-  const { merge, sent_on, prompt } = steps;
-  if (!merge.ran) return because(merge.reason);
+  const { merge, sent_on, prompt, chosen } = steps;
+  if (!merge.ran) return reasonIn(steps, merge.reason);
   const [all, kept] = [merge.passages.length, sent_on.passages.length];
-  const those = kept < all ? (kept === 1 ? "the best one" : `the best ${kept}`) : all === 1 ? "it" : "all of them";
+  const those = chosen?.ran ? formatNumber(kept) : kept < all ? (kept === 1 ? "the best one" : `the best ${kept}`) : all === 1 ? "it" : "all of them";
   const found = `Found ${plural(all, "passage")}`;
   if (prompt?.ran) return `${found} and gave ${those} to ${shortModel(prompt.model)}${failed ? ", but no answer came back" : ""}.`;
-  return `${found} and kept ${those}. ${because(prompt?.reason ?? null)}`.trim();
+  return `${found} and kept ${those}. ${reasonIn(steps, prompt?.reason ?? null)}`.trim();
 }
 
 const best = (lists: readonly RankedList[], id: string): number | null => {
@@ -177,9 +180,11 @@ const best = (lists: readonly RankedList[], id: string): number | null => {
 };
 
 /** Where one passage stood at every step: "2nd in meaning search, no place in word search, 3rd after the merge, then left out." */
-export function journeyOf(id: string, { meaning_search, word_search, merge, second_reading, sent_on }: SearchSteps): string {
+export function journeyOf(id: string, steps: SearchSteps): string {
+  const { meaning_search, word_search, merge, second_reading, sent_on } = steps;
   const placed = (place: number | null | undefined, where: string) => `${place ? formatPlace(place) : "no place"} ${where}`;
-  const parts = [
+  const only = onlySearch(steps);
+  const parts = only ? [placed(best(steps[only].lists, id), only === "meaning_search" ? "in meaning search" : "in word search")] : [
     placed(best(meaning_search.lists, id), "in meaning search"),
     placed(best(word_search.lists, id), "in word search"),
     placed(merge.passages.find((passage) => passage.chunk_id === id)?.rank, "after the merge"),
@@ -201,7 +206,8 @@ const foundBy = (lists: readonly RankedList[]): number => new Set(lists.flatMap(
  * merged 20, read 10 again, used 3". `among`: how many there were to search, where that is known. `cited`: how many the
  * answer names; without any, what it was given is counted.
  */
-export function countsOf({ meaning_search, word_search, merge, second_reading, sent_on }: SearchSteps, { among, cited, searchOnly }: { among: number | null; cited: number; searchOnly?: boolean }): string {
+export function countsOf(steps: SearchSteps, { among, cited, searchOnly }: { among: number | null; cited: number; searchOnly?: boolean }): string {
+  const { meaning_search, word_search, merge, second_reading, sent_on } = steps;
   const searches = [
     meaning_search.ran && `${formatNumber(foundBy(meaning_search.lists))} by meaning`,
     word_search.ran && `${formatNumber(foundBy(word_search.lists))} by words`,
@@ -209,7 +215,7 @@ export function countsOf({ meaning_search, word_search, merge, second_reading, s
   const kept = formatNumber(sent_on.passages.length);
   return `${among ? `Searched ${plural(among, "passage")}: ` : "Found "}${[
     searches,
-    `merged ${formatNumber(merge.passages.length)}`,
+    !onlySearch(steps) && `merged ${formatNumber(merge.passages.length)}`,
     second_reading.ran && `read ${formatNumber(second_reading.passages.length)} again`,
     cited ? `used ${formatNumber(cited)}` : `${searchOnly ? "kept" : "sent on"} ${kept}`,
   ].filter(Boolean).join(", ")}`;

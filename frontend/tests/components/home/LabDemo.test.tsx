@@ -417,8 +417,8 @@ describe("building an index", () => {
     await says(measured(clusters(), { nprobe: 1 }));
     explains("nlist: what it means", SETTINGS.nlist.raising.accuracy.text);
     explains("nprobe: what it means", SETTINGS.nprobe.raising.accuracy.text);
-    leadsOn("IVF: what it means", "/learn#ivf");
-    leadsOn("nlist: what it means", "/learn#nlist");
+    leadsOn("IVF: what it means", "/learn/glossary#ivf");
+    leadsOn("nlist: what it means", "/learn/glossary#nlist");
     for (const measure of [MEASURES.recall, MEASURES.compared, MEASURES.time]) explains("What the numbers mean", measure.what);
     explains("What the numbers mean", "No index here will feel faster.");
     explains("What the numbers mean", `Measured with the ${questions.length} questions of the example and 25 passages used as questions.`);
@@ -458,7 +458,7 @@ describe("a visitor without an account", () => {
   it("is told in one line where to read on", () => {
     render(<LabDemo />);
     // In one line, because How it works says it under the same words.
-    expect(screen.getByRole("link", { name: "What these indexes are for" })).toHaveAttribute("href", "/learn#indexes");
+    expect(screen.getByRole("link", { name: "What these indexes are for" })).toHaveAttribute("href", "/learn/vector-indexes#indexes");
     expect(screen.queryByText(/With a million vectors/)).toBeNull();
   });
 });

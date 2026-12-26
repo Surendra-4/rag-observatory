@@ -5,7 +5,8 @@ import { icon } from "@/components/ui/icon";
 import { Menu, MenuItem } from "@/components/ui/Menu";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
-import { ROOMS, isIn } from "./rooms";
+import { isIn } from "./rooms";
+import { useRooms } from "./useRooms";
 
 const LinesIcon = icon(<path d="M4 6.5h16M4 12h16M4 17.5h16" />);
 
@@ -21,7 +22,7 @@ export function RoomsMenu({ className }: { className?: string }) {
         </button>
       }
     >
-      {ROOMS.map(({ href, label }) => <MenuItem key={href} href={href} current={isIn(href, pathname)}>{label}</MenuItem>)}
+      {useRooms().map(({ href, label }) => <MenuItem key={href} href={href} current={isIn(href, pathname)}>{label}</MenuItem>)}
       {waysToGive() && <MenuItem href={SUPPORT} current={pathname === SUPPORT}>Support</MenuItem>}
     </Menu>
   );

@@ -116,6 +116,8 @@ def _only(rule: str = "", times: int = 3) -> Dict[str, str]:
     env = {f"RAG_LIMITS__{name.upper()}": "[0, 60]" for name in RULES}
     if rule:
         env[f"RAG_LIMITS__{rule.upper()}"] = f"[{times}, {_usual(rule).seconds}]"
+    if rule in ("saving", "making", "measuring"):
+        env["RAG_PIPELINES__ENABLED"] = "true"
     return env
 
 
@@ -155,6 +157,10 @@ def _ask(c, who):
 
 def _search(c, who):
     return c.post(f"{API}/search", headers=who, json={"query": "otters"})
+
+
+def _of_pipelines(c, who, method, path):
+    return c.request(method, f"{API}{path}", headers=who)
 
 
 def _preview(c, who):
@@ -345,6 +351,18 @@ CASES = {
     "readings": (lambda c, p, i: (_read_vectors, _read_passages)[i % 2](c, p.ann), lambda c, p: _read_vectors(c, p.bob)),
     "readings_per_day": (
         lambda c, p, i: (_read_vectors, _read_passages)[i % 2](c, p.ann), lambda c, p: _read_passages(c, p.bob),
+    ),
+    # These three only where the server has pipelines: see _only. Changing and deleting count together, of whatever it is.
+    "saving": (
+        lambda c, p, i: _of_pipelines(c, p.ann, "DELETE", ("/pipelines/p1", "/evaluate/runs/r1")[i % 2]),
+        lambda c, p: _of_pipelines(c, p.bob, "DELETE", "/pipelines/p1"),
+    ),
+    "making": (
+        lambda c, p, i: _of_pipelines(c, p.ann, "POST", "/pipelines/p1/make"), lambda c, p: _of_pipelines(c, p.bob, "POST", "/pipelines/p1/make"),
+    ),
+    "measuring": (
+        lambda c, p, i: _of_pipelines(c, p.ann, "POST", "/evaluate/runs/r1/go"),
+        lambda c, p: _of_pipelines(c, p.bob, "POST", "/evaluate/runs/r1/go"),
     ),
 }
 

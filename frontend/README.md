@@ -13,7 +13,7 @@ npm test             # one part of it: npx vitest run tests/unit/lab
 npm run build
 ```
 
-`OUTPUT=export npm run build` writes a static export to `out/`. That is not the whole site: a file's own page (`/files/[id]`) does not open in it, because its address exists only once someone has files. The redirects and security headers in `next.config.mjs` are left out too; the web server that hands out the export has to send them.
+`OUTPUT=export npm run build` writes a static export to `out/`. That is not the whole site: a file's own page (`/files/[id]`) does not open in it, because its address exists only once someone has files. The redirects and security headers in `next.config.ts` are left out too; the web server that hands out the export has to send them.
 
 Next.js 16 differs from what most guides describe. Its own documentation comes with it, in `node_modules/next/dist/docs/`: read there about a feature before using it.
 
@@ -30,12 +30,15 @@ localStorage.rag_api_base_url = "https://your-backend"
 | `/files` | A person's files. Each opens to its own page, `/files/[id]`, with what happened to it: read, cut, turned into vectors, stored. |
 | `/ask` | A chat about one's own files: the conversations at the left, each answer with its sources under it, and at the right those sources in full and the steps that made the answer. |
 | `/indexes` | Building vector indexes over one's own passages and finding out what each one trades. On a full server the admin's FAISS indexes are here too. |
-| `/learn` | How it works: the steps, the kinds of index, experiments and the terms. Open to visitors too. |
+| `/build` | Only on a server with pipelines: every stage of a pipeline of one's own, tried on one's files. |
+| `/evaluate` | Only on a server with pipelines: test questions of one's own, and what a pipeline finds and takes on them. |
+| `/p` | Only on a server with pipelines: a pipeline that somebody shared as a link, which holds all of it. |
+| `/learn` | How it works: a course in thirteen chapters at `/learn/[slug]`. The first page has its contents, then the steps, the kinds of index and the experiments, each with the way to its chapter. All terms are at `/learn/glossary`. Open to visitors too. |
 | `/findings` | Questions put to the test, each with its answer, its numbers and how they were measured, at `/findings/[slug]`. Open to visitors too. |
 | `/account`, `/dashboard`, `/settings` | In the account menu. Everyone reads on Settings how the server is set up; the admin changes it there. |
 | `/`, `/login`, `/signup`, `/reset`, `/auth/callback`, `/privacy` | Open to visitors. |
 
-`src/components/layout/rooms.ts` lists the rooms and says who may open which page. `AppFrame` sends signed-out visitors to `/login`, and back to the page they wanted once they are in. A signed-in person who opens `/` goes to `/ask`. Addresses from earlier versions (`/library`, `/search`, `/ingest`, `/documents`, `/activity`, `/traces`) redirect to the new ones, in `next.config.mjs`.
+`src/components/layout/rooms.ts` lists the rooms and says who may open which page. Build and Evaluate are there once the server has said that it has pipelines (`RAG_PIPELINES__ENABLED`). Without them the two addresses have no page: a site that is built together with its server, as `vercel.json` does it, knows it (`next.config.ts`), and any other finds out in the browser (`OnlyWithPipelines`). `AppFrame` sends signed-out visitors to `/login`, and back to the page they wanted once they are in. A signed-in person who opens `/` goes to `/ask`. Addresses from earlier versions (`/library`, `/search`, `/ingest`, `/documents`, `/activity`, `/traces`) redirect to the new ones, in `next.config.ts`.
 
 ## Folders
 

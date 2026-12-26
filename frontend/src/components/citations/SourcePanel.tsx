@@ -6,7 +6,7 @@ import { fileKind } from "@/components/files/kinds";
 import { FileName } from "@/components/files/FileName";
 import { Reference, References } from "@/components/ui/Reference";
 import { cn } from "@/lib/utils/cn";
-import { excerpt, foundBy, isGone, onlyBeginning, withMark } from "@/lib/utils/evidence";
+import { excerpt, foundBy, isGone, ofItsOwnSet, onlyBeginning, withMark } from "@/lib/utils/evidence";
 import { intoView } from "./intoView";
 
 /** Which passage to bring into view. `at` changes on every press, so the same one can be shown twice. */
@@ -76,7 +76,7 @@ const FOUND = "rounded-sm bg-accent-soft shadow-[0_0_0_0.5rem_rgb(var(--accent-s
 function Source({ source, n, reference, uncited, lit }: { source: RetrievalResult; n: number; reference?: string; uncited: boolean; lit: boolean }) {
   const [whole, setWhole] = React.useState(false);
   const own = { n, uncited, id: `passage-${n}`, className: cn("scroll-my-6 [&_p[dir=auto]]:whitespace-pre-line transition-[background-color,box-shadow] duration-300", lit && FOUND) };
-  if (isGone(source)) return <Reference {...own} title="This passage is no longer in your files." />;
+  if (isGone(source)) return <Reference {...own} title={ofItsOwnSet(source.chunk_id) ? "A pipeline made this passage, and its words were not kept with the answer. Ask again to see them." : "This passage is no longer in your files."} />;
 
   const { text, before, found } = withMark(source, reference);
   const short = excerpt(text, found);

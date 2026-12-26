@@ -12,7 +12,7 @@ Endpoints used (Ollama default ``http://localhost:11434``):
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Mapping, Optional
 
 import requests
 
@@ -177,7 +177,22 @@ class OllamaProvider(ModelProvider):
         the model ran out of room. Raises ``ProviderError`` on failure (callers
         emit an error event), including a stream that stops after some words
         without its last line, the one marked ``done``."""
-        system, user = messages(prompt, context, history)
+        yield from self._stream(*messages(prompt, context, history), max_tokens, temperature, note)
+
+    def reply(
+        self, system: str, user: str, *, form: Optional[Mapping[str, Any]] = None,
+        max_tokens: int = 512, temperature: float = 0.2, note: Optional[ChatNote] = None,
+    ) -> str:
+        """The model's reply to a system part and a user part of the caller's own, as ``HTTPChatProvider.reply``."""
+        text = join_answer(self._stream(system, user, max_tokens, temperature, note, form))
+        if not text:
+            raise NoAnswerError("Ollama returned an empty answer.", provider=self.name)
+        return text
+
+    def _stream(
+        self, system: Optional[str], user: str, max_tokens: int, temperature: float, note: Optional[ChatNote],
+        form: Optional[Mapping[str, Any]] = None,
+    ) -> Iterator[str]:
         request: Dict[str, Any] = {
             "model": self.model,
             "prompt": user,
@@ -186,6 +201,8 @@ class OllamaProvider(ModelProvider):
         }
         if system:
             request["system"] = system
+        if form is not None:
+            request["format"] = form
         if note is not None:
             # What Ollama makes of the two.
             note.messages = [{"role": role, "content": text} for role, text in (("system", system), ("user", user)) if text is not None]

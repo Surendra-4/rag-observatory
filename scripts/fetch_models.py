@@ -1,11 +1,15 @@
 """Download the ONNX models into ``models/``. Pinned and checksummed; stdlib only.
 
 CI and the hosted build run this, so hiccups upstream are waited out, for about two minutes in all.
+Whatever they fetch goes into the hosted function, so a model of ``MORE`` comes only when it is named:
+
+    python scripts/fetch_models.py bge_small
 """
 
 import hashlib
 import http.client
 import itertools
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -20,6 +24,14 @@ MODELS = {
     "reranker": ("cross-encoder/ms-marco-MiniLM-L6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a", {
         # 8-bit weights: a quarter of the size, to stay under Vercel's function limit.
         "onnx/model_quint8_avx2.onnx": "c80a8b34256ea453093d612e3ac48d3d965a0c0a48c7906709af8b8e28461bf9",
+        "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+    }),
+}
+# For pipelines of one's own (src/embedding_models.py). Without it the choice is not offered, and nothing else changes.
+MORE = {
+    # BAAI/bge-small-en-v1.5 (MIT) with 8-bit weights: 34 MB in place of 133.
+    "bge_small": ("Xenova/bge-small-en-v1.5", "ea104dacec62c0de699686887e3f920caeb4f3e3", {
+        "onnx/model_int8.onnx": "bf64d05457cb391fa88d045faf5927a15ea36d96228ddf23ea970087afdc1197",
         "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
     }),
 }
@@ -56,9 +68,12 @@ def fetch(url: str, checksum: str, lost: float) -> tuple[bytes, float]:
     raise SystemExit(f"{url}: {failure} (gave up after try {attempt})")
 
 
-def main() -> None:
+def main(*names: str) -> None:
+    known = {**MODELS, **MORE}
+    if not known.keys() >= set(names):
+        raise SystemExit(f"There is only {', '.join(known)}")
     lost = 0.0
-    for folder, (repo, revision, files) in MODELS.items():
+    for folder, (repo, revision, files) in ({name: known[name] for name in names} or MODELS).items():
         for remote, checksum in files.items():
             path = TARGET / folder / ("model.onnx" if remote.endswith(".onnx") else remote)
             if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == checksum:
@@ -70,4 +85,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

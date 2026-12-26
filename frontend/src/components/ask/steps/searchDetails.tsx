@@ -15,6 +15,7 @@ import { termOf } from "@/lib/learn/terms";
 import { formatScore, formatTime, plural } from "@/lib/utils/format";
 import { nameOf } from "./making";
 import { PassageList, PassageText, type Listed, type Shown } from "./passages";
+import { byPlace, isThrough, mergedOf, nthSearch, searchOf } from "./throughAPipeline";
 import { InnerStep, Known } from "./words";
 
 const time = (ms: number | null | undefined) => (ms == null ? null : formatTime(ms));
@@ -45,14 +46,14 @@ export function QuestionDetail({ question: { asked, searched, restated, reworded
       </InnerStep>
       <InnerStep id="reworded" step={reworded} said={wrote(reworded)}>
         <ol className="max-w-[50ch] list-decimal space-y-1 ps-5 marker:font-semibold marker:text-fg-muted">
-          {reworded.phrasings.map((phrasing) => <li key={phrasing} className="break-words"><bdi>{phrasing}</bdi></li>)}
+          {reworded.phrasings.map((phrasing, i) => <li key={i} className="break-words"><bdi>{phrasing}</bdi></li>)}
         </ol>
-        {reworded.imagined_answers.map((imagined) => (
-          <StepPart key={imagined} title="Imagined answer" aside={<TermPill {...termOf("hyde")} />}>
+        {reworded.imagined_answers.map((imagined, i) => (
+          <StepPart key={i} title="Imagined answer" aside={<TermPill {...termOf("hyde")} />}>
             <p dir="auto" className="max-w-[50ch] whitespace-pre-wrap break-words rounded bg-surface-raised px-4 py-3 text-fg-muted">{imagined}</p>
           </StepPart>
         ))}
-        {reworded.errors.length > 0 && <p className="max-w-[50ch] text-fg-muted">What did not work: {reworded.errors.join("; ")}.</p>}
+        {reworded.errors.length > 0 && <p className="max-w-[50ch] text-fg-muted">What did not work: {reworded.errors.map((error) => error.replace(/\.$/, "")).join("; ")}.</p>}
       </InnerStep>
     </>
   );
@@ -63,19 +64,31 @@ export function QuestionDetail({ question: { asked, searched, restated, reworded
 /** "bm25:variant_1" → "variant_1": the two lists of one wording end alike. */
 const wordingOf = ({ label }: RankedList): string => label.slice(label.indexOf(":") + 1);
 
-const nameWording = (wording: string, query: string, i: number): string => (wording.startsWith("hyde") ? `Imagined answer: ${query}` : `${i + 1}. ${query}`);
+/** What a list is called where there is a choice. `several`: a mode searched more than once, and then it is said which search it is of. */
+function nameWording(list: RankedList, i: number, several: boolean): string {
+  const wording = wordingOf(list).replace(/^round_\d+_?/, "");
+  if (!several) return wording.startsWith("hyde") ? `Imagined answer: ${list.query}` : `${i + 1}. ${list.query}`;
+  const kind = wording.startsWith("hyde") ? ", imagined answer" : wording.startsWith("variant") ? ", other wording" : "";
+  return `${nthSearch(searchOf(list)).replace(/^the /, "").replace(/^./, (c) => c.toUpperCase())}${kind}: ${list.query}`;
+}
 
-/** With rewording there is a list for every wording. This chooses whose is in sight. */
-function useWording(lists: readonly RankedList[]): [wording: string, choice: React.ReactNode] {
-  const [wording, setWording] = React.useState("original");
+/** Of which search of a mode a step tells. Nothing where there was one. */
+const OfSearch = ({ n }: { n: number | undefined }) => (n === undefined ? null : <p className="max-w-[50ch] text-[0.9375rem]">Of {nthSearch(n)}, the last that found something. What the others found is in the lists of the two searches.</p>);
+
+/** With rewording there is a list for every wording. This chooses whose is in sight, by its place among them: a mode can search twice in the same words. */
+function useWording(lists: readonly RankedList[]): [at: number, choice: React.ReactNode] {
+  const first = Math.max(0, lists.findIndex((list) => wordingOf(list) === "original"));
+  const [picked, pick] = React.useState<number | null>(null);
+  const at = picked !== null && picked < lists.length ? picked : first;
   const id = React.useId();
+  const several = lists.some((list) => searchOf(list) > 1);
   const choice = lists.length > 1 && (
     <div className="mb-3">
       <label htmlFor={id} className="mb-1.5 block text-sm text-fg-muted">Searched for</label>
-      <Select id={id} value={wording} onChange={(e) => setWording(e.target.value)} options={lists.map((list, i) => ({ value: wordingOf(list), label: nameWording(wordingOf(list), list.query, i) }))} />
+      <Select id={id} value={String(at)} onChange={(e) => pick(Number(e.target.value))} options={lists.map((list, i) => ({ value: String(i), label: nameWording(list, i, several) }))} />
     </div>
   );
-  return [wording, choice];
+  return [at, choice];
 }
 
 const METHODS = { scan: "Compared with every passage you may search", index: "Asked the index of the vector store" } as const;
@@ -94,8 +107,8 @@ function OnRequest({ children }: { children: () => React.ReactNode }) {
 /** `onMap` draws what a list found among the person's passages, once someone asks for the map. Without it there is none. */
 export function MeaningSearchDetail({ onMap, ...shown }: Shown & { onMap?: (list: RankedList) => React.ReactNode }) {
   const step = shown.steps.meaning_search;
-  const [wording, choice] = useWording(step.lists);
-  const list = step.lists.find((l) => wordingOf(l) === wording) ?? step.lists[0];
+  const [at, choice] = useWording(step.lists);
+  const list = step.lists[at];
   const { method, index_name, left_out = 0 } = step;
   return (
     <>
@@ -107,7 +120,7 @@ export function MeaningSearchDetail({ onMap, ...shown }: Shown & { onMap?: (list
       {choice}
       <StepPart title={`What it found, at most ${plural(step.candidates, "passage")}`} aside={<span className="inline-flex flex-wrap items-center gap-2">Similarity<TermPill {...termOf("cosine-similarity")} /></span>}>
         {list.passages.length > 0
-          ? <PassageList key={list.label} label="Passages, most similar first" {...shown} rows={list.passages.map((p) => ({ id: p.chunk_id, place: p.rank, mark: { label: "similarity", score: p.score, max: 1 } }))} />
+          ? <PassageList key={at} label="Passages, most similar first" {...shown} rows={list.passages.map((p) => ({ id: p.chunk_id, place: p.rank, mark: { label: "similarity", score: p.score, max: 1 } }))} />
           : <p className="text-fg-muted">Nothing.</p>}
       </StepPart>
       {onMap && <OnRequest>{() => onMap(list)}</OnRequest>}
@@ -119,13 +132,13 @@ export function MeaningSearchDetail({ onMap, ...shown }: Shown & { onMap?: (list
 
 export function WordSearchDetail(shown: Shown) {
   const step = shown.steps.word_search;
-  const [wording, choice] = useWording(step.lists);
-  const list = step.lists.find((l) => wordingOf(l) === wording) ?? step.lists[0];
+  const [at, choice] = useWording(step.lists);
+  const list = step.lists[at];
   return (
     <StepPart title={`What it found, at most ${plural(step.candidates, "passage")}`} aside="Score">
       {choice}
       {list.passages.length > 0
-        ? <PassageList key={list.label} label="Passages, best score first" {...shown} rows={list.passages.map((p) => ({ id: p.chunk_id, place: p.rank, mark: { label: "score", score: p.score, max: list.passages[0].score } }))} />
+        ? <PassageList key={at} label="Passages, best score first" {...shown} rows={list.passages.map((p) => ({ id: p.chunk_id, place: p.rank, mark: { label: "score", score: p.score, max: list.passages[0].score } }))} />
         : <p className="text-fg-muted">Nothing.</p>}
       {list.latency_ms != null && <p className="mt-2 text-sm text-fg-muted">It took {time(list.latency_ms)}.</p>}
     </StepPart>
@@ -134,25 +147,34 @@ export function WordSearchDetail(shown: Shown) {
 
 // ---- The merge ------------------------------------------------------------ //
 
+/** The list of the word search for the wording that stands at `at` among those by meaning. Of several with the same label the first goes with the first. */
+function sameWords(byMeaning: readonly RankedList[], at: number, byWords: readonly RankedList[]): RankedList | undefined {
+  if (!byMeaning.length) return byWords[0];
+  const alike = (list: RankedList) => wordingOf(list) === wordingOf(byMeaning[at]);
+  return byWords.filter(alike)[byMeaning.slice(0, at).filter(alike).length];
+}
+
 const ranking = (name: string, term: string, said: string, list: RankedList | undefined): Ranking => ({ name, term, said, order: list?.passages.map((p) => p.chunk_id) ?? [] });
 
 export function MergeDetail(shown: Shown) {
   const { merge, meaning_search, word_search, passages } = shown.steps;
-  const [wording, choice] = useWording(meaning_search.lists);
+  const [byMeaning, byWords] = [mergedOf(shown.steps, meaning_search.lists), mergedOf(shown.steps, word_search.lists)];
+  const [at, choice] = useWording(byMeaning);
   const [selected, select] = React.useState<string | null>(null);
-  const of = (lists: readonly RankedList[]) => lists.find((list) => wordingOf(list) === wording);
-  const meaning = ranking("Meaning search", "vector search", "in meaning search", of(meaning_search.lists));
-  const words = of(word_search.lists);
-  const lists = meaning_search.lists.length + word_search.lists.length;
+  const meaning = ranking("Meaning search", "vector search", "in meaning search", byMeaning[at]);
+  const words = sameWords(byMeaning, at, byWords);
+  const lists = byMeaning.length + byWords.length;
   const chosen = merge.passages.find((p) => p.chunk_id === selected);
+  const byScore = isThrough(shown.steps) && !byPlace(merge);
   // It opens under the whole chart, which can be taller than the screen.
   const box = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { if (selected) intoView(box.current, "nearest"); }, [selected]);
   return (
     <>
+      <OfSearch n={merge.of_search} />
       <StepPart
         title={lists > 2 ? `Two of the ${lists} lists, and what all of them made` : "The two lists, and what they made"}
-        aside={<span className="inline-flex flex-wrap items-center gap-2">1 / ({merge.rrf_k} + place)<TermPill {...termOf("rrf-k")} /></span>}
+        aside={byScore ? "By score" : <span className="inline-flex flex-wrap items-center gap-2">1 / ({merge.rrf_k} + place)<TermPill {...termOf("rrf-k")} /></span>}
       >
         {choice}
         <RankShift
@@ -160,7 +182,7 @@ export function MergeDetail(shown: Shown) {
           passages={Object.entries(passages).map(([id, passage]) => ({ id, ...nameOf(passage) }))}
           // An imagined answer is searched with by meaning only.
           from={words ? [meaning, ranking("Word search", "BM25", "in word search", words)] : [meaning]}
-          to={{ name: "Merged", term: "RRF", said: "after the merge", order: merge.passages.map((p) => p.chunk_id), kept: merge.kept }}
+          to={{ name: "Merged", term: byScore ? "by score" : "RRF", said: "after the merge", order: merge.passages.map((p) => p.chunk_id), kept: merge.kept }}
         />
         <MergeKey />
       </StepPart>
@@ -168,7 +190,7 @@ export function MergeDetail(shown: Shown) {
         {selected && (
           <PassageText
             key={selected} id={selected} {...shown}
-            note={chosen && <>Its score: <span className="tabular-nums text-fg">{Object.values(chosen.ranks).map((place) => `1/${merge.rrf_k + place}`).join(" + ")} = <span className="font-semibold">{formatScore(chosen.score)}</span></span></>}
+            note={chosen && <>Its score: <span className="tabular-nums text-fg">{!byScore && `${Object.values(chosen.ranks).map((place) => `1/${merge.rrf_k + place}`).join(" + ")} = `}<span className="font-semibold">{formatScore(chosen.score)}</span></span></>}
           />
         )}
       </div>
@@ -202,6 +224,8 @@ export function SecondReadingDetail(shown: Shown) {
   const scores = step.passages.map((p) => p.score);
   return (
     <>
+      <OfSearch n={step.of_search} />
+      {step.problem && <p className="max-w-[50ch] text-[0.9375rem]">{step.problem}</p>}
       <StepPart title="The new order" aside="Score">
         <PassageList
           label="Passages, best score first" {...shown} kept={step.kept}
@@ -217,7 +241,7 @@ export function SecondReadingDetail(shown: Shown) {
 }
 
 export function SentOnDetail(shown: Shown) {
-  const { sent_on, second_reading, merge } = shown.steps;
+  const { sent_on, second_reading, merge, chosen } = shown.steps;
   const last = second_reading.ran ? second_reading.passages : merge.passages;
   const kept = new Set(sent_on.passages.map((p) => p.chunk_id));
   const rows: Listed[] = [
@@ -225,7 +249,7 @@ export function SentOnDetail(shown: Shown) {
     ...last.filter((p) => !kept.has(p.chunk_id)).map((p) => ({ id: p.chunk_id, place: p.rank })),
   ];
   return (
-    <StepPart title="What was kept, and what was left out" aside={`${sent_on.k} asked for`}>
+    <StepPart title="What was kept, and what was left out" aside={chosen?.by.some(({ setting }) => setting === "sent.characters") ? "By length" : `${sent_on.k} asked for`}>
       <PassageList label="Passages, best first" {...shown} rows={rows} kept={sent_on.passages.length} />
     </StepPart>
   );

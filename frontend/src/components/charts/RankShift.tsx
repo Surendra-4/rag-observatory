@@ -124,22 +124,24 @@ function Row({ row, name, about, pressed, onPress }: { row: ShiftRow; name: stri
     <li className={cn("flex h-[var(--row)] items-center border-b border-border", styles.row, dropped && "text-fg-muted")}>
       {place(0)}
       <button
-        type="button" aria-label={name} aria-pressed={pressed} data-item={passage.id} onClick={() => onPress(passage.id)}
+        type="button" aria-pressed={pressed} data-item={passage.id} onClick={() => onPress(passage.id)}
         className={cn(
           "relative flex h-full min-w-0 flex-1 items-center text-left leading-tight transition-colors duration-150 hover:bg-surface-raised",
           styles.press, pressed && "bg-accent-soft",
         )}
       >
+        {/* The whole sentence is its name. As a label it would be another one than what is seen on the button, which a voice command goes by. */}
+        <span className="sr-only">{name}</span>
         {from.map((at, source) => at === null && (
           // An open end: it had no place on this side.
           <span key={source} className={cn("absolute top-1/2 h-[7px] w-[7px] -translate-y-1/2 rounded-full border border-border-strong", styles.open, source === 0 ? "-left-3" : "-right-3")} />
         ))}
-        <span className={cn(PLACE, to === null ? "text-sm" : "font-display text-[1.25rem]", about && "text-accent-text")}>{to ?? "out"}</span>
-        <span className={cn("min-w-0 flex-1", styles.words)}>
+        <span aria-hidden="true" className={cn(PLACE, to === null ? "text-sm" : "font-display text-[1.25rem]", about && "text-accent-text")}>{to ?? "out"}</span>
+        <span aria-hidden="true" className={cn("min-w-0 flex-1", styles.words)}>
           <bdi className="block truncate font-display text-[1.0625rem] italic">{passage.title}</bdi>
           {passage.detail && <span className="block shrink-0 text-sm text-fg-muted">{passage.detail}</span>}
         </span>
-        {!!climb && <span className="flex shrink-0 items-center gap-0.5 text-sm font-semibold tabular-nums"><Went up={climb > 0} />{Math.abs(climb)}</span>}
+        {!!climb && <span aria-hidden="true" className="flex shrink-0 items-center gap-0.5 text-sm font-semibold tabular-nums"><Went up={climb > 0} />{Math.abs(climb)}</span>}
       </button>
       {from.length > 1 && place(1)}
     </li>

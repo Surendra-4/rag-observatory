@@ -7,6 +7,7 @@
 import { formatBytes } from "@/lib/utils/format";
 import { DEFAULTS, REWORDING_DEFAULTS } from "./defaults";
 import { RRF_SHARE, type GlossaryId } from "./glossary";
+import { HAS_ROOMS } from "./rooms";
 
 /** The steps of adding a file. */
 export const FILE_STEPS = ["read", "cut", "embed", "store"] as const;
@@ -59,6 +60,8 @@ export type Step = {
   tryThis: string;
   /** When it is left out, and what happens then. Absent for a step that is never left out. */
   leftOut?: string;
+  /** On a site with the room Build: the stage there that has the setting for a pipeline of one's own. `setting` then says so, and names Build once. */
+  stage?: string;
 };
 
 /** The most characters of each text, those of `TWO_HALVES`, `NOT_RUN` and `TIMINGS_WITHHELD` included. */
@@ -68,6 +71,8 @@ export const STEP_LIMITS = {
   what: 110,
   how: 320,
   setting: 270,
+  /** What a site with the room Build adds to it. */
+  inBuild: 135,
   inShort: 90,
   look: 190,
   tryThis: 210,
@@ -78,7 +83,8 @@ export const STEP_LIMITS = {
 
 const { cut, embedding, search, limits } = DEFAULTS;
 
-export const STEPS: Readonly<Record<StepId, Step>> = {
+/** While nobody chooses otherwise, which on a site without the room Build is always. */
+const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
   // ---- Adding a file ---- //
   read: {
     name: "Read the file",
@@ -243,13 +249,50 @@ export const STEPS: Readonly<Record<StepId, Step>> = {
     words: ["citation", "hallucination", "temperature", "max-tokens"],
     what: "The chat model writes the answer, and is asked to give a passage number after each statement.",
     how: "It writes one piece at a time, each time going by the prompt and by what it has written so far. The numbers it gives lead to the passages. It can still be wrong, or give the wrong number, so check what matters to you.",
-    setting: "The chat model, which the admin chooses in Settings. How long an answer can get depends on that model and is not a setting.",
-    inShort: "The chat model, which the admin chooses in Settings.",
+    setting: "The chat model. Whoever runs the site chooses it, on some copies in Settings. How long an answer can get depends on that model and is not a setting.",
+    inShort: "The chat model, which whoever runs the site chooses, on some copies in Settings.",
     look: "Which model wrote it and how it ended. An answer that ran out of room stops early, and the page says so.",
     tryThis: "Ask something your files do not answer, and see whether it says so.",
     leftOut: "Left out when the server has no chat model. You can still search with “Passages only”.",
   },
 };
+
+/** What is said on a site with the room Build: beside the `setting` of a step, or in place of one that would not be true there. */
+export const IN_BUILD: Partial<Record<StepId, { stage: string; says: string } & Partial<Pick<Step, "setting" | "leftOut">>>> = {
+  cut: { stage: "cutting", says: "In Build, you choose both for a pipeline of your own, and where a passage ends." },
+  embed: { stage: "vectors", says: "In Build, you choose one for a pipeline of your own, which then gets vectors of its own." },
+  question: { stage: "searching", says: "In Build, you can keep a pipeline of your own to some files, kinds of file, days or years." },
+  restated: {
+    stage: "question", says: "In Build, a pipeline of your own can do without it, or read fewer of the earlier questions.",
+    setting: "It happens for every follow-up, and both searches use the new wording.",
+  },
+  reworded: {
+    stage: "question", says: "In Build, you can turn on either for a pipeline of your own.",
+    leftOut: "Off unless the admin or a pipeline of yours turns it on. The question is then searched for in one wording.",
+  },
+  meaning_search: { stage: "searching", says: "In Build, you set it for a pipeline of your own." },
+  word_search: { stage: "searching", says: "In Build, you set it for a pipeline of your own." },
+  merge: { stage: "searching", says: "In Build, you set it for a pipeline of your own, or have it merge by score." },
+  second_reading: {
+    stage: "second_reading", says: "In Build, you choose who reads again for a pipeline of your own, and how many passages.",
+    leftOut: "Off unless the admin or a pipeline of yours turns it on. Some servers do not have the model. The merged order then stands.",
+  },
+  sent_on: { stage: "sent", says: "A pipeline from Build brings a number of its own, or a length, and you can still choose another number." },
+  prompt: { stage: "answer", says: "In Build, you can add instructions of your own, and have the prompt say where each passage is from." },
+  answer: {
+    stage: "answer", says: "In Build, you can set a limit for a pipeline of your own, where this site’s chat model takes one.",
+    setting: "The chat model. Whoever runs the site chooses it, on some copies in Settings. How long an answer can get depends on that model.",
+  },
+};
+
+/** The steps as a site says them that has the room Build, or that has none. */
+export const stepsFor = (rooms: boolean): Readonly<Record<StepId, Step>> => (rooms ? Object.fromEntries(Object.entries(AS_THE_SITE_DOES_IT).map(([id, step]) => {
+  const { stage, says, ...instead } = IN_BUILD[id as StepId] ?? {};
+  const now = { ...step, ...instead };
+  return [id, stage ? { ...now, stage, setting: `${now.setting} ${says}` } : now];
+})) as Record<StepId, Step> : AS_THE_SITE_DOES_IT);
+
+export const STEPS = stepsFor(HAS_ROOMS);
 
 /** Why a step did not run, for each `reason` a step can come with. */
 export const NOT_RUN = {
@@ -261,6 +304,7 @@ export const NOT_RUN = {
   nothing_to_read: "There was no file to search: none that you may read, or none among those chosen.",
   nothing_found: "The searches found no passage to go on with.",
   not_sent: "The chat model could not be asked.",
+  not_chosen: "This pipeline does not use it.",
 } as const;
 
 /** Said in place of the times when a server keeps them back. */

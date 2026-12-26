@@ -269,6 +269,25 @@ def test_searches_find_the_new_passages_by_word_and_by_meaning(start, viewer):
 
 
 @on_every_storage
+def test_the_library_stands_in_the_order_it_was_added_in_also_after_a_restart(start):
+    """``records()`` of every store says "oldest first". Each file here has an id before that of the one added before it, and
+    Chroma gives what it holds by the ids: after a restart the library stood the other way round."""
+    def there(library: RAGPipeline) -> List[str]:
+        return [record["text"] for record in library.chunk_records]
+
+    texts = sorted((f"Note {n} is about the tide." for n in range(12)), key=compute_doc_id, reverse=True)
+    rag = start()
+    _add(rag, *texts[:6])
+    for text in texts[6:9]:
+        _add(rag, text)
+    assert there(rag) == there(start()) == texts[:9]
+    rag = start()
+    rag.delete_documents([compute_doc_id(texts[2])])  # with the files on the disk the others are written anew
+    _add(rag, *texts[9:])
+    assert there(rag) == there(start()) == texts[:2] + texts[3:]
+
+
+@on_every_storage
 def test_added_once_more_nothing_changes(start):
     rag = start()
     _add(rag, BOOK, owner_id="ann", metadatas=[{"document_name": "Tides"}])

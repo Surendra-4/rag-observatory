@@ -25,7 +25,9 @@ from src.api.schemas import (
     MadeUpId,
     SavedConversationResponse,
 )
+from src.config import get_settings
 from src.db.session import session_scope
+from src.pipelines import registry
 from src.retrieval_trace import short_name, size_of, start_of
 
 router = APIRouter(tags=["conversations"], prefix="/conversations")
@@ -59,6 +61,8 @@ def sync_conversations(
     wanted = {p["chunk_id"] for c in synced.conversations for turn in c.turns for p in turn["sources"] if p["chunk_id"]}
     stored = pipeline.passages(user.id, wanted) if wanted else {}
     cut = begin_inside_a_word(pipeline, user.id, (_place(record) for record in stored.values()))
+    if get_settings().pipelines.enabled:  # those that a pipeline cut for itself are not in the library
+        stored = {**stored, **registry.OWN_PASSAGES()(pipeline, user.id, wanted - stored.keys())}
     fitting: List[SavedConversationResponse] = []
     size = 0
     for kept in synced.conversations:

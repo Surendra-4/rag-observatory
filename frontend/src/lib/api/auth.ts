@@ -1,4 +1,5 @@
 import { apiFetch, resolveBaseUrl } from "./client";
+import { noteWhatTheServerSays } from "@/lib/serverSays";
 import type { AuthProvidersInfo, AuthUser, CodeSent, TokenResponse, UserStats } from "./types";
 
 interface MeResponseShape {
@@ -6,8 +7,10 @@ interface MeResponseShape {
   request_id: string;
 }
 
-export function getProviders(signal?: AbortSignal): Promise<AuthProvidersInfo> {
-  return apiFetch("/api/v1/auth/providers", { signal });
+export async function getProviders(signal?: AbortSignal): Promise<AuthProvidersInfo> {
+  const says = await apiFetch<AuthProvidersInfo>("/api/v1/auth/providers", { signal });
+  noteWhatTheServerSays(says); // which rooms there are
+  return says;
 }
 
 /** A new account's session or, where addresses are confirmed, what the code sent to this one is for. */

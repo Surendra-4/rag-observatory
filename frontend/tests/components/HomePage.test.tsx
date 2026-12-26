@@ -123,7 +123,7 @@ describe("the title page", () => {
   it("explains the word in its name in the words of the glossary, and leads there", () => {
     render(<HomePage />);
     expect(screen.getByRole("heading", { name: "What is RAG?" }).nextElementSibling).toHaveTextContent(GLOSSARY.rag.definition);
-    expect(screen.getByRole("link", { name: "RAG in the glossary" })).toHaveAttribute("href", "/learn#rag");
+    expect(screen.getByRole("link", { name: "RAG in the glossary" })).toHaveAttribute("href", "/learn/glossary#rag");
   });
 });
 
@@ -345,7 +345,7 @@ describe("how the answer was made", () => {
     render(<HomePage />);
     await showSteps();
     fireEvent.click(screen.getByRole("button", { name: "query: what it means" }));
-    expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn#query");
+    expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", "/learn/glossary#query");
   });
 
   it.each(questions)("calls the files by their titles in every step, as the card does, and never by the names they are kept under: $question", async (question) => {
@@ -396,7 +396,7 @@ describe("how the answer was made", () => {
     await showSteps();
     fireEvent.click(step("merge").toggle);
     const chart = () => step("merge").whole.queryByRole("figure", { name: "How the two searches were merged" });
-    const said = () => step("merge").whole.getByText(/after the merge\.$/).textContent;
+    const said = () => step("merge").whole.getByText(/after the merge\.$/, { ignore: ".sr-only" }).textContent; // the one under the chart, and not the names of its buttons
     expect(chart()).toBeNull();
     fireEvent.click(step("merge").whole.getByRole("button", { name: "See how all 20 were merged" }));
     expect(chart()).toBeVisible();
@@ -579,7 +579,7 @@ describe("the way in", () => {
     const section = screen.getByRole("region", { name: "Now ask your own files" });
     expect(section).toHaveTextContent("Signing up costs nothing.");
     expect(section).toHaveTextContent("Only you can search, list and delete what you load.");
-    expect(section).toHaveTextContent("Whoever runs the server can read or delete what is stored on it, and your questions go to the chat model its admin chose, with the passages found.");
+    expect(section).toHaveTextContent("Whoever runs the server can read or delete what is stored on it, and your questions go to the chat model that whoever runs it chose, with the passages found.");
     expect(within(section).getByRole("link", { name: "See what it keeps" })).toHaveAttribute("href", "/privacy");
     expect(within(section).getByRole("link", { name: "Read it on GitHub" })).toHaveAttribute("href", REPO);
   });

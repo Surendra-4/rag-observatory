@@ -1,10 +1,13 @@
 import * as React from "react";
-import Link from "next/link";
-import { ArrowRightIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils/cn";
 import styles from "./learn.module.css";
-import { useVisitor } from "./useVisitor";
 
+export { SeeLink } from "./SeeLink";
+
+/** The name of a step, a kind of index or an experiment. */
+export const NAME = "font-display text-[1.5rem] font-normal leading-8 tracking-[-0.008em]";
+/** The one sentence to take away from it. */
+export const LEAD = "mt-1.5 max-w-[var(--measure)] text-[1.125rem] font-medium leading-relaxed";
 /** The small title of a thing said about a step, an index or an experiment. */
 export const LABEL = "font-display text-[1.125rem] italic leading-snug";
 
@@ -35,13 +38,3 @@ export type Way = { href: string; text: string };
 
 /** For someone without an account: the way to one, and from there to the room at `href`. The text says so. */
 export const signUpFor = (href: string, text: string): Way => ({ href: `/signup?next=${encodeURIComponent(href)}`, text });
-
-/** Where to see what was just read about: on the reader's own files, questions and indexes, or what a `visitor` has in their place. */
-export function SeeLink({ own, visitor }: { own: Way; visitor: Way }) {
-  const { href, text } = useVisitor() ? visitor : own;
-  return (
-    <Link href={href} className="link mt-1.5 inline-flex min-h-9 items-center gap-1.5 max-sm:min-h-11">
-      {text}<ArrowRightIcon />
-    </Link>
-  );
-}

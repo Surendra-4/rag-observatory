@@ -11,6 +11,7 @@ the ChromaDB-backed implementation for backward compatibility.
 
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import sqlite3
@@ -44,6 +45,9 @@ LINKS = 32
 # left there. Earlier versions said 1, and wrote random numbers over deleted vectors in the index: that took away the
 # links to some of the others, which no search by meaning found then. Such an index is made anew at the next start.
 CLEARED = 2
+
+# Whether the log says already that Chroma's table could not be asked for the order: see ``VectorStore._in_order``.
+_no_order_said = False
 
 
 def rebuild_without(
@@ -550,7 +554,8 @@ class VectorStore:
             return None
 
     def records(self) -> List[Dict[str, Any]]:
-        """Every stored chunk, oldest first, read back from disk."""
+        """Every stored chunk, oldest first, read back from disk. Where an earlier version replaced the passages of a file, it
+        wrote the whole library anew by the ids, and that order stays."""
         out: List[Dict[str, Any]] = []
         batch = 2000
         while True:
@@ -563,7 +568,26 @@ class VectorStore:
                 for cid, text, meta in zip(ids, texts, metas)
             )
             if len(ids) < batch:
-                return out
+                return self._in_order(out)
+
+    def _in_order(self, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """``records`` in the order they were added in. Chroma sorts by the id, which is made of hashes, and its own interface
+        does not say which came first. Its table does: the numbers of the rows go up. Should another version keep them in
+        some other way, they stay as Chroma gave them, and the log says so once."""
+        global _no_order_said
+        file = Path(self.persist_directory).resolve() / "chroma.sqlite3"
+        try:
+            with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", timeout=60, uri=True)) as db:
+                number = {str(chunk_id): int(row) for chunk_id, row in db.execute(
+                    "SELECT embedding_id, id FROM embeddings WHERE segment_id IN (SELECT id FROM segments WHERE collection = ?)",
+                    (str(self.collection.id),),
+                )}
+            return sorted(records, key=lambda record: number.get(record["chunk_id"], math.inf))
+        except Exception as exc:
+            if not _no_order_said:
+                _no_order_said = True
+                logger.warning("Chroma's table does not say in which order the passages were added, so they go by their ids: %s", why_not(exc))
+            return records
 
     def delete(self, ids: Sequence[str], version: Optional[int] = None) -> bool:
         """See ``VectorStoreProtocol``. Nothing of these chunks is left in the folder

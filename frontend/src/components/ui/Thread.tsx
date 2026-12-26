@@ -49,7 +49,7 @@ const ThreadContext = React.createContext<{
  * What the machine did, as a plain numbered list. Every "inside the machine" part of the product is one of these. A step is
  * one line until it is pressed, and then opens in place.
  */
-export function Thread({ title, titleHidden, labelledBy, large, description, level = 2, remember, children, className }: ({
+export function Thread({ title, titleHidden, labelledBy, large, description, each = "step", level = 2, remember, children, className }: ({
   title: string;
   /** For a page whose own heading already says it. Screen readers still hear it. */
   titleHidden?: boolean;
@@ -63,6 +63,8 @@ export function Thread({ title, titleHidden, labelledBy, large, description, lev
   /** For a thread that is a chapter of its page: its title is as large as that of any other chapter. */
   large?: boolean;
   description?: React.ReactNode;
+  /** What one of them is called, where it is no step: "stage". */
+  each?: string;
   /** The heading level of the title; the steps are one below it. */
   level?: 2 | 3;
   /** Keeps which steps are open in this browser, under this name: "answer", "file". */
@@ -115,7 +117,7 @@ export function Thread({ title, titleHidden, labelledBy, large, description, lev
             variant="ghost" size="sm" onClick={() => steps.forEach((step) => step.set(!allOpen))}
             className={cn("order-last -me-4 ms-auto [@container(min-width:26rem)]:order-none", steps.size < 2 && "invisible")}
           >
-            <Swap end show={allOpen ? "close" : "open"} labels={{ open: "Open every step", close: "Close every step" }} />
+            <Swap end show={allOpen ? "close" : "open"} labels={{ open: `Open every ${each}`, close: `Close every ${each}` }} />
           </Button>
         )}
         {description && <div className="basis-full"><p className="mb-3 max-w-[50ch] text-fg-muted">{description}</p></div>}
@@ -149,7 +151,7 @@ const STANDINGS: Record<StepStatus, { mark: React.ReactNode; look: string; words
 export function ThreadStep({ id, anchor, n, name, term, explanation, result, status, standing: own, about, children, fixed, open: controlled, defaultOpen = false, onOpenChange }: {
   /** Its own name within the thread, by which it is remembered: "word-search". */
   id: string;
-  /** Its address on the page: "step-merge" for /learn#step-merge. Whoever is sent there lands on the step, which takes the focus. */
+  /** Its address on the page: "step-merge" for /learn/search#step-merge. Whoever is sent there lands on the step, which takes the focus. */
   anchor?: string;
   n: number;
   name: string;

@@ -20,7 +20,7 @@ export type FindingLink = { href: string; label: string };
 /** The way to a post. */
 export const toFinding = (slug: FindingSlug): FindingLink => ({ href: `/findings/${slug}`, label: QUESTIONS[slug] });
 
-/** The posts that put to the test what a step of the guide tells, or its part on the kinds of index: "Measured here: …". */
+/** The posts that put to the test what a step of the guide tells, or its part on the kinds of index. The chapter with a step names them. */
 export const MEASURED_HERE: Readonly<Partial<Record<StepId | "indexes", readonly FindingLink[]>>> = {
   cut: [toFinding("chunk-size")],
   embed: [toFinding("how-small")],

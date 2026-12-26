@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { IndexKind } from "@/lib/lab/types";
 import { cn } from "@/lib/utils/cn";
-import { figureNumber, indexAnchor } from "../anchors";
+import { figureNumber } from "../kindSettings";
 import { Codes } from "./Codes";
 import { Layers } from "./Layers";
 import { Clusters, CodesInCells, ExactScan, LinkedCells, Trees, TurnedCells, TwoPart } from "./OnPlane";
@@ -31,5 +31,5 @@ const DRAWN: Readonly<Record<IndexKind, () => React.ReactNode>> = {
 /** A search in a kind of index, or what is special about the kind, as a figure. In some of them something can be changed. */
 export function Drawing({ kind, className }: { kind: IndexKind; className?: string }) {
   const Drawn = DRAWN[kind];
-  return <div className={cn("w-full max-w-[24rem]", className)}><FigureNumber.Provider value={figureNumber(indexAnchor(kind))}><Drawn /></FigureNumber.Provider></div>;
+  return <div className={cn("w-full max-w-[24rem]", className)}><FigureNumber.Provider value={figureNumber(kind)}><Drawn /></FigureNumber.Provider></div>;
 }

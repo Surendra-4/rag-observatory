@@ -167,7 +167,10 @@ PROMPT_BYTES = 300_000
 # What each step holds until it has run, besides ``ran`` and ``reason``. One that
 # runs fills in what it did, so no step and no key is ever left out. One key is only
 # there when there is something to say: ``left_out`` of the meaning search, the number
-# of files it passed over because another embedding model made their vectors.
+# of files it passed over because another embedding model made their vectors. Through a
+# pipeline that has the chat model sort the passages there is one more, ``problem`` of the
+# second reading: why it did not, in a sentence. And a mode can search more than once. The merge and the second reading are
+# then those of one search, the last that found something, and ``of_search`` says which: its number among the ``rounds``.
 _STEPS: Dict[str, Dict[str, Any]] = {
     "restated": {"method": None, "problem": None, "model": None, "messages": [], "reply": None, "latency_ms": None},
     "reworded": {"methods": [], "model": None, "phrasings": [], "imagined_answers": [], "errors": [], "latency_ms": None},
@@ -180,6 +183,24 @@ _STEPS: Dict[str, Dict[str, Any]] = {
     "sent_on": {"k": 0, "passages": []},
     "prompt": {"provider": None, "provider_label": None, "model": None, "messages": [], "settings": {}},
     "answer": {"ended": None, "message": None, "stop_reason": None, "model": None, "tokens": None},
+}
+
+# Three more, for a question that goes through a pipeline (src/pipelines/run.py). They are always there then, and say
+# ``ran: false`` with the reason "not_chosen" where the pipeline does not ask for them. Without a pipeline they are not
+# there at all.
+_OF_A_PIPELINE: Dict[str, Dict[str, Any]] = {
+    # Which passages were searched. ``by``: what left some out, each with its ``setting`` ("searching.only.kinds",
+    # "copies.exact") and the ``count`` of passages. ``searched`` of ``of`` that the asker may read. ``not_made``, only there
+    # when there are any: the files that the pipeline has no passages of yet, so that they were not searched.
+    "narrowed": {"by": [], "searched": None, "of": None},
+    # What became of the best passages before they were sent. ``by`` as above ("sent.variety"). Each passage: its
+    # ``chunk_id``, its ``rank`` in the prompt, and ``sent``: "passage", "large" or "neighbours", with ``chars``.
+    "chosen": {"by": [], "characters": 0, "passages": []},
+    # The searches of a mode, each with the ``question`` it looked for, ``why`` it did, and how many ``new`` passages it
+    # brought. ``calls``: those that count, also one that was not waited for to the end. ``stopped``: "done", "calls",
+    # "seconds", "no_fit", when a reply was none that could be used, "not_now", when the chat model had no call left for now,
+    # or "failed", when it gave none.
+    "rounds": {"mode": None, "rounds": [], "calls": 0, "stopped": None, "latency_ms": None},
 }
 
 
@@ -195,7 +216,7 @@ class Steps:
     that is that there is nothing to read.
     """
 
-    def __init__(self, question: str, known: Mapping[str, Dict[str, Any]]):
+    def __init__(self, question: str, known: Mapping[str, Dict[str, Any]], *, through_a_pipeline: bool = False):
         """``known`` is what there is to say about a step whether or not it runs."""
         self.asked = self.searched = question
         self.total_latency_ms: Optional[float] = None
@@ -204,13 +225,18 @@ class Steps:
             step: {"ran": False, "reason": "nothing_to_read", **copy.deepcopy(empty), **known.get(step, {})}
             for step, empty in _STEPS.items()
         }
+        self._of_a_pipeline = tuple(_OF_A_PIPELINE) if through_a_pipeline else ()
+        for step in self._of_a_pipeline:
+            self._steps[step] = {
+                "ran": False, "reason": "not_chosen", **copy.deepcopy(_OF_A_PIPELINE[step]), **known.get(step, {}),
+            }
 
     def ran(self, step: str, **did: Any) -> None:
         self._steps[step].update(ran=True, reason=None, **did)
 
-    def did_not_run(self, reason: str, *steps: str) -> None:
+    def did_not_run(self, reason: str, *steps: str, **did: Any) -> None:
         for step in steps:
-            self._steps[step]["reason"] = reason
+            self._steps[step].update(reason=reason, **did)
 
     def found(
         self, label: str, query: str, hits: Iterable[Tuple[str, str, Optional[Dict[str, Any]], float]],
@@ -311,7 +337,7 @@ class Steps:
             "timings": "exact" if timings else "withheld",
             "total_latency_ms": self.total_latency_ms,
             "question": {"asked": self.asked, "searched": self.searched, **self.part("restated", "reworded")},
-            **self.part("word_search", "meaning_search", "merge", "second_reading", "sent_on"),
+            **self.part("word_search", "meaning_search", "merge", "second_reading", "sent_on", *self._of_a_pipeline),
             "passages": self._passages,
         }
         return _fitted(steps if timings else _without_timings(steps))

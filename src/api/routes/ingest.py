@@ -32,18 +32,17 @@ from src.api.dependencies import (
     viewer_id,
 )
 from src.api.errors import UNEXPECTED, plain_reason
-from src.api.ingest_schemas import IngestJobListResponse, IngestJobResponse, IngestJobState
+from src.api.ingest_schemas import IngestionResponse, IngestJobListResponse, IngestJobResponse, IngestJobState
 from src.api.not_added import why_not_added
 from src.api.schemas import (
     AlreadyHere,
     IngestionFailure,
-    IngestionResponse,
     IngestPathsRequest,
     IngestTextRequest,
 )
 from src.api.upload_names import safe_filename
 from src.auth import service as auth_service
-from src.config import Settings
+from src.config import Settings, get_settings
 from src.identity import compute_doc_id
 from src.jobs import Job, JobContext, JobFailed, JobRegistry
 from src.loaders.base import LoaderError
@@ -170,6 +169,33 @@ def owner_for(user, share: bool) -> Optional[str]:
     return None if share else viewer_id(user)
 
 
+async def replacing(request: Request) -> Optional[str]:
+    """``?replaces=<doc_id>``: the one file or text of this request is a changed version of that document, and takes its
+    place. Only on a server with pipelines (src/pipelines). Any other passes over it, as over every name it does not know;
+    so it is read here and is not in ``/openapi.json``, which has to stay as it is there."""
+    return (request.query_params.get("replaces") or None) if get_settings().pipelines.enabled else None
+
+
+def check_may_take_the_place(pipeline, user, owner: Optional[str], doc_id: Optional[str], sent: int) -> None:
+    """Whether what is added for ``owner`` may replace the document: whoever may delete it may do that. Someone else's
+    private one answers 404, like an id that never existed."""
+    if doc_id is None:
+        return
+    doc = pipeline.document(doc_id)
+    if doc is None or doc["owner_id"] not in (None, viewer_id(user)):
+        raise HTTPException(status_code=404, detail="No such document.")
+    if doc["owner_id"] is None and not can_administer(user):
+        raise HTTPException(status_code=403, detail="Only the admin account can replace a document that is shared with everyone.")
+    if doc["owner_id"] != owner:
+        raise HTTPException(
+            status_code=409,
+            detail="One of the two would be shared with everyone and the other not. Add the new file for the same people "
+                   "as the old one, or delete the old one yourself.",
+        )
+    if sent != 1:
+        raise HTTPException(status_code=422, detail="Only one file can take the place of another. Send it by itself.")
+
+
 @contextmanager
 def adding_for(owner: Optional[str], pipeline) -> Iterator[None]:
     """Store files for ``owner`` only while their account exists. Used under the ingest lock.
@@ -221,9 +247,12 @@ def ingest_text(
     user=Depends(require_user_if_enabled),
     count: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
+    replaces: Optional[str] = Depends(replacing),
 ) -> IngestionResponse:
     check_may_replace(body.reset, user)
     owner = owner_for(user, body.share)
+    replaces = None if body.reset else replaces
+    check_may_take_the_place(pipeline, user, owner, replaces, len(body.documents))
     most = pipeline.settings.ingestion.max_documents_per_request
     if len(body.documents) > most:
         raise HTTPException(
@@ -243,7 +272,7 @@ def ingest_text(
         before = {} if body.reset else _when_stored(pipeline, owner)
         added = pipeline.ingest_documents(
             body.documents, metadatas=body.metadatas, reset=body.reset,
-            owner_id=owner, owner_cap=allowance_for(pipeline, user),
+            owner_id=owner, owner_cap=allowance_for(pipeline, user), **_instead_of(replaces),
         )
         now = _when_stored(pipeline, owner)
         blank = {i for i, text in enumerate(body.documents) if not text.strip()}  # nothing of these was stored
@@ -253,6 +282,7 @@ def ingest_text(
             AlreadyHere(path=f"text:{i}", **pipeline.known_as(doc_id))
             for i, doc_id in enumerate(ids) if i not in blank and last.get(doc_id) != i
         ]
+        replaced = _replaced(pipeline, user, replaces, ids[0], added.kept)
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("text", elapsed_ms, added, 0)
     # The same text sent twice is one document.
@@ -268,6 +298,7 @@ def ingest_text(
         documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=fingerprint_for(pipeline, user),
         request_id=request_id,
+        **replaced,
     )
 
 
@@ -303,9 +334,27 @@ def ingest_paths(
     )
 
 
+def _instead_of(replaces: Optional[str]) -> Dict[str, str]:
+    return {} if replaces is None else {"instead_of": replaces}
+
+
+def _replaced(pipeline, user, was: Optional[str], now: Optional[str], kept: int) -> Dict[str, Any]:
+    """What the answer says of a document that gave its place to this file, after what whoever sent it keeps about it went along.
+    Nothing if it kept its place. Used under the ingest lock, so that nobody replaces the new one before that is done."""
+    if was is None or now is None or (now != was and pipeline.document(was) is not None):
+        return {}
+    if now == was:
+        kept = pipeline.document(now)["chunk_count"]
+    else:
+        from src.pipelines.sources import take_along
+
+        take_along(pipeline, viewer_id(user), was, now)
+    return {"replaced": {"doc_id": was, "by": now, "kept": kept}}
+
+
 def ingest_saved_files(
     paths: List[Path], *, reset: bool, owner: Optional[str], pipeline, lock, user, request_id: str,
-    count: usage.Count = usage.record,
+    count: usage.Count = usage.record, replaces: Optional[str] = None,
 ) -> IngestionResponse:
     """Ingest uploaded files that have been written to disk, for ``owner``.
 
@@ -317,9 +366,10 @@ def ingest_saved_files(
     with lock, adding_for(owner, pipeline):
         before = {} if reset else _when_stored(pipeline, owner)
         result = pipeline.ingest_files(
-            paths, reset=reset, owner_id=owner, owner_cap=allowance_for(pipeline, user),
+            paths, reset=reset, owner_id=owner, owner_cap=allowance_for(pipeline, user), **_instead_of(replaces),
         )
         stored = _files_stored(pipeline, owner, before, result["successes"])
+        replaced = _replaced(pipeline, user, replaces, result.get("by"), result.get("kept", 0))
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("files", elapsed_ms, result["chunks"], len(result["failures"]))
     _count_added(count, user, stored, len(paths), result["chunks"], elapsed_ms)
@@ -331,6 +381,7 @@ def ingest_saved_files(
         documents_ingested=len(pipeline.documents(viewer_id(user))),
         corpus_fingerprint=fingerprint_for(pipeline, user),
         request_id=request_id,
+        **replaced,
     )
 
 
@@ -348,7 +399,7 @@ def _plain_error(exc: Exception) -> str:
 
 def _add_in_background(
     ctx: JobContext, *, paths: List[Path], folder: Path, reset: bool, owner_id: Optional[str],
-    pipeline, lock, user, request_id: str,
+    pipeline, lock, user, request_id: str, replaces: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Add files saved for a request that has been answered already, then remove their folder."""
     try:
@@ -359,7 +410,7 @@ def _add_in_background(
             ctx.set_progress(0, f"Reading {len(paths)} file{'' if len(paths) == 1 else 's'}")
             result = ingest_saved_files(
                 paths, reset=reset, owner=owner_id, pipeline=pipeline, lock=nullcontext(), user=user,
-                request_id=request_id,
+                request_id=request_id, replaces=replaces,
             )
         finally:
             lock.release()
@@ -375,7 +426,7 @@ def _add_in_background(
 
 def start_ingest_job(
     registry: JobRegistry, paths: List[Path], folder: Path, *, reset: bool, owner: Optional[str],
-    pipeline, lock, user, request_id: str,
+    pipeline, lock, user, request_id: str, replaces: Optional[str] = None,
 ) -> JSONResponse:
     """Hand files saved in ``folder`` to a job that adds them and then removes
     the folder, and answer 202 with it. Only the caller may see the job's
@@ -385,7 +436,7 @@ def start_ingest_job(
         INGEST_JOB, _add_in_background, label="Add files", owner=account,
         private={"files": [p.name for p in paths], "folder": folder}, queue=INGEST_JOB,
         paths=paths, folder=folder, reset=reset, owner_id=owner, pipeline=pipeline, lock=lock, user=user,
-        request_id=request_id,
+        request_id=request_id, replaces=replaces,
     )
     if account is not None and not auth_service.account_exists(account):
         forget_jobs(registry, account)  # deleted since this request began, so nobody else will
@@ -430,11 +481,14 @@ def ingest_files(
     user=Depends(require_user_if_enabled),
     count: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
+    replaces: Optional[str] = Depends(replacing),
 ):
     check_may_replace(reset, user)
     owner = owner_for(user, share)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
+    replaces = None if reset else replaces
+    check_may_take_the_place(pipeline, user, owner, replaces, len(files))
 
     # Persist uploads to a request-scoped temp dir, removed after ingestion by
     # this request or by the job it starts. The loader registry expects
@@ -453,13 +507,13 @@ def ingest_files(
         if background and registry is not None:
             started = start_ingest_job(
                 registry, paths, tmp_dir, reset=reset, owner=owner, pipeline=pipeline, lock=lock, user=user,
-                request_id=request_id,
+                request_id=request_id, replaces=replaces,
             )
             handed_over = True
             return started
         return ingest_saved_files(
             paths, reset=reset, owner=owner, pipeline=pipeline, lock=lock, user=user, request_id=request_id,
-            count=count,
+            count=count, replaces=replaces,
         )
     finally:
         if not handed_over:

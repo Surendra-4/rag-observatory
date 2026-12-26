@@ -53,7 +53,7 @@ describe("the posts that readers see", () => {
   });
 
   it("lead on to two or three places that are there: of the guide, and other posts", () => {
-    const guide = [...SECTIONS.map(({ id }) => id), ...[...FILE_STEPS, ...ANSWER_STEPS].map(stepAnchor), ...EVERY_RECIPE.map(({ kind }) => indexAnchor(kind))].map(learnHref);
+    const guide = [...SECTIONS.map(({ id }) => id), "indexes", ...[...FILE_STEPS, ...ANSWER_STEPS].map(stepAnchor), ...EVERY_RECIPE.map(({ kind }) => indexAnchor(kind))].map(learnHref);
     for (const { slug, next = [] } of POSTS) {
       const others = POSTS.filter((post) => post.slug !== slug).map((post) => `/findings/${post.slug}`);
       const ways = next.map(({ href }) => href);

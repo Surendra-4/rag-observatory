@@ -33,6 +33,23 @@ for _name, _value in {
     # Work still going when a response has gone may be paused and never finish,
     # so the password-reset mail is sent first.
     "RAG_AUTH__RESET_MAIL_BEFORE_RESPONSE": "true",
+    # Pipelines of one's own, should they be turned on (RAG_PIPELINES__ENABLED). The plan has 4 hours of processor time a
+    # month, and 1,000 passages take a minute and a half of it.
+    "RAG_PIPELINES__PER_ACCOUNT": "5",
+    "RAG_PIPELINES__SETS_PER_ACCOUNT": "2",
+    "RAG_PIPELINES__PASSAGES_PER_SET": "2000",
+    "RAG_PIPELINES__PASSAGES_PER_ACCOUNT_PER_DAY": "1000",
+    "RAG_PIPELINES__PASSAGES_PER_DAY": "1500",
+    "RAG_PIPELINES__UNUSED_DAYS": "30",
+    "RAG_PIPELINES__EXTRA_MODELS": "1",
+    "RAG_PIPELINES__MOST_CALLS": "3",
+    # What the provider of the chat model allows for everyone together, until its replies say otherwise.
+    "RAG_CHAT_BUDGET__CALLS_PER_DAY": "100",
+    "RAG_CHAT_BUDGET__TOKENS_PER_DAY": "200000",
+    "RAG_CHAT_BUDGET__CALLS_PER_MINUTE": "10",
+    "RAG_CHAT_BUDGET__TOKENS_PER_MINUTE": "8000",
+    "RAG_CHAT_BUDGET__QUESTIONS_PER_ACCOUNT_PER_DAY": "30",
+    "RAG_CHAT_BUDGET__MEASURING_PER_ACCOUNT_PER_DAY": "10",
 }.items():
     set_default(_name, _value)
 

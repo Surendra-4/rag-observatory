@@ -31,6 +31,7 @@ from src.config import PROJECT_ROOT, reset_settings_cache
 from src.database_store import DatabaseVectorStore
 from src.db.models import Base, RateLimit
 from src.db.session import reset_engine, session_scope
+from src.identity import compute_doc_id
 from src.metadata import EMBEDDED_BY
 from src.observability import get_metrics
 from src.providers import reset_secret_store
@@ -107,23 +108,19 @@ def start(database_url: str, tmp_path, monkeypatch) -> Iterator[Start]:
     reset_secret_store()
 
 
-class _Clock:
-    """The time module for the pipeline, a second later each time a file is added."""
-
-    def __init__(self) -> None:
-        self.now = 1_790_000_000
+class _OneSecond:
+    """The time module for the pipeline: all files are added in the same second."""
 
     def time(self) -> int:
-        self.now += 1
-        return self.now
+        return 1_790_000_000
 
     def __getattr__(self, name: str) -> Any:
         return getattr(time, name)
 
 
 @pytest.fixture
-def one_a_second(monkeypatch) -> None:
-    monkeypatch.setattr(rag_pipeline, "time", _Clock())
+def in_one_second(monkeypatch) -> None:
+    monkeypatch.setattr(rag_pipeline, "time", _OneSecond())
 
 
 def _join(client: TestClient, name: str) -> Dict[str, str]:
@@ -377,7 +374,7 @@ def test_vectors_stay_exact_while_a_compressed_index_answers_searches(start, tmp
 
 
 @on_every_store
-def test_pages_follow_one_another_and_the_order_outlives_a_restart(start, store, one_a_second):
+def test_pages_follow_one_another_and_the_order_outlives_a_restart(start, store, in_one_second):
     client = start(store)
     ann = _join(client, "ann")
     sizes = {"Walrus": 100, "Heron": 3, "Badger": 40, "Zebra": 3, "Adder": 3, "Moth": 3}  # added in this order
@@ -407,7 +404,24 @@ def test_pages_follow_one_another_and_the_order_outlives_a_restart(start, store,
     assert _read(start(store), ann)[0] == whole
 
 
-def test_a_file_added_between_two_pages_comes_after_them(start, one_a_second):
+@on_every_store
+def test_files_come_in_the_order_they_were_added_in_whatever_their_ids_are(start, store, in_one_second):
+    """Files of one request have the same time, and those of one second have. Their ids, which come from the text and the
+    account, went between them: another order for each account."""
+    client = start(store)
+    ann = _join(client, "ann")
+    owner = client.get(f"{API}/auth/me", headers=ann).json()["user"]["id"]
+    texts = sorted((f"{PENGUINS} So says number {n}." for n in range(9)), key=lambda text: compute_doc_id(text, owner=owner), reverse=True)
+    names = [f"File {n}" for n in range(9)]  # each with an id before that of the one added before it
+    body = {"documents": texts[:6], "metadatas": [{"document_name": name} for name in names[:6]], "reset": False}
+    assert client.post(f"{API}/ingest/text", headers=ann, json=body).status_code == 200
+    for name, text in zip(names[6:], texts[6:]):
+        _add(client, ann, name, text)
+    assert _names(_read(client, ann)[0]) == names
+    assert _names(_read(start(store), ann)[0]) == names
+
+
+def test_a_file_added_between_two_pages_comes_after_them(start, in_one_second):
     client = start("database")
     ann = _join(client, "ann")
     for name in ("Walrus", "Heron", "Badger"):
@@ -423,10 +437,10 @@ def test_a_file_added_between_two_pages_comes_after_them(start, one_a_second):
 def test_a_file_stored_before_names_and_times_were_kept_comes_first(start):
     client = start("database")
     ann = _join(client, "ann")
-    _add(client, ann, "Camels", CAMELS)
     old = {"document_id": "doc_z", "chunk_index": 0}
     vectors = client.app.state.pipeline.embedder.encode([PENGUINS], show_progress=False, input_type="passage")
     DatabaseVectorStore().add_documents([PENGUINS], vectors, [old], ["doc_z:0:0"])
+    _add(client, ann, "Camels", CAMELS)
     body, _ = _read(client, ann)
     assert [(p["doc_id"], p["document_name"], p["page_number"]) for p in body["passages"]] == [
         ("doc_z", None, None), (body["passages"][1]["doc_id"], "Camels", None),
@@ -506,7 +520,7 @@ def test_a_page_has_fewer_passages_where_a_vector_has_more_numbers(start, monkey
 # --------------------------------------------------------------------------- #
 
 
-def test_each_instance_gives_what_the_others_added_and_deleted(start, one_a_second):
+def test_each_instance_gives_what_the_others_added_and_deleted(start, in_one_second):
     one, two = start("sealed"), start("sealed")
     ann = _join(one, "ann")
     penguins = _add(one, ann, "Penguins", _long("penguin", 30))

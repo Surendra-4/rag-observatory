@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
@@ -35,8 +35,9 @@ import Privacy from "@/app/privacy/page";
 import SignupPage from "@/app/signup/page";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { setToken } from "@/lib/auth/token";
+import { noteWhatTheServerSays } from "@/lib/serverSays";
 import { PUBLIC_PAGES, SENT_BY_PAGES } from "@/lib/usage";
-import { COUNTED } from "@/lib/usageWords";
+import { COUNTED, COUNTED_WITH_PIPELINES } from "@/lib/usageWords";
 import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 const PARTS = [
@@ -72,13 +73,16 @@ beforeEach(() => {
   setToken(null);
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  act(() => noteWhatTheServerSays({})); // no pipelines, as in most of what follows
+});
 
 describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 26 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 27 December 2026.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -544,6 +548,197 @@ describe("what the page says of its server before a browser has asked it", () =>
     expect(await screen.findByText("This server does not require sign-in.")).toBeInTheDocument();
     expect(await screen.findByText("This server does not count how it is used.")).toBeInTheDocument();
     expect(screen.queryByText(/^This server (?:requires|counts)/)).toBeNull();
+  });
+});
+
+describe("what it says where the server has pipelines", () => {
+  const OF_PIPELINES = "Your pipelines and test questions";
+  const WITH_THEM = PARTS.flatMap((part) => (part === "Your conversations" ? [part, OF_PIPELINES] : [part]));
+  /** As the hosted site is built: together with its server, which has them. */
+  const have = () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    vi.stubEnv("RAG_PIPELINES__ENABLED", "true");
+    act(() => noteWhatTheServerSays({ pipelines: true }));
+  };
+  const open = () => { have(); return render(<Privacy />); };
+  const server = codeIn("../src");
+  const words = (html: string) => html.replace(/<script[^>]*>.*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  /** All that names them. That one can build an index and measure it stands on every page. */
+  const ABOUT_THEM = /[Pp]ipeline|\bBuild\b|\bEvaluate\b|[Tt]est question|[Mm]easurement|\bjudge/;
+
+  /** Every sentence of the new part, to the letter, in its order. */
+  const SAID = [
+    "Pipelines you save in Build are kept with your account: their names, every setting, and what you typed into them, such as instructions for an answer, abbreviations or labels. If a pipeline is kept to certain files, it holds their reference numbers. The server also notes which one you use in Ask.",
+    "So that a pipeline can cut a file another way, the server keeps the text it read from each file or pasted text you add, page by page, with its headings, and the title, author and date that a Word file gives itself (of a PDF, the title and author). The file itself is still deleted.",
+    "For a pipeline that cuts files in its own way, the server also keeps the passages made for it, each with its place in the file, its headings and the numbers made from it, and what it knows of the file: its name, title, author, date and kind, when it was added, and labels if it has any. They go when you delete the file, or when no pipeline of yours needs them any more because you deleted it or had it cut another way.",
+    "A hosted server also deletes such passages once nobody has searched them for 30 days, unless whoever runs the site set another time. It looks for them when somebody opens Ask, Build or Evaluate, once an hour at most. They can be made again.",
+    "Passages that a pipeline makes of a file shared with everyone are kept once, for everyone whose pipelines cut it the same way, and go when nobody has such a pipeline any more.",
+    "If a changed file takes the place of an earlier one, the text of the earlier one goes, and so do the passages made of it, but for those whose words are all still in the new one.",
+    "If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognizes are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.",
+    "Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses and the instructions you added. If you chose so, each passage comes with the name of its file, its page, its headings and its date.",
+    "A pipeline can have the chat model help with a search as well. It does so with “Passages only” too, and when you try a question in Build. For other words, or to hear whether a search is needed, it sends your question. To have passages sorted, it sends your question and the first 1,000 characters of each of the best ones, at most 20 on a hosted server. To go on searching in several steps, it sends your question and, in some of these ways, up to 6,000 characters of the passages found so far.",
+    "Test questions you save in Evaluate are kept with your account: the names of their sets, the questions, the right answers, and the words you marked in your files. Those words stay in your test questions when you delete the file.",
+    "A measurement keeps the pipeline and the test questions as they were and, for each question, the places in your files where passages were found, the answer, what the chat model said of it, the scores, the time and the tokens. The words of the passages are not in it: they are looked up when you open it. While a question waits for the chat model, what the chat model has said to its search is kept too, until the question is done.",
+    "The server keeps your 30 most recent measurements, unless whoever runs the site set another number. Deleting a set of test questions deletes what was measured with it.",
+    "To measure answers, the server asks the chat model your test questions as if you had asked them through that pipeline. To have an answer judged, it sends the question, the passages, the answer and your right answer. To have test questions suggested, it sends passages chosen at random from the files you can search, or from those you name.",
+    "A link to a pipeline holds its settings in the address itself, behind a #. A browser does not send that part, so the server is not told what is in it and keeps no copy, and a link cannot be taken back. What you typed is in it only if you tick the box for that. It never holds your files, a day or the pipeline’s name.",
+    "To take a pipeline or a measurement elsewhere, the server makes a file of it and keeps no copy. When you open a file with a pipeline in it, or import a table of test questions, the server reads it, adds what is in it to yours, and does not keep the file.",
+    "In the app, no one else can see any of this, the admin included. All of it is in the server’s database, also where the passages of your files are on its disk, and whoever runs the server can read it there. If the server has a secret key, as a hosted one must, it is encrypted, whatever was chosen for the other passages. That does not hide it from whoever runs the site, who holds the key.",
+    "Deleting does not reach backups made by whoever runs the site or its database host.",
+  ];
+
+  it("has a part of its own for them, after the conversations, and in the list beside the text", () => {
+    open();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(WITH_THEM);
+    const links = within(screen.getByRole("navigation", { name: "Contents" })).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(WITH_THEM);
+    for (const link of links) expect(document.querySelector(link.getAttribute("href")!)).toHaveAccessibleName(link.textContent!);
+    expect(Array.from(document.querySelectorAll("#pipelines li"), (item) => item.textContent)).toEqual(SAID);
+  });
+
+  it("says of every table of the server what is in it, so that none is added in silence", () => {
+    open();
+    const said: Record<string, RegExp> = {
+      app_state: /^/, // which version the stored files have, the day of the last sweep, what the chat model's provider allows: nothing about a person
+      chunks: /It keeps each passage, a list of numbers made from it/,
+      conversations: /The server saves your conversations with your account/,
+      ended_sessions: /the server stores a hash of the token/,
+      passage_parts: /the server also keeps the passages made for it/,
+      pending_signups: /Until then the server keeps what you typed/,
+      pipelines: /Pipelines you save in Build are kept with your account/,
+      rate_limits: /Each count is stored under a keyed hash/,
+      session_cutoffs: /“Sign out everywhere” stores the time you pressed it/,
+      source_texts: /the server keeps the text it read from each file/,
+      spent: /for each day, how often the chat model was asked/,
+      test_runs: /A measurement keeps the pipeline and the test questions as they were/,
+      test_sets: /Test questions you save in Evaluate are kept with your account/,
+      upload_parts: /A large file is sent in parts, which wait in the database/,
+      uploads: /which wait in the database, with the file’s name/,
+      usage_days: /A day’s totals are worked out once and then stay as they are/,
+      usage_events: /the server keeps a line about it in the site’s own database/,
+      usage_off: /whether you have turned off counting how you use the site/,
+      usage_public_reads: /It keeps one number for each page and day/,
+      user_stats: /the server counts your searches, your questions and the files and passages you add/,
+      users: /the server stores the address, your name and a bcrypt hash of your password/,
+    };
+    const tables = Array.from(server.matchAll(/^ {4}__tablename__ = "(\w+)"$/gm), ([, name]) => name);
+    expect(tables.sort()).toEqual(Object.keys(said));
+    for (const name of tables) expect(document.body, name).toHaveTextContent(said[name]);
+  });
+
+  it("says of every kind of call to the chat model what goes along", () => {
+    open();
+    const said: Record<string, RegExp> = {
+      answer: /Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses/,
+      follow_up: /A follow-up also sends up to four earlier questions and answers/,
+      question: /For other words, or to hear whether a search is needed, it sends your question\./,
+      rereading: /To have passages sorted, it sends your question and the first 1,000 characters of each of the best ones/,
+      steps: /To go on searching in several steps, it sends your question and, in some of these ways/,
+      judging: /To have an answer judged, it sends the question, the passages, the answer and your right answer\./,
+      suggesting: /To have test questions suggested, it sends passages chosen at random/,
+    };
+    const purposes = Array.from(server.match(/^Purpose = Literal\[(.*)\]$/m)![1].matchAll(/"(\w+)"/g), ([, name]) => name);
+    expect(purposes).toEqual(Object.keys(said));
+    for (const name of purposes) expect(document.body, name).toHaveTextContent(said[name]);
+  });
+
+  it("is right in every number it names", () => {
+    expect(server).toMatch(/^ {4}"RAG_PIPELINES__UNUSED_DAYS": "30",$/m);
+    expect(server).toMatch(/^ {4}unused_days: Optional\[int\] = Field\(default=None/m); // and only a hosted one deletes them
+    expect(server).toMatch(/^SWEEP_EVERY_S = 60 \* 60$/m);
+    expect(server).toMatch(/^ {4}runs_per_account: int = Field\(default=30/m);
+    expect(server).toMatch(/^READ_CHARS = 1000$/m);
+    expect(server.match(/most_hosted=\(\("second_reading\.reads", (\d+)\),\)/g)).toEqual(Array(3).fill('most_hosted=(("second_reading.reads", 20),)'));
+    expect(server).toMatch(/^SHOWN = 6000$/m);
+    expect(server).toMatch(/follow_up_turns: int = Field\(default=4, ge=0, le=4\)/);
+  });
+
+  it("speaks of all that a person can type into a pipeline, and leaves it out of a link as the app does", () => {
+    const typed = Array.from(server.match(/^TYPED = \((.*)\)$/m)![1].matchAll(/"([\w.]+)"/g), ([, path]) => path);
+    expect(typed).toEqual(["question.abbreviations", "searching.only.documents", "searching.only.labels", "searching.only.added_after", "answer.add"]);
+    expect(codeIn("src", "PrivacyPage")).toMatch(/NEVER: ReadonlySet<string> = new Set\(\["searching\.only\.documents", "searching\.only\.added_after"\]\)/);
+  });
+
+  it.each([
+    ["files", /^When you add a file/, "which account added it, and when. It also keeps the text it read, for your pipelines."],
+    ["files", /^Deleting a file removes its passages/, "from the server’s library, the text kept from it and the passages made of it for pipelines. What answers say of it stays in your conversations and measurements, and words you marked in it stay in your test questions and in what was measured with them, until you delete those. It also does not reach copies kept elsewhere: passages your browser keeps with a conversation,"],
+    ["questions", /^To answer a question/, "This search runs on the server itself, unless a pipeline of yours has the chat model help with it."],
+    ["questions", /^It then sends your question/, "from the same conversation. What a pipeline of yours sends is under Your pipelines and test questions."],
+    ["questions", /^“Passages only”/, "sends nothing to the chat model, unless rewording of searches has been turned on in the server’s settings or you search through a pipeline that has the chat model help. Then your search words are sent too, and by some pipelines also passages that were found."],
+    ["questions", /^With each answer and each search/, "with their scores, and the exact text it sent to the chat model for the answer. Only you get them."],
+    ["questions", /^Only the admin is told/, "Only the admin is told exactly how long each step took."],
+    ["questions", /^Each running server keeps/, "Where searches are reworded, those words include the other wordings, any answer the chat model imagined and what a pipeline searched for next. They are gone when the server restarts."],
+    ["conversations", /^It keeps your questions/, "not their words. If you asked through a pipeline, it keeps the pipeline’s name and reference number too, also after you delete the pipeline."],
+    ["usage", /^Never counted/, "No question, answer, passage, file name, conversation title, name or setting of a pipeline, or search words are part of it"],
+    ["usage", /^For someone who is not signed in/, "home, How it works, Findings, a post, this page and the page that opens a link to a pipeline."],
+    ["limits", /^To stop abuse/, "try other ways to cut a text, add files, save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model, and how often pages send what they count."],
+    ["limits", /^To stop abuse/, "a new password sent in a day, the pages opened by people who are not signed in and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
+    ["limits", /^Each count is stored/, "whom it counted is never written down. The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."],
+    ["services", /^The database holds/, "The database holds the accounts, your conversations, your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, what is counted of how you use the site and, on some setups, the passages of your files."],
+    ["services", /^The chat model receives/, "The chat model receives your questions and the passages they are answered from, and what your pipelines and measurements send it, as above."],
+    ["deleting", /^The server deletes your account/, "your account, your conversations, your private files, the text kept from them, your pipelines with the passages made for them, your test questions and measurements, any file still on its way in,"],
+  ])("puts right what is no longer the whole truth: %s, %s", (part, begins, said) => {
+    open();
+    expect(within(document.getElementById(part)!).getByText(begins).closest("li")).toHaveTextContent(said);
+  });
+
+  it("says how to be rid of them, by the buttons that there are", () => {
+    open();
+    expect(screen.getByText("Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.")).toBeInTheDocument();
+    expect(screen.getByText("Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.")).toBeInTheDocument();
+    const controls = namedIn([document.body.textContent!]).filter((name) => !["Whoever runs this site", "The admin"].includes(name));
+    expect(controls).toEqual(expect.arrayContaining(["Your pipelines", "Delete pipeline", "Delete set", "Delete run"]));
+    expect(calledNowhere(controls, appCode())).toEqual([]);
+  });
+
+  it("lists what is counted there besides, with every word, and nothing that is not", () => {
+    open();
+    const listed = new Map([...document.querySelectorAll("#usage dt")].map((dt) => [dt.querySelector("code")!.textContent!, dt.parentElement!.querySelector("dd")!.textContent!]));
+    // WITH_PIPELINES of the server's src/usage.py. pipelinesCounted.test.ts holds the words to its lists.
+    const besides = Array.from(server.matchAll(/^ {4}(\w+)=Event\("(?:server|page)"/gm), ([, name]) => name);
+    expect(besides).toHaveLength(5);
+    expect([...listed.keys()].sort()).toEqual([...Object.keys(COUNTED), ...besides].sort());
+    for (const [name, { facts }] of Object.entries({ ...COUNTED, ...COUNTED_WITH_PIPELINES })) expect(listed.get(name)).toBe(facts);
+  });
+
+  it("names every number that is kept for everyone together", () => {
+    const kept = Array.from(server.matchAll(/^((?:CALLS|TOKENS|PASSAGES)_\w+(?:, \w+)?) = ("[\w", ]+")$/gm), ([, , names]) => names.replaceAll('"', "").split(", ")).flat();
+    expect([...new Set(kept)].sort()).toEqual(["calls_for_measuring", "calls_for_questions", "passages_made", "tokens_read", "tokens_written"]);
+  });
+
+  it("finds nothing more in the browser and no other cookie, and still names no service", () => {
+    open();
+    expect(Array.from(document.querySelectorAll("#browser code"), (name) => name.textContent!.replace("…", "")).sort()).toEqual(keptByTheCode());
+    expect(document.body.textContent!.replace(document.querySelector('script[type="application/ld+json"]')!.textContent!, "")).not.toMatch(/vercel|neon|postgres|groq|openai|anthropic|gemini|openrouter|ollama|gmail|redis|resend|cloudflare/i);
+  });
+
+  it("is in the page as it is sent, where the two are built together", () => {
+    have();
+    act(() => noteWhatTheServerSays({ pipelines: true }));
+    expect(words(renderToString(<Privacy />))).toContain("Pipelines you save in Build are kept with your account");
+  });
+
+  it("says nothing of them, not even in what is sent, where the server has none", () => {
+    const nobodyKnows = words(renderToString(<Privacy />));
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/");
+    vi.stubEnv("RAG_PIPELINES__ENABLED", "false");
+    const none = renderToString(<Privacy />);
+    for (const page of [nobodyKnows, none]) expect(page).not.toMatch(ABOUT_THEM);
+    // But for the two lines on the server itself, both are one page.
+    const same = (page: string) => page.replace(/This server (?:requires|counts)[^.]*\./g, "").replace(/\s+/g, " ");
+    expect(same(words(none))).toBe(same(nobodyKnows));
+  });
+
+  it("goes by what the server says, once it has said it", () => {
+    const about = () => screen.queryByRole("heading", { level: 2, name: OF_PIPELINES });
+    // Built without its server, or with another setting than its server has now.
+    render(<Privacy />);
+    expect(about()).toBeNull();
+    act(() => noteWhatTheServerSays({ pipelines: true }));
+    expect(about()).toBeInTheDocument();
+    act(() => noteWhatTheServerSays({}));
+    expect(about()).toBeNull();
+    expect(document.querySelector("#log")!.parentElement!.textContent).not.toMatch(ABOUT_THEM);
   });
 });
 

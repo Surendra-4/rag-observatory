@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { Contents } from "@/components/learn/Contents";
@@ -5,14 +7,15 @@ import { REPO } from "@/components/layout/SiteFooter";
 import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
+import { useHasPipelines } from "@/lib/serverSays";
 import { SUPPORT, waysToGive } from "@/lib/support";
-import { COUNTED } from "@/lib/usageWords";
+import { countedWith } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
 import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "26 December 2026";
+const LAST_UPDATED = "27 December 2026";
 
 /** The parts of the page, in order. */
 const PARTS = [
@@ -21,6 +24,7 @@ const PARTS = [
   { id: "indexes", title: "Your indexes" },
   { id: "questions", title: "Your questions" },
   { id: "conversations", title: "Your conversations" },
+  { id: "pipelines", title: "Your pipelines and test questions" },
   { id: "usage", title: "Counting how you use the site" },
   { id: "log", title: "The server’s log" },
   { id: "limits", title: "Limits" },
@@ -40,6 +44,11 @@ const PARTS = [
  * runs the site chooses them. The operator's address is never in the code either:
  * `contact` comes from NEXT_PUBLIC_CONTACT_EMAIL, and without it the page says that
  * none was given.
+ *
+ * What is about pipelines, test questions and measurements is said only where the server has them (RAG_PIPELINES__ENABLED):
+ * as the build knows it, and then as the server itself says. Most of it is in a part of its own; the other parts have the few
+ * words that make them true there. Where there are none the page that is sent has not a word of it. That, and that the server's
+ * own answer counts, is why this is code for the browser: a page made on the server alone would carry along what it leaves out.
  *
  * What no code can know of the site's mail, whoever runs it may set (see
  * app/privacy/page.tsx). Each is a name or a length of time that a sentence here is
@@ -62,6 +71,8 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
   const mail = email && <a href={`mailto:${email}`} className="link">{email}</a>;
   const [service, keptFor, passedOnBy, keptAt, answeredThrough] =
     [mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough].map((set) => set?.trim());
+  const pipelines = useHasPipelines() ?? server?.hasPipelines ?? false;
+  const parts = PARTS.filter(({ id }) => pipelines || id !== "pipelines");
   const way = [passedOnBy && `passed on by ${passedOnBy}`, keptAt && `kept in a mailbox at ${keptAt}`].filter(Boolean).join(" and ");
 
   return (
@@ -70,7 +81,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         title="Privacy"
         description={<>What this site keeps about you, where it keeps it, and who can see it.<span className="mt-2 block text-base">Last updated {LAST_UPDATED}.</span></>}
       />
-      <div className="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-14"><Contents parts={PARTS} />
+      <div className="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-x-14"><Contents parts={parts} />
       {/* Text has the measure of every page to read. The two tables may be wider: their second column is what is read. */}
       <div className="max-w-[48rem] text-pretty text-[1.0625rem] leading-[1.7] [&_:is(p,ul)]:max-w-[var(--measure)]">
         <p className="text-[1.1875rem] leading-[1.6]">
@@ -91,7 +102,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="files">
-          <li>When you add a file (or paste text), the server reads the text out of it and splits it into passages. It keeps each passage, a list of numbers made from it for searching by meaning, the file’s name, the page or sheet it came from, which account added it, and when.</li>
+          <li>When you add a file (or paste text), the server reads the text out of it and splits it into passages. It keeps each passage, a list of numbers made from it for searching by meaning, the file’s name, the page or sheet it came from, which account added it, and when.{pipelines && <> It also keeps the text it read, for <a href="#pipelines" className="link">your pipelines</a>.</>}</li>
           <li>The file itself is not kept: it is deleted once its text has been read. A large file is sent in parts, which wait in the database, with the file’s name, until the last one arrives, and are then deleted. Parts of a file that was never finished are deleted once nothing more of it has come for an hour, the next time anyone sends a large file, or after two minutes if somebody needs the room. If the server stops while it is reading a file, the file can be left in its temporary folder.</li>
           <li>A server that adds files in the background remembers the latest of these jobs in memory, with the names of the files and how it went, so that the app can tell you. Only you are shown them, and they are gone when the server restarts or you delete your account.</li>
           <li>Passages are kept in the server’s database or on its disk, depending on how the site is set up.</li>
@@ -100,7 +111,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>The admin can delete every file on the server at once, yours included.</li>
           <li>Whoever runs the server and its database can read everything stored there, your files included.</li>
           <li>Whoever runs the site can choose to encrypt the passages in its database. That keeps a copy of the database, such as a backup, from being read. It does not hide them from whoever runs the site, who holds the key.</li>
-          <li>Deleting a file removes its passages from the server’s library. What answers say of it stays in your conversations until you delete those. It also does not reach copies kept elsewhere: passages your browser keeps with a conversation, the server’s cache if it has one (until its entries expire), or backups made by whoever runs the site or its database host.</li>
+          <li>Deleting a file removes its passages from the server’s library{pipelines && ", the text kept from it and the passages made of it for pipelines"}. What answers say of it stays in your conversations {pipelines && "and measurements, and words you marked in it stay in your test questions and in what was measured with them, "}until you delete those. It also does not reach copies kept elsewhere: passages your browser keeps with a conversation, the server’s cache if it has one (until its entries expire), or backups made by whoever runs the site or its database host.</li>
           <li>When you try another way to cut a text, the server cuts it and sends you the passages. It does not store the text or the passages, and is written not to log them.</li>
           <li>The home page, which anyone can open, shows an example made for it. Nothing there comes from what people add.</li>
         </Part>
@@ -114,20 +125,20 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="questions">
-          <li>To answer a question, the server first searches your files and the shared ones for passages that match. This search runs on the server itself.</li>
-          <li>It then sends your question and those passages to the chat model that whoever runs this site has chosen. That may be a company’s service or a model on their own machine: once you are signed in, Settings says which. A follow-up also sends up to four earlier questions and answers from the same conversation.</li>
+          <li>To answer a question, the server first searches your files and the shared ones for passages that match. This search runs on the server itself{pipelines && ", unless a pipeline of yours has the chat model help with it"}.</li>
+          <li>It then sends your question and those passages to the chat model that whoever runs this site has chosen. That may be a company’s service or a model on their own machine: once you are signed in, Settings says which. A follow-up also sends up to four earlier questions and answers from the same conversation.{pipelines && <> What a pipeline of yours sends is under <a href="#pipelines" className="link">Your pipelines and test questions</a>.</>}</li>
           <li>Your name and email address are not sent with them. If the chat model is a company’s service, what it keeps is up to that company.</li>
-          <li>“Passages only” shows passages without an answer, and sends nothing to the chat model, unless rewording of searches has been turned on in the server’s settings. Then your search words are sent too.</li>
-          <li>With each answer and each search, the server sends you the steps it took: what it searched for, your question as numbers, the passages each search found with their scores, and the exact text it sent to the chat model. Only you get them. The server does not keep them, and they are gone once you ask the next question or reload the page.</li>
-          <li>Only the admin is told how long each step took. A search takes a little longer when more is stored, so exact times could hint at how much other people have added. For the same reason, the times of your answers are rounded up to the next 0.05 seconds.</li>
-          <li>Each running server keeps the last 100 searches made on it in memory: the words searched for and how the search ran, without the answer or the passages. Where searches are reworded, those words include the other wordings and the start of any answer the chat model imagined. They are gone when the server restarts.</li>
+          <li>“Passages only” shows passages without an answer, and sends nothing to the chat model, unless rewording of searches has been turned on in the server’s settings{pipelines && " or you search through a pipeline that has the chat model help"}. Then your search words are sent too{pipelines && ", and by some pipelines also passages that were found"}.</li>
+          <li>With each answer and each search, the server sends you the steps it took: what it searched for, your question as numbers, the passages each search found with their scores, and the exact text it sent to the chat model{pipelines && " for the answer"}. Only you get them. The server does not keep them, and they are gone once you ask the next question or reload the page.</li>
+          <li>Only the admin is told {pipelines && "exactly "}how long each step took. A search takes a little longer when more is stored, so exact times could hint at how much other people have added. For the same reason, the times of your answers are rounded up to the next 0.05 seconds.</li>
+          <li>Each running server keeps the last 100 searches made on it in memory: the words searched for and how the search ran, without the answer or the passages. Where searches are reworded, those words include the other wordings{pipelines ? ", any answer the chat model imagined and what a pipeline searched for next" : " and the start of any answer the chat model imagined"}. They are gone when the server restarts.</li>
           <li>The admin’s dashboard shows those searches: the admin’s own in full, and everyone else’s only as counts and timings, without the words or whose they were.</li>
           <li>Whoever runs the site can turn on a cache that keeps recent search results, reworded searches and the numbers made from passages and questions for a while (an hour to a day by default), kept apart for each account.</li>
         </Part>
 
         <Part id="conversations">
           <li>The server saves your conversations with your account, so that they are there on every device you sign in to. An answer is saved once it is finished.</li>
-          <li>It keeps your questions, the answers (or what went wrong), what a follow-up was reworded to for the search, the name of the file if you asked about one only, and when you last asked. Of the passages behind each answer it keeps which ones they were and how they were found, not their words.</li>
+          <li>It keeps your questions, the answers (or what went wrong), what a follow-up was reworded to for the search, the name of the file if you asked about one only, and when you last asked. Of the passages behind each answer it keeps which ones they were and how they were found, not their words.{pipelines && " If you asked through a pipeline, it keeps the pipeline’s name and reference number too, also after you delete the pipeline."}</li>
           <li>It keeps your 30 most recent conversations, and of a very long one the latest part. Older ones are deleted.</li>
           <li>In the app, no one else can see them, the admin included.</li>
           <li>Whoever runs the server can read them in its database. If the server has a secret key, as a hosted one must, they are encrypted there. That keeps a copy of the database, such as a backup, from being read. It does not hide them from whoever runs the site, who holds the key.</li>
@@ -135,19 +146,41 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>Deleting does not reach backups made by whoever runs the site or its database host.</li>
         </Part>
 
+        {pipelines && (
+          <Part id="pipelines">
+            <li>Pipelines you save in Build are kept with your account: their names, every setting, and what you typed into them, such as instructions for an answer, abbreviations or labels. If a pipeline is kept to certain files, it holds their reference numbers. The server also notes which one you use in Ask.</li>
+            <li>So that a pipeline can cut a file another way, the server keeps the text it read from each file or pasted text you add, page by page, with its headings, and the title, author and date that a Word file gives itself (of a PDF, the title and author). The file itself is still deleted.</li>
+            <li>For a pipeline that cuts files in its own way, the server also keeps the passages made for it, each with its place in the file, its headings and the numbers made from it, and what it knows of the file: its name, title, author, date and kind, when it was added, and labels if it has any. They go when you delete the file, or when no pipeline of yours needs them any more because you deleted it or had it cut another way.</li>
+            <li>A hosted server also deletes such passages once nobody has searched them for 30 days, unless whoever runs the site set another time. It looks for them when somebody opens Ask, Build or Evaluate, once an hour at most. They can be made again.</li>
+            <li>Passages that a pipeline makes of a file shared with everyone are kept once, for everyone whose pipelines cut it the same way, and go when nobody has such a pipeline any more.</li>
+            <li>If a changed file takes the place of an earlier one, the text of the earlier one goes, and so do the passages made of it, but for those whose words are all still in the new one.</li>
+            <li>If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognizes are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.</li>
+            <li>Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses and the instructions you added. If you chose so, each passage comes with the name of its file, its page, its headings and its date.</li>
+            <li>A pipeline can have the chat model help with a search as well. It does so with “Passages only” too, and when you try a question in Build. For other words, or to hear whether a search is needed, it sends your question. To have passages sorted, it sends your question and the first 1,000 characters of each of the best ones, at most 20 on a hosted server. To go on searching in several steps, it sends your question and, in some of these ways, up to 6,000 characters of the passages found so far.</li>
+            <li>Test questions you save in Evaluate are kept with your account: the names of their sets, the questions, the right answers, and the words you marked in your files. Those words stay in your test questions when you delete the file.</li>
+            <li>A measurement keeps the pipeline and the test questions as they were and, for each question, the places in your files where passages were found, the answer, what the chat model said of it, the scores, the time and the tokens. The words of the passages are not in it: they are looked up when you open it. While a question waits for the chat model, what the chat model has said to its search is kept too, until the question is done.</li>
+            <li>The server keeps your 30 most recent measurements, unless whoever runs the site set another number. Deleting a set of test questions deletes what was measured with it.</li>
+            <li>To measure answers, the server asks the chat model your test questions as if you had asked them through that pipeline. To have an answer judged, it sends the question, the passages, the answer and your right answer. To have test questions suggested, it sends passages chosen at random from the files you can search, or from those you name.</li>
+            <li>A link to a pipeline holds its settings in the address itself, behind a #. A browser does not send that part, so the server is not told what is in it and keeps no copy, and a link cannot be taken back. What you typed is in it only if you tick the box for that. It never holds your files, a day or the pipeline’s name.</li>
+            <li>To take a pipeline or a measurement elsewhere, the server makes a file of it and keeps no copy. When you open a file with a pipeline in it, or import a table of test questions, the server reads it, adds what is in it to yours, and does not keep the file.</li>
+            <li>In the app, no one else can see any of this, the admin included. All of it is in the server’s database, also where the passages of your files are on its disk, and whoever runs the server can read it there. If the server has a secret key, as a hosted one must, it is encrypted, whatever was chosen for the other passages. That does not hide it from whoever runs the site, who holds the key.</li>
+            <li>Deleting does not reach backups made by whoever runs the site or its database host.</li>
+          </Part>
+        )}
+
         <Part
           id="usage" list={false}
           intro="To see which parts of it people use, and to improve it, the site counts how it is used. This is on from the start for every account. You can turn it off for yours."
         >
           <ul className={cn(LIST, "mt-4")}>
-            <li><b>Never counted</b>: anything you type or add. No question, answer, passage, file name, conversation title or search words are part of it, and not your name or email address. Your network address, the browser you use and cookies are not kept with it either.</li>
+            <li><b>Never counted</b>: anything you type or add. No question, answer, passage, file name, conversation title{pipelines && ", name or setting of a pipeline,"} or search words are part of it, and not your name or email address. Your network address, the browser you use and cookies are not kept with it either.</li>
             <li><b>To turn it off</b>, use “Count how I use the site” on the <Link href="/account#usage" className="link">Account page</Link>. The server then deletes what it had counted for you, and counts nothing more for your account while it is off. This does not reach backups made by whoever runs the site or its database host.</li>
           </ul>
           <p className="mt-4">
             Each time you do one of the things below, the server keeps a line about it in the site’s own database: a random reference of its own, your account, what was done, the day and the hour (not the minute), and the few facts named here.
           </p>
           <dl className={TABLE}>
-            {Object.entries(COUNTED).map(([name, { what, facts }]) => <Kept key={name} what={what} name={name}>{facts}</Kept>)}
+            {Object.entries(countedWith(pipelines)).map(([name, { what, facts }]) => <Kept key={name} what={what} name={name}>{facts}</Kept>)}
           </dl>
           <ul className={cn(LIST, "mt-6")}>
             <li>The admin sees it on the Dashboard as totals over all accounts but the admin’s own, for days that are over, and never whose they are. Where fewer than 3 accounts are behind a number, the Dashboard says that instead of the number. A day’s totals are worked out once and then stay as they are, also when someone turns counting off or deletes their account: if they fell, they would tell what that person did. The Dashboard also shows how many accounts were made, how many of those have added a file, asked a question or built an index, and how many have turned counting off. An admin who knows what the others behind a small number did can still work out the rest.</li>
@@ -155,7 +188,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             <li>It is not sent to an analytics company or any other, and no other company’s code counts anything on these pages. The database itself may be one that a company runs for this site, as under <a href="#services" className="link">Other services</a>.</li>
             <li>Each line is kept for 12 months. Older ones are deleted once a day, when a server starts or while it runs.</li>
             <li>The counts that your own Dashboard shows you are kept apart from this, whether it is on or off. “Clear my activity” clears those, and not these.</li>
-            <li>For someone who is not signed in, the site counts only how often its public pages are opened: home, How it works, Findings, a post and this page. It keeps one number for each page and day, for 12 months too, and nothing that tells one visitor from another. These numbers are rough: they wait in the server’s memory before they are written down, and are lost if it stops without warning.</li>
+            <li>For someone who is not signed in, the site counts only how often its public pages are opened: home, How it works, Findings, a post{pipelines ? ", this page and the page that opens a link to a pipeline" : " and this page"}. It keeps one number for each page and day, for 12 months too, and nothing that tells one visitor from another. These numbers are rough: they wait in the server’s memory before they are written down, and are lost if it stops without warning.</li>
             <li>Whoever runs a copy of the site can turn all of this off for everyone. Then no page sends anything of it, and nothing is counted. What was counted before stays until it is 12 months old.</li>
           </ul>
           <UsageStatus built={server?.countsUsage} />
@@ -170,8 +203,8 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="limits">
-          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations, and how often pages send what they count. Questions tried on an index count as searches. It counts per network address, per email address typed, or per account. For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, and the pages opened by people who are not signed in.</li>
-          <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.</li>
+          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files{pipelines ? ", save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model" : " and save conversations"}, and how often pages send what they count. Questions tried on an index count as searches. It counts per network address, per email address typed, or per account. For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, {!pipelines && "and "}the pages opened by people who are not signed in{pipelines && " and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines"}.</li>
+          <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.{pipelines && " The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."}</li>
         </Part>
 
         <Part id="browser" intro="The app keeps these in your browser:" list={false}>
@@ -203,8 +236,8 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
 
         <Part id="services" intro="Whoever runs this site chooses the services it uses. Some may be run by other companies, under their own terms.">
           <li>Hosting, and anything the site is reached through, carries every request.</li>
-          <li>The database holds the accounts, your conversations, what is counted of how you use the site and, on some setups, the passages of your files.</li>
-          <li>The chat model receives your questions and the passages they are answered from, as above.</li>
+          <li>The database holds the accounts, your conversations, {pipelines && "your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, "}what is counted of how you use the site and, on some setups, the passages of your files.</li>
+          <li>The chat model receives your questions and the passages they are answered from, {pipelines && "and what your pipelines and measurements send it, "}as above.</li>
           <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
           <li>
             A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up and with the link when you ask for a new password.
@@ -218,6 +251,8 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="yourself">
           <li>Delete a file: open it on the Files page and press “Delete”, then “Delete file”.</li>
           <li>Delete a conversation, or all of them, on every device: under “Your conversations” on the Ask page.</li>
+          {pipelines && <li>Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.</li>}
+          {pipelines && <li>Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.</li>}
           <li>Turn off counting how you use the site, and have what was counted deleted: “Count how I use the site” on the <Link href="/account#usage" className="link">Account page</Link>.</li>
           <li>Clear your activity counts: “Clear my activity” on the <Link href="/dashboard" className="link">Dashboard</Link>.</li>
           <li>Change your password, if your account has one: on the <Link href="/account" className="link">Account page</Link>. Every other device is signed out.</li>
@@ -227,7 +262,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
 
         <Part id="deleting">
           <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
-          <li>The server deletes your account, your conversations, your private files, any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
+          <li>The server deletes your account, your conversations, your private files, {pipelines && "the text kept from them, your pipelines with the passages made for them, your test questions and measurements, "}any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
           <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
           <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
           <li>This browser forgets its copy of your conversations at once. Another browser where you are still signed in forgets its own the next time you open the site in it. One where your sign-in has run out keeps it until you clear this site’s data there.</li>

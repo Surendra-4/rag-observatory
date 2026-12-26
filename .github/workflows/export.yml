@@ -1,0 +1,41 @@
+name: Export
+
+# A pipeline that leaves the site as Python has to run where it goes. This runs the exported files with the real LangChain and
+# LlamaIndex, in the versions that they name, over three small texts and with a stand-in for each model, and holds what they find
+# against the site. It is apart from ci.yml because it needs both libraries, which the server never has.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "src/pipelines/**"
+      - "src/prompting.py"
+      - "src/chunker.py"
+      - "src/rag_pipeline.py"
+      - "tests/pipelines/**"
+      - "tests/test_pipelines_export*"
+      - "requirements*.txt"
+      - ".github/workflows/export.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python scripts/fetch_models.py
+      # The libraries get an environment of their own: they need a newer NumPy than the server has.
+      - run: python -m venv "$RUNNER_TEMP/export"
+      - run: '"$RUNNER_TEMP/export/bin/pip" install -r requirements-export.txt --extra-index-url https://download.pytorch.org/whl/cpu'
+      - run: pytest tests/test_pipelines_export.py tests/test_pipelines_export_run.py
+        env:
+          RAG_EXPORT_PYTHON: ${{ runner.temp }}/export/bin/python
+          RAG_EXPORT_REAL_MODEL: "1"

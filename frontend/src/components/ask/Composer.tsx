@@ -10,6 +10,7 @@ import { roomFor } from "@/lib/ask/question";
 import { cn } from "@/lib/utils/cn";
 import { isWritten } from "./AnswerCard";
 import { QUESTION_ID } from "./heading";
+import { PipelineChoice, PipelineNote } from "./PipelineChoice";
 import { Elsewhere } from "./Side";
 import { Length } from "./Length";
 
@@ -100,13 +101,21 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
 
 /** Answer or passages only, how many passages, and where to look. */
 function GoesBy({ lookIn }: { lookIn: boolean }) {
-  const { mode, setMode, counts, setCount, busy } = useAsk();
+  const { mode, setMode, counts, picked, setCount, busy, pipelines: { inUse } } = useAsk();
   const { value, options, choose } = useLookIn();
+  const numbers = COUNTS[mode].map((n) => ({ value: String(n), label: String(n) }));
+  // A pipeline says itself how many it sends: its own number stands among the others, and to choose it is to leave it to the pipeline.
+  const sent = inUse?.pipeline.sent;
+  const own = sent && (sent.characters === null ? String(sent.count) : "By length");
+  const read = own === undefined ? String(counts[mode]) : picked[mode] === undefined || String(picked[mode]) === own ? "" : String(picked[mode]);
+  const amounts = own === undefined ? numbers : [{ value: "", label: own }, ...numbers.filter(({ label }) => label !== own)].sort((a, b) => (Number(a.label) || 0) - (Number(b.label) || 0));
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-fg-muted">
       <SegmentedControl label="What to show" options={MODES} value={mode} onChange={setMode} disabled={busy} />
-      <Choice label="Passages to read" value={counts[mode]} disabled={busy} onChoose={(n) => setCount(mode, Number(n))} options={COUNTS[mode].map((n) => ({ value: String(n), label: String(n) }))} />
+      <Choice label="Passages to read" value={read} disabled={busy} onChoose={(n) => setCount(mode, n ? Number(n) : null)} options={amounts} />
       {lookIn && <Choice label="Look in" value={value} disabled={busy} onChoose={choose} options={options} />}
+      <PipelineChoice />
+      <PipelineNote />
       {lookIn && <Elsewhere className="w-full" />}
     </div>
   );

@@ -1,6 +1,6 @@
 import { FileName } from "@/components/files/FileName";
 import { Reference, References } from "@/components/ui/Reference";
-import { isGone, readable } from "@/lib/utils/evidence";
+import { isGone, readable, whyGone } from "@/lib/utils/evidence";
 import { citedIn, placeOf, type Exchange } from "./exchange";
 
 /**
@@ -20,7 +20,7 @@ export function Sources({ exchange, open, onOpen }: { exchange: Exchange; /** Th
           const gone = isGone(source);
           return (
             <Reference
-              key={n} n={n} title={gone ? "No longer in your files" : <FileName name={source.document_name} oneLine={!search} />} place={gone ? undefined : placeOf(source)}
+              key={n} n={n} title={gone ? whyGone(source) : <FileName name={source.document_name} oneLine={!search} />} place={gone ? undefined : placeOf(source)}
               after={search && !gone ? <span className="line-clamp-2">{readable(source).text.slice(0, 240)}</span> : undefined} lit={open === n} onOpen={() => onOpen(n)}
             />
           );

@@ -8,6 +8,7 @@ import type { ChunkPreviewRequest } from "@/lib/api/study";
 import { AskProvider, useAsk } from "@/lib/ask/AskContext";
 import { PREVIEW_WAIT_MS } from "@/lib/hooks/useChunkPreview";
 import { STEPS } from "@/lib/learn/steps";
+import { learnHref } from "@/lib/learn/terms";
 import { count } from "@/lib/usage";
 import { signInAs } from "../setup/accountServer";
 import { FilesServer, SETUP, plainPassages, type StoredFile } from "../setup/filesServer";
@@ -327,7 +328,7 @@ describe("what happened to a file", () => {
     expect(notes.textContent!.startsWith(`Setting${inShort}`)).toBe(true);
     expect(notes).toHaveTextContent(`Try this${tryThis}`);
     expect(notes).toHaveTextContent(/How it works$/);
-    expect(within(notes as HTMLElement).getByRole("link", { name: `How it works: ${name}` })).toHaveAttribute("href", `/learn#step-${id}`);
+    expect(within(notes as HTMLElement).getByRole("link", { name: `How it works: ${name}` })).toHaveAttribute("href", learnHref(`step-${id}`));
     for (const elsewhere of [how, look]) expect(step(name)).not.toHaveTextContent(elsewhere);
   });
 

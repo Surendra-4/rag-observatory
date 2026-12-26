@@ -69,6 +69,7 @@ class GeminiProvider(HTTPChatProvider):
     capabilities = GEMINI_CAPABILITIES
     DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     STATIC_MODELS = _STATIC
+    SENDS_TEMPERATURE = False
     MIN_OUTPUT_TOKENS = 8192  # thinking and the answer share it
     NOT_SETTINGS = frozenset({"systemInstruction", "contents"})
 

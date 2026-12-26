@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
-import { ROOMS, isIn, kindOf } from "./rooms";
+import { isIn, kindOf } from "./rooms";
+import { useMoreRooms, useRooms } from "./useRooms";
 
 /** How a way to a page looks in the row at the top: `here`, it is the one that is open. */
 export const inTopRow = (here: boolean): string => cn(
@@ -21,10 +22,11 @@ export const inTopRow = (here: boolean): string => cn(
 export function RoomLinks({ className }: { className?: string }) {
   const pathname = usePathname();
   const member = useAuth().status === "authenticated";
+  const wide = useMoreRooms();
   return (
     <nav aria-label="Main" className={className}>
-      <ul className={cn("flex gap-x-[1.375rem] text-[0.96875rem] xl:gap-x-[2.125rem]", waysToGive() && "max-[919.98px]:!gap-x-4")}>
-        {ROOMS.map(({ href, label }) => {
+      <ul className={cn("flex gap-x-[1.375rem] text-[0.96875rem] xl:gap-x-[2.125rem]", waysToGive() && (wide ? "max-[1059.98px]:!gap-x-4" : "max-[919.98px]:!gap-x-4"))}>
+        {useRooms().map(({ href, label }) => {
           const here = isIn(href, pathname);
           return (
             <li key={href}>

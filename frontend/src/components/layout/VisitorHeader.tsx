@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { waysToGive } from "@/lib/support";
 import { TopBar } from "./TopBar";
+import { useMoreRooms } from "./useRooms";
 
 const HOME = { href: "/", label: "The RAG Observatory home" };
 
@@ -13,13 +14,14 @@ const HOME = { href: "/", label: "The RAG Observatory home" };
  */
 export function VisitorHeader({ known }: { known: boolean }) {
   const path = usePathname();
+  const wide = useMoreRooms();
   // Back to the page they were reading. From the home page, on into the app.
   const login = path === "/" ? "/login" : `/login?next=${encodeURIComponent(path)}`;
   return (
     <TopBar home={HOME}>
       {known && (
         // As far from Support as one room is from the next.
-        <nav aria-label="Account" className={waysToGive() ? "min-[860px]:ms-3 min-[920px]:ms-0 xl:ms-3" : undefined}>
+        <nav aria-label="Account" className={waysToGive() ? (wide ? "min-[1000px]:ms-3 min-[1060px]:ms-0 xl:ms-3" : "min-[860px]:ms-3 min-[920px]:ms-0 xl:ms-3") : undefined}>
           <Link href={login} className="flex min-h-11 items-center whitespace-nowrap rounded text-[0.96875rem] font-semibold text-accent hover:underline">Sign in</Link>
         </nav>
       )}

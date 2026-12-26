@@ -20,6 +20,7 @@ import { citedIn, filesOf, type Exchange } from "./exchange";
 import { HEADING_ID, QUESTION_ID, focusHeading } from "./heading";
 import { useMaking } from "./HowItWasMade";
 import { Interrupted } from "./Interrupted";
+import { Through } from "./PipelineChoice";
 import { Sources } from "./Sources";
 
 const COLUMN = "mx-auto w-full max-w-[43.5rem]";
@@ -122,6 +123,7 @@ function Earlier({ exchange, turn, showing, onPassage, onSteps }: Panel & { exch
       </div>
       {cutShort && <p className="mt-3 text-[0.9375rem] text-fg-muted">{STOPS_EARLY[cutShort]}</p>}
       {(cited.length > 0 || (mode === "passages" && sources.length > 0)) && <Sources exchange={exchange} open={shown} onOpen={(n) => onPassage(turn, n)} />}
+      <Through pipeline={thread[turn]?.pipeline} className="mt-3 text-sm text-fg-muted" />
       <Made said={notKept(exchange)} kept={false} shown={showing?.turn === turn && showing.tab === "steps"} onPress={() => onSteps(turn)} />
     </section>
   );

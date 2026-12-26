@@ -94,6 +94,12 @@ export function withMark(passage: Parameters<typeof readable>[0], reference: str
 /** A passage of a saved answer whose file has been deleted since. It keeps its place, because the answer cites it by number. */
 export const isGone = ({ text }: Pick<RetrievalResult, "text">): boolean => !text;
 
+/** Whether an id is that of a passage which a pipeline cut for itself: it ends in the name of its set (src/pipelines/run.py). The library does not know those. */
+export const ofItsOwnSet = (chunkId: string | null | undefined): boolean => /:\d+:[0-9a-f]{8}:[0-9a-f]{8}$/.test(chunkId ?? "");
+
+/** Why a passage that is gone has no words here. One of a pipeline's own is not looked up again when an answer comes from the account, and its file may well be there. */
+export const whyGone = ({ chunk_id }: Pick<RetrievalResult, "chunk_id">): string => (ofItsOwnSet(chunk_id) ? "Its words were not kept" : "No longer in your files");
+
 /** Why a passage was picked, in words instead of scores. */
 export function foundBy(source: Pick<RetrievalResult, "bm25_rank" | "vector_rank">): string {
   const { bm25_rank: words, vector_rank: meaning } = source;

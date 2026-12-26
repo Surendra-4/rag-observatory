@@ -81,6 +81,7 @@ class AnthropicProvider(HTTPChatProvider):
     capabilities = ANTHROPIC_CAPABILITIES
     DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
     STATIC_MODELS = _STATIC
+    SENDS_TEMPERATURE = False
     MIN_OUTPUT_TOKENS = 16_000  # thinking and the answer share it
     NOT_SETTINGS = frozenset({"model", "system", "messages"})
 

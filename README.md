@@ -27,9 +27,13 @@ The code is public: a Python server (FastAPI) and a website (Next.js) that you c
 
 Each shows its passages, ranks and scores, and a step that did not run says why. You can ask follow-up questions, and your conversations are kept with your account.
 
+**Build.** Put together a pipeline of your own in twelve stages, from cleaning the text to working on a question in several steps, and try most of the choices on your files before you save it. You can then ask through it in Ask, share it as a link, or take it elsewhere as a file or as code for LangChain or LlamaIndex.
+
+**Evaluate.** Write test questions about your files, mark the words that answer them, and measure what a pipeline finds, answers and takes, by 29 metrics. A chat model judges the answers for nine of them, and two pipelines can be compared on the same questions.
+
 **Indexes.** Build vector indexes over your own passages and measure what each one finds, how long it takes and how much memory it needs. There are fourteen kinds, from the exact scan through clusters, trees and graphs to one you put together yourself. Among a few thousand passages the exact scan is already instant, so a stress test shows on made-up vectors what changes with many more. The indexes are built, searched and measured in your browser and never leave it.
 
-**How it works.** The whole way of a file and of a question, step by step and with drawings, then the kinds of index, experiments to try, and a glossary. A plain name always comes first, with its usual term beside it.
+**How it works.** A course of thirteen chapters, from what RAG is to running it for others, and a glossary of its terms. Each chapter says what a thing costs, when to do without it, what this site does about it, and where to try it. A plain name always comes first, with its usual term beside it.
 
 **Findings.** Questions put to the test on this very pipeline, each with its numbers, how they were measured and where they could be wrong:
 
@@ -46,7 +50,7 @@ The scripts behind them are in [`scripts/findings/`](scripts/findings/README.md)
 
 Only you can search and open the files you add, and only you see your questions. The app shows them to nobody else, the admin of the site included. The admin can share files of their own with everyone, and can empty the whole library at once. Three things you should know all the same:
 
-- Every question is sent to the chat model that the admin has chosen, together with the passages it is answered from. On the hosted site that is a model of an outside provider.
+- Every question is sent to the chat model that whoever runs the site has chosen, together with the passages it is answered from. On the hosted site that is a model of an outside provider.
 - Whoever runs a server can read what is stored on it. Private here means private from the other people who use it.
 - The site counts how it is used: which pages and features each account uses, in which hour, how often and how long it took. It never counts what you typed or added, and sends nothing of it to another company. The admin sees totals over all accounts but their own. This is on by default, and a switch on your Account page turns it off and deletes what was counted for you.
 
@@ -142,6 +146,7 @@ Settings come from the environment or from a file `.env` in the project folder. 
 | `RAG_QUERY_EXPANSION__ENABLED` | `false` | rewording the question before the search |
 | `RAG_VECTOR_STORE__BACKEND` | `chromadb` | where the vectors are kept; the other choice is `faiss` |
 | `RAG_PROFILE` | `english` | the models; `multilingual` and `multilingual_quality` are for many languages |
+| `RAG_PIPELINES__ENABLED` | `false` | the rooms Build and Evaluate, and asking through a pipeline of one's own |
 | `RAG_USAGE__COUNTED` | `true` | counting how the site is used; `false` turns it off for everyone |
 
 Names that begin with `VFR_`, as they all did before, are still read. Where a setting has both names, the `RAG_` one counts.
@@ -151,6 +156,7 @@ Names that begin with `VFR_`, as they all did before, are still read. Where a se
 ```bash
 pip install -r requirements-dev.txt
 python scripts/fetch_models.py      # the models of the hosted form; tests that need them are skipped without
+                                    # with the name bge_small: another model for the vectors of a pipeline
 ruff check . && mypy && pytest -m "not slow"
 cd frontend && npm run typecheck && npm test
 ```

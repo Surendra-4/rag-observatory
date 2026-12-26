@@ -1,0 +1,19 @@
+# What an exported pipeline imports, in the versions it is checked against (src/pipelines/export/code.py, PINS).
+# Not for the server: the CI workflow "export" installs this into an environment of its own.
+bm25s==0.3.17
+langchain==1.7.1
+langchain-anthropic==1.9.3
+langchain-classic==1.1.0
+langchain-core==1.9.6
+langchain-google-genai==4.6.1
+langchain-groq==1.2.1
+langchain-huggingface==1.3.0
+langchain-ollama==1.2.0
+langchain-openai==1.8.11
+langchain-text-splitters==1.2.0
+llama-index-core==0.14.26
+numpy==2.5.5
+openai==3.76.1
+pypdf==7.4.2
+PyStemmer==3.2.1
+sentence-transformers==6.3.0
