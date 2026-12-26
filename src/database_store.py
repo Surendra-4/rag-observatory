@@ -32,6 +32,7 @@ from src.db.session import qualified_name, session_scope
 from src.interfaces import Embeddings, StoreChanged
 from src.logging_setup import get_logger
 from src.metadata import EMBEDDED_BY
+from src.ranking import best_first, products
 from src.sealing import OtherKey, Unsealable, passage_sealer
 from src.state import CORPUS, VECTORS, bump_version
 
@@ -374,18 +375,14 @@ class DatabaseVectorStore:
     ) -> Dict[str, List[Any]]:
         if not self.ids or (doc_ids is not None and not doc_ids):
             return {"documents": [], "distances": [], "metadatas": [], "ids": []}
-        similarity = self._matrix @ np.asarray(query_embedding, dtype=np.float32)
-        if doc_ids is None:
-            order = np.argsort(-similarity, kind="stable")
-        else:
-            rows = self._rows_in_scope(doc_ids)
-            # Rows come in ingestion order and the sort is stable, so ties keep
-            # that order, as they do in an unscoped search.
-            order = rows[np.argsort(-similarity[rows], kind="stable")]
-        top = order[:max(1, int(n_results))]
+        # Rows come in ingestion order, so ties keep that order (src/ranking.py), with a scope and without.
+        rows = np.arange(len(self.ids)) if doc_ids is None else self._rows_in_scope(doc_ids)
+        similarity = products(self._matrix if doc_ids is None else self._matrix[rows], query_embedding)
+        best = best_first(similarity, max(1, int(n_results)))
+        top = rows[best].tolist()
         return {
             "documents": [self.documents[i] for i in top],
-            "distances": [float(1.0 - similarity[i]) for i in top],
+            "distances": (1.0 - similarity[best]).tolist(),
             "metadatas": [self.metadatas[i] for i in top],
             "ids": [self.ids[i] for i in top],
         }

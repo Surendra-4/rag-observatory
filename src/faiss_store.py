@@ -42,6 +42,7 @@ import numpy as np
 from src.config import get_settings
 from src.interfaces import Embeddings
 from src.logging_setup import get_logger, why_not
+from src.ranking import best_first, products
 from src.vector_store import rebuild_without
 
 logger = get_logger(__name__)
@@ -222,7 +223,7 @@ class FAISSVectorStore:
         """How close ``query`` is to each of ``vectors``, by the index's own measure."""
         if self.index.metric_type == self._faiss.METRIC_L2:
             return self._from_squared_distance(((vectors - query) ** 2).sum(axis=1))
-        return vectors @ query
+        return products(vectors, query)
 
     @staticmethod
     def _from_squared_distance(distance: np.ndarray) -> np.ndarray:
@@ -515,8 +516,7 @@ class FAISSVectorStore:
             self._similarities(index.reconstruct_batch(rows[start:start + 4096]), query)
             for start in range(0, rows.size, 4096)
         ])
-        # Rows come in ingestion order and the sort is stable, so ties keep that order.
-        best = np.argsort(-sims, kind="stable")[:n_results]
+        best = best_first(sims, n_results)  # rows come in ingestion order, so ties keep that order
         return {
             "documents": [self.documents[rows[i]] for i in best],
             "distances": [float(1.0 - sims[i]) for i in best],  # as in an unscoped search
