@@ -56,7 +56,8 @@ def patch_live(
 
     The patch is a free-form JSON object (subset of LiveQuerySettings fields);
     validation happens in RuntimeConfigStore.update_live (raises
-    RuntimeConfigError → 400 with the offending field).
+    RuntimeConfigError → 400 with the offending field, and ChatModelFixed → 409
+    for a chat model that the server's environment fixes).
     """
     runtime.update_live(patch)
     # Not ``async``: a file being added can hold the lock for minutes, and every other request would wait too.

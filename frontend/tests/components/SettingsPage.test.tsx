@@ -309,6 +309,15 @@ describe("the admin", () => {
     expect(screen.getByRole("button", { name: "Change the chat model" })).toBeInTheDocument();
   });
 
+  it("is offered no way to change a chat model that is set in the server's environment", async () => {
+    setup = { ...FULL, chat_model: { ...FULL.chat_model!, fixed: true } };
+    await open("/settings?tab=setup");
+    const answering = within(document.getElementById("answering")!);
+    expect(answering.getByText("The chat model is set where the server is started.")).toBeInTheDocument();
+    expect(answering.queryByRole("button", { name: /chat model/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change the search" })).toBeInTheDocument();
+  });
+
   it("is not told that there is no chat model when that could not be found out", async () => {
     down = "/api/v1/models/providers";
     await open();
@@ -330,6 +339,7 @@ describe("how the chat model stands, in one line at the top", () => {
     ["the chosen one cannot answer", { ...CHOSEN, left_out: [{ step: "answer", reason: "not_running", why: NO_OLLAMA }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages."],
     ["the chosen one cannot be used", { ...HOSTED, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "The chosen model is not in use", "The chosen model is not in useUntil that is put right, a question only brings up passages."],
     ["the chosen one has no key or was refused", { ...CHOSEN, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages. The admin can see why and put it right."],
+    ["the one set in the server's environment was refused", { ...CHOSEN, chat_model: { ...FULL.chat_model!, fixed: true }, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages. The admin can see why."],
   ] as [string, StudySetup, string, string][])("tells a member when %s", async (_, server, name, said) => {
     setup = server;
     await open();

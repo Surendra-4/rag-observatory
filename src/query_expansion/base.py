@@ -10,6 +10,7 @@ from typing import List, Optional, Protocol, runtime_checkable
 
 from src.config import get_settings
 from src.providers import ChatModelConfig, make_chat_provider
+from src.providers.environment import fixed_chat_model
 
 # Control characters that can confuse prompt construction (newlines preserved).
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -87,7 +88,8 @@ class LLMExpander:
         qcfg = settings.query_expansion
         self.timeout_s = qcfg.timeout_s if timeout_s is None else timeout_s
         self.max_query_length = qcfg.max_query_length if max_query_length is None else max_query_length
-        self._llm = llm or make_chat_provider(ChatModelConfig(
+        fixed = None if qcfg.expansion_model else fixed_chat_model(settings)  # that one runs on Ollama
+        self._llm = llm or make_chat_provider(fixed or ChatModelConfig(
             model=qcfg.expansion_model or settings.llm.model,
             base_url=settings.llm.base_url,
             request_timeout_s=settings.llm.request_timeout_s,

@@ -18,7 +18,9 @@ Endpoints (all under ``/api/v1``):
 
 Security: API keys are accepted in request bodies, stored only in the backend
 ``SecretStore``, and NEVER returned. The frontend only ever sees
-``{configured, hint}``.
+``{configured, hint}``. Where the server's environment fixes the chat model
+(``src.providers.environment``), nothing here changes it or any key, and of the
+key in the environment there is not even a hint.
 """
 
 from __future__ import annotations
@@ -60,12 +62,15 @@ from src.observability import get_metrics
 from src.providers import (
     ChatModelConfig,
     ProviderError,
+    SecretKeyMissing,
     SecretsUnreadable,
     get_provider_capabilities,
     get_secret_store,
     list_provider_capabilities,
     make_chat_provider,
 )
+from src.providers.environment import fixed_chat_model
+from src.runtime_config import ChatModelFixed
 from src.usage import Count
 
 logger = get_logger(__name__)
@@ -96,6 +101,11 @@ def _answer_with_the_key_there_is(provider: str, pipeline: Any, runtime: Any, lo
             apply_runtime_config(pipeline, runtime, rebuild_provider=True)
 
 
+def _keys_can_change() -> None:
+    if fixed_chat_model() is not None:
+        raise ChatModelFixed()
+
+
 def _record_provider_metric(provider: str, op: str) -> None:
     try:
         get_metrics().provider_ops_total.inc(provider, op)
@@ -112,10 +122,17 @@ def _record_provider_metric(provider: str, op: str) -> None:
 def list_providers(request_id: str = Depends(get_request_id)) -> ProvidersResponse:
     keys: dict[str, dict[str, Any]] = {}
     problem = None
+    fixed = fixed_chat_model()
     try:
         keys = get_secret_store().describe()
     except SecretsUnreadable as exc:
         problem = str(exc)  # a local model needs no key, so the list still answers
+    except SecretKeyMissing as exc:
+        if fixed is None:
+            raise
+        problem = str(exc)  # nor does one that the environment fixes need a saved one
+    if fixed is not None:
+        keys[fixed.provider] = {"configured": True}  # whatever is saved for it is not used
     out = []
     hosted = get_settings().storage == "database"
     for caps in list_provider_capabilities():
@@ -248,7 +265,7 @@ def online_models(
     )
 
 
-@router.put("/online/{provider}/key", response_model=ApiKeyStatusResponse)
+@router.put("/online/{provider}/key", response_model=ApiKeyStatusResponse, dependencies=[Depends(_keys_can_change)])
 def set_api_key(
     req: SetApiKeyRequest,
     provider: str = Path(...),
@@ -276,7 +293,7 @@ def set_api_key(
     )
 
 
-@router.delete("/online/{provider}/key", response_model=ApiKeyStatusResponse)
+@router.delete("/online/{provider}/key", response_model=ApiKeyStatusResponse, dependencies=[Depends(_keys_can_change)])
 def delete_api_key(
     provider: str = Path(...),
     pipeline=Depends(get_pipeline),
@@ -300,6 +317,9 @@ def get_api_key_status(
     provider: str = Path(...),
     request_id: str = Depends(get_request_id),
 ) -> ApiKeyStatusResponse:
+    fixed = fixed_chat_model()
+    if fixed is not None and provider == fixed.provider:
+        return ApiKeyStatusResponse(provider=provider, configured=True, request_id=request_id)
     store = get_secret_store()
     desc = store.describe().get(provider, {})
     return ApiKeyStatusResponse(
@@ -335,6 +355,10 @@ def validate_connection(
 # --------------------------------------------------------------------------- #
 
 
+#: What to do about a model that cannot answer, where the environment fixes it.
+FIXED_WAY_OUT = "Whoever runs this server can put that right in its environment, where the chat model and its key are set."
+
+
 def _cannot_answer(pipeline: Any) -> Optional[str]:
     """Why the model in use cannot write an answer now and what to do about it, for the admin, who reads it beside the
     fields that change it. No provider is asked: it is what the last question to it came to."""
@@ -349,6 +373,9 @@ def _cannot_answer(pipeline: Any) -> Optional[str]:
             return f"The saved API key for {label} cannot be opened. Enter it again, or choose another model."
         return f"No API key for {label} is saved. Enter one, or choose another model."
     if llm.trouble:
+        # One that does not pass by itself. The admin has no field that would change it.
+        if llm.trouble.until is None and fixed_chat_model() is not None:
+            return f"{llm.trouble.what} {FIXED_WAY_OUT}"
         return f"{llm.trouble.what} {llm.trouble.way_out}"
     if pipeline.chat_model_missing:  # a hosted server without one: there is no Ollama to ask
         return None
@@ -381,6 +408,7 @@ def active_model(
         model=getattr(pipeline.llm, "model", chat.model),
         base_url=chat.base_url,
         location=location,
+        fixed=fixed_chat_model() is not None,
         problem=problem,
         cannot_answer=_cannot_answer(pipeline),
         request_id=request_id,
@@ -397,7 +425,7 @@ def select_model(
     count: Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
 ) -> ActiveModelResponse:
-    """Switch the active chat model at runtime.
+    """Switch the active chat model at runtime. Refused (409) where the server's environment fixes it.
 
     Persists the choice to the runtime config and hot-swaps the live provider
     on the pipeline — no restart. Serialized by the ingest lock so a model

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   setApiKey: vi.fn(),
   deleteModel: vi.fn(),
   deleteApiKey: vi.fn(),
+  validateConnection: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -28,7 +29,7 @@ vi.mock("@/lib/api", async () => {
       deleteModel: mocks.deleteModel,
       installModel: real.modelsApi.installModel, // the only one here that asks the server
       deleteApiKey: mocks.deleteApiKey,
-      validateConnection: vi.fn(),
+      validateConnection: mocks.validateConnection,
       getApiKeyStatus: vi.fn(),
     },
   };
@@ -275,6 +276,63 @@ describe("ModelsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
     expect(await screen.findByText("API key saved")).toBeInTheDocument();
     expect(screen.queryByText("The saved key cannot be opened. Enter it again.")).toBeNull();
+  });
+
+  describe("when the model is set in the server's environment", () => {
+    const FIXED = { provider: "openai", model: "gpt-6.2-sol", location: "online", fixed: true, request_id: "x" };
+    const SET_BY = "Whoever runs this server has set the chat model and its key, so they cannot be changed here.";
+    beforeEach(() => {
+      mocks.getActiveModel.mockResolvedValue(FIXED);
+      mocks.listProviders.mockResolvedValue({ ...PROVIDERS, providers: PROVIDERS.providers.map((one) => ({ ...one, key_configured: one.name === "openai" })) });
+    });
+
+    it("shows the provider and the model, says who set them, and offers nothing that the server would refuse", async () => {
+      const { container } = render(<ModelsTab />);
+      const name = await screen.findByRole("heading", { name: "gpt-6.2-sol" });
+      expect(name.parentElement).toHaveTextContent("gpt-6.2-solwrites every answer, through OpenAI.");
+      expect(screen.getByRole("heading", { name: "The chat model of this server" })).toBeInTheDocument();
+      expect(screen.getByText(SET_BY)).toBeInTheDocument();
+      expect([...container.querySelectorAll("dl > div")].map((fact) => fact.textContent)).toEqual([
+        "ProviderOpenAIIt sees each question and the passages found for it.", "Modelgpt-6.2-sol",
+      ]);
+      expect(container.querySelectorAll("input, select, textarea, form")).toHaveLength(0);
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Test connection"]);
+      expect(screen.queryByText(/API key saved|Change the chat model|Models on this computer/)).toBeNull();
+      // Nor is there anything to list.
+      expect([mocks.listOnlineModels, mocks.listInstalled, mocks.listCatalog].flatMap((asked) => asked.mock.calls)).toEqual([]);
+    });
+
+    it("lets the admin try whether the provider takes the key", async () => {
+      mocks.validateConnection.mockResolvedValueOnce({ provider: "openai", ok: true, message: "Connected to OpenAI", request_id: "x" });
+      render(<ModelsTab />);
+      fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("Connected to OpenAI");
+      expect(mocks.validateConnection).toHaveBeenCalledWith("openai");
+      mocks.validateConnection.mockRejectedValueOnce(new Error("The server is starting."));
+      fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("The server is starting."));
+    });
+
+    it("says why it cannot answer, and nothing of saved keys that cannot be read, as none is used", async () => {
+      const why = "OpenAI rejected the API key (HTTP 401). Whoever runs this server can put that right in its environment, where the chat model and its key are set.";
+      const problem = "The saved API keys of chat models could not be read just now.";
+      mocks.listProviders.mockResolvedValue({ ...PROVIDERS, problem });
+      mocks.getActiveModel.mockResolvedValue({ ...FIXED, cannot_answer: why });
+      render(<ModelsTab />);
+      expect(await screen.findByText(why)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "gpt-6.2-sol" }).parentElement).toHaveTextContent("cannot answer now");
+      expect(screen.getByText(SET_BY)).toBeInTheDocument();
+      expect(screen.queryByText(problem)).toBeNull();
+    });
+
+    it("is offered every field again once it is not", async () => {
+      mocks.getActiveModel.mockResolvedValue({ ...FIXED, fixed: false });
+      render(<ModelsTab />);
+      expect(await screen.findByRole("heading", { name: "Change the chat model" })).toBeInTheDocument();
+      expect(await screen.findByLabelText("Model")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove key" })).toBeInTheDocument();
+      expect(screen.queryByText(SET_BY)).toBeNull();
+    });
   });
 
   describe("while something is done", () => {

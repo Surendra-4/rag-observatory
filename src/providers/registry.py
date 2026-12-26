@@ -7,7 +7,8 @@ and the runtime config consult to:
 
 * enumerate provider capabilities for the frontend (``list_provider_capabilities``)
 * construct a live provider from a :class:`ChatModelConfig`, injecting the
-  API key from the backend ``SecretStore`` only when the provider needs one
+  API key only when the provider needs one: from the server's environment
+  where that fixes the chat model, else from the backend ``SecretStore``
   (``make_chat_provider``).
 
 Keeping construction here means call sites never branch on provider name.
@@ -69,18 +70,26 @@ def make_chat_provider(
 ) -> ModelProvider:
     """Construct a live provider for ``config``.
 
-    Injects the API key from ``secret_store`` iff the provider requires one.
-    The key is passed to the constructor and never stored on ``config``.
+    Injects the API key iff the provider requires one: ``RAG_LLM_KEY`` where that
+    is for this provider (``src.providers.environment``), else the one in
+    ``secret_store``. The key is passed to the constructor and never stored on ``config``.
     """
     cls = get_provider_class(config.provider)
     caps = get_provider_capabilities(config.provider)
 
-    api_key = None
+    api_key, from_environment = None, False
     if caps.requires_api_key:
+        from src.providers.environment import key_for
+
+        api_key = key_for(config)
+        from_environment = api_key is not None
+    if caps.requires_api_key and not from_environment:
         if secret_store is None:
             from src.providers.secrets import get_secret_store
 
             secret_store = get_secret_store()
         api_key = secret_store.get_secret(config.provider)
 
-    return cls(config, api_key=api_key)
+    provider = cls(config, api_key=api_key)
+    provider.hides_all_of_its_key = from_environment
+    return provider

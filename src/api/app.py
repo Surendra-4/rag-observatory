@@ -51,6 +51,7 @@ from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
 from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
 from src.logging_setup import configure_from_settings, get_logger, why_not
+from src.providers.environment import to_say_at_the_start
 
 logger = get_logger(__name__)
 
@@ -77,6 +78,9 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
                 "These settings are still read from their old names: %s. Names begin with %s now instead of %s; "
                 "where both are given, the new one counts.", ", ".join(old_names), PREFIX, OLD_PREFIX,
             )
+        about_the_chat_model = to_say_at_the_start(settings)
+        if about_the_chat_model:
+            logger.log(*about_the_chat_model)
         if settings.database.encrypt_passages and settings.storage != "database":
             logger.warning(
                 "RAG_DATABASE__ENCRYPT_PASSAGES is on, but files are kept on this machine's disk (RAG_STORAGE=local), "

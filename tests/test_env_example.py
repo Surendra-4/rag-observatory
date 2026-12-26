@@ -21,7 +21,7 @@ from src.config import OLD_PREFIX, PREFIX, PROJECT_ROOT, Settings
 
 ALL, PRODUCTION = ".env.example", ".env.production.example"
 # Read straight from the environment, not through src/config.py.
-NOT_SETTINGS = ("DATABASE_URL", "RAG_SECRET_KEY")
+NOT_SETTINGS = ("DATABASE_URL", "RAG_SECRET_KEY", "RAG_LLM_KEY")
 
 
 class Line(NamedTuple):

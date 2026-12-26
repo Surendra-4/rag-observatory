@@ -669,6 +669,9 @@ class ActiveModelResponse(BaseModel):
     model: str
     base_url: Optional[str] = None
     location: Optional[str] = None  # offline/online (from capabilities)
+    fixed: bool = Field(
+        default=False, description="Whether it is set in the server's environment. Then no request changes it or a provider's key.",
+    )
     problem: Optional[str] = Field(default=None, description="Why the model saved in Settings is not the one in use, if it is not.")
     cannot_answer: Optional[str] = Field(
         default=None,

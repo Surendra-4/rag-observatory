@@ -321,6 +321,9 @@ class ModelProvider(abc.ABC):
     # Why the models last listed are not what the provider itself says it has, in
     # words for the admin; None when they are.
     list_problem: Optional[str] = None
+    # Whether not even a part of its key may be shown. The admin sees the last four characters of
+    # a key they saved themselves; one from the server's environment is not theirs to see.
+    hides_all_of_its_key: bool = False
 
     def __init__(self, config: ChatModelConfig, *, api_key: Optional[str] = None):
         self.config = config

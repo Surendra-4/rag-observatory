@@ -150,6 +150,8 @@ export interface StudySetup {
     /** "Groq", for people. */
     provider_label: string;
     model: string;
+    /** It is set in the server's environment, so nobody can change it on a page. */
+    fixed?: boolean;
   } | null;
   limits: {
     largest_file_bytes: number;

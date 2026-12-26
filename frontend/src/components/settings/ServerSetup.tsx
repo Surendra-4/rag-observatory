@@ -72,7 +72,7 @@ function Groups({ setup, onChange }: Change & { setup: StudySetup }) {
         />
       </Group>
 
-      <Group id="answering" description={!onChange && "The admin chooses the chat model."} actions={onChange && <Button size="sm" variant="secondary" onClick={() => onChange("models")}>{chat || notInUse ? "Change the chat model" : "Choose a chat model"}</Button>}>
+      <Group id="answering" description={chat?.fixed ? "The chat model is set where the server is started." : !onChange && "The admin chooses the chat model."} actions={onChange && !chat?.fixed && <Button size="sm" variant="secondary" onClick={() => onChange("models")}>{chat || notInUse ? "Change the chat model" : "Choose a chat model"}</Button>}>
         {/* One that is chosen may still not be able to answer: the server says why. */}
         <Row term="chat-model" value={chat ? chat.model : notInUse ? "Not in use" : "None"} note={<>{chat && `Through ${chat.provider_label}.`} {left("answer")?.why}</>} />
         <Row term="query-rewriting" value={search.question_rewriting.follow_ups ? "On" : "Left out"} note="The chat model does this." />

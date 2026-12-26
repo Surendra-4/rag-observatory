@@ -609,7 +609,7 @@ def _stands(c, people: People) -> Tuple[Optional[dict], Optional[Tuple[str, str]
     return setup["chat_model"], left, c.get(f"{API}/models/active", headers=people.admin).json()["cannot_answer"]
 
 
-GROQ = {"provider": "groq", "provider_label": "Groq", "model": "some-model"}
+GROQ = {"provider": "groq", "provider_label": "Groq", "model": "some-model", "fixed": False}
 NOT_IN_USE = ("chat_model_not_in_use", CHAT_MODEL_NOT_IN_USE)
 
 
@@ -695,7 +695,7 @@ def test_the_setup_follows_what_the_admin_changes_on_every_instance(start):
             "second_reading": {"on": True, "model": ENGLISH_RERANKER_MODEL},
             "passages_sent": 3,
         }
-        assert setup["chat_model"] == {"provider": "groq", "provider_label": "Groq", "model": "some-model"}
+        assert setup["chat_model"] == GROQ
         assert [left["step"] for left in setup["left_out"]] == ["server_indexes"]
 
 
@@ -727,7 +727,7 @@ def test_a_server_with_a_disk_names_the_model_that_would_read_a_second_time(star
               RAG_LLM__MODEL="tinyllama")
     setup = _setup(c, _people(c).ann)
     assert setup["search"]["second_reading"] == {"on": False, "model": model}
-    chat_model = {"provider": "ollama", "provider_label": "Ollama (local)", "model": "tinyllama"}
+    chat_model = {"provider": "ollama", "provider_label": "Ollama (local)", "model": "tinyllama", "fixed": False}
     assert (setup["hosted"], setup["chat_model"]) == (False, chat_model)
     assert setup["limits"] == {"largest_file_bytes": 100 * 1024 * 1024, "passages_per_account": None, "passages_in_all": None}
     assert [left["step"] for left in setup["left_out"]] == ["question_rewriting", "second_reading"]
@@ -745,7 +745,7 @@ def test_a_server_with_a_disk_says_whether_its_chat_model_can_answer(start, olla
     ann = _people(c).ann
     ollama.running, ollama.models = has is not None, has or []
     setup = _setup(c, ann)
-    assert setup["chat_model"] == {"provider": "ollama", "provider_label": "Ollama (local)", "model": model}  # chosen, running or not
+    assert setup["chat_model"] == {"provider": "ollama", "provider_label": "Ollama (local)", "model": model, "fixed": False}  # chosen, running or not
     left_out, reasons = _left_out(c, ann), _reasons(c, ann)
     said = [left_out.get(step, "") for step in ("answer", "question_rewriting")]
     assert all(why in sentence for sentence in said) if why else said == ["", ""]
@@ -860,7 +860,7 @@ def _text_settings(model: type = Settings, path: Tuple[str, ...] = ()) -> Iterat
 # Shown on purpose (the models), or a name the server has to know. None is a secret or an address.
 KNOWN = {
     "RAG_EMBEDDER__MODEL_NAME", "RAG_RERANKER__MODEL_NAME", "RAG_LLM__MODEL", "RAG_EMBEDDER__DEVICE",
-    "RAG_BM25__LANGUAGE", "RAG_LOGGING__LEVEL", "RAG_AUTH__JWT_ALGORITHM", "RAG_DATABASE__SCHEMA_NAME",
+    "RAG_BM25__LANGUAGE", "RAG_LOGGING__LEVEL", "RAG_LLM__PROVIDER", "RAG_AUTH__JWT_ALGORITHM", "RAG_DATABASE__SCHEMA_NAME",
 }
 
 
@@ -897,5 +897,5 @@ def test_the_setup_gives_no_secret_and_no_address_away(start, database_url, tmp_
     }
     for who in (admin, ann):
         shown = c.get(f"{API}/study/setup", headers=who)
-        assert shown.json()["chat_model"] == {"provider": "groq", "provider_label": "Groq", "model": "some-model"}
+        assert shown.json()["chat_model"] == GROQ
         assert [name for name, word in hidden.items() if word in shown.text] == []

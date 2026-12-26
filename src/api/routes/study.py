@@ -29,6 +29,7 @@ from src.chunker import TextChunker
 from src.loaders import LoaderError, default_registry
 from src.metadata import METADATA_BYTES
 from src.providers import ProviderError
+from src.providers.environment import fixed_chat_model
 from src.providers.ollama import full_name
 from src.reranker import reranker_to_download
 from src.retrieval_trace import short_name
@@ -160,6 +161,7 @@ class SetupChatModel(BaseModel):
     provider: str = Field(description="Its short name, such as groq. The steps of an answer call it the same.")
     provider_label: str = Field(description="Its name for people, such as Groq.")
     model: str
+    fixed: bool = Field(description="Whether it is set in the server's environment, so that nobody can change it on a page.")
 
 
 class SetupLimits(BaseModel):
@@ -347,6 +349,7 @@ def read_setup(pipeline=Depends(get_pipeline), request_id: str = Depends(get_req
         ),
         chat_model=None if missing and pipeline.llm.name == "ollama" else SetupChatModel(
             provider=pipeline.llm.name, provider_label=pipeline.llm.capabilities.label, model=pipeline.llm.model,
+            fixed=fixed_chat_model() is not None,
         ),
         limits=SetupLimits(
             largest_file_bytes=upload_limit(settings),

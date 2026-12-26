@@ -38,6 +38,7 @@ from src.metadata import EMBEDDED_BY, UNKNOWN_MODEL, readable_metadata
 from src.observability import get_metrics
 from src.providers import ChatModelConfig, CutShort, make_chat_provider
 from src.providers.base import ChatNote, noting
+from src.providers.environment import fixed_chat_model
 from src.reranker import CrossEncoderReranker, reranker_is_missing
 from src.retrieval_trace import RecordedTrace, RetrievalTrace, Steps, StrategyCandidates
 from src.rrf import rrf_with_ranks
@@ -455,7 +456,8 @@ class RAGPipeline:
         Args:
             index_dir: Where indices are stored. Defaults to ``indices/rag_system``
                 under the project root, whatever directory the process starts in.
-            llm_model: Ollama model name. Defaults to ``settings.llm.model``.
+            llm_model: Ollama model name. Defaults to the chat model that the environment
+                fixes, if it does (``src.providers.environment``), and else to ``settings.llm.model``.
             settings: Preconfigured ``Settings``; defaults to the cached singleton.
                 Explicit arguments override it.
             reranker / expansion_pipeline / cache: Pre-built components to inject.
@@ -520,6 +522,9 @@ class RAGPipeline:
             request_timeout_s=lcfg.request_timeout_s,
         )
         self.llm = make_chat_provider(self._ollama)
+        fixed = None if llm_model else fixed_chat_model(self.settings)
+        if fixed is not None:
+            self.set_chat_provider(fixed)
 
         # Optional stages are constructed on first use, only if enabled.
         self.enable_reranker = self.settings.reranker.enabled if enable_reranker is None else enable_reranker
