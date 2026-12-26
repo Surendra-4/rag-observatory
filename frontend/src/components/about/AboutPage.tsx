@@ -39,9 +39,9 @@ export function AboutPage({ contact }: { contact?: string | null }) {
         </p>
         <p>The <a href={`${REPO}/tree/main/scripts/findings`} className="link">scripts</a> and the results files are public, so you can run an experiment again and compare.</p>
       </Part>
-      <Part id="code" title="The code is open">
+      <Part id="code" title="The code is public">
         <p>
-          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the MITNC-1.1 license.
+          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the <a href={`${REPO}/blob/main/LICENSE`} className="link">MITNC-1.1 license</a>.
           You can read it, change it, and run all of it on your own computer.
         </p>
       </Part>

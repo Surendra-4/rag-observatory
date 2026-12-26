@@ -28,8 +28,16 @@ describe("the page about the site and who makes it", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "");
     render(<About />);
     const outside = screen.getAllByRole("link").map((link) => link.getAttribute("href")!).filter((href) => !href.startsWith("/"));
-    expect(outside).toEqual([`${REPO}/tree/main/scripts/findings`, REPO, MAKER.github, MAKER.x, `${REPO}/issues`]);
+    expect(outside).toEqual([`${REPO}/tree/main/scripts/findings`, REPO, `${REPO}/blob/main/LICENSE`, MAKER.github, MAKER.x, `${REPO}/issues`]);
     expect(document.querySelector("img, iframe, form, input")).toBeNull();
+  });
+
+  it("calls the code public, as its license does, and leads to the license itself", () => {
+    render(<About />);
+    expect(screen.getByRole("heading", { name: "The code is public" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "MITNC-1.1 license" })).toHaveAttribute("href", `${REPO}/blob/main/LICENSE`);
+    // The license calls itself source-available and not open source, so the page does not say "open" of the code.
+    expect(document.body.textContent).not.toMatch(/code is open|open[- ]source/i);
   });
 
   it("gives the contact address of the Privacy page where one is set, and says nothing of one where none is", () => {

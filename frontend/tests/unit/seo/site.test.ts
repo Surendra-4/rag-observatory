@@ -54,17 +54,32 @@ describe("robots.txt", () => {
     return { ...robots, rules: robots.rules as Exclude<MetadataRoute.Robots["rules"], unknown[]>[] };
   };
 
-  it("opens every page to everyone and to each crawler by its name, closes the server’s own addresses, and names the sitemap", async () => {
+  const WELCOME = [
+    "*", "Googlebot", "Bingbot", "Applebot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User",
+    "PerplexityBot", "Perplexity-User", "Amzn-SearchBot", "Amzn-User", "Google-Extended",
+  ];
+  const TRAINING = ["GPTBot", "ClaudeBot", "Applebot-Extended", "Amazonbot", "CCBot"];
+
+  it("opens every page to everyone and to each search and answer engine by its name, closes the server’s own addresses, and names the sitemap", async () => {
     const { rules, sitemap } = await rulesOn("production");
     expect(sitemap).toBe("https://ragobservatory.com/sitemap.xml");
     const names = rules.map(({ userAgent }) => userAgent);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(expect.arrayContaining([
-      "*", "Googlebot", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User",
-      "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Amazonbot", "CCBot",
-    ]));
+    expect(names).toEqual([...WELCOME, ...TRAINING]);
     // A crawler reads the group with its own name and no other, so each says all of it.
-    for (const rule of rules) expect(rule).toEqual({ userAgent: rule.userAgent, allow: "/", disallow: "/api/" });
+    for (const rule of rules.filter(({ userAgent }) => WELCOME.includes(userAgent as string))) {
+      expect(rule).toEqual({ userAgent: rule.userAgent, allow: "/", disallow: "/api/" });
+    }
+  });
+
+  it("turns away what collects text for models to learn from, since the license reserves that, and nothing that searches or answers", async () => {
+    const { rules } = await rulesOn("production");
+    for (const name of TRAINING) expect(rules.find(({ userAgent }) => userAgent === name)).toEqual({ userAgent: name, disallow: "/" });
+    // The search and answer crawlers of the same companies stay welcome: a page that is not read cannot be found or cited.
+    for (const name of ["Googlebot", "Google-Extended", "Applebot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "Amzn-SearchBot"]) {
+      expect(rules.find(({ userAgent }) => userAgent === name), name).toMatchObject({ allow: "/" });
+    }
+    expect(WELCOME.filter((name) => TRAINING.includes(name))).toEqual([]);
   });
 
   it("closes a preview build to all of them", async () => {
