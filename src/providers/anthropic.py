@@ -11,13 +11,18 @@ Wire shape differs from OpenAI in three ways the base needs to know about:
 Current Claude models think before they answer, and that thinking is paid for
 out of ``max_tokens``; they also refuse a ``temperature``. So a request asks for
 plenty of room, sets no temperature, and asks for low effort, which is enough to
-answer from a handful of passages and keeps the wait short. A request a safety
-classifier declines is retried by Anthropic on the model it recommends
-(``fallbacks``), so a false alarm does not leave a question unanswered; a model
-with no fallback (Claude Haiku 5.5, and models without the classifiers) takes
-the setting and answers alone. Older models that refuse either setting get the
-request again without it, and one that allows less room says how much, and
-gets that.
+answer from a handful of passages and keeps the wait short. It says nothing of
+``thinking``: the newest (Claude Opus 5.6 and Sonnet 5.6) refuse to have it
+turned off and think without being asked to, and not every older one takes the
+setting that asks for it. A reply can begin with that thinking, so text is read
+by the type of its block.
+
+A request a safety classifier declines is retried by Anthropic on the model it
+recommends (``fallbacks``), so a false alarm does not leave a question
+unanswered; a model with no fallback (Claude Haiku 5.5, and models without the
+classifiers) takes the setting and answers alone. Older models that refuse
+either setting get the request again without it, and one that allows less room
+says how much, and gets that.
 
 Everything else (model listing, error mapping, generate parity) reuses the
 :class:`HTTPChatProvider` plumbing.
@@ -48,14 +53,21 @@ ANTHROPIC_CAPABILITIES = ProviderCapabilities(
     notes="Anthropic Messages API. system prompt is sent as a top-level field.",
 )
 
-# Checked against Anthropic's model list in December 2026.
+# Checked against Anthropic's model list on 26 December 2026. The first is the one used
+# where RAG_LLM__PROVIDER names Anthropic and RAG_LLM__MODEL names no model.
 _STATIC: List[ProviderModel] = [
+    ProviderModel(id="claude-sonnet-5-6", label="Claude Sonnet 5.6",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="The best combination of speed and intelligence."),
+    ProviderModel(id="claude-opus-5-6", label="Claude Opus 5.6",
+                  context_window=1_000_000, supports_tools=True, multilingual=True,
+                  description="Anthropic's choice for most work, at a higher price than Claude Sonnet 5.6."),
     ProviderModel(id="claude-opus-5-5", label="Claude Opus 5.5",
                   context_window=1_000_000, supports_tools=True, multilingual=True,
-                  description="Anthropic's default model for demanding work."),
+                  description="The Opus before Claude Opus 5.6."),
     ProviderModel(id="claude-sonnet-5-5", label="Claude Sonnet 5.5",
                   context_window=1_000_000, supports_tools=True, multilingual=True,
-                  description="Balanced speed and capability."),
+                  description="The Sonnet before Claude Sonnet 5.6."),
     ProviderModel(id="claude-haiku-5-5", label="Claude Haiku 5.5",
                   context_window=1_000_000, supports_tools=True, multilingual=True,
                   description="Fastest and lowest cost."),

@@ -42,7 +42,7 @@ export function ChatModelState({ className }: { className?: string }) {
   const { chat_model: chat, left_out } = setup;
   const left = left_out.find(({ step }) => step === "answer");
   // What everyone reads here names no key. The admin reads the reason where it can be put right.
-  const why = left?.reason === "chat_model_not_in_use" && (isAdmin ? " The reason is under Chat model." : " The admin can see why and put it right.");
+  const why = left?.reason === "chat_model_not_in_use" && (isAdmin ? " The reason is under Chat model." : chat?.fixed ? " The admin can see why." : " The admin can see why and put it right.");
   return (
     <div className={className}>
       {chat && !left ? <StateLine state="answers" name={chat.model}>writes every answer, through {chat.provider_label}.</StateLine>

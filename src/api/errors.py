@@ -81,6 +81,8 @@ def _error(
 def register_error_handlers(app) -> None:
     """Attach the custom handlers to a FastAPI app."""
 
+    from src.runtime_config import ChatModelFixed
+
     _STATUS_CODE_TO_ERROR = {
         400: "bad_request",
         401: "unauthorized",
@@ -156,6 +158,18 @@ def register_error_handlers(app) -> None:
             status_code=400,
             code="bad_request",
             message="The request holds text that cannot be read. Check it for stray characters.",
+        )
+
+    @app.exception_handler(ChatModelFixed)
+    async def _fixed_handler(request: Request, exc: ChatModelFixed):
+        # Not 400, as nothing is wrong with the request, nor 403, as no other account could send it:
+        # how this server is set up stands against it.
+        return _error(
+            request,
+            status_code=409,
+            code="chat_model_fixed",
+            message=str(exc),
+            details={"field": exc.field},
         )
 
     @app.exception_handler(ValueError)

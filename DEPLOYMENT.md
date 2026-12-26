@@ -28,7 +28,7 @@ There are two ways to put the RAG Observatory online. Both can be done on free p
    | `RAG_SECRET_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
    | `RAG_AUTH__FRONTEND_URL` and `RAG_AUTH__PUBLIC_BASE_URL` | your site's address |
 
-4. Deploy, sign up, then choose a chat provider in **Settings**.
+4. Deploy, sign up, then choose a chat provider in **Settings**, or set the chat model here as well (below).
 
 Keep `RAG_SECRET_KEY` safe: if it changes, saved provider keys have to be entered again, and conversations saved until then cannot be opened unless the old key comes back.
 
@@ -42,12 +42,17 @@ Optional variables:
 | `RAG_AUTH__GOOGLE_CLIENT_ID`, `…_GOOGLE_CLIENT_SECRET`, `RAG_AUTH__GITHUB_CLIENT_ID`, `…_GITHUB_CLIENT_SECRET` | an OAuth app from that provider (below). Its button appears on the sign-in page once both of its values are set |
 | `RAG_DATABASE__ENCRYPT_PASSAGES` | `true` to encrypt the files people add (below) |
 | `RAG_USAGE__COUNTED` | `false` to stop counting how the site is used (above). What was counted before stays until it is 12 months old |
+| `RAG_LLM_KEY` | `<the provider's key>`: the API key of the chat provider that `RAG_LLM__PROVIDER` names (below) |
+| `RAG_LLM__PROVIDER` | the chat provider: `anthropic`, `gemini`, `groq`, `openai` or `openrouter`. With `RAG_LLM_KEY` it fixes the chat model of the server. A name that is not known stops the server from starting |
+| `RAG_LLM__MODEL` | the id of one of that provider's models, such as `claude-sonnet-5-6`. Without it the first model on this version's list for the provider is used, and the log says which |
 | `RAG_LLM__ALLOWED_BASE_URLS` | a JSON list of other addresses the chat model may be pointed at from Settings (a proxy of yours). Without it only each provider's own address is taken |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | the address the Privacy page (`/privacy`) gives for questions. Without it the page says that no address was given. It is read when the site is built, so redeploy after changing it |
 | `NEXT_PUBLIC_GITHUB_SPONSORS_URL` | the address of a GitHub Sponsors page (`https://github.com/sponsors/NAME`), once it is live. The site then has a Support page (`/support`) that leads there, with a link at the top of every page, one at the end of the home page, one in the footer and one on About. The page says that the money goes to the person named in `MAKER` (`frontend/src/lib/site.ts`), so change that on a copy of your own. Read when the site is built |
 | `NEXT_PUBLIC_UPI_ID`, `NEXT_PUBLIC_UPI_NAME` | a UPI ID, and the name that UPI apps show for it: another way to give on the same page, as text to copy and as a QR code. Set both or neither. Without any of these three there is no Support page and no link to one. Read when the site is built |
 | `NEXT_PUBLIC_MAIL_SERVICE`, `NEXT_PUBLIC_MAIL_SERVICE_KEEPS_FOR` | what the Privacy page says of your mail server: the company with its country ("Example Mail, a company in Norway"), and how long it keeps a copy of a mail ("30 days"). Without them the page names nobody. Read at the build too |
 | `NEXT_PUBLIC_CONTACT_PASSED_ON_BY`, `…_CONTACT_KEPT_AT`, `…_CONTACT_ANSWERED_THROUGH` | what it says of mail to the contact address: the company that passes it on, the one at which your mailbox is, and the one your answers go out through. Each is said only if it is set, so set only what is true. Read at the build too |
+
+**Setting the chat model here instead of in Settings.** Set `RAG_LLM_KEY` and `RAG_LLM__PROVIDER`, and `RAG_LLM__MODEL` if you want a certain model, and redeploy. Every answer, and whatever else asks a chat model, then goes to that provider at its own address with that key. Settings shows the provider and the model, says that whoever runs the server has set them, and has no field to change them. The server refuses such a change too, and any change to a provider's key. No page, no answer of the server and no line of its log shows the key or a part of it; the admin can only test whether the provider takes it. The other settings are changed as before. What was chosen in Settings earlier, keys included, stays saved and is used again once you take one of the first two away. With only one of them set nothing is fixed, and the log says at the start which is missing. This works the same on your own machine, with the three in `.env`.
 
 **Encrypting the files people add.** Set `RAG_DATABASE__ENCRYPT_PASSAGES=true` and redeploy. Files already stored are encrypted when the server starts, and Settings shows whether all of them are. From then on they can only be read with `RAG_SECRET_KEY`. If the key changes, the server starts but serves no files until the old key is back, and the only other way out is to delete all files. If the variable is missing while this option is on, the server does not start. Back the key up with the database, and do not roll back to an older version while encrypted files are stored. This keeps a copy of the database (a backup, a leaked connection string, a database branch) from being read; it does not hide anything from you, who hold the key. Turning it off later stores new files unencrypted and still reads the encrypted ones.
 
@@ -166,6 +171,7 @@ Run `ollama pull llama3.2` and pick it in **Settings**, or paste a hosted provid
 | "The file with the saved API keys … cannot be read" | `var/secrets.json` is damaged. Put it right, or move it away, start again and enter the keys again |
 | "1 place on the server could not be cleaned and may still hold its text" | The log says which place. The folder of an index, or an export: another program has it open, or the server may not delete it; the next start tries a folder again, and an export you delete by hand. The library's own files: the disk is probably full; the next change or start tries again. The cache: it could not be reached, and its entries go when they expire |
 | Settings refuses a chat model's address | Where people sign in, only each provider's own address is taken, for Ollama also the one in `RAG_LLM__BASE_URL`, plus those in `RAG_LLM__ALLOWED_BASE_URLS` |
+| Settings has no field for the chat model or its key | Whoever runs the server has set them in its environment (`RAG_LLM__PROVIDER` and `RAG_LLM_KEY`). Change them there, or take one of them away to choose in Settings again |
 | Settings says that the chosen model is not in use | The reason stands beside it, such as a saved key that cannot be opened. Put that right and choose the model again. Until then the model before it answers, or on a hosted server none |
 | The log says "These settings are still read from their old names" | Names that began with `VFR_` go on working. Rename them to `RAG_` when it suits you; where both are set, the `RAG_` one counts |
 | A tool misses the `X-Process-Time-Ms` header | Responses no longer carry it. Request times are in the log (`elapsed_ms`) and at `/api/v1/metrics/prometheus` |

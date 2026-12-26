@@ -18,13 +18,14 @@ import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import type { ActiveModelResponse, ModelListResponse, ProviderCapabilities, ProviderModel } from "@/lib/api/types";
 import { formatBytes } from "@/lib/utils/format";
 import { StateLine } from "./ChatModelState";
-import { FieldLine, hintId, Line, LINES } from "./Lines";
+import { Fact, FieldLine, hintId, Line, LINES } from "./Lines";
 
 /** The models of a provider, and why the list is not its own or not all known, if so. */
 type Listed = Pick<ModelListResponse, "models" | "problem">;
 
 /**
  * Pick a local Ollama model, or an online one through a provider key. Keys are never sent back to the browser.
+ * One that is set in the server's environment is only shown: the server would refuse to change it.
  * `onChanged` is called once the model or a key has changed.
  */
 export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
@@ -71,37 +72,72 @@ export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
   };
   const current = providers.find((p) => p.name === providerName) ?? null;
   const cannotAnswer = active?.cannot_answer;
+  /** Set in the server's environment. Whether the saved keys can be read does not matter then, as none is used. */
+  const fixed = active?.fixed ?? false;
+  const labelOf = (name: string) => providers.find((p) => p.name === name)?.label ?? name;
 
   return (
     <div>
       {active && cannotAnswer ? <StateLine title state="stopped" name={<Names text={active.model} />}>cannot answer now, so a question only brings up passages.</StateLine>
-        : active ? <StateLine title state="answers" name={<Names text={active.model} />}>writes every answer, through {providers.find((p) => p.name === active.provider)?.label ?? active.provider}.</StateLine>
+        : active ? <StateLine title state="answers" name={<Names text={active.model} />}>writes every answer, through {labelOf(active.provider)}.</StateLine>
         : notInUse ? <StateLine title state="stopped" name="The chosen model is not in use">No answer can be written until that is put right.</StateLine>
         : <StateLine title state="none" name="No chat model yet">Answers need one. Choose a provider, add its key, then pick a model.</StateLine>}
       <ErrorBox error={error} onRetry={load} className="mt-4" />
       {/* Where unread keys are why the model is not in use, the first says that too. */}
-      {(notInUse || keysUnread) && <Note tone="warning" className="mt-4"><Names text={notInUse ?? keysUnread ?? ""} /></Note>}
+      {(notInUse || (keysUnread && !fixed)) && <Note tone="warning" className="mt-4"><Names text={notInUse ?? keysUnread ?? ""} /></Note>}
       {cannotAnswer && cannotAnswer !== keysUnread && <Note tone="warning" className="mt-4"><Names text={cannotAnswer} /></Note>}
       <div className="mt-6 space-y-6">
-        <Panel title={active ? "Change the chat model" : "Choose a chat model"}>
-          <div className={LINES}>
-            <FieldLine label="Provider" htmlFor="provider" hint={current?.location === "offline" ? current.notes : current && `${current.label} sees each question and the passages found for it.`}>
-              <Select
-                id="provider" value={providerName ?? undefined} onChange={(e) => setProviderName(e.target.value)} aria-describedby={hintId("provider")}
-                options={providers.map((p) => ({ value: p.name, label: p.location === "offline" ? p.label : `${p.label} (online)` }))}
-              />
-            </FieldLine>
-            {current && current.location !== "offline" && (keysUnread ? (
-              // Nothing of an online provider works without its key: the server refuses to list its models, and to save another.
-              <p className="py-4 text-fg-muted">It is not known whether a key for {current.label} is saved. Its key and model can be changed here once the saved keys can be read.</p>
-            ) : (
-              <OnlineModels key={current.name} provider={current} onActivated={changed} onKeyChange={changed} />
-            ))}
-          </div>
-        </Panel>
-        {current?.location === "offline" && <OfflineModels key={current.name} provider={current} inUse={active?.provider === current.name} onActivated={changed} />}
+        {active && fixed ? <FixedModel active={active} label={labelOf(active.provider)} /> : (
+          <Panel title={active ? "Change the chat model" : "Choose a chat model"}>
+            <div className={LINES}>
+              <FieldLine label="Provider" htmlFor="provider" hint={current?.location === "offline" ? current.notes : current && `${current.label} sees each question and the passages found for it.`}>
+                <Select
+                  id="provider" value={providerName ?? undefined} onChange={(e) => setProviderName(e.target.value)} aria-describedby={hintId("provider")}
+                  options={providers.map((p) => ({ value: p.name, label: p.location === "offline" ? p.label : `${p.label} (online)` }))}
+                />
+              </FieldLine>
+              {current && current.location !== "offline" && (keysUnread ? (
+                // Nothing of an online provider works without its key: the server refuses to list its models, and to save another.
+                <p className="py-4 text-fg-muted">It is not known whether a key for {current.label} is saved. Its key and model can be changed here once the saved keys can be read.</p>
+              ) : (
+                <OnlineModels key={current.name} provider={current} onActivated={changed} onKeyChange={changed} />
+              ))}
+            </div>
+          </Panel>
+        )}
+        {!fixed && current?.location === "offline" && <OfflineModels key={current.name} provider={current} inUse={active?.provider === current.name} onActivated={changed} />}
       </div>
     </div>
+  );
+}
+
+/** The model that is set in the server's environment, and nothing to change it with. Whether its provider takes the key can still be tried. */
+function FixedModel({ active, label }: { active: ActiveModelResponse; label: string }) {
+  const [testing, setTesting] = React.useState(false);
+  const [result, setResult] = React.useState<string | null>(null);
+  const test = async () => {
+    setTesting(true);
+    setResult(null);
+    try {
+      setResult((await modelsApi.validateConnection(active.provider)).message);
+    } catch (e) {
+      setResult(asError(e).message);
+    } finally {
+      setTesting(false);
+    }
+  };
+  return (
+    <Panel
+      title="The chat model of this server"
+      description="Whoever runs this server has set the chat model and its key, so they cannot be changed here."
+      actions={<Button size="sm" variant="secondary" loading={testing} onClick={test}>Test connection</Button>}
+    >
+      <dl className={LINES}>
+        <Fact name="Provider" value={label} note="It sees each question and the passages found for it." />
+        <Fact name="Model" value={<Names text={active.model} />} />
+      </dl>
+      {result && <p role="status" className="pt-3 text-sm">{result}</p>}
+    </Panel>
   );
 }
 

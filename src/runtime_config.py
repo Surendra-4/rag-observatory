@@ -5,14 +5,15 @@ Runtime configuration store.
 top for the knobs that can change between two requests (chat model, reranker,
 query expansion, retrieval parameters). Persisted to
 ``<project_root>/var/runtime_config.json`` on first write, so choices survive a
-restart.
+restart. A chat model that the environment fixes (``src.providers.environment``)
+stands in front of the one saved here, which stays as it is.
 """
 
 from __future__ import annotations
 
 import re
 import threading
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
@@ -28,6 +29,7 @@ from src.providers import (
     list_provider_capabilities,
     make_chat_provider,
 )
+from src.providers.environment import LOCAL_MODEL, fixed_chat_model
 from src.reranker import reranker_is_missing
 from src.state import RUNTIME_CONFIG, DatabaseState, FileState, State
 
@@ -68,11 +70,14 @@ class LiveQuerySettings:
     @classmethod
     def from_settings(cls, settings: "Settings") -> "LiveQuerySettings":
         llm, reranker = settings.llm, settings.reranker
+        # Where the environment fixes an online model, RAG_LLM__MODEL is one of its provider's. This is what gets
+        # saved with the first change of any setting, and what answers once nothing is fixed any more.
+        local_model = llm.model if fixed_chat_model(settings) is None else LOCAL_MODEL
         expansion, retrieval = settings.query_expansion, settings.retrieval
         return cls(
             chat=ChatModelConfig(
                 provider="ollama",
-                model=llm.model,
+                model=local_model,
                 base_url=llm.base_url,
                 request_timeout_s=llm.request_timeout_s,
             ),
@@ -93,6 +98,17 @@ class RuntimeConfigError(ValueError):
     def __init__(self, message: str, *, field: Optional[str] = None):
         super().__init__(message)
         self.field = field
+
+
+class ChatModelFixed(RuntimeConfigError):
+    """The environment fixes the chat model, so nothing asked for in the app changes it, or a provider's key."""
+
+    def __init__(self) -> None:
+        super().__init__("The chat model of this server is set by whoever runs it, so it cannot be changed here.", field="chat")
+
+
+#: What of the chat model the environment fixes. How long it may take is still up to Settings.
+_FIXED = frozenset({"provider", "model", "base_url"})
 
 
 class _Takes(NamedTuple):
@@ -199,6 +215,8 @@ class RuntimeConfigStore:
         in_database = path is None and settings.storage == "database"
         self._state: State = DatabaseState(RUNTIME_CONFIG) if in_database else FileState(self.path)
         self._lock = threading.RLock()
+        self._fixed = fixed_chat_model(settings)
+        # As saved, or as they would be: what the environment fixes is only put in front of it (``_in_use``).
         self._live = LiveQuerySettings.from_settings(settings)
         # Why some of what was saved is not in use, in words for the admin, or None.
         self.problem: Optional[str] = None
@@ -208,20 +226,27 @@ class RuntimeConfigStore:
     def live(self) -> LiveQuerySettings:
         """A fresh copy, so callers can't mutate the store's state."""
         with self._lock:
-            return LiveQuerySettings.from_dict(self._live.to_dict())
+            live = LiveQuerySettings.from_dict(self._live.to_dict())
+        live.chat = self._in_use(live.chat)
+        return live
 
     def snapshot(self) -> Dict[str, Any]:
-        with self._lock:
-            return {"version": RUNTIME_CONFIG_VERSION, "live": self._live.to_dict()}
+        return {"version": RUNTIME_CONFIG_VERSION, "live": self.live.to_dict()}
+
+    def _in_use(self, saved: ChatModelConfig) -> ChatModelConfig:
+        """The chat model that is asked: the one that the environment fixes, else the one ``saved``."""
+        return saved if self._fixed is None else replace(self._fixed, request_timeout_s=saved.request_timeout_s)
 
     def update_live(self, patch: Dict[str, Any]) -> LiveQuerySettings:
         """Check a partial patch, save it, and return the new settings. One that
         could not be used, or cannot be saved, changes nothing."""
         with self._lock:
+            chat = patch.get("chat", {})
+            if self._fixed is not None and isinstance(chat, dict) and _FIXED & chat.keys():
+                raise ChatModelFixed()
             for name, why in _problems(patch):
                 raise RuntimeConfigError(why, field=name)
             new_live = LiveQuerySettings.from_dict(_deep_merge(self._live.to_dict(), patch))
-            chat = patch.get("chat", {})
             if "provider" in chat and "base_url" not in chat:
                 new_live.chat.base_url = self._address_of(chat["provider"])
             if new_live.chat.provider != self._live.chat.provider and "model" not in chat:
@@ -248,7 +273,7 @@ class RuntimeConfigStore:
                     "Whoever runs it can add it with: python scripts/fetch_models.py", field="reranker_enabled",
                 )
             if chat:
-                make_chat_provider(new_live.chat)  # fails where the provider's key cannot be read
+                make_chat_provider(self._in_use(new_live.chat))  # fails where the provider's key cannot be read
             self._state.write({"version": RUNTIME_CONFIG_VERSION, "live": new_live.to_dict()})
             self._live, self.problem = new_live, None  # what was wrong is written over
             return self.live

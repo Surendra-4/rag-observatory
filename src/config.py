@@ -155,6 +155,10 @@ class BM25Settings(BaseModel):
 
 
 class LLMSettings(BaseModel):
+    # An online provider, which with ``RAG_LLM_KEY`` (see ``llm_key``) fixes the chat model of
+    # this server: Settings can then not change it. See src/providers/environment.py.
+    provider: Optional[str] = None
+    # A model of Ollama's or, where the provider is fixed, one of that provider's.
     model: str = "tinyllama"
     base_url: str = "http://localhost:11434"
     request_timeout_s: int = 120
@@ -162,6 +166,22 @@ class LLMSettings(BaseModel):
     # server that requires sign-in (a proxy, a compatible server of your own).
     # Questions and the passages they are answered from are sent there.
     allowed_base_urls: List[str] = Field(default_factory=list)
+
+    @field_validator("provider")
+    @classmethod
+    def _known_provider(cls, value: Optional[str]) -> Optional[str]:
+        """A name that is not known stops the server from starting: going on with the
+        model chosen in Settings would send every question to another company than
+        the one meant. It is not quoted, as it may be a key in the wrong place."""
+        name = (value or "").strip().lower()
+        if not name:
+            return None
+        from src.providers import is_registered, list_provider_capabilities  # they read these settings
+
+        if not is_registered(name):
+            known = ", ".join(provider.name for provider in list_provider_capabilities())
+            raise ValueError(f"RAG_LLM__PROVIDER must be one of {known}.")
+        return name
 
 
 class RetrievalSettings(BaseModel):
@@ -683,6 +703,13 @@ def secret_key() -> Optional[str]:
     encrypted with, or ``None`` where there is none. It is taken from the
     environment alone, so it is no field of ``Settings``."""
     return os.environ.get(f"{PREFIX}SECRET_KEY") or os.environ.get(f"{OLD_PREFIX}SECRET_KEY") or None
+
+
+def llm_key() -> Optional[str]:
+    """``RAG_LLM_KEY``, the API key of the provider that ``RAG_LLM__PROVIDER`` names, or
+    ``None`` where there is none. As ``secret_key`` it is taken from the environment alone
+    and is no field of ``Settings``, so nothing that shows the settings can show it."""
+    return os.environ.get("RAG_LLM_KEY", "").strip() or None
 
 
 def given_in(name: str) -> Optional[str]:

@@ -269,6 +269,11 @@ _KEY_NOT_VALID = '"API_KEY_INVALID"'
 #: What stands in for a provider's API key in any text that leaves it.
 KEY_PLACEHOLDER = "[key removed]"
 
+# How a provider takes out the middle of a key that it quotes: "sk-proj-****wxyz", "sk-p...wxyz".
+_MASK = r"[*•#]{2,}|\.{3,}|…|[xX]{4,}"
+_MASKED = re.compile(rf"(?<![\w*•#.…-])[\w*•#.…-]*(?:{_MASK})[\w*•#.…-]*")
+_PART_OF_A_KEY = 3  # characters: fewer say nothing
+
 #: The line an OpenAI-style stream closes with, after its last event.
 STREAM_DONE = "[DONE]"
 
@@ -388,7 +393,8 @@ class HTTPChatProvider(ModelProvider):
         The key gets into error text without anyone putting it there: in a URL
         or header value that ``requests`` quotes, or in an error body that
         repeats the request. ``requests`` quotes a header value with its escapes,
-        so a key saved with a stray newline is only found without it.
+        so a key saved with a stray newline is only found without it. Of a key
+        that is hidden whole (``hides_all_of_its_key``) no part is left either.
         """
         key = self._api_key
         if not key or not text:
@@ -396,7 +402,17 @@ class HTTPChatProvider(ModelProvider):
         for secret in (key, key.strip()):
             if secret:  # replacing "" would put the placeholder between every letter
                 text = text.replace(secret, KEY_PLACEHOLDER)
-        return text
+        return self._without_parts_of(key, text) if self.hides_all_of_its_key else text
+
+    @staticmethod
+    def _without_parts_of(key: str, text: str) -> str:
+        """``text`` without ``key`` as an error quotes it, escapes and all, and without what a masked one leaves of it."""
+
+        def unless_part_of_it(found: "re.Match[str]") -> str:
+            left = [piece.strip(".") for piece in re.split(_MASK, found[0])]
+            return KEY_PLACEHOLDER if any(len(piece) >= _PART_OF_A_KEY and piece in key for piece in left) else found[0]
+
+        return _MASKED.sub(unless_part_of_it, text.replace(repr(key)[1:-1], KEY_PLACEHOLDER))
 
     def _for_whoever_asked(self, text: str, status_code: Optional[int] = None) -> str:
         """The provider's words without what is the admin's business: the account's
@@ -438,7 +454,8 @@ class HTTPChatProvider(ModelProvider):
         # things: a 403 can be a region the API does not serve or a moderation
         # flag, and a 429 an account out of credit or over its spending limit,
         # which waiting does not fix. The provider's own words say which.
-        whole = _without_account(_provider_says(body))
+        # Once more: what is read out of the JSON can hold what was written in another way there.
+        whole = _without_account(self._scrub(_provider_says(body)))
         said = _brief(self._for_whoever_asked(whole, status_code)) if whole else ""
         refused = f"{self.capabilities.label} refused the request (HTTP {status_code}): {said}"
         error: ProviderError

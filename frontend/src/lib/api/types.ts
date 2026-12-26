@@ -441,6 +441,8 @@ export interface ActiveModelResponse {
   model: string;
   base_url?: string | null;
   location?: string | null;
+  /** It is set in the server's environment: the server refuses to change it, or any provider's key. */
+  fixed?: boolean;
   request_id: string;
 }
 
