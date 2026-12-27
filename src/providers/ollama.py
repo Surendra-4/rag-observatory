@@ -16,6 +16,7 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional
 
 import requests
 
+from src import where_offered
 from src.logging_setup import get_logger
 from src.prompting import Turns, messages
 from src.providers.base import (
@@ -157,6 +158,8 @@ class OllamaProvider(ModelProvider):
                 return answer
         except NoAnswerError as exc:
             error, sentence = exc, exc.message
+        except where_offered.NotOffered:  # no answer to give and nothing that failed: whoever asked is refused
+            raise
         except Exception as exc:
             # Not the message: Ollama's error text can repeat the prompt.
             logger.error("Ollama request failed (%s)", type(exc).__name__)
@@ -196,6 +199,7 @@ class OllamaProvider(ModelProvider):
         self, system: Optional[str], user: str, max_tokens: int, temperature: float, note: Optional[ChatNote],
         form: Optional[Mapping[str, Any]] = None,
     ) -> Iterator[str]:
+        where_offered.check()  # every question goes to the model this way: see src/where_offered.py
         request: Dict[str, Any] = {
             "model": self.model,
             "prompt": user,

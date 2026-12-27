@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.exc import StaleDataError
 
+from src import where_offered
 from src.auth.security import (
     create_access_token,
     credential_stamp,
@@ -381,6 +382,7 @@ def add_local_user(
     db: Session, *, email: str, name: Optional[str], password_hash: str, email_verified: bool
 ) -> User:
     """Make the account. ``email`` is in its stored form."""
+    where_offered.check(where_offered.ACCOUNTS)  # no account is made from where the chat model is not offered
     user = User(
         email=email,
         name=name or email.split("@")[0],
@@ -454,6 +456,7 @@ def upsert_oauth_user(
     email = _valid_email(email)
     user = get_user_by_email(db, email)
     if user is None:
+        where_offered.check(where_offered.ACCOUNTS)  # as in add_local_user: whoever has an account can still sign in
         user = User(
             email=email,
             name=name or email.split("@")[0],

@@ -57,6 +57,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from src import where_offered
 from src.logging_setup import get_logger
 from src.prompting import Turns, messages
 from src.providers.base import (
@@ -608,6 +609,8 @@ class HTTPChatProvider(ModelProvider):
         return error
 
     def _request(self, method: str, url: str, *, json_body=None, stream=False, timeout=None, headers=None):
+        if method == "POST":  # every question goes to the model this way: see src/where_offered.py
+            where_offered.check()
         headers = headers if headers is not None else self._auth_headers()
         try:
             resp = requests.request(

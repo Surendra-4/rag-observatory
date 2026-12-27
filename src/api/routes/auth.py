@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from src import where_offered
 from src.api import ratelimit
 from src.api.auth_schemas import (
     CodeSent,
@@ -104,9 +105,12 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
     )
 
 
+# Neither step of signing up goes on where the chat model is not offered (src/where_offered.py): refused before anything
+# is counted, written or mailed.
 @router.post(
     "/signup", response_model=Union[TokenResponse, CodeSent], status_code=201,
     responses={202: {"model": CodeSent, "description": "A code was sent to the address: see /auth/signup/confirm"}},
+    dependencies=[Depends(where_offered.accounts_here)],
 )
 def signup(
     req: SignupRequest,
@@ -160,7 +164,9 @@ def _send_code(req: SignupRequest, request: Request, db: Session, request_id: st
     )
 
 
-@router.post("/signup/confirm", response_model=TokenResponse, status_code=201)
+@router.post(
+    "/signup/confirm", response_model=TokenResponse, status_code=201, dependencies=[Depends(where_offered.accounts_here)],
+)
 def confirm_signup(
     req: SignupConfirm,
     request: Request,
@@ -430,6 +436,8 @@ def oauth_callback(
     except (oauth.OAuthError, service.AuthError) as exc:
         # Both messages are built without exception text, so they are safe to log.
         return _fail("oauth_error", exc.message)
+    except where_offered.NotOffered as exc:  # nobody has this address yet: no failure, and nothing to log
+        return _done(f"{front}/login?error={exc.code}")
     service.record_event(db, user.id)
     db.commit()
     db.refresh(user)

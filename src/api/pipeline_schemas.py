@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_serializer
 
 from src.evaluation.contracts import DocumentId, MadeUpId, MarkedQuestion, Result, RunState
 from src.pipelines.spec import Cleaning, Cutting, ModelId, Pipeline
@@ -207,6 +207,17 @@ class BudgetResponse(_Answer):
     calls: Optional[Left] = Field(default=None, description="To the chat model today, for everyone together.")
     yours: Optional[YourShare] = None
     passages: Optional[Left] = Field(default=None, description="That can be made today, for everyone together.")
+    why: Optional[str] = Field(
+        default=None, description="Why there is no call to the chat model to be had from where the request comes. Left out otherwise.",
+    )
+
+    # No return type: see ``_WithSteps`` in src/api/schemas.py.
+    @model_serializer(mode="wrap")
+    def _leave_out_what_is_not_there(self, handler):
+        response = handler(self)
+        if self.why is None:
+            response.pop("why", None)
+        return response
 
 
 # --------------------------------------------------------------------------- #

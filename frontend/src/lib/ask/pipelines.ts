@@ -102,7 +102,8 @@ class Own {
         this.take((await pipelinesApi.getPipelines()).pipelines);
         if (this.state.problem?.of === "reading") this.set({ problem: null });
         // Only a hint, so nobody is told where it does not come.
-        if (this.state.list!.length) budgetApi.getBudget().then(({ yours }) => this.tell(yours?.questions?.left ?? null), () => {});
+        // Where the model is not offered there is no "today" to speak of: the refusal says why when something is asked.
+        if (this.state.list!.length) budgetApi.getBudget().then(({ yours, why }) => this.tell(why ? null : yours?.questions?.left ?? null), () => {});
       } catch (e) {
         this.set({ problem: { of: "reading", message: asError(e).message } });
       }

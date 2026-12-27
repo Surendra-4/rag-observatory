@@ -36,7 +36,7 @@ from typing import Any, Counter, Dict, Generator, Iterator, List, Mapping, Named
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from src import failures, spent
+from src import failures, spent, where_offered
 from src.api import ratelimit
 from src.api.routes.ask import MEMBER_TIMING_STEP_MS
 from src.config import Limit, get_settings
@@ -434,6 +434,7 @@ class _ForMeasuring:
     ) -> Reply:
         """See ``contracts.Desk``. A provider that fails raises its ``ProviderError``, and one that has no call left
         :class:`NotNow`. A model that writes nothing gives an empty reply, which fits no form."""
+        where_offered.check()  # before anything is taken
         missing = self._library.chat_model_missing
         if missing:
             raise Refused(missing[1], code=missing[0], status=503)
@@ -486,6 +487,8 @@ class _ForMeasuring:
         return self._left(self._share(purpose), 0)
 
     def _left(self, share: _Share, unknown: Optional[int]) -> Optional[int]:
+        if not where_offered.offered_here():
+            return 0  # none, whatever is left for others
         try:
             return None if self._budget is None else self._budget.left(share)
         except SQLAlchemyError as exc:
@@ -523,6 +526,7 @@ class _ForAQuestion(_ForMeasuring):
         return _at_last(self._taking(purpose, tokens))
 
     def _taking(self, purpose: Purpose, tokens: int) -> Generator[int, None, Optional[_Taken]]:
+        where_offered.check()  # before anything is taken: a turn does not go through ``ask``
         taken = None
         if self._budget is not None:
             share = self._share(purpose)
@@ -592,14 +596,20 @@ def for_measuring(library: Any, user: Any) -> _ForMeasuring:
 
 
 def left_today(library: Any, user: Any) -> Dict[str, Any]:
-    """What ``GET /budget`` answers: for everyone together, and for whoever asks. Null where there is no limit."""
+    """What ``GET /budget`` answers: for everyone together, and for whoever asks. Null where there is no limit.
+
+    Where the chat model is not offered to whoever asks (src/where_offered.py), there is nothing to use: not none of so
+    many, which would be there again tomorrow, and not no limit. Then ``why`` says so. The passages are not the model's."""
     settings, resets_at = get_settings(), int(_now()) + _until_midnight()
 
     def there_are(left: int, of: int) -> Dict[str, int]:
         return {"left": left, "of": of, "resets_at": resets_at}
 
     told: Dict[str, Any] = {"calls": None, "yours": None, "passages": None}
-    if settings.chat_budget.calls_per_day is not None:
+    if not where_offered.offered_here():
+        nothing = {"left": 0, "of": 0, "resets_at": None}
+        told.update(calls=nothing, yours={"questions": nothing, "measuring": nothing}, why=where_offered.ANSWERS)
+    elif settings.chat_budget.calls_per_day is not None:
         budget = _Budget(library, user)
         told["calls"] = there_are(budget.for_everyone(), budget.calls_a_day())
         yours = {"questions": (QUESTIONS, budget.one_account(QUESTIONS)), "measuring": (MEASURING, budget.one_account(MEASURING))}

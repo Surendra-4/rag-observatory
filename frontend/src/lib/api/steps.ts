@@ -20,6 +20,8 @@ export type NotRun =
   | "no_chat_model"
   /** One is chosen, but it cannot be used right now. */
   | "chat_model_not_in_use"
+  /** It is not offered from where this request comes. */
+  | "not_offered_here"
   /** There is no file this person may search, or none among the ones chosen. */
   | "nothing_to_read"
   /** The searches found no passage, so there was nothing to go on with. */

@@ -71,7 +71,8 @@ function WhatJudgingTakes({ budget }: { budget: Budget | null }) {
     <Note className="mt-5 max-w-[44rem]">
       <p>
         A judged question takes {CALLS_A_JUDGED_QUESTION} calls: one writes the answer, and one judges it for all of these metrics at once. A pipeline that asks the chat model while it searches takes more.{" "}
-        {yours ? `You have ${formatNumber(yours.of)} calls a day for measuring, which is enough for at most ${plural(Math.floor(yours.of / CALLS_A_JUDGED_QUESTION), "judged question")}. ${formatNumber(yours.left)} are left today.`
+        {budget?.why ? budget.why
+          : yours ? `You have ${formatNumber(yours.of)} calls a day for measuring, which is enough for at most ${plural(Math.floor(yours.of / CALLS_A_JUDGED_QUESTION), "judged question")}. ${formatNumber(yours.left)} are left today.`
           : budget ? "This server sets no limit to them." : ""}
       </p>
       <p className="mt-2 text-fg-muted">So measure the search on all of your questions, and judge a few.</p>

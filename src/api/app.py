@@ -46,11 +46,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src import failures, usage
+from src import failures, usage, where_offered
 from src.api import ratelimit
 from src.api.dependencies import get_current_user, get_request_id, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
-from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, StrangersSendLittle, TimingMiddleware
+from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, StrangersSendLittle, TimingMiddleware, WhereFrom
 from src.api.schemas import ErrorResponse, Spent, SpentCall, SpentCost, SpentStage
 from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
 from src.logging_setup import configure_from_settings, get_logger, why_not
@@ -83,9 +83,9 @@ def _build_lifespan(settings: Settings, init_pipeline: bool):
                 "These settings are still read from their old names: %s. Names begin with %s now instead of %s; "
                 "where both are given, the new one counts.", ", ".join(old_names), PREFIX, OLD_PREFIX,
             )
-        about_the_chat_model = to_say_at_the_start(settings)
-        if about_the_chat_model:
-            logger.log(*about_the_chat_model)
+        for said in (to_say_at_the_start(settings), where_offered.to_say_at_the_start()):
+            if said:
+                logger.log(*said)
         if settings.database.encrypt_passages and settings.storage != "database":
             logger.warning(
                 "RAG_DATABASE__ENCRYPT_PASSAGES is on, but files are kept on this machine's disk (RAG_STORAGE=local), "
@@ -284,6 +284,7 @@ def create_app(
     )
 
     app.add_middleware(StrangersSendLittle)  # the first is the innermost: the others see its answers
+    app.add_middleware(WhereFrom)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved.api.cors_origins,
@@ -298,6 +299,7 @@ def create_app(
 
     register_error_handlers(app)
     app.add_exception_handler(ratelimit.TooManyRequests, ratelimit.refusal)
+    app.add_exception_handler(where_offered.NotOffered, refused)  # also where there are no pipelines
 
     # Routes — local imports keep the public package surface minimal.
     from src.api.routes import (
@@ -349,7 +351,8 @@ def create_app(
         (uploads.router, require_user_if_enabled, ratelimit.adding),
         (search.router, require_user_if_enabled, ratelimit.searches),
         (lab.router, require_user_if_enabled),  # /lab/embed counts as searches: see its route
-        (ask.router, require_user_if_enabled, ratelimit.questions),
+        # Where the chat model is not offered, a question is refused before it is counted (src/where_offered.py).
+        (ask.router, require_user_if_enabled, where_offered.answers_here, ratelimit.questions),
         (conversations.router, get_current_user, ratelimit.conversations),
         (cache.router, require_user_if_enabled),
         (documents.router, require_user_if_enabled),

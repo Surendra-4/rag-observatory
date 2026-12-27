@@ -93,7 +93,7 @@ export function RunIt({ onWrite }: { onWrite: () => void }) {
 }
 
 function judgedSays(budget: Budget | null): string {
-  const yours = budget?.yours?.measuring;
+  const yours = budget?.why ? null : budget?.yours?.measuring;
   const each = `Each takes ${CALLS_A_JUDGED_QUESTION} calls to the chat model, and more if the pipeline asks it while it searches.`;
   if (!yours) return each;
   return `${each} ${yours.left ? `Your ${plural(yours.left, "call")} left today ${yours.left === 1 ? "is" : "are"} enough for ${formatNumber(Math.floor(yours.left / CALLS_A_JUDGED_QUESTION))} at most.` : "You have none left today."} The rest of a run goes on tomorrow.`;
@@ -103,6 +103,12 @@ function judgedSays(budget: Budget | null): string {
 function Left({ budget }: { budget: Budget | null }) {
   const [calls, measuring] = [budget?.calls, budget?.yours?.measuring];
   if (!budget) return null;
+  if (budget.why) return (
+    <div className="min-w-0">
+      <h3 className="font-semibold">Calls to the chat model</h3>
+      <p className="mt-1.5 text-pretty text-[0.9375rem] text-fg-muted">{budget.why}</p>
+    </div>
+  );
   return (
     <div className="min-w-0">
       <h3 className="font-semibold">Calls to the chat model left today</h3>

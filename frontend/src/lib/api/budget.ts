@@ -15,6 +15,8 @@ export interface Budget {
   yours: { questions: Left | null; measuring: Left | null } | null;
   /** Passages that can be made, for everyone together. */
   passages: Left | null;
+  /** Why there is no call to the chat model to be had from where this request comes. Left out otherwise. */
+  why?: string;
   request_id: string;
 }
 

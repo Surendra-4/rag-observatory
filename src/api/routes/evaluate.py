@@ -17,7 +17,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from src import usage
+from src import usage, where_offered
 from src.api import ratelimit
 from src.api.dependencies import can_administer, count_later, get_current_user, get_pipeline, get_request_id
 from src.api.pipeline_schemas import (
@@ -107,7 +107,14 @@ def delete_run(run_id: MadeUpId, user=Depends(get_current_user), request_id: str
     return Deleted(request_id=request_id)
 
 
-@router.post("/runs/{run_id}/go", response_model=GoResponse, dependencies=[Depends(ratelimit.measuring)])
+def _may_go_on(run_id: MadeUpId, user=Depends(get_current_user)) -> None:
+    """Refused, before the request is counted and before the run is touched, where going on with it would ask the chat
+    model and that is not offered from here (src/where_offered.py). A run of searches alone goes on anywhere."""
+    if not where_offered.offered_here() and runs.would_ask_the_chat_model(runs.read(user.id, run_id).run):
+        raise where_offered.NotOffered()
+
+
+@router.post("/runs/{run_id}/go", response_model=GoResponse, dependencies=[Depends(_may_go_on), Depends(ratelimit.measuring)])
 def go_on(
     run_id: MadeUpId, user=Depends(get_current_user), library=Depends(_library), counted: usage.Count = Depends(count_later),
     request_id: str = Depends(get_request_id),
@@ -130,7 +137,10 @@ def compare_runs(a: MadeUpId, b: MadeUpId, user=Depends(get_current_user), reque
     )
 
 
-@router.post("/test-sets/{test_set_id}/suggest", response_model=SuggestResponse, dependencies=[Depends(ratelimit.measuring)])
+@router.post(
+    "/test-sets/{test_set_id}/suggest", response_model=SuggestResponse,
+    dependencies=[Depends(where_offered.answers_here), Depends(ratelimit.measuring)],
+)
 def suggest_questions(
     test_set_id: MadeUpId, req: SuggestRequest, user=Depends(get_current_user), library=Depends(_library),
     request_id: str = Depends(get_request_id),
