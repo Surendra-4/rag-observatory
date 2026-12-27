@@ -178,7 +178,8 @@ def test_the_rewrite_prompt_asks_for_the_question_alone_in_its_language(rag):
     rag.standalone_question("And what do they eat?", EN[0])
     prompt = rag.llm.prompts[0][0].lower()
     assert "language" in prompt and "one line" in prompt and "not answer" in prompt
-    assert prompt.endswith("last question: and what do they eat?\nrewritten question:")
+    mark = re.search(r"=== (\w+) last question begin ===", prompt)[1]
+    assert prompt.endswith(f"=== {mark} last question begin ===\nand what do they eat?\n=== {mark} last question end ===\n\nrewritten question:")
 
 
 # --------------------------------------------------------------------------- #

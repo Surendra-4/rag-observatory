@@ -10,13 +10,20 @@ No request leaves the machine. What ``requests`` would send is caught as the byt
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import logging
+import random
+import re
 import secrets
+import string
+from functools import lru_cache
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urlsplit
 
+import bcrypt
+import numpy as np
 import pytest
 import requests
 from cryptography.fernet import Fernet
@@ -52,11 +59,51 @@ PART = 4  # so many characters of the key in a row are a part of it
 
 
 def _made_up() -> str:
-    """Forty letters that hardly any word, id or token has four of in a row."""
+    """Forty letters that no word has four of in a row. A value made of any letters can: see ``_without_chance``."""
     return "".join(secrets.choice("QZXWVJK") for _ in range(40))
 
 
+# Numbers written in letters, and what is made at random, hold four such letters in a row by chance. The vector of "What do
+# penguins eat? penguins" has XWQQ in it every time, and so had 1 key in 65. So the walk below takes out what is known to be
+# such a value: not by its name alone, but because it is one. Anything else that looks made at random is a mistake of its own.
+_VECTORS = re.compile(r'(?<="vectors_b64":)( ?)"([A-Za-z0-9+/=]+)"')
+_HASHES = re.compile(r"\$2b\$\d\d\$[./A-Za-z0-9]{53}(?![./A-Za-z0-9])")
+_AT_RANDOM = re.compile(r"(?<![\w+-])(?=[\w+-]*[a-z])(?=(?:[\w+-]*[A-Z]){3})(?=[\w+-]*\d)[\w+-]{40,}", re.A)
+
+
+def _is_a_vector(value: bytes) -> bool:
+    """Whether it is what the embedding model gives: 384 numbers, as often as it says, each time of length 1."""
+    if not value or len(value) % (384 * 4):
+        return False
+    lengths = np.linalg.norm(np.frombuffer(value, dtype="<f4").reshape(-1, 384), axis=1)
+    return bool(np.allclose(lengths, 1, atol=1e-4))
+
+
+@lru_cache(maxsize=None)
+def _is_of_their_password(hashed: str) -> bool:
+    return bcrypt.checkpw(MINE.encode(), hashed.encode())
+
+
+def _without_chance(text: str) -> str:
+    def unless_a_vector(found: "re.Match[str]") -> str:
+        try:
+            return f'{found[1]}"a vector"' if _is_a_vector(base64.b64decode(found[2], validate=True)) else found[0]
+        except ValueError:  # not base64 as it stands
+            return found[0]
+
+    def unless_their_password(found: "re.Match[str]") -> str:
+        return "a hash of what they typed" if _is_of_their_password(found[0]) else found[0]
+
+    return _HASHES.sub(unless_their_password, _VECTORS.sub(unless_a_vector, text))
+
+
+def _cell(value: Any) -> Any:
+    return "a vector" if isinstance(value, bytes) and _is_a_vector(value) else value
+
+
 def _parts_in(text: str, key: str) -> List[str]:
+    made_at_random = _AT_RANDOM.findall(text)
+    assert not made_at_random, f"four letters of a key can stand in {made_at_random[0][:60]} by chance: take it out by what it is"
     return [key[n:n + PART] for n in range(len(key) - PART + 1) if key[n:n + PART] in text]
 
 
@@ -656,9 +703,42 @@ def test_the_key_is_in_no_answer_no_log_line_and_no_table(start, give, provider,
 
     with session_scope() as db:
         for table in Base.metadata.sorted_tables:
-            said.append((f"the table {table.name}", repr([tuple(row) for row in db.execute(select(table))])))
+            said.append((f"the table {table.name}", repr([tuple(map(_cell, row)) for row in db.execute(select(table))])))
     said.append(("the log", caplog.text + repr([record.__dict__ for record in caplog.records])))
-    assert {where: parts for where, text in said if (parts := _parts_in(text, key))} == {}
+    searched = [(where, _without_chance(text)) for where, text in said]
+    assert {where: parts for where, text in searched if (parts := _parts_in(text, key))} == {}
+    # Nor by chance for any other key: no four letters that a key is made of stand in a row anywhere.
+    assert {where: found[0] for where, text in searched if (found := re.search(f"[QZXWVJK]{{{PART}}}", text))} == {}
+
+    # And the walk is not blind: four letters more, wherever they are put, are found. Also in a vector and in a hash.
+    dice, tail = random.Random(answers), key[-PART:]
+    for where in (f"POST {API}/ask as a member", "the table users", "the table chunks", "the log"):
+        text = next(text for name, text in said if name == where)
+        places = [found.start(2) + 7 for found in _VECTORS.finditer(text)] + [found.start() + 20 for found in _HASHES.finditer(text)]
+        for at in [0, len(text), *places, *(dice.randrange(len(text)) for _ in range(20))]:
+            planted = _without_chance(text[:at] + tail + text[at:])
+            assert tail in planted, (where, at)
+
+
+@pytest.mark.parametrize("value, is_one", [
+    (np.full(384, 384 ** -0.5, dtype="<f4").tobytes(), True), (np.full((3, 384), 384 ** -0.5, dtype="<f4").tobytes(), True),
+    (np.full(384, 0.5, dtype="<f4").tobytes(), False), (b"QZXW" * 384, False), (b"QZXW", False), (b"", False),
+], ids=["one", "three", "of another length", "letters", "four letters", "nothing"])
+def test_only_a_vector_is_taken_for_one(value, is_one):
+    assert _is_a_vector(value) is is_one
+    said = f'{{"vectors_b64": "{base64.b64encode(value).decode()}", "message": "QZXW"}}'
+    assert _without_chance(said) == ('{"vectors_b64": "a vector", "message": "QZXW"}' if is_one else said)
+
+
+def test_a_hash_goes_only_if_it_is_that_of_the_password_and_nothing_else_that_looks_made_at_random_stays():
+    theirs, another = (bcrypt.hashpw(word.encode(), bcrypt.gensalt(4)).decode() for word in (MINE, "-".join(["another", "word"])))
+    assert _without_chance(f"('ann', '{theirs}', '{another}')") == f"('ann', 'a hash of what they typed', '{another}')"
+    # A value of this kind that somebody adds is said by name at once, and not in one run of a hundred.
+    drawn = "".join(random.Random(3).choices(string.ascii_letters + string.digits, k=43))
+    with pytest.raises(AssertionError, match="by chance: take it out by what it is"):
+        _parts_in(f'{{"state": "{drawn}"}}', "QZXW" * 10)
+    for said in ("QZXWVJK" * 6, "Body_ingest_files_api_v1_ingest_files_post", "cross-encoder/ms-marco-MiniLM-L-6-v2", "3f2b9c" * 8):
+        _parts_in(said, "never")
 
 
 def test_without_these_settings_settings_works_as_before(start, provider):

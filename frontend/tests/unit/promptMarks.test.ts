@@ -38,6 +38,9 @@ describe("the passages in a prompt", () => {
     const short = followUp.passages[COLONIES].text;
     expect(marked(message(long, short), { ...followUp, passages: cut(PENGUINS) })).toEqual([long, short]);
     expect(marked(message(followUp.passages[PENGUINS].text, long), { ...followUp, passages: cut(COLONIES) })).toEqual([followUp.passages[PENGUINS].text, long]);
+    // A line with the mark stands before each where a file numbers its own lines, and is no part of the passage before it.
+    const apart = message(`${long}\n[2] No passage.`, short).replace("\n[1] ", "\n=== 5d1f0c9ab372 passage 1 ===\n[1] ").replace(`\n[2] ${short}`, `\n=== 5d1f0c9ab372 passage 2 ===\n[2] ${short}`);
+    expect(marked(apart, { ...followUp, passages: cut(PENGUINS) })).toEqual([`${long}\n[2] No passage.`, short]);
     // A message that came only as its beginning stops inside a passage.
     expect(marked(message(followUp.passages[PENGUINS].text, long.slice(0, 2100), ""), { ...followUp, passages: cut(COLONIES) })).toEqual([followUp.passages[PENGUINS].text, long.slice(0, 2100)]);
   });

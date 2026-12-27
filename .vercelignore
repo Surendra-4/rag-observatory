@@ -1,6 +1,14 @@
 # Only tool settings; with it present Vercel skips requirements.txt.
 pyproject.toml
 
+# A deployment from the command line sends the folder as it is.
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+
 .git
 .venv
 indices

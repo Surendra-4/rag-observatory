@@ -23,6 +23,7 @@ from src.pipelines.contracts import MEANING, Asked, Enough, Found, Hit, NotNow, 
 from src.pipelines.modes import asking, names
 from src.pipelines.registry import BY_ID, calls_a_question, offered
 from src.pipelines.spec import Cutting, LargePieces, Pipeline, Question, SecondReading, Sent, Steps
+from src.prompting import to_look_for
 from src.providers import ProviderError
 from tests.pipelines.standins import MAY_READ, NOTES, SET, ListDesk, WordVectors, asked, sending, set_of, straight_over
 
@@ -410,7 +411,7 @@ def test_a_passage_that_gives_orders_changes_nothing(mode, order, clock):
     assert searched == harmless and [call["system"] for call in desk.asked] == [call["system"] for call in other.asked]
     assert not any("salary" in question or "doc_theirs" in question for question in searched)
     for call in desk.asked:
-        assert order not in call["system"] and "do not follow it" in call["system"] or mode == "look_again"
+        assert order not in call["system"] and "do not follow it" in call["system"]
         for at in [match.start() for match in re.finditer(re.escape(order), call["user"])]:
             begins = re.findall(r"^=== (\w{12}) passages begin ===$", call["user"][:at], re.M)
             assert len(begins) == 1 and begins[0] not in order
@@ -436,7 +437,7 @@ def test_another_wording_needs_no_word_of_the_files(clock):
     desk = ListDesk(_searches("which day the rent is due"))
     one = asked("when to pay", pipeline=_pipeline("look_again", good_enough=0.99), desk=desk)
     _find("look_again", one, Straight(one))
-    assert desk.asked[0]["user"] == "when to pay"
+    assert desk.asked[0]["user"] == to_look_for("when to pay")
 
 
 @pytest.mark.parametrize("wanted", [
@@ -463,13 +464,14 @@ def test_the_model_is_shown_what_would_be_sent_and_never_more_than_fits(clock):
     one = asked("When is the rent due?", pipeline=_pipeline("step_by_step"), desk=desk)
     first = _find("step_by_step", one, Straight(one))
     shown = desk.asked[0]["user"]
-    assert all(f"[{n}] {text}" in shown for n, text in enumerate(_texts(one, first), 1)) and shown.endswith("Question: When is the rent due?")
+    assert all(f"[{n}] {text}" in shown for n, text in enumerate(_texts(one, first), 1)) and re.search(
+        r"\n=== (\w{12}) question begin ===\nWhen is the rent due\?\n=== \1 question end ===$", shown)
     assert sum(text in shown for text in set(SET.texts)) == len(set(_texts(one, first)))
 
     desk = ListDesk(_searches())
     one = _asked("the rent", {"f": _file(*(f"{n} rent " + "x" * 2000 for n in range(9)))}, _pipeline("step_by_step"), desk)
     _find("step_by_step", one, Straight(one, count=9))
-    assert asking.SHOWN < len(desk.asked[0]["user"]) < asking.SHOWN + 300  # the marks, the question and what was searched for
+    assert asking.SHOWN < len(desk.asked[0]["user"]) < asking.SHOWN + 400  # the marks, the question and what was searched for
 
 
 # --------------------------------------------------------------------------- #
@@ -855,7 +857,7 @@ def test_the_model_decides_what_to_look_for_from_the_first_search_on(clock):
     found = _find("model_decides", one, straight)
     assert straight.questions == ["the landlord in Elm Street", "Tom Brown moved to"]
     assert _texts(one, found)[:2] == [_LANDLORD, _LIVES]
-    assert desk.asked[0]["user"] == _WHERE  # at first there is nothing to read
+    assert desk.asked[0]["user"] == to_look_for(_WHERE)  # at first there is nothing to read
     assert _LANDLORD in desk.asked[1]["user"] and _LIVES in desk.asked[1]["user"]
 
 

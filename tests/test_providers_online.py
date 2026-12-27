@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import traceback
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlsplit
 
@@ -29,7 +30,7 @@ from src.providers import (
     make_chat_provider,
 )
 from src.providers.anthropic import AnthropicProvider
-from src.providers.base import ChatNote, CutShort, NoAnswerError, ProviderError
+from src.providers.base import ChatNote, CutShort, NoAnswerError, ProviderError, UsedUpError
 from src.providers.gemini import GeminiProvider
 from src.providers.openai_compat import (
     GroqProvider,
@@ -594,22 +595,81 @@ def test_5xx_maps_to_unavailable_stream(http):
         list(_openai().stream_generate("Q?"))
 
 
+_CAP = (
+    "You have reached your API usage limits: your organization has crossed its monthly API usage threshold, set based on your "
+    "organization's API tier. You will regain access on 2026-09-01 at 00:00 UTC."
+)
+_OWN_LIMIT = "You have reached your specified API usage limits. You will regain access on 2026-09-01 at 00:00 UTC."
+_NO_CREDIT = "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."
+_QUOTA = "You exceeded your current quota, please check your plan and billing details."
+
+
+@pytest.mark.parametrize("make, status, error, day", [
+    (_anthropic, 429, {"type": "rate_limit_error", "message": _CAP, "details": {"error_code": "enforced_spend_limit_reached"}}, True),
+    (_anthropic, 400, {"type": "invalid_request_error", "message": _OWN_LIMIT}, True),
+    (_anthropic, 400, {"type": "invalid_request_error", "message": _NO_CREDIT}, False),
+    (_anthropic, 402, {"type": "billing_error", "message": "There is an issue with your billing or payment information."}, False),
+    (_openai, 429, {"type": "insufficient_quota", "code": "insufficient_quota", "message": _QUOTA}, False),
+], ids=["the cap of the tier", "a limit its owner set", "no credit", "a bill", "no quota"])
+def test_an_account_that_may_spend_no_more_is_the_admins_business(http, monkeypatch, make, status, error, day):
+    """Whoever asked is told that there is no answer for now, and when there will be, if the provider says. It is not their
+    account and not their credit. The admin reads all of it, where the model is chosen, and that waiting a minute is no use."""
+    now = [datetime(2026, 8, 30, tzinfo=timezone.utc).timestamp()]
+    monkeypatch.setattr(online_base, "_now", lambda: now[0])
+    provider = make()
+    http.next_response = _refusal(json.dumps({"error": error}), status_code=status)
+    with pytest.raises(UsedUpError) as info:
+        list(provider.stream_generate("Q?"))
+    label = provider.capabilities.label
+    assert info.value.message == (
+        f"{label} does not answer this server for now, because what its account may spend is used up."
+        + (" It says it will answer again on 1 September 2026, 00:00 UTC." if day else "")
+    )
+    assert error["message"] in info.value.for_admin
+    assert info.value.until == (datetime(2026, 9, 1, tzinfo=timezone.utc).timestamp() if day else None)
+    assert provider.trouble is not None and provider.trouble.at_the_provider and "account of its key" in provider.trouble.way_out
+    assert (provider.trouble.until is None) is not day
+
+    # A day that is over already is not told as one to come.
+    now[0] += 7 * 24 * 60 * 60
+    http.next_response = _refusal(json.dumps({"error": error}), status_code=status)
+    assert "will answer again" not in provider.generate("Q?")
+
+
+def test_a_limit_of_a_minute_is_not_taken_for_one_of_the_account(http):
+    said = (
+        "This request would exceed your organization's rate limit of 2,000,000 input tokens per minute (org: 0f3a, model: claude-sonnet-5-6). "
+        "For details, refer to: https://docs.claude.com/en/api/rate-limits. You can see the response headers for current usage. Please reduce "
+        "the prompt length or the maximum tokens requested, or try again later. You may also contact sales at https://claude.com/contact-sales "
+        "to discuss your options for a rate limit increase."
+    )
+    http.next_response = _refusal(json.dumps({"error": {"type": "rate_limit_error", "message": said}}), status_code=429)
+    provider = _anthropic()
+    with pytest.raises(ProviderUnavailableError) as info:
+        list(provider.stream_generate("Q?"))
+    assert info.value.message == (
+        "Anthropic refused the request (HTTP 429): Please reduce the prompt length or the maximum tokens requested, or try again later."
+    )
+    assert not isinstance(info.value, UsedUpError) and provider.trouble is None and "contact sales" in info.value.for_admin
+
+
+@pytest.mark.parametrize("make, said", [
+    (_anthropic, "prompt is too long: 1200000 tokens > 1000000 maximum"),
+    (_groq, "Please reduce the length of the messages or completion."),
+    (_openrouter, "This endpoint's maximum context length is 131072 tokens. However, you requested about 140000 tokens."),
+    (_gemini, "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)."),
+])
+def test_what_is_too_long_for_the_model_says_what_to_do_about_it(http, make, said):
+    http.next_response = _refusal(json.dumps({"error": {"message": said}}))
+    with pytest.raises(ProviderError) as info:
+        list(make().stream_generate("Q?"))
+    assert info.value.message.endswith(f"(HTTP 400): {said.removesuffix('.')}. Try fewer passages, a shorter question or a new conversation.")
+    http.next_response = _refusal('{"error":{"message":"Something else is wrong."}}')
+    assert "Try fewer passages" not in make().generate("Q?")
+
+
 def test_a_403_or_429_says_what_the_provider_said(http):
     """Both have more than one cause, and only the provider's words tell them apart."""
-    # OpenAI: out of credit is a 429, and waiting does not fix it.
-    http.next_response = _refusal(
-        '{"error":{"message":"You exceeded your current quota, please check your plan and billing details.",'
-        '"type":"insufficient_quota","param":null,"code":"insufficient_quota"}}', status_code=429)
-    with pytest.raises(ProviderUnavailableError, match=r"OpenAI refused the request \(HTTP 429\): You exceeded your current quota"):
-        list(_openai().stream_generate("Q?"))
-
-    # Anthropic: a spending cap is a 429 too.
-    http.next_response = _refusal(
-        '{"type":"error","error":{"type":"rate_limit_error","message":"You have reached your API usage limits: ...",'
-        '"details":{"error_code":"enforced_spend_limit_reached"}},"request_id":"req_018EeWyXxfu5pfWkrYcMdjWG"}',
-        status_code=429)
-    assert "You have reached your API usage limits" in _anthropic().generate("Q?")
-
     # OpenRouter: a moderation flag is a 403, and nothing is wrong with the key.
     http.next_response = _refusal(
         '{"error":{"code":403,"message":"Your chosen model requires moderation and your input was flagged",'
@@ -694,16 +754,16 @@ def _limit_body(message: str) -> str:
 
 def test_a_limit_message_keeps_its_wait_and_leaves_out_the_account(http):
     """What the person asking reads: when to try again, and not whose account the key is on,
-    how much it may use or how much is gone.
+    how much it may use, how much is gone or where to buy more.
     Cut at 200 characters, Groq's message ended "Please try ag"."""
     http.next_response = _refusal(_limit_body(_GROQ_LIMIT), status_code=429)
     with pytest.raises(ProviderUnavailableError) as info:
         list(_groq().stream_generate("Q?"))
     assert info.value.message == (
         "Groq refused the request (HTTP 429): Rate limit reached for model `openai/gpt-oss-120b` service tier `on_demand` "
-        "on requests per minute (RPM). Please try again in 5.12s. "
-        "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+        "on requests per minute (RPM). Please try again in 5.12s."
     )
+    assert "https://console.groq.com/settings/billing" in info.value.for_admin  # who reads what else it said
     # The answer box gets the same words.
     http.next_response = _refusal(_limit_body(_GROQ_LIMIT), status_code=429)
     shown = _groq().generate("Q?")
@@ -719,8 +779,7 @@ def test_a_limit_message_keeps_its_wait_and_leaves_out_the_account(http):
         list(_openai().stream_generate("Q?"))
     assert info.value.message == (
         "OpenAI refused the request (HTTP 429): Rate limit reached for gpt-6.2-sol on tokens per min (TPM). "
-        "Please try again in 2s. "
-        "Visit https://platform.openai.com/account/rate-limits to learn more."
+        "Please try again in 2s."
     )
 
 
@@ -735,8 +794,7 @@ def test_a_request_too_large_for_the_plan_is_said_in_the_providers_words(http):
         list(_groq().stream_generate("Q?"))
     assert info.value.message == (
         "Groq request failed (HTTP 413): Request too large for model `openai/gpt-oss-120b` service tier `on_demand` "
-        "on tokens per minute (TPM), please reduce your message size and try again. "
-        "Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+        "on tokens per minute (TPM), please reduce your message size and try again."
     )
     # A body with no words of its own is still quoted, shortened where a word ends.
     http.next_response = _refusal("<html><body>" + "Payload too large. " * 30 + "</body></html>", status_code=413)

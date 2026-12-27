@@ -75,7 +75,8 @@ def save_test_set(
     return _answer(sets.make(library, user.id, SetOfQuestions(name=req.name, questions=req.questions)), request_id)
 
 
-@router.get("/test-sets/{test_set_id}", response_model=QuestionSetResponse)
+# Each quote is looked for in its file anew. With 200 questions that is several times the work of any answer without a limit.
+@router.get("/test-sets/{test_set_id}", response_model=QuestionSetResponse, dependencies=[Depends(ratelimit.readings)])
 def read_test_set(
     test_set_id: MadeUpId, user=Depends(get_current_user), library=Depends(_library), request_id: str = Depends(get_request_id),
 ) -> QuestionSetResponse:

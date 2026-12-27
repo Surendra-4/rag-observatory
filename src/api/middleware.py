@@ -1,23 +1,35 @@
-"""HTTP middleware: correlation IDs, per-request timing, and keeping what failed."""
+"""HTTP middleware: correlation IDs, per-request timing, keeping what failed, and how much is read of someone who is not signed in."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 
+from fastapi import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import failures
+from src.api.dependencies import bearer_token, unauthorized
+from src.auth.security import read_token
+from src.config import get_settings
 from src.logging_setup import get_logger
 from src.observability import get_metrics
 
 logger = get_logger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
+#: An id that comes with a request goes into every log line of it, and back. So one that is longer than ids are, or has
+#: more in it than letters, digits and signs, is not taken.
+_AN_ID = re.compile(r"[!-~]{1,200}")
+
+#: What someone who is not signed in may send in one request: many times an address, a password and a name.
+STRANGER_BYTES = 64 * 1024
+_READ_BY_HAND = "/api/v1/usage"
 
 
 def _route_template(request: Request) -> str:
@@ -33,16 +45,16 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
     """
     Per-request correlation ID.
 
-    * Echoes ``X-Request-ID`` from inbound if present (downstream callers
-      that already correlate requests can keep their IDs intact).
+    * Echoes ``X-Request-ID`` from inbound if present and an id by its looks
+      (downstream callers that already correlate requests can keep their IDs intact).
     * Otherwise generates a UUID4.
     * Stores on ``request.state.request_id`` for the entire request.
     * Also returned in the response's ``X-Request-ID`` header.
     """
 
     async def dispatch(self, request: Request, call_next):
-        inbound = request.headers.get(REQUEST_ID_HEADER)
-        request_id = inbound if inbound else str(uuid.uuid4())
+        inbound = request.headers.get(REQUEST_ID_HEADER, "")
+        request_id = inbound if _AN_ID.fullmatch(inbound) else str(uuid.uuid4())
         request.state.request_id = request_id
 
         response: Response = await call_next(request)
@@ -51,6 +63,43 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
         # host, and a cache between the server and the person may then keep it. The few that stream say their own.
         response.headers.setdefault("Cache-Control", NOT_TO_BE_KEPT)
         return response
+
+
+class StrangersSendLittle:
+    """Where people sign in, a request is read only so far unless it carries a token that this server has signed.
+
+    FastAPI reads the whole body of a request, into memory or, with files in it, onto the disk, before any guard is asked who
+    sent it. A serverless host passes on a few megabytes at most. A server of one's own takes what comes, so anyone could
+    fill it up without an account. Whoever sends more is told what they would have been told without it: to sign in or, where
+    that is what they are doing, that it is too much. ``POST /usage`` reads its body by hand, stops far sooner, and
+    never says anything but 204.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] == _READ_BY_HAND or not get_settings().auth.required:
+            await self.app(scope, receive, send)
+            return
+        read = 0
+
+        async def as_far_as_it_goes() -> Message:
+            nonlocal read
+            message = await receive()
+            before, read = read, read + len(message.get("body", b""))
+            if before <= STRANGER_BYTES < read and self._is_strange(Request(scope)):
+                if "/auth/" in scope["path"]:
+                    raise HTTPException(status_code=413, detail="That is more than this can take.")
+                raise unauthorized()
+            return message
+
+        await self.app(scope, as_far_as_it_goes, send)
+
+    @staticmethod
+    def _is_strange(request: Request) -> bool:
+        token = bearer_token(request)
+        return token is None or read_token(token) is None
 
 
 class TimingMiddleware(BaseHTTPMiddleware):

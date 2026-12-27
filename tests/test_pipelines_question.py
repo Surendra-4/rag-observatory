@@ -29,6 +29,7 @@ from src.pipelines.question.rules import abbreviations, clean_up, route
 from src.pipelines.rereading import chat
 from src.pipelines.rereading.chat import NotRead, reread
 from src.pipelines.spec import Pipeline, Question, SecondReading
+from src.prompting import behind_numbers
 from src.providers.base import NoAnswerError, ProviderError, ProviderUnavailableError
 from tests.pipelines.standins import FILES, LEASE, MAY_READ, NOTES, SET, SHARED, ListDesk, by_meaning, set_of
 
@@ -163,9 +164,10 @@ def test_a_thousand_hostile_questions_and_passages_neither_end_their_block_nor_b
         system, user = chat.messages(question, texts)
         mark = user[4:16]
         assert system == chat.RULES and not any(mark in text for text in [question, *texts])
-        numbered = "\n\n".join(f"[{n}] {text}" for n, text in enumerate(texts, 1))
+        in_a_row = "\n\n".join(f"[{n}] {text}" for n, text in enumerate(texts, 1))
+        assert behind_numbers(mark, texts) == in_a_row or f"=== {mark} passage {len(texts)} ===\n[{len(texts)}] {texts[-1]}" in user
         assert user == (
-            f"=== {mark} passages begin ===\n{numbered}\n=== {mark} passages end ===\n\n"
+            f"=== {mark} passages begin ===\n{behind_numbers(mark, texts)}\n=== {mark} passages end ===\n\n"
             f"=== {mark} question begin ===\n{question}\n=== {mark} question end ==="
         )
 

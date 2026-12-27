@@ -57,6 +57,15 @@ class ProviderUnavailableError(ProviderError):
         super().__init__(message, provider=provider, retriable=True)
 
 
+class UsedUpError(ProviderUnavailableError):
+    """What the account of the server's key may spend is used up. No minute of waiting changes that: the limit is raised, or
+    credit added, at the provider, or the month ends. ``until``: when it says that it answers again, in Unix time."""
+
+    def __init__(self, message: str, *, provider: Optional[str] = None, until: Optional[float] = None):
+        super().__init__(message, provider=provider)
+        self.until = until
+
+
 class ProviderAuthError(ProviderError):
     """Authentication failed — missing/invalid API key. Not retriable."""
 
@@ -101,7 +110,12 @@ class Trouble:
     #: When this is no longer taken for how things are, by ``time.monotonic``. None: not before it
     #: answers, or another key or model takes its place.
     until: Optional[float] = None
+    #: Whether it is put right at the provider, and not where this server's key and model are set.
+    at_the_provider: bool = False
 
+
+#: What whoever asked can do where all of it is too long for the model.
+SHORTER = "Try fewer passages, a shorter question or a new conversation."
 
 # Where something is on the server or in its network: a web address, an IP address, a folder.
 _ADDRESS = re.compile(r"\bhttps?://[^\s\"'<>)`]+|(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?![\w.])")

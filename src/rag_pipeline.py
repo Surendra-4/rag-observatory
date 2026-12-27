@@ -50,6 +50,7 @@ from src.interfaces import RerankerProtocol, StoreChanged, VectorStoreProtocol
 from src.logging_setup import configure_from_settings, get_logger, why_not
 from src.metadata import EMBEDDED_BY, UNKNOWN_MODEL, readable_metadata
 from src.observability import get_metrics
+from src.prompting import PASSAGE_CHARS, to_restate
 from src.providers import ChatModelConfig, CutShort, make_chat_provider
 from src.providers.base import ChatNote, noting
 from src.providers.environment import fixed_chat_model
@@ -125,12 +126,6 @@ def _earlier_turns(history: Sequence[Tuple[str, str]], answer_chars: int) -> Lis
     return [(q, _CITATION.sub("", a)[:answer_chars]) for q, a in list(history)[-HISTORY_TURNS:]]
 
 
-# Small models follow a short, firm instruction best, and one line is easy to pick out.
-_REWRITE_ASK = (
-    "Rewrite the last question so that it can be understood without the conversation. "
-    "Keep its language and meaning, and add nothing new. Do not answer it. "
-    "Reply with the rewritten question alone, on one line."
-)
 _REWRITE_CHARS = 600
 _QUESTION_MARK = re.compile(r"[?？؟]")
 _DECORATION = " \t*_`~\"'“”‘’„«»「」『』"
@@ -1943,9 +1938,9 @@ class RAGPipeline:
         """Restate a follow-up so that it can be searched for on its own.
 
         "And for pets?" finds nothing by itself. The chat model rewrites it from
-        the conversation; if that fails, or its reply holds no usable question,
-        the previous question is put in front, which at least carries the topic
-        along.
+        the conversation; if that fails, or no call to it is left, or its reply
+        holds no usable question, the previous question is put in front, which at
+        least carries the topic along.
         """
         if not history:
             if steps is not None:
@@ -1953,14 +1948,20 @@ class RAGPipeline:
             return question
         recent = _earlier_turns(history, 400)
         fallback = f"{recent[-1][0]} {question}"
-        turns = "\n".join(f"Question: {q}\nAnswer: {a}" for q, a in recent)
-        prompt = f"{_REWRITE_ASK}\n\n{turns}\n\nLast question: {question}\nRewritten question:"
+        prompt = to_restate(question, recent)
         llm, note = self.llm, None if steps is None and spending is None else ChatNote()
         reply: Optional[str] = None
         picked: Optional[str] = None
         problem: Optional[str] = None
         if spending is not None:
-            spending.turn("follow_up", len(prompt))
+            from src.pipelines.contracts import Refused  # only there are calls counted
+
+            try:
+                spending.turn("follow_up", len(prompt))
+            except Refused:  # no call is left for now. The passages are found without one, and whoever asked is to have them
+                if steps is not None:
+                    steps.ran("restated", method="previous_question", problem="no_call_left", model=llm.model)
+                return fallback
         t0 = time.perf_counter()
         try:
             reply = "".join(llm.stream_generate(prompt, None, max_tokens=120, temperature=0.0, **noting(note)))
@@ -1995,7 +1996,8 @@ class RAGPipeline:
     def length_of(question: str, passages: Sequence[str], history: Sequence[Tuple[str, str]]) -> int:
         """About how many characters the chat model is sent to answer from, for whoever counts what it takes."""
         turns = _earlier_turns(history, HISTORY_ANSWER_CHARS)
-        return len(question) + sum(map(len, passages)) + sum(len(part) for turn in turns for part in turn)
+        read = sum(min(len(text), PASSAGE_CHARS) for text in passages)
+        return len(question) + read + sum(len(part) for turn in turns for part in turn)
 
     def ask(
         self, question: str, k_docs: int = 3, return_sources: bool = True,

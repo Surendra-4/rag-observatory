@@ -20,6 +20,7 @@ from src.providers.base import (
     ProviderUnavailableError,
     RerankerModelConfig,
     UnknownProviderError,
+    UsedUpError,
 )
 from src.providers.registry import (
     get_provider_capabilities,
@@ -58,6 +59,7 @@ __all__ = [
     "SecretStore",
     "SecretsUnreadable",
     "UnknownProviderError",
+    "UsedUpError",
     "get_provider_capabilities",
     "get_secret_store",
     "is_registered",

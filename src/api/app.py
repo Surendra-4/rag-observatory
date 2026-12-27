@@ -50,7 +50,7 @@ from src import failures, usage
 from src.api import ratelimit
 from src.api.dependencies import get_current_user, get_request_id, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
-from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, TimingMiddleware
+from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, StrangersSendLittle, TimingMiddleware
 from src.api.schemas import ErrorResponse, Spent, SpentCall, SpentCost, SpentStage
 from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
 from src.logging_setup import configure_from_settings, get_logger, why_not
@@ -283,6 +283,7 @@ def create_app(
         lifespan=_build_lifespan(resolved, init_pipeline),
     )
 
+    app.add_middleware(StrangersSendLittle)  # the first is the innermost: the others see its answers
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved.api.cors_origins,

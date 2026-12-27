@@ -86,7 +86,8 @@ def start_run(
     return RunStartedResponse(id=entry.id, **needs._asdict(), request_id=request_id)
 
 
-@router.get("/runs/{run_id}", response_model=RunResponse)
+# It holds the words of every passage that was found, looked up anew. With 200 questions that is half a second of work.
+@router.get("/runs/{run_id}", response_model=RunResponse, dependencies=[Depends(ratelimit.readings)])
 def read_run(
     run_id: MadeUpId, user=Depends(get_current_user), library=Depends(_library), request_id: str = Depends(get_request_id),
 ) -> RunResponse:
@@ -120,7 +121,8 @@ def go_on(
     )
 
 
-@router.get("/compare", response_model=CompareResponse)
+# Ten thousand draws of the questions for each metric: half a second of work with 200 questions and all metrics.
+@router.get("/compare", response_model=CompareResponse, dependencies=[Depends(ratelimit.measuring)])
 def compare_runs(a: MadeUpId, b: MadeUpId, user=Depends(get_current_user), request_id: str = Depends(get_request_id)) -> CompareResponse:
     metrics, questions, warning = runs.compared(user.id, a, b)
     return CompareResponse(

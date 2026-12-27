@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -81,7 +81,7 @@ jobs:
       - run: python scripts/fetch_models.py
       - run: >-
           pytest tests/test_account.py tests/test_add_again.py tests/test_auth_api.py tests/test_auth_takeover.py tests/test_backup.py
-          tests/test_evaluation_runs.py tests/test_evaluation_suggest.py tests/test_evaluation_together.py tests/test_pipelines_ask_pipeline.py
+          tests/test_evaluation_runs.py tests/test_evaluation_suggest.py tests/test_evaluation_together.py tests/test_every_route.py tests/test_pipelines_ask_pipeline.py
           tests/test_conversations.py tests/test_db.py tests/test_delete_account.py tests/test_empty_vocabulary.py
           tests/test_files_of_one_name.py tests/test_hosted_mode.py tests/test_ingest_metadata.py
           tests/test_lab_api.py tests/test_model_changed.py tests/test_pipelines_api.py tests/test_pipelines_cuts.py

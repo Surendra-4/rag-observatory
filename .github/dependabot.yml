@@ -20,6 +20,10 @@ updates:
       # the pull request for a known vulnerability as well.
       - dependency-name: chromadb
         update-types: ["version-update:semver-patch", "version-update:semver-minor", "version-update:semver-major"]
+      # 1.0 renamed what src/onnx_models.py calls (enable_truncation, enable_padding). The rule below did not hold it back:
+      # a step from 0.x to 1.0 was proposed all the same. Not before that file is ported.
+      - dependency-name: tokenizers
+        versions: [">=1.0"]
       # The upper limit of a range is there for a reason, which stands beside it.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

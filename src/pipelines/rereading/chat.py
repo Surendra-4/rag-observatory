@@ -16,7 +16,7 @@ from src.logging_setup import get_logger
 from src.pipelines.contracts import Desk, Enough, Hit, NotRead, PassageSet, Refused, Reply
 from src.pipelines.registry import BY_ID
 from src.pipelines.spec import SecondReading
-from src.prompting import block, mark
+from src.prompting import behind_numbers, block, mark
 from src.providers.base import ProviderError
 
 logger = get_logger(__name__)
@@ -73,8 +73,7 @@ def reread(question: str, hits: List[Hit], passages: PassageSet, how: SecondRead
 def messages(question: str, texts: Sequence[str]) -> Tuple[str, str]:
     """The system part and the user part of the call. The same input always gives the same two texts."""
     own = mark(question, texts, ())
-    numbered = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(texts, 1))
-    return RULES, f"{block(own, 'passages', numbered)}\n\n{block(own, 'question', question)}"
+    return RULES, f"{block(own, 'passages', behind_numbers(own, texts))}\n\n{block(own, 'question', question)}"
 
 
 def _order(reply: Reply, count: int) -> Optional[List[int]]:

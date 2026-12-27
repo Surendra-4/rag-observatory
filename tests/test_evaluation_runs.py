@@ -24,6 +24,7 @@ from src.evaluation import going, judge, runs, written
 from src.pipelines.contracts import Refused
 from src.pipelines.spec import Pipeline, Sent
 from src.providers import ProviderError, reset_secret_store
+from src.providers.base import Trouble
 from tests.evaluation_run_parts import CATS, DOGS, QUINCE, RENT, asks, furnished, three_questions
 
 NO_RUN = (404, "not_found", "There is no such run.")
@@ -410,6 +411,37 @@ def test_a_provider_that_fails_is_asked_again_and_not_for_ever(room):
     whole = room.ann.to_the_end(run)  # the third time for the first question: it goes on without
     assert [result["no_answer"] for result in whole["results"]] == [str(down), None]
     assert whole["results"][0]["why_none"]["faithfulness"] == str(down) and whole["results"][1]["verdict"] is not None
+
+
+@pytest.mark.parametrize("lasts", [False, True], ids=["away for a while", "its key was refused"])
+def test_while_the_provider_is_away_for_everyone_a_run_keeps_its_place(room, lasts):
+    """It is no fault of the question. Three quick tries and on to the next one: that way an outage of five minutes ended a run
+    with not one answer in it. What stands in the way of every question is known from the last one (``ModelProvider.trouble``)."""
+    down = ProviderError("The chat model does not answer just now.", provider="scripted")
+    run = room.ann.begin(room.ann.make_set(*three_questions()[:2]), JUDGED, judged=2)
+    room.library.llm.trouble = Trouble(str(down), "Wait.", until=None if lasts else 1.0)
+    waited = []
+    for _ in range(going.TRIES_AWAY - 1):
+        room.chat.trouble = [down]
+        went = room.ann.go(run)
+        assert went["entry"]["state"] == "waiting" and went["why"].startswith(str(down))
+        waited.append(went["wait_s"])
+    assert waited == [going.FAILED_S] * 2 + [going.AWAY_S] * (going.TRIES_AWAY - 3) and sum(waited) > 55 * 60
+    if lasts:  # nobody can say how long whoever runs the server takes for that
+        room.chat.trouble = [down]
+        assert room.ann.go(run)["entry"]["state"] == "waiting"
+    room.library.llm.trouble = None  # it answered somebody
+    whole = room.ann.to_the_end(run)
+    assert [(result["no_answer"], result["no_verdict"]) for result in whole["results"]] == [(None, None)] * 2
+
+
+def test_a_provider_that_stays_away_is_not_asked_for_ever(room):
+    down = ProviderError("The chat model does not answer just now.", provider="scripted")
+    run = room.ann.begin(room.ann.make_set(three_questions()[0]), JUDGED, judged=1)
+    room.library.llm.trouble = Trouble(str(down), "Wait.", until=1.0)
+    room.chat.trouble = [down] * going.TRIES_AWAY
+    whole = room.ann.to_the_end(run)
+    assert [result["no_answer"] for result in whole["results"]] == [str(down)] and room.chat.trouble == []
 
 
 def test_a_question_that_cannot_be_searched_for_is_in_no_average(room):

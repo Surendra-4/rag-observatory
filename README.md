@@ -58,7 +58,7 @@ The [Privacy page](https://ragobservatory.com/privacy) says what is stored, for 
 
 ## Run it yourself
 
-You need Node 20.19 or newer, and Python 3.10, 3.11 or 3.12. On 3.12 one package is compiled during the install, which takes a C++ compiler and Python's header files; on the other two nothing is. Newer versions of Python are not supported yet.
+You need Node 20.19 or newer, and Python 3.11 or 3.12. On 3.12 one package is compiled during the install, which takes a C++ compiler and Python's header files; on 3.11 nothing is. Newer versions of Python are not supported yet. Python 3.10 no longer is: it gets no security fixes any more, and two packages that read files have theirs only from 3.11 on.
 
 ```bash
 git clone https://github.com/Surendra-4/rag-observatory.git
@@ -81,7 +81,7 @@ Open http://localhost:3000 and make an account. It stays on your machine, in `va
 
 Adding files, searching, every step of a search and the Indexes room work at once. Written answers need a chat model: run `ollama pull llama3.2` with [Ollama](https://ollama.com) and choose it in **Settings**, or save a key there for OpenAI, Anthropic, Google Gemini, Groq or OpenRouter. To read text out of images, install Tesseract.
 
-**Which Python.** Take a release with the fix for CVE-2026-3276: 3.10.21, 3.11.16, 3.12.14 or later. Without it, one added file full of combining accents can keep a processor busy for hours. A Linux distribution can have the fix under an older number.
+**Which Python.** Take a release with the fix for CVE-2026-3276: 3.11.16, 3.12.14 or later. Without it, one added file full of combining accents can keep a processor busy for hours. A Linux distribution can have the fix under an older number.
 
 **From the command line.** Everything the site does goes through the API:
 

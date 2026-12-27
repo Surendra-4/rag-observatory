@@ -376,6 +376,13 @@ describe("what a step shows", () => {
     expect(look("The question").getByText(/could not be used, so your previous question was put in front/)).toBeInTheDocument();
   });
 
+  it("The question: that no call to the chat model was free to restate it", async () => {
+    const restated = { ...followUp.question.restated, method: "previous_question" as const, problem: "no_call_left" as const, messages: [], reply: null };
+    await followed({ ...followUp, question: { ...followUp.question, restated } });
+    expect(look("The question").getByText(/had no call free, so your previous question was put in front/)).toBeInTheDocument();
+    expect(look("The question").queryByText("What the chat model was given")).toBeNull();
+  });
+
   it("the two searches: their passages in order, each with its score", async () => {
     await followed();
     const rows = (name: string) => texts(look(name).getAllByRole("listitem"));

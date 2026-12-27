@@ -15,7 +15,7 @@ from src.evaluation.judge import without_citations
 from src.pipelines import registry
 from src.pipelines.contracts import Outcome
 from src.pipelines.spec import Pipeline
-from src.prompting import messages
+from src.prompting import PASSAGE_CHARS, messages
 from src.providers import prices
 
 #: What a question gets whose search sent nothing: the chat model is not asked then, in Ask as here.
@@ -24,7 +24,7 @@ NOTHING_SENT = "Nothing was found that this pipeline sends to the chat model, so
 
 def passages(pipeline: Pipeline, outcome: Outcome) -> List[str]:
     """The passages as the chat model gets them: each with where it is from in front, if the pipeline says so."""
-    texts = [result["text"] for result in outcome.results]
+    texts = [result["text"][:PASSAGE_CHARS] for result in outcome.results]
     if not pipeline.answer.say_where_from:
         return texts
     say = registry.BY_ID["answer.say_where_from"].load()
