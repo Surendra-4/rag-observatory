@@ -1,4 +1,5 @@
-"""HTTP middleware: correlation IDs, per-request timing, keeping what failed, and how much is read of someone who is not signed in."""
+"""HTTP middleware: correlation IDs, per-request timing, keeping what failed, how much is read of someone who is not signed
+in, and where a request comes from."""
 
 from __future__ import annotations
 
@@ -8,12 +9,13 @@ import time
 import uuid
 
 from fastapi import HTTPException
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from src import failures
+from src import failures, where_offered
 from src.api.dependencies import bearer_token, unauthorized
 from src.auth.security import read_token
 from src.config import get_settings
@@ -100,6 +102,24 @@ class StrangersSendLittle:
     def _is_strange(request: Request) -> bool:
         token = bearer_token(request)
         return token is None or read_token(token) is None
+
+
+class WhereFrom:
+    """Where whoever runs the server has it looked at, looks once at where each request comes from, and keeps the answer
+    for as long as the request is answered (src/where_offered.py). Else it passes the request on and reads nothing."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not where_offered.in_use():
+            await self.app(scope, receive, send)
+            return
+        decided = where_offered.decide_for(Headers(scope=scope))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            where_offered.forget(decided)
 
 
 class TimingMiddleware(BaseHTTPMiddleware):

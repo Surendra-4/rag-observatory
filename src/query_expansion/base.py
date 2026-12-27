@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -103,8 +104,9 @@ class LLMExpander:
         """
         pool = ThreadPoolExecutor(max_workers=1)
         try:
+            # With the context of the request: it says, among else, whether the model may be used for it.
             future = pool.submit(
-                self._llm.complete, prompt=prompt, context=None,
+                contextvars.copy_context().run, self._llm.complete, prompt=prompt, context=None,
                 max_tokens=max_tokens, temperature=temperature,
             )
             return future.result(timeout=self.timeout_s)

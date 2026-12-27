@@ -857,10 +857,12 @@ def _text_settings(model: type = Settings, path: Tuple[str, ...] = ()) -> Iterat
             yield f"RAG_{'__'.join((*path, name))}".upper()
 
 
-# Shown on purpose (the models), or a name the server has to know. None is a secret or an address.
+# Shown on purpose (the models), a name the server has to know, or codes of countries and regions, which have a form of
+# their own and stop the server otherwise. None is a secret or an address.
 KNOWN = {
     "RAG_EMBEDDER__MODEL_NAME", "RAG_RERANKER__MODEL_NAME", "RAG_LLM__MODEL", "RAG_EMBEDDER__DEVICE",
     "RAG_BM25__LANGUAGE", "RAG_LOGGING__LEVEL", "RAG_LLM__PROVIDER", "RAG_AUTH__JWT_ALGORITHM", "RAG_DATABASE__SCHEMA_NAME",
+    "RAG_LLM__COUNTRIES", "RAG_LLM__REGIONS_LEFT_OUT",
 }
 
 

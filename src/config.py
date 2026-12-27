@@ -154,6 +154,18 @@ class BM25Settings(BaseModel):
     use_stemmer: bool = True
 
 
+def _codes(value: str, form: str, name: str, what: str) -> str:
+    """The codes of a comma-separated list, in capitals and once each. A typo stops the server from starting: a country
+    whose code is misspelt would be refused, or a part that is left out let in."""
+    codes = []
+    for n, entry in enumerate(value.split(","), start=1):
+        code = entry.strip().upper()
+        if code and not re.fullmatch(form, code):
+            raise ValueError(f"{name}: entry {n} is not {what}. Separate the codes with commas.")
+        codes += [code] if code else []
+    return ",".join(dict.fromkeys(codes))
+
+
 class LLMSettings(BaseModel):
     # An online provider, which with ``RAG_LLM_KEY`` (see ``llm_key``) fixes the chat model of
     # this server: Settings can then not change it. See src/providers/environment.py.
@@ -166,6 +178,35 @@ class LLMSettings(BaseModel):
     # server that requires sign-in (a proxy, a compatible server of your own).
     # Questions and the passages they are answered from are sent there.
     allowed_base_urls: List[str] = Field(default_factory=list)
+    # Where the chat model may be used (src/where_offered.py). With the first two set, a chat model is asked and an account
+    # made only for a request from one of the countries: ISO 3166-1 alpha-2 codes, separated by commas. The header is the
+    # one in which the host tells the visitor's country, and has to be one that the host itself sets, over what a visitor
+    # sends. For a part of a country that is left out, the other two: ISO 3166-2 codes, and the header that tells the part.
+    country_header: Optional[str] = None
+    countries: str = ""
+    region_header: Optional[str] = None
+    regions_left_out: str = ""
+
+    @field_validator("country_header", "region_header")
+    @classmethod
+    def _header_name(cls, value: Optional[str]) -> Optional[str]:
+        """A name that no header can have would never be found, and every visitor would be refused."""
+        name = (value or "").strip()
+        if not name:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]+", name):
+            raise ValueError("RAG_LLM__COUNTRY_HEADER and RAG_LLM__REGION_HEADER each take the name of one request header.")
+        return name
+
+    @field_validator("countries")
+    @classmethod
+    def _country_codes(cls, value: str) -> str:
+        return _codes(value, "[A-Z]{2}", "RAG_LLM__COUNTRIES", "a two-letter country code, such as ISO 3166-1 gives")
+
+    @field_validator("regions_left_out")
+    @classmethod
+    def _region_codes(cls, value: str) -> str:
+        return _codes(value, "[A-Z]{2}-[A-Z0-9]{1,3}", "RAG_LLM__REGIONS_LEFT_OUT", "an ISO 3166-2 code, such as XX-12")
 
     @field_validator("provider")
     @classmethod

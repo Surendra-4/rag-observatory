@@ -112,6 +112,8 @@ export type SetupReason =
   | "no_chat_model"
   /** One is chosen, but it cannot be used right now. The admin reads why in Settings. */
   | "chat_model_not_in_use"
+  /** One can, and it is not offered from where this request comes. */
+  | "not_offered_here"
   /** The program with the chat model does not answer. */
   | "not_running"
   /** Everything is in a database, and there is no disk for the files of an index. */

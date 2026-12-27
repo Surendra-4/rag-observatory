@@ -24,6 +24,7 @@ from pydantic import ValidationError
 from sqlalchemy import CursorResult, delete, exists, false, func, insert, select, update
 from sqlalchemy.orm import Session
 
+from src import where_offered
 from src.auth.service import hold_account
 from src.config import get_settings
 from src.db.models import SavedTestRun, SavedTestSet
@@ -161,13 +162,21 @@ def amounts(metrics: Sequence[str], questions: int, judged: int) -> Tuple[int, i
     return (judged or (questions if takes_one else 0)), judged
 
 
-def takes(library: Any, user: Any, pipeline: Pipeline, metrics: Sequence[str], questions: int, judged: int) -> Takes:
-    """What a run would take. Nothing is made, and nothing is asked."""
-    answers, judged = amounts(metrics, questions, judged)
+def _calls_to_search(pipeline: Pipeline) -> int:
+    """The most calls to the chat model that the search for one test question takes."""
     # A test question is never a follow-up, so nothing is asked to restate it.
     alone = pipeline.model_copy(update={"question": pipeline.question.model_copy(update={"follow_up_turns": 0})})
-    for_the_search = questions * (registry.calls_a_question(alone, get_settings().pipelines.most_calls)[1] - 1)
+    return registry.calls_a_question(alone, get_settings().pipelines.most_calls)[1] - 1
+
+
+def takes(library: Any, user: Any, pipeline: Pipeline, metrics: Sequence[str], questions: int, judged: int) -> Takes:
+    """What a run would take. Nothing is made, and nothing is asked. A run that would ask the chat model is refused where
+    that is not offered (src/where_offered.py): so none is begun there, and one of searches alone is."""
+    answers, judged = amounts(metrics, questions, judged)
+    for_the_search = questions * _calls_to_search(pipeline)
     calls = for_the_search + answers + judged
+    if calls:
+        where_offered.check()
     settings = get_settings().chat_budget
     reads = pipeline.second_reading.by in ("reader", "small_reader")
     seconds = (
@@ -419,6 +428,21 @@ def lacks(run: Run, place: int, result: Measured) -> Optional[str]:
     if place < judged and result.answer is not None and result.verdict is None and result.no_verdict is None:
         return "verdict"
     return None
+
+
+def would_ask_the_chat_model(run: KeptRun) -> bool:
+    """Whether going on with ``run`` would ask it: for an answer or a verdict that is still missing, or because its pipeline
+    asks it while it searches, and a question is still to be searched for."""
+    searched = {result.question_id: result for result in run.results}
+    answers, _ = amounts(run.metrics, len(run.test_set.questions), run.judged)
+    for place, question in enumerate(run.test_set.questions):
+        result = searched.get(question.id)
+        if result is None:
+            if place < answers or _calls_to_search(run.pipeline):
+                return True
+        elif lacks(run, place, result):
+            return True
+    return False
 
 
 def unfinished(run: KeptRun) -> List[str]:

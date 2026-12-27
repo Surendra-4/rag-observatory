@@ -50,6 +50,7 @@ from src.pipelines.spec import (
     Vectors,
 )
 from src.providers.base import ProviderError
+from src.refused import Refused as Refused  # given here too: it is where a stage of a pipeline looks for it
 
 #: How much of a long page goes into one segment.
 SEGMENT_CHARS = 20_000
@@ -62,15 +63,7 @@ MEANING, WORDS = "vector", "bm25"
 # Refusals
 # --------------------------------------------------------------------------- #
 
-
-class Refused(Exception):
-    """Why something is not done, for the person who asked: ``code`` is for a program to go by, the message is a
-    sentence. Raised anywhere below a route, it is answered in the site's own form of error (``src/api/app.py``)."""
-
-    def __init__(self, message: str, *, code: str, status: int = 422, details: Optional[Mapping[str, Any]] = None):
-        super().__init__(message)
-        self.message, self.code, self.status = message, code, status
-        self.details = dict(details) if details else None
+# ``Refused`` itself is in src/refused.py, where code that this file imports can have it too.
 
 
 class NotThereYet(Refused):

@@ -140,6 +140,22 @@ describe("running", () => {
     expect(screen.getAllByRole("status").some((one) => one.textContent === "Measured: 3 questions.")).toBe(true);
   });
 
+  it("says why there is no call where the chat model is not offered, and counts none", async () => {
+    const server = go();
+    const none = { left: 0, of: 0, resets_at: null };
+    const why = "Answers are not offered where you are, because the chat model’s company does not offer its service there. The pages to read are open.";
+    server.budget = { calls: none, yours: { questions: none, measuring: none }, passages: null, why };
+    await openRoom();
+    await screen.findByText("How much is the rent?");
+    fireEvent.click(within(part("What to measure")).getByRole("tab", { name: "The answer, judged" }));
+    expect(await within(part("What to measure")).findByText(why, { exact: false })).toBeInTheDocument();
+    fireEvent.click(within(part("What to measure")).getByRole("checkbox", { name: "Kept to the passages" }));
+    const run = part("Run it");
+    expect(within(run).getByText(why)).toBeInTheDocument();
+    expect(run).not.toHaveTextContent("0 of 0");
+    expect(run).not.toHaveTextContent("today");
+  });
+
   it("says first what a run takes that asks the chat model, and starts only when told to", async () => {
     const server = go();
     await openRoom();

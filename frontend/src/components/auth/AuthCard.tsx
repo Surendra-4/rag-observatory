@@ -188,6 +188,9 @@ function oauthErrorMessage(code: string): string {
       return "Too many sign-in attempts. Try again in a few minutes.";
     case "provider_unavailable":
       return "That sign-in method isn't available right now.";
+    // A first sign-in through Google or GitHub would have made an account where none are offered (src/where_offered.py).
+    case "not_offered_here":
+      return "Accounts are not offered where you are. The pages to read are open.";
     default:
       return "Sign-in failed. Please try again.";
   }

@@ -167,7 +167,7 @@ function useNoModel(step: AnswerStep | undefined): SetupReason | null {
   const { setup, reload } = useSetup();
   const old = React.useRef(setup !== null);
   React.useEffect(() => { if (old.current) reload(); }, [reload]);
-  if (step?.reason === "no_chat_model" || step?.reason === "chat_model_not_in_use") return step.reason;
+  if (step?.reason === "no_chat_model" || step?.reason === "chat_model_not_in_use" || step?.reason === "not_offered_here") return step.reason;
   return setup?.left_out.find((left) => left.step === "answer")?.reason ?? null;
 }
 
@@ -176,12 +176,14 @@ function Problem({ message, found, step }: { message: string; found: number; ste
   const isAdmin = useAuth().user?.is_admin;
   const why = useNoModel(step);
   const notSetUp = why === "no_chat_model";
+  // Nothing went wrong, and nobody here can change it: said as calmly as that no model is set up.
+  const notHere = why === "not_offered_here";
   return (
     // Why the model did not answer can come a moment later. Only that is then said, and not all of it once more.
     <div role="alert" aria-atomic={false} className="grid max-w-[42rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <span aria-hidden="true" className={cn("grid h-8 place-items-center text-2xl", notSetUp ? "text-fg-muted" : "text-danger")}><ProblemIcon /></span>
+      <span aria-hidden="true" className={cn("grid h-8 place-items-center text-2xl", notSetUp || notHere ? "text-fg-muted" : "text-danger")}><ProblemIcon /></span>
       <div className="space-y-1.5 text-[1.0625rem] leading-7">
-        <p className="font-display text-[1.375rem] leading-8">{notSetUp ? "Written answers aren’t switched on yet." : "The answer couldn’t be written."}</p>
+        <p className="font-display text-[1.375rem] leading-8">{notSetUp ? "Written answers aren’t switched on yet." : notHere ? "No written answer here." : "The answer couldn’t be written."}</p>
         <p className="break-words">
           {!notSetUp && message && <>{step?.ran && "The chat model did not answer. "}<span>{message}</span> </>}
           {found > 0 && <span>Your files were searched, and the {found === 1 ? "passage" : "passages"} found {found === 1 ? "is" : "are"} below.</span>}
@@ -189,7 +191,7 @@ function Problem({ message, found, step }: { message: string; found: number; ste
         {why === "not_running" && (isAdmin
           ? <p>Start Ollama with <code className="font-mono text-base">ollama serve</code>, or choose another model.</p>
           : <p>The chat model on this server isn’t running. Whoever runs the server can start it.</p>)}
-        {isAdmin ? <Link href="/settings" className="link inline-block">{why === "chat_model_not_in_use" ? "See why in Settings" : "Choose a chat model"}</Link> : notSetUp && <p>The admin can switch them on in Settings.</p>}
+        {notHere ? null : isAdmin ? <Link href="/settings" className="link inline-block">{why === "chat_model_not_in_use" ? "See why in Settings" : "Choose a chat model"}</Link> : notSetUp && <p>The admin can switch them on in Settings.</p>}
       </div>
     </div>
   );

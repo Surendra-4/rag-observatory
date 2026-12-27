@@ -49,7 +49,7 @@ function Calls({ stage }: { stage: Stage }) {
   return (
     <>
       <p>{least === most ? calls.charAt(0).toUpperCase() + calls.slice(1) : `Up to ${calls}`} to the chat model for each question{only}.</p>
-      {left?.calls && <p className="text-fg-muted">{formatNumber(left.calls.left)} of {plural(left.calls.of, "call")} are left today, for everyone together.</p>}
+      {left?.why ? <p className="text-fg-muted">{left.why}</p> : left?.calls && <p className="text-fg-muted">{formatNumber(left.calls.left)} of {plural(left.calls.of, "call")} are left today, for everyone together.</p>}
     </>
   );
 }

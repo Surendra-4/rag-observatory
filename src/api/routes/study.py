@@ -173,8 +173,10 @@ class SetupLimits(BaseModel):
 Step = Literal["text_in_pictures", "question_rewriting", "second_reading", "answer", "server_indexes"]
 # The steps of a search and of an answer say why one did not run in the same words, where the reason is the same.
 # ``no_chat_model``: none was chosen. ``chat_model_not_in_use``: one was, and it cannot be used now.
+# ``not_offered_here``: one can, and not from where this request comes (src/where_offered.py).
 Reason = Literal[
-    "switched_off", "not_downloaded", "not_installed", "no_chat_model", "chat_model_not_in_use", "not_running", "no_disk",
+    "switched_off", "not_downloaded", "not_installed", "no_chat_model", "chat_model_not_in_use", "not_offered_here", "not_running",
+    "no_disk",
 ]
 Why = Tuple[Reason, str]
 
@@ -322,7 +324,8 @@ def _refusal(req: ChunkPreviewRequest) -> Optional[str]:
 
 @router.get("/study/setup", response_model=SetupResponse)
 def read_setup(pipeline=Depends(get_pipeline), request_id: str = Depends(get_request_id)) -> SetupResponse:
-    """How this server works, the same for everyone who may use it.
+    """How this server works, the same for everyone who may use it, but for one thing: where the chat model is not offered
+    to whoever asks (src/where_offered.py), the steps that ask it are listed as left out.
 
     Members read this, so it names no key, no address and nothing that only the
     admin is told, and says nothing about what is stored.

@@ -35,6 +35,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from src import where_offered
 from src.bm25_retriever import BM25Retriever
 from src.cache.caching_embedder import CachingEmbedder
 from src.cache.caching_expansion import CachingExpansionPipeline
@@ -103,7 +104,7 @@ UNREAD_CHARACTERS = (
 NO_CHAT_MODEL = "No chat model is set up yet. The admin can choose a provider and add its API key in Settings."
 CHAT_MODEL_NOT_IN_USE = "The chat model chosen for this server cannot be used right now. The admin can see why in Settings."
 # None was chosen, or the chosen one cannot be used: the code that pages go by, and one of the two sentences above.
-ChatModelMissing = Tuple[Literal["no_chat_model", "chat_model_not_in_use"], str]
+ChatModelMissing = Tuple[Literal["no_chat_model", "chat_model_not_in_use", "not_offered_here"], str]
 
 # What a loader records about the file it read. A text that was sent as one has no file.
 _FROM_THE_FILE = ("loader", "mime_type")
@@ -639,9 +640,12 @@ class RAGPipeline:
         sentence for whoever needs one, or ``None``. A hosted server has no
         Ollama of its own, so until the admin chooses a provider, and while the
         chosen one cannot be used, nothing can be restated, reworded or answered.
-        Nor can it, on any server, without the API key that a provider takes.
+        Nor can it, on any server, without the API key that a provider takes. And
+        where the model may not be used from where the request comes (src/where_offered.py).
 
         One that failed the last time is not missing: it is asked again (``ModelProvider.trouble``)."""
+        if not where_offered.offered_here():
+            return "not_offered_here", where_offered.ANSWERS
         if getattr(self.llm, "lacks_key", False):
             return "chat_model_not_in_use", CHAT_MODEL_NOT_IN_USE
         if self.settings.storage != "database" or self.llm.name != "ollama":
@@ -651,7 +655,8 @@ class RAGPipeline:
     @property
     def chat_model_cannot_answer(self) -> Optional[ChatModelMissing]:
         """The same, and also of one that is asked all the same but could not
-        answer the last time, for whoever wants to know how things stand."""
+        answer the last time, for whoever wants to know how things stand. One that
+        is not offered to whoever asks says only that."""
         in_trouble = self.chat_model_missing is None and self.llm.trouble is not None
         return ("chat_model_not_in_use", CHAT_MODEL_NOT_IN_USE) if in_trouble else self.chat_model_missing
 
@@ -661,7 +666,10 @@ class RAGPipeline:
         on, and there is a chat model to come up with them. One set for that alone
         runs in Ollama, which a hosted server does not have."""
         one_of_its_own = self.settings.query_expansion.expansion_model and self.settings.storage != "database"
-        return self.enable_expansion and (bool(one_of_its_own) or self.chat_model_missing is None)
+        return (
+            self.enable_expansion and where_offered.offered_here()
+            and (bool(one_of_its_own) or self.chat_model_missing is None)
+        )
 
     # ------------------------------------------------------------------ #
     # Ingestion
@@ -1946,6 +1954,7 @@ class RAGPipeline:
             if steps is not None:
                 steps.did_not_run("first_question", "restated")
             return question
+        where_offered.check()  # not to be taken for a call that failed, or that there was none left for
         recent = _earlier_turns(history, 400)
         fallback = f"{recent[-1][0]} {question}"
         prompt = to_restate(question, recent)

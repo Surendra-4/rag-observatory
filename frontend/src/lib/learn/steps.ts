@@ -301,6 +301,7 @@ export const NOT_RUN = {
   first_question: "There was no question before this one.",
   no_chat_model: "This server has no chat model.",
   chat_model_not_in_use: "The chat model chosen for this server cannot be used right now.",
+  not_offered_here: "The chat model is not offered where you are.",
   nothing_to_read: "There was no file to search: none that you may read, or none among those chosen.",
   nothing_found: "The searches found no passage to go on with.",
   not_sent: "The chat model could not be asked.",
