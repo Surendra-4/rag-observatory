@@ -95,6 +95,8 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
         </div>
         <Length id={LENGTH_ID} {...room} className="mt-2" />
         <GoesBy lookIn={lookIn} />
+        {/* Where an answer is asked for, always: a person must know what writes it. It never comes or goes, so the box stays where it is. */}
+        <p className="mt-1.5 text-center text-xs text-fg-muted">AI answers, not a person. It can be wrong: check the passages.</p>
       </div>
     </form>
   );

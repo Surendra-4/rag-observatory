@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ingestApi, type IngestionResponse } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -197,6 +198,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
         {way !== "text" && (
           <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.</p>
         )}
+        <p className="text-sm">When you ask about a file, the passages that fit go to the chat model. <Link href="/privacy" className="link">What is kept and sent</Link></p>
       </div>
     </div>
   );

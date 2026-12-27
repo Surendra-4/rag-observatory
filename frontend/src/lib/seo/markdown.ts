@@ -122,7 +122,7 @@ export const llms = (): string => {
         entry("/findings", "All findings", "the list of the experiments, the newest first."),
         entry(MAKER.page, "About", "what the site is, who makes it, how the findings are made, and how to report a mistake."),
         ...(waysToGive() ? [entry(SUPPORT, "Support", "how to give something to the site, which is free to use.")] : []),
-        entry("/privacy", "Privacy", "what the site keeps about its visitors, where, and who can see it."),
+        entry("/privacy", "Privacy", "what the site keeps about its visitors, why, for how long, who can see it, and what they can ask for."),
         entry(TERMS_OF_USE.page, TERMS_OF_USE.title, "what people may do on the site, what it does not promise, and that their files stay theirs."),
         entry(REPO, "The repository", "the code of the site and its server, under the MITNC-1.1 license, and how to run both yourself."),
         entry(`${REPO}/tree/main/scripts/findings`, "The scripts of the experiments", "what to run to make the numbers again."),

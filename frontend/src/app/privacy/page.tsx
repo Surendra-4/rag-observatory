@@ -14,7 +14,9 @@ export const metadata = pageMeta({
 /**
  * Public: AppFrame lets signed-out visitors read it. The contact address is
  * whoever runs this copy's, set when the site is built (NEXT_PUBLIC_CONTACT_EMAIL),
- * and so are the companies that carry its mail; none of them is ever written into the code.
+ * and so are the companies that carry its mail and those behind the site, with how long
+ * they keep what they have, and whether accounts and answers are offered only in some
+ * countries; no company or country is ever written into the code.
  */
 export default function Privacy() {
   return (
@@ -27,6 +29,15 @@ export default function Privacy() {
         contactPassedOnBy={process.env.NEXT_PUBLIC_CONTACT_PASSED_ON_BY}
         contactKeptAt={process.env.NEXT_PUBLIC_CONTACT_KEPT_AT}
         contactAnsweredThrough={process.env.NEXT_PUBLIC_CONTACT_ANSWERED_THROUGH}
+        runFrom={process.env.NEXT_PUBLIC_RUN_FROM}
+        hostingService={process.env.NEXT_PUBLIC_HOSTING_SERVICE}
+        databaseService={process.env.NEXT_PUBLIC_DATABASE_SERVICE}
+        chatService={process.env.NEXT_PUBLIC_CHAT_SERVICE}
+        dataKeptIn={process.env.NEXT_PUBLIC_DATA_KEPT_IN}
+        hostKeepsLogsFor={process.env.NEXT_PUBLIC_HOSTING_SERVICE_KEEPS_LOGS_FOR}
+        backupsKeptFor={process.env.NEXT_PUBLIC_BACKUPS_KEPT_FOR}
+        chatKeepsFor={process.env.NEXT_PUBLIC_CHAT_SERVICE_KEEPS_FOR}
+        roomsByCountry={process.env.NEXT_PUBLIC_ROOMS_BY_COUNTRY}
       />
       <JsonLd graph={privacyGraph(metadata)} />
     </>

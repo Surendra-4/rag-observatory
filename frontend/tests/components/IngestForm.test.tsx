@@ -33,6 +33,15 @@ it("says which files are read and how large one may be before any is chosen", as
   expect(screen.getByText(/^PDF, Word, Excel/)).toHaveTextContent("PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more, up to 32 MB a file.");
 });
 
+it("says before anything is added that passages go to the chat model, and where to read what is kept", async () => {
+  await open(true);
+  const said = () => screen.getByText(/^When you ask about a file/);
+  expect(said()).toHaveTextContent("When you ask about a file, the passages that fit go to the chat model. What is kept and sent");
+  expect(screen.getByRole("link", { name: "What is kept and sent" })).toHaveAttribute("href", "/privacy");
+  fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+  expect(said()).toBeInTheDocument();
+});
+
 it("lets the admin of a server of one's own add files that are on it, and says what came of each", async () => {
   await open(false);
   fireEvent.click(screen.getByRole("button", { name: FROM_SERVER }));

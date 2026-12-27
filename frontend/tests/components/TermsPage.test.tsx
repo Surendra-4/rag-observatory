@@ -9,7 +9,7 @@ import Terms, { metadata } from "@/app/terms/page";
 import { REPO, SiteFooter } from "@/components/layout/SiteFooter";
 import { llms } from "@/lib/seo/markdown";
 import { noteWhatTheServerSays } from "@/lib/serverSays";
-import { MAKER, RUN_BY_MAKER, absolute } from "@/lib/site";
+import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, PARENT_AGREES_BELOW, RUN_BY_MAKER, absolute } from "@/lib/site";
 import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ ready: true, status: "anonymous" }) }));
@@ -19,10 +19,12 @@ const REPOSITORY = path.resolve(__dirname, "../../..");
 const read = (file: string) => readFileSync(path.join(REPOSITORY, file), "utf8");
 const inOneLine = (text: string) => text.replace(/\s+/g, " ");
 
-const PARTS = ["Who runs the site", "What you get", "What you may do here", "Your files", "The answers", "Limits", "Closing an account", "The code", "When these terms change"];
+const PARTS = ["Who runs the site", "Who it is for", "What you get", "What you may do here", "Your files", "The answers", "Limits", "Closing an account", "The code", "When these terms change"];
 const OF_PIPELINES = "Pipelines you pass on";
 const WITH_THEM = PARTS.flatMap((part) => (part === "The answers" ? [part, OF_PIPELINES] : [part]));
 const THE_LAW = "Which law applies";
+/** With an address to write to, the page says who takes complaints, right after who runs the site. */
+const WITH_ADDRESS = PARTS.flatMap((part) => (part === "Who runs the site" ? [part, "Complaints"] : [part]));
 
 const titles = () => screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent);
 /** What one part says, and its links. */
@@ -37,7 +39,7 @@ function builtWithItsServer(pipelines: boolean) {
 }
 
 beforeEach(() => {
-  for (const name of ["NEXT_PUBLIC_CONTACT_EMAIL", "NEXT_PUBLIC_TERMS_LAW", "NEXT_PUBLIC_GITHUB_SPONSORS_URL", "NEXT_PUBLIC_UPI_ID", "NEXT_PUBLIC_UPI_NAME"]) vi.stubEnv(name, "");
+  for (const name of ["NEXT_PUBLIC_CONTACT_EMAIL", "NEXT_PUBLIC_TERMS_LAW", "NEXT_PUBLIC_ROOMS_BY_COUNTRY", "NEXT_PUBLIC_GITHUB_SPONSORS_URL", "NEXT_PUBLIC_UPI_ID", "NEXT_PUBLIC_UPI_NAME"]) vi.stubEnv(name, "");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -64,11 +66,35 @@ describe("the page of terms", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", " hello@example.org ");
     const { unmount } = render(<Terms />);
     expect(linksIn(part("Who runs the site"))).toEqual([["hello@example.org", "mailto:hello@example.org"]]);
+    expect(titles()).toEqual(WITH_ADDRESS);
     unmount();
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", " ");
     render(<Terms />);
     expect(linksIn(part("Who runs the site"))).toEqual([["About", "/about"]]);
     expect(part("Who runs the site")).toHaveTextContent("No address to write to is given here.");
+    expect(document.body).not.toHaveTextContent(/complaint/i); // nobody to send one to
+    expect(titles()).toEqual(PARTS);
+  });
+
+  it("names who takes complaints, where to send one, and how soon it is seen and decided", () => {
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "hello@example.org");
+    render(<Terms />);
+    expect(part("Complaints")).toHaveTextContent(`Whoever runs the site takes complaints: at ${RUN_BY_MAKER} that is ${MAKER.name}.`);
+    expect(part("Complaints")).toHaveTextContent(
+      "I tell you within 24 hours that I have your complaint, and I decide it within 7 days. It costs you nothing. Say what is wrong and where, so that I can find it. If I will not do what you ask, I say why.",
+    );
+    expect(linksIn(part("Complaints"))).toEqual([["hello@example.org", "mailto:hello@example.org"]]);
+    expect([COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN]).toEqual(["24 hours", "7 days"]);
+  });
+
+  it("says from what age it is for people, and below what age a parent agrees, by the numbers the other pages use", () => {
+    render(<Terms />);
+    expect(part("Who it is for")).toHaveTextContent("The site is for people of 13 and over. If you are younger, please do not make an account. When I learn of an account of someone under 13, I delete it.");
+    expect(part("Who it is for")).toHaveTextContent("If you are under 18, ask a parent or guardian first. You may use the site only if they have agreed to these terms for you.");
+    expect([FROM_AGE, PARENT_AGREES_BELOW, ANSWERED_WITHIN]).toEqual([13, 18, "four weeks"]);
+    for (const file of ["terms/TermsPage", "privacy/PrivacyPage", "auth/TermsLine"]) {
+      for (const name of ["{FROM_AGE}", "{PARENT_AGREES_BELOW}"]) expect(read(`frontend/src/components/${file}.tsx`), file).toContain(name);
+    }
   });
 
   it("promises nothing that one person cannot hold, and takes no right away", () => {
@@ -80,29 +106,48 @@ describe("the page of terms", () => {
 
   it("says what people may not do", () => {
     render(<Terms />);
-    expect(within(part("What you may do here")).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Do nothing here that the law forbids.",
-      "Add only what you have the right to add. What other people wrote or made stays theirs.",
-      "Leave out other people’s personal details, unless you have the right to use them here.",
+    const [rules, forbidden] = within(part("What you may do here")).getAllByRole("list");
+    expect(Array.from(rules.children, (item) => (item.querySelector("ul") ? item.firstChild!.textContent!.trim() : item.textContent))).toEqual([
+      "Do nothing here that breaks a law.",
+      "Add only what you have the right to add. What other people wrote or made stays theirs, and so do their copyright, patents and trade marks.",
+      "Leave out other people’s personal details, unless you have the right to use them here. Never add their health details or identity numbers, or anything private about a child.",
+      "Do not add or ask for anything that:",
       "Do not try to break the site, to get round its limits, or to get at the files, conversations or accounts of others. If you find a way to, tell me, and do not use it.",
       "The chat model is there for questions about the files you can search here. Do not use it for other things.",
     ]);
+    // Each head of what India wants a site that keeps what people add to tell them, in plain words.
+    expect(Array.from(forbidden.children, (item) => item.textContent)).toEqual([
+      "is obscene or pornographic, sexual about a child or harmful to one, or intrudes on someone’s privacy, their body included;",
+      "insults or harasses people for their gender, race or origin, or stirs up violence between religions, castes or other groups;",
+      "passes you off as someone else, lies about who it is from, or is false or misleading and you know it;",
+      "threatens a country’s unity, independence, defence, safety, public order or ties with other countries, or insults a nation;",
+      "calls for a crime, or gets in the way of looking into one;",
+      "promotes gambling, money laundering, or an online game that is not allowed or that harms its players;",
+      "is a virus, or other code made to break or slow a computer.",
+    ]);
+  });
+
+  it("says what happens to whoever breaks the rules", () => {
+    render(<Terms />);
+    expect(part("What you may do here")).toHaveTextContent(
+      "If you break these rules, I may at once remove what breaks them, close your account, or both. I report to the authorities what the law makes me report. If what you do here breaks a law, you can be punished under it.",
+    );
   });
 
   it("says that files stay with whoever added them, and of the file itself what the Privacy page says", () => {
     render(<Terms />);
     expect(part("Your files")).toHaveTextContent("What you add stays yours.");
     expect(part("Your files")).toHaveTextContent("The site uses it for nothing else.");
-    expect(part("Your files")).toHaveTextContent("To answer a question, the site sends it to the chat model, with the passages it found. That model may be the service of another company.");
+    expect(part("Your files")).toHaveTextContent("To answer a question, the site sends it to the chat model, with the passages it found. That model may be the service of another company, in another country.");
     expect(part("Your files")).toHaveTextContent("The file itself is not kept, only what was read from it. That can be lost too, and so can an account. Always keep a copy of your own.");
     const privacy = read("frontend/src/components/privacy/PrivacyPage.tsx");
     expect(privacy).toContain("The file itself is not kept: it is deleted once its text has been read.");
     expect(privacy).toContain("It then sends your question and those passages to the chat model that whoever runs this site has chosen. That may be a company’s service");
   });
 
-  it("says that a chat model writes the answers, that they can be wrong, and that none is advice", () => {
+  it("says that an AI writes the answers and no person, that they can be wrong and are to be checked, and that none is advice", () => {
     render(<Terms />);
-    expect(part("The answers")).toHaveTextContent("A chat model writes the answers. They can be wrong, also when they sound sure. The passages that it was given come with each answer, so that you can check it.");
+    expect(part("The answers")).toHaveTextContent("An AI model, the chat model, writes the answers. It is not a person. It can be wrong, also when it sounds sure. The passages that it was given come with each answer: check what it says against them before you rely on it.");
     expect(part("The answers")).toHaveTextContent("No answer is advice of any kind.");
   });
 
@@ -154,6 +199,27 @@ describe("the part on the law", () => {
     render(<Terms />);
     expect(titles()).toEqual([...PARTS, THE_LAW]);
     expect(within(part(THE_LAW)).getByText("The law of Norway applies to these terms, and a dispute about them goes to the courts there.")).toBeInTheDocument();
+  });
+});
+
+describe("where accounts and answers are offered only in some countries", () => {
+  const SAID = "New accounts, and answers, are offered only in the countries where the chat model’s company offers its service. The pages to read are open everywhere.";
+
+  it("says so where the site is built to say it, among what you get", () => {
+    vi.stubEnv("NEXT_PUBLIC_ROOMS_BY_COUNTRY", " true ");
+    render(<Terms />);
+    expect(part("What you get")).toHaveTextContent(SAID);
+  });
+
+  it.each(["", "  ", "false", "1"])("says nothing of countries where the setting is %j", (value) => {
+    vi.stubEnv("NEXT_PUBLIC_ROOMS_BY_COUNTRY", value);
+    render(<Terms />);
+    expect(document.body).not.toHaveTextContent(/countries where the chat model/);
+  });
+
+  it("is told of in the example file and in the guide", () => {
+    expect(read("frontend/.env.example")).toContain("# NEXT_PUBLIC_ROOMS_BY_COUNTRY=true");
+    expect(read("DEPLOYMENT.md")).toContain("`NEXT_PUBLIC_ROOMS_BY_COUNTRY`");
   });
 });
 
