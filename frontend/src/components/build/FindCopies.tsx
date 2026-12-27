@@ -31,7 +31,7 @@ export function FindCopies() {
         <Button variant="secondary" loading={going} onClick={() => void room.findCopies(alike)}>Look for copies in my files</Button>
         <p className="text-[0.9375rem] text-fg-muted">Passages that are at least {alike}% alike.</p>
       </div>
-      {error && <ErrorBox error={error} onRetry={() => void room.findCopies(alike)} />}
+      {error && <ErrorBox title="Your files could not be looked through" error={error} onRetry={() => void room.findCopies(alike)} />}
       {answer && (
         <p>{pairs.length ? <><span className="font-display text-2xl">{plural(inAll, "pair")}</span> <span className="text-fg-muted">at least {copies!.with}% alike{inAll > pairs.length && `. The ${formatNumber(pairs.length)} most alike are listed.`}</span></> : `No two passages are ${copies!.with}% alike or more.`}</p>
       )}

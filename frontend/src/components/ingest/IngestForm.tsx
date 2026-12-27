@@ -175,7 +175,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           </details>
         </div>
       )}
-      <ErrorBox error={error} />
+      <ErrorBox title="Adding it did not finish" error={error} />
       {result && <IngestSummary result={result} />}
 
       {hasSomething && (

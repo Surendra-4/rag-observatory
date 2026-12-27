@@ -292,7 +292,7 @@ describe("the Indexes room", () => {
   });
 
   it("has nothing between its own sentence and building an index on a phone: the experiment comes after that", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(max-width: 639px)", addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(max-width: 39.9375rem)", addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
     await open();
     const [top, after] = screen.getAllByRole("complementary", { name: "The next experiment" });
     expect(top).toHaveClass("max-sm:hidden"); // so only the other one is there

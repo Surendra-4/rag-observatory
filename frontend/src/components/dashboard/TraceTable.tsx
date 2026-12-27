@@ -70,7 +70,7 @@ export function TraceTable({ total }: { total?: number }) {
           <Select className="!w-auto !py-1.5" value={limit} onChange={(e) => setLimit(Number(e.target.value))} options={COUNTS} />
         </label>
       </div>
-      {error ? <ErrorBox error={error} /> : data ? <Traces traces={data.traces as TraceRow[]} leftOut={data.left_out} /> : <Waiting label="Loading the searches" />}
+      {error ? <ErrorBox title="The searches did not load. This page keeps trying by itself" error={error} /> : data ? <Traces traces={data.traces as TraceRow[]} leftOut={data.left_out} /> : <Waiting label="Loading the searches" />}
     </div>
   );
 }

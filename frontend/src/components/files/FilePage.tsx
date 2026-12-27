@@ -11,6 +11,7 @@ import { Note } from "@/components/ui/Note";
 import { LockIcon, PeopleIcon, SearchIcon } from "@/components/ui/icons";
 import { PageHeader, Panel } from "@/components/ui/Page";
 import { useToast } from "@/components/ui/Toast";
+import { WaitingWords } from "@/components/ui/WaitingWords";
 import { ApiError, documentsApi, statusApi, studyApi } from "@/lib/api";
 import type { DocumentInNumbers } from "@/lib/api/study";
 import { useAsk } from "@/lib/ask/AskContext";
@@ -108,7 +109,8 @@ export function FilePage({ id }: { id: string }) {
       )}
       {doc ? <Contents key={doc.doc_id} doc={doc} source={listed?.source_path} byWordsOnly={byWordsOnly} onAsk={ask} />
         : error ? <ErrorBox title="What happened to this file could not be loaded" error={error} onRetry={retry} className="max-w-[44rem]" />
-        : <><p role="status" className="sr-only">Loading what happened to this file</p><ContentsOpening /></>}
+        // As high as most of a window, so that what stands under it is not in sight and pushed away a moment later.
+        : <div className="min-h-[80dvh]"><ContentsOpening label="Loading what happened to this file" /></div>}
       {file.canDelete && <DeleteFile key={`delete ${id}`} id={id} file={file} onDeleted={deleted} />}
     </>
   );
@@ -153,7 +155,7 @@ function DeleteFile({ id, file: { name, passages, shared }, onDeleted }: { id: s
       id="delete" className="mt-16" title="Delete this file" description={`Its ${plural(passages, "passage")} ${passages === 1 ? "goes" : "go"} with it${shared ? ", for everyone" : ""}. This can’t be undone.`}
       actions={<ConfirmButton confirm="Delete file" onConfirm={remove} loading={deleting}>Delete</ConfirmButton>}
     >
-      {error && <ErrorBox error={error} className="max-w-[44rem]" />}
+      {error && <ErrorBox title="Deleting the file did not finish" error={error} className="max-w-[44rem]" />}
     </Panel>
   );
 }
@@ -174,24 +176,24 @@ export function FileOpening() {
   return (
     <>
       <TabTitle name="File" />
-      <p role="status" className="sr-only">Opening the file</p>
       <div className="space-y-4 pb-12 pt-10">
         <div className="waiting h-11 w-full max-w-[26rem]" />
         <div className="waiting h-5 w-2/3 max-w-[18rem]" />
       </div>
-      <ContentsOpening />
+      <ContentsOpening label="Opening the file" />
     </>
   );
 }
 
 /** The strip and the first lines under it, still empty. */
-function ContentsOpening() {
+function ContentsOpening({ label }: { label: string }) {
   return (
-    <div>
+    <div role="status">
       <div className="waiting h-7 w-48" />
       <div className="mb-8 mt-10 h-11 animate-pulse border border-border-strong bg-surface" />
       <div className="max-w-[42rem] space-y-3 border-t border-border pt-6">
         {["w-32", "w-full", "w-11/12", "w-3/4"].map((width) => <div key={width} className={`waiting h-4 ${width}`} />)}
+        <WaitingWords label={label} />
       </div>
     </div>
   );

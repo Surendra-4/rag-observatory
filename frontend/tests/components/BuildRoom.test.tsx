@@ -13,6 +13,7 @@ import { signInAs } from "../setup/accountServer";
 import { OF_THE_CHAT_MODEL, PipelinesServer, file, having, pipelineIn, saved } from "../setup/pipelinesServer";
 import { setWindow } from "../setup/window";
 import { held, json } from "../unit/studyServer";
+import { expectAccessible } from "../setup/accessible";
 
 const who = vi.hoisted(() => ({ user: { id: "", email: "sam@example.com", is_admin: false } }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -853,4 +854,10 @@ it("lists every file of the person's to cut on trial", async () => {
   await open();
   stage("cutting");
   expect(within(screen.getByLabelText("A file")).getAllByRole("option").map((one) => one.textContent)).toEqual(["Penguin care", "Food"]);
+});
+
+it.each(STAGES.map(({ id }) => id))("breaks none of the rules of accessibility that a program can tell, at the stage %s", async (id) => {
+  await open();
+  stage(id);
+  await expectAccessible();
 });

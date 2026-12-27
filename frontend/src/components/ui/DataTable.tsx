@@ -217,7 +217,8 @@ export function useSorted<T, K extends string>(rows: readonly T[], by: Record<K,
 /** The name of what a row is, a file or a post, in Castoro italic. With `href` or `onClick` it opens it. */
 export function RowTitle({ href, onClick, className, children }: { href?: string; onClick?: () => void; className?: string; children: React.ReactNode }) {
   const look = cn("break-words text-start font-display text-[1.0625rem] italic leading-6", className);
-  const press = "rounded-[2px] underline-offset-4 transition-colors hover:text-accent-text hover:underline hover:decoration-accent hover:decoration-1";
+  // It answers above and below its words too, for a thumb: with 24px lines, over 44.
+  const press = "relative inline-block max-w-full rounded-[2px] underline-offset-4 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:text-accent-text hover:underline hover:decoration-accent hover:decoration-1";
   if (href) return <Link href={href} onClick={onClick} className={cn(look, press)}>{children}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(look, press)}>{children}</button>;
   return <span className={look}>{children}</span>;

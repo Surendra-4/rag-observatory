@@ -35,7 +35,7 @@ export function TestQuestions({ onChoose, onEdit, quiet }: { onChoose: (way: Way
   const many = (sets.answer?.test_sets.length ?? 0) > 1;
   if (!sets.answer) return (
     <RoomPart id="test-questions">
-      {sets.error ? <ErrorBox title="Your test questions did not load" error={sets.error} onRetry={() => void room.loadSets()} className="max-w-[44rem]" /> : <Waiting label="Loading your test questions" />}
+      {sets.error ? <ErrorBox title="Your test questions did not load" error={sets.error} onRetry={() => void room.loadSets()} className="max-w-[44rem]" /> : <Coming label="Loading your test questions" />}
     </RoomPart>
   );
   const none = open.id === null || (open.answer !== null && !questions.length);
@@ -47,7 +47,7 @@ export function TestQuestions({ onChoose, onEdit, quiet }: { onChoose: (way: Way
     >
       {(many || (open.answer && !none)) && <WhichSet />}
       {open.error ? <ErrorBox title="This test set did not load" error={open.error} onRetry={() => void room.openSet(open.id!)} className="max-w-[44rem]" />
-        : open.id !== null && !open.answer ? <Waiting label="Loading the test set" />
+        : open.id !== null && !open.answer ? <Coming label="Loading the test set" />
           : none ? <><Ways onChoose={onChoose} asked={asked} files={files} />{!many && !open.answer && <OneExample />}</>
             : (
               <>
@@ -60,6 +60,9 @@ export function TestQuestions({ onChoose, onEdit, quiet }: { onChoose: (way: Way
     </RoomPart>
   );
 }
+
+/** As high as most of a window: the parts under it would otherwise be in sight already, and be pushed away when the questions come. */
+const Coming = ({ label }: { label: string }) => <div className="min-h-[70dvh]"><Waiting label={label} /></div>;
 
 /** Which test set is open, its name, and another one. */
 function WhichSet() {

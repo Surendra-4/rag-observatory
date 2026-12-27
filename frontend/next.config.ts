@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 import { serverAsBuilt } from "./src/lib/serverAsBuilt";
 
@@ -21,11 +24,17 @@ const pipelines = serverAsBuilt()?.hasPipelines;
 /** The pages that are there only with pipelines (`OnlyWithPipelines`). On a server without them these addresses answer as every other without a page. */
 const NO_PAGES = pipelines === false ? ["/build", "/evaluate", "/p"] : [];
 
+/**
+ * The vectors of the example library, 400 KB on their way, by what is in them. The page asks for them by this too, so a browser
+ * can keep them for as long as they are the same, and asks for new ones the moment they change.
+ */
+const EXAMPLE_VECTORS = createHash("sha256").update(readFileSync(path.join(process.cwd(), "public/example/vectors.f32"))).digest("hex").slice(0, 12);
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // Then the two rooms stand in the menu from the first paint, and do not push the others aside when the server has answered.
-  env: pipelines ? { PIPELINES_AS_BUILT: "yes" } : {},
+  env: { EXAMPLE_VECTORS, ...(pipelines && { PIPELINES_AS_BUILT: "yes" }) },
   // Allow the frontend to be served either by `next start` or exported as
   // static assets (for desktop packaging via Tauri/Electron).
   // Set OUTPUT=export at build time to switch.
@@ -54,6 +63,7 @@ const nextConfig: NextConfig = {
   }),
   headers: async () => [
     ...COPIES.map(({ page }) => ({ source: page, headers: [{ key: "Vary", value: VARY }] })),
+    { source: "/example/vectors.f32", has: [{ type: "query" as const, key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     {
       source: "/(.*)",
       headers: [

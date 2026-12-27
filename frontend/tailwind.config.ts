@@ -8,6 +8,9 @@ const config: Config = {
   // A tap on a phone leaves no hover look behind.
   future: { hoverOnlyWhenSupported: true },
   theme: {
+    // Tailwind's own, in rem: whoever sets larger letters in the browser gets the layout for as many letters as fit, and not the
+    // one of a wide window with everything in it too large. All the others in the code are in rem too, or `min-[...]` would not work.
+    screens: { sm: "40rem", md: "48rem", lg: "64rem", xl: "80rem", "2xl": "96rem" },
     extend: {
       // Values live in globals.css, once per theme.
       colors: {

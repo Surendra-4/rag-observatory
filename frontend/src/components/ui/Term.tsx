@@ -37,8 +37,8 @@ export function TermPill({ name, term, explanation, className }: { name?: string
       trigger={
         <button
           type="button" aria-label={`${term}: what it means`}
-          // The space around it answers too, so a thumb can find it.
-          className={cn(TERM, "z-[1] rounded-[2px] underline decoration-dotted decoration-1 underline-offset-4 transition-colors before:absolute before:-inset-x-1 before:-inset-y-3 hover:text-accent-text aria-expanded:text-accent-text", className)}
+          // Its box is higher than its line by what the margins take back, and the space around that answers too, so a thumb can find it.
+          className={cn(TERM, "z-[1] -my-1 rounded-[2px] py-1 underline decoration-dotted decoration-1 underline-offset-4 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2 hover:text-accent-text aria-expanded:text-accent-text", className)}
         >
           {term}
         </button>

@@ -22,7 +22,7 @@ export function PageHeader({ title, description, actions, plate, className }: {
         {description && <p className="mt-3 max-w-[54ch] text-balance text-lg leading-relaxed text-fg-muted max-sm:col-span-2">{description}</p>}
         {plate && does}
       </div>
-      {plate ? <div className="shrink-0 max-sm:col-start-2 max-sm:row-start-1 max-sm:-mb-3 max-sm:-mt-7 max-sm:[&>svg]:h-20 max-[379px]:[&>svg]:h-16 max-[349px]:hidden">{plate}</div> : does}
+      {plate ? <div className="shrink-0 max-sm:col-start-2 max-sm:row-start-1 max-sm:-mb-3 max-sm:-mt-7 max-sm:[&>svg]:h-20 max-[23.6875rem]:[&>svg]:h-16 max-[21.8125rem]:hidden">{plate}</div> : does}
     </div>
   );
 }

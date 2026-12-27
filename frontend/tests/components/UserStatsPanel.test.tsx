@@ -45,3 +45,18 @@ it("clears the counts on the second press, and when that fails tries the same ag
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByText("Questions asked").nextSibling).toHaveTextContent("0");
 });
+
+it("says what to do first where nothing is counted, and only there", async () => {
+  let stats = { ...STATS, asks: 0, retrievals: 0, searches: 0, documents_ingested: 0, chunks_ingested: 0 };
+  standInForFetch(() => json({ stats }));
+  const { unmount } = render(<UserStatsPanel />);
+  expect(await screen.findByText(/Nothing is counted yet/)).toHaveTextContent("Nothing is counted yet. Add a file or ask a question.");
+  expect(screen.getByRole("link", { name: "Add a file" })).toHaveAttribute("href", "/files");
+  expect(screen.getByRole("link", { name: "ask a question" })).toHaveAttribute("href", "/ask");
+  unmount();
+
+  stats = { ...stats, asks: 1, retrievals: 1 };
+  render(<UserStatsPanel />);
+  await screen.findByText("Questions asked");
+  expect(screen.queryByText(/Nothing is counted yet/)).toBeNull();
+});

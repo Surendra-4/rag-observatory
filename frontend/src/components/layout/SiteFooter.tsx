@@ -24,7 +24,7 @@ export function SiteFooter() {
           {waysToGive() && <Link href={SUPPORT} className={LINK}>Support</Link>}
           <Link href="/privacy" className={LINK}>Privacy</Link>
           <Link href={TERMS_OF_USE.page} className={LINK}>{TERMS_OF_USE.title}</Link>
-          <a href={REPO} className={cn(LINK, "min-[860px]:ml-auto")}>Run it on your own computer</a>
+          <a href={REPO} className={cn(LINK, "min-[53.75rem]:ml-auto")}>Run it on your own computer</a>
         </nav>
       </div>
     </footer>

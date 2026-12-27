@@ -34,7 +34,7 @@ const PARTS: ReadonlyArray<{ id: SectionId; title: string }> = [
  * admin's. One page of sections, in the order of the work: build, look at what was built, measure it, ask it, make one's own.
  */
 export function IndexesRoom({ plate }: { /** The engraving beside its title. */ plate?: React.ReactNode }) {
-  const phone = useMedia("(max-width: 639px)");
+  const phone = useMedia("(max-width: 39.9375rem)");
   const [here, setHere] = React.useState<readonly SectionId[]>([]);
   const tell = React.useCallback((id: SectionId, is: boolean) => setHere((all) => (is ? [...all, id] : all.filter((one) => one !== id))), []);
   const parts = React.useMemo(() => PARTS.filter(({ id }) => here.includes(id)), [here]);

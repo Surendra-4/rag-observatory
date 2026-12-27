@@ -47,7 +47,7 @@ export function Passages({ doc, read, drawn, chosen, all, onAll, folds, asStored
           {shown.map((p, i) => <Passage key={p.chunk_id} doc={doc} passage={p} before={drawn[from + i - 1] ?? passages[from + i - 1]} chosen={total > 1 && from + i === chosen} asStored={asStored} />)}
         </ol>
       )}
-      {(all || !passages.length) && (error ? <ErrorBox error={error} onRetry={loadMore} className="my-4" /> : loading && <div className="py-5"><Waiting label="Loading the passages" /></div>)}
+      {(all || !passages.length) && (error ? <ErrorBox title="The passages did not load" error={error} onRetry={loadMore} className="my-4" /> : loading && <div className={cn("py-5", !passages.length && "min-h-[60dvh]")}><Waiting label="Loading the passages" /></div>)}
       {all && more && <div ref={endRef} aria-hidden="true" />}
       {some && passages.length > 0 && <HowMany shown={shown.length} total={total} all={all} onAll={onAll} part={part} />}
       {(passages.length > 1 || folds) && (

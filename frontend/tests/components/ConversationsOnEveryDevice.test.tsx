@@ -352,7 +352,7 @@ describe("conversations on every device", () => {
       server.down = true;
       answerWith("Three weeks.");
       await ask("How long can guests stay?");
-      expect(screen.getByText("Three weeks.")).toBeInTheDocument(); // the answer itself is not held up
+      expect(screen.getByText("Three weeks.", { ignore: "[role=log] *" })).toBeInTheDocument(); // the answer itself is not held up
       await press("New question");
       expect(screen.getByText(LATE)).toBeInTheDocument();
       expect(screen.queryByText(/^Kept with your account/)).toBeNull();

@@ -8,6 +8,7 @@ import { everyPlace, placesOf } from "@/components/learn/places";
 import { findTerms } from "@/components/learn/terms";
 import { GLOSSARY, GLOSSARY_GROUPS, type GlossaryId } from "@/lib/learn/glossary";
 import { NOWHERE, at, clearTheStage, linkIn, press, setTheStage } from "./stage";
+import { expectAccessible } from "../../setup/accessible";
 
 vi.mock("next/link", () => import("./RouterLink"));
 
@@ -139,3 +140,8 @@ describe("the page of the glossary", () => {
     window.history.replaceState(null, "", "/learn");
   });
 });
+
+it("the glossary breaks none of the rules of accessibility that a program can tell", async () => {
+  await act(async () => { render(<main><GlossaryPage places={PLACES} /></main>); });
+  await expectAccessible();
+}, 60_000);

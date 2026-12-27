@@ -34,7 +34,7 @@ interface FloatingProps {
  * it is open. Inside a side sheet it stays part of that sheet, or the sheet would lock it out.
  */
 export function Floating(props: FloatingProps) {
-  const phone = useMedia("(max-width: 639px)");
+  const phone = useMedia("(max-width: 39.9375rem)");
   return createPortal(phone ? <FromBelow {...props} /> : <Beside {...props} />, props.anchor.closest("dialog") ?? document.body);
 }
 

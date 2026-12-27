@@ -11,6 +11,7 @@ import { Conversation, NoFiles, Start, type Showing } from "./Conversation";
 import { Drawer } from "./Drawer";
 import { Evidence } from "./Evidence";
 import type { Exchange } from "./exchange";
+import { Heard } from "./Heard";
 import { NewQuestion, Side } from "./Side";
 
 const ListIcon = icon(<path d="M4 6h16M4 12h16M4 18h10" />);
@@ -51,8 +52,11 @@ function useExchanges(): Exchange[] {
 export function AskPage() {
   const { asked, library, libraryError, conversation, conversations, syncProblem, thread } = useAsk();
   const exchanges = useExchanges();
-  const sideAway = useMedia("(max-width: 859px)");
-  const panelAway = useMedia("(max-width: 1179px)");
+  // In a low window, as on a phone on its side, the room scrolls as a whole. A column as long as the list of conversations would
+  // stretch it, and leave an empty page under the answer.
+  const low = useMedia("(max-height: 30rem)");
+  const sideAway = useMedia("(max-width: 53.6875rem)") || low;
+  const panelAway = useMedia("(max-width: 73.6875rem)") || low;
   const [drawer, setDrawer] = React.useState<"side" | "panel" | null>(null);
   const close = () => setDrawer(null);
   const [tab, setTab] = useTab();
@@ -84,10 +88,12 @@ export function AskPage() {
         ? <Drawer open={drawer === "side"} onClose={close} from="start" label="Your conversations" className="max-w-[min(19rem,86vw)] !bg-surface-raised"><Side onDone={close} /></Drawer>
         : <aside aria-label="Your questions" className="flex min-h-0 flex-col border-e border-border bg-surface-raised"><Side /></aside>)}
       <div className="flex min-h-0 min-w-0 flex-col">
+        <Heard exchange={exchanges[last]} />
         {side && sideAway && (
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5 max-[349px]:gap-2">
-            <button type="button" aria-haspopup="dialog" onClick={() => setDrawer("side")} className="flex min-h-11 items-center gap-2 rounded px-2 text-start text-[0.96875rem] font-semibold hover:bg-surface-raised"><ListIcon className="text-lg" />Your conversations</button>
-            {asked && <NewQuestion className="max-[349px]:px-2" />}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 py-1.5 max-[21.8125rem]:gap-x-2">
+            {/* Beside the button for as long as there is room for both, in two lines if need be. Larger letters put the button under it. */}
+            <div className="min-w-0 flex-1 basis-32"><button type="button" aria-haspopup="dialog" onClick={() => setDrawer("side")} className="flex min-h-11 items-center gap-2 rounded px-2 text-start text-[0.96875rem] font-semibold hover:bg-surface-raised"><ListIcon className="text-lg" />Your conversations</button></div>
+            {asked && <NewQuestion className="max-[21.8125rem]:px-2" />}
           </div>
         )}
         {asked ? <Conversation exchanges={exchanges} showing={panelAway && drawer !== "panel" ? null : showing} onPassage={onPassage} onSteps={onSteps} /> : nothing ? <NoFiles /> : <Start />}

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { getToken } from "@/lib/auth/token";
-import { CHAPTER_SLUGS, GLOSSARY_PATH, chapterPath } from "@/lib/learn/addresses";
+import { CHAPTER_SLUGS, GLOSSARY_PATH, chapterPath } from "@/lib/learn/chapters";
 import { toFinding, type FindingSlug } from "@/lib/learn/findings";
 import { useHasPipelines } from "@/lib/serverSays";
 import { count, PAGES_WITH_PIPELINES, type CountedPage } from "@/lib/usage";

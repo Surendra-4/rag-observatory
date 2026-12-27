@@ -15,9 +15,10 @@ export function Crest({ className }: { className?: string }) {
 /** The crest and the name. `size` is that of the name, as a class: the crest goes by it. `name` is a class for the name alone. */
 export function Logo({ size = "text-[1.375rem]", className, name }: { size?: string; className?: string; name?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-[0.59em] whitespace-nowrap font-display leading-none tracking-[-0.005em]", size, className)}>
+    <span className={cn("inline-flex min-w-0 items-center gap-[0.59em] whitespace-nowrap font-display leading-none tracking-[-0.005em]", size, className)}>
       <Crest />
-      <span className={name}>The RAG Observatory</span>
+      {/* Where letters are set wider than ours the name gives way, and not what stands at the other end of the header. */}
+      <span className={cn("min-w-0 overflow-x-clip text-ellipsis", name)}>The RAG Observatory</span>
     </span>
   );
 }

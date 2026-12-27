@@ -89,7 +89,7 @@ export function IndexLab() {
       description="This server answers everybody’s questions with one index over all the files on it. Build others, measure them, and choose the one in use."
       actions={loaded && loaded.indexes.length > 0 && <Button variant="secondary" onClick={() => setCreating(true)}><PlusIcon />New index</Button>}
     >
-      <ErrorBox error={error} onRetry={load} className="mb-6" />
+      <ErrorBox title={loaded ? undefined : "The server’s indexes did not load"} error={error} onRetry={load} className="mb-6" />
       {!status || !loaded ? !error && <Waiting label="Loading the server’s indexes" /> : (
         <>
           <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">

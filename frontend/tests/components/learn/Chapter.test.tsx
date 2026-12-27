@@ -17,6 +17,7 @@ import { isOfRooms } from "@/lib/learn/rooms";
 import { STEPS } from "@/lib/learn/steps";
 import { noteWhatTheServerSays } from "@/lib/serverSays";
 import { READERS, at, clearTheStage, setTheStage } from "./stage";
+import { expectAccessible } from "../../setup/accessible";
 
 const auth = vi.hoisted(() => ({ reader: null as unknown }));
 vi.mock("next/link", () => import("./RouterLink"));
@@ -216,3 +217,8 @@ it("the list of the chapters leads to each, in their order, and says what is in 
   expect(screen.queryByText(/coming soon/i)).toBeNull();
   expect(LAB_GUIDE.length).toBeGreaterThan(0);
 });
+
+it.each([COURSE[2], COURSE[5]].map((chapter) => [chapter.slug, chapter] as const))("the chapter %s breaks none of the rules of accessibility that a program can tell", async (_, chapter) => {
+  await open(chapter);
+  await expectAccessible();
+}, 60_000);

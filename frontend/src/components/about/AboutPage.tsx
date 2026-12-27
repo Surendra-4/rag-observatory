@@ -59,9 +59,9 @@ export function AboutPage({ contact }: { contact?: string | null }) {
 /** One part, set as on the home page: its title at the left, and the text beside it. */
 export function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-x-14 gap-y-4 border-t border-border pb-12 pt-8 min-[901px]:grid-cols-[20.625rem_minmax(0,1fr)] xl:gap-x-20">
+    <section aria-labelledby={id} className="grid gap-x-14 gap-y-4 border-t border-border pb-12 pt-8 min-[56.3125rem]:grid-cols-[20.625rem_minmax(0,1fr)] xl:gap-x-20">
       <h2 id={id} className="text-balance font-display text-[1.75rem] leading-tight tracking-[-0.012em] sm:text-[2rem]">{title}</h2>
-      <div className="reading space-y-4 text-pretty min-[901px]:pt-1.5">{children}</div>
+      <div className="reading space-y-4 text-pretty min-[56.3125rem]:pt-1.5">{children}</div>
     </section>
   );
 }

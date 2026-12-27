@@ -74,8 +74,8 @@ function Passages() {
       </p>
       <p className="text-fg-muted">The passages that every question searches stay as they are.</p>
       {answer?.set !== "ready" && left?.passages && <p className="text-fg-muted">{formatNumber(left.passages.left)} of {plural(left.passages.of, "passage")} can still be made today, for everyone together.</p>}
-      {asked?.error && <ErrorBox error={asked.error} />}
-      {!answer && <Button size="sm" variant="secondary" loading={asked?.going} onClick={() => void room.check()}>How many, and how long?</Button>}
+      {asked?.error && <ErrorBox title="This could not be worked out" error={asked.error} />}
+      {!answer && <Button size="sm" variant="secondary" className="!whitespace-normal" loading={asked?.going} onClick={() => void room.check()}>How many, and how long?</Button>}
     </>
   );
 }

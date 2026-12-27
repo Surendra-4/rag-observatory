@@ -67,7 +67,7 @@ export function CountingUse() {
           />
         </div>
       )}
-      <p className={off ? undefined : "mt-4"}><Link href="/privacy#usage" className="link">{off ? "See what is counted when it is on" : "See everything that is counted"}</Link></p>
+      <p className={off ? undefined : "mt-4"}><Link href="/privacy#usage" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">{off ? "See what is counted when it is on" : "See everything that is counted"}</Link></p>
     </Panel>
   );
 }

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
+import { WaitingWords } from "./WaitingWords";
 
 /** A part of a page: a fine rule, its heading, what is in it. Never a box. One of `level` 3 divides a section, and has no rule of its own. */
 export function Section({ title, description, actions, level = 2, id, className, children }: {
@@ -54,11 +55,12 @@ export function Facts({ rows, className }: { rows: ReadonlyArray<readonly [label
   );
 }
 
-export function Waiting({ label }: { label: string }) {
+/** Lines in the place of what is on its way. `patient`: it may well take long, and what is said of that stands elsewhere. */
+export function Waiting({ label, patient }: { label: string; patient?: boolean }) {
   return (
     <div role="status" className="space-y-3">
-      <span className="sr-only">{label}</span>
       {["92%", "100%", "64%"].map((width) => <div key={width} className="waiting h-4" style={{ width }} />)}
+      <WaitingWords label={label} patient={patient} />
     </div>
   );
 }
