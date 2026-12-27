@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
+import { HEADING_ID, QUESTION_ID } from "@/components/ask/heading";
 import { useLookIn } from "@/components/search/AppSearch";
 import { Button } from "@/components/ui/Button";
 import { SearchIcon } from "@/components/ui/icons";
@@ -9,21 +11,29 @@ import { Popover } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
 import { useAsk } from "@/lib/ask/AskContext";
 import { roomFor } from "@/lib/ask/question";
+import { ASK_ROOM } from "@/lib/utils/paths";
 
-/** A question from any page, one press away. The answer opens in Ask; what is typed stays until it is asked. */
+/**
+ * A question from any page, one press away. The answer opens in Ask; what is typed stays until it is asked. Ask has a box of its
+ * own for it, always in sight: there the same button puts the keyboard into that box, and a second one does not open over it.
+ */
 export function AskFromHere() {
-  return (
-    <Popover
-      title="Ask your files" align="end" className="w-[25rem]"
-      trigger={
-        <button type="button" aria-label="Ask your files" title="Ask your files" className="grid h-11 w-11 shrink-0 place-items-center rounded text-lg transition-colors hover:bg-surface-raised hover:text-accent-text aria-expanded:text-accent-text">
-          <SearchIcon />
-        </button>
-      }
+  const inAsk = usePathname() === ASK_ROOM;
+  const button = (
+    <button
+      type="button" aria-label="Ask your files" title="Ask your files" onClick={inAsk ? toTheBox : undefined}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded text-lg transition-colors hover:bg-surface-raised hover:text-accent-text aria-expanded:text-accent-text"
     >
-      {(close) => <Question onAsked={close} />}
-    </Popover>
+      <SearchIcon />
+    </button>
   );
+  if (inAsk) return button;
+  return <Popover title="Ask your files" align="end" className="w-[25rem]" trigger={button}>{(close) => <Question onAsked={close} />}</Popover>;
+}
+
+/** Without a file there is no box, and the heading of the room says what to do first. */
+function toTheBox() {
+  (document.getElementById(QUESTION_ID) ?? document.getElementById(HEADING_ID))?.focus();
 }
 
 function Question({ onAsked }: { onAsked: () => void }) {

@@ -75,7 +75,7 @@ describe("the top of a page with all seven rooms", () => {
     vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", sponsors);
     act(() => noteWhatTheServerSays(pipelines ? { pipelines } : {}));
     cleanup();
-    render(<TopBar home={{ href: "/ask", label: "Home" }}><button type="button">Your account</button></TopBar>);
+    render(<TopBar><button type="button">Your account</button></TopBar>);
     return screen.getByRole("banner");
   };
   /** The widths at which something in the row comes or goes: the room links, the menu in their place, and Support. */

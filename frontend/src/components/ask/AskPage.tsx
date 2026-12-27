@@ -50,8 +50,10 @@ function useExchanges(): Exchange[] {
  * column, and on a phone the left one too, slides in over the conversation.
  */
 export function AskPage() {
-  const { asked, library, libraryError, conversation, conversations, syncProblem, thread } = useAsk();
+  const { asked, library, libraryError, conversation, conversations, syncProblem, thread, setMode } = useAsk();
   const exchanges = useExchanges();
+  // The address of the search page there once was leads here with it (next.config.ts).
+  React.useEffect(() => { if (new URLSearchParams(window.location.search).get("mode") === "passages") setMode("passages"); }, [setMode]);
   // In a low window, as on a phone on its side, the room scrolls as a whole. A column as long as the list of conversations would
   // stretch it, and leave an empty page under the answer.
   const low = useMedia("(max-height: 30rem)");

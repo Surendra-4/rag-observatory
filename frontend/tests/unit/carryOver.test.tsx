@@ -309,6 +309,14 @@ it("a page is marked before it is drawn where the browser holds a sign-in, and n
   expect(document.documentElement).toHaveAttribute("data-signed-in");
 });
 
+// So the header's end is that of a member from the start, and the rooms beside it do not move when the account is open.
+it("a page is marked so too where it is the answer of a sign-in with Google or GitHub, which the browser does not hold yet", () => {
+  for (const address of ["/auth/callback", "/login#access_token=x", "/learn#access_token=x"]) open(address);
+  expect(document.documentElement).not.toHaveAttribute("data-signed-in");
+  open(`/auth/callback#access_token=${ANNS}&tab=a`);
+  expect(document.documentElement).toHaveAttribute("data-signed-in");
+});
+
 describe("a tab that still ran the code from before, sent to the sign-in page when its own sign-in ended", () => {
   const signIn = (next: string) => `/login?next=${encodeURIComponent(next)}`;
 

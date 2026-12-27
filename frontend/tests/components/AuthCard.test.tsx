@@ -54,7 +54,7 @@ describe("AuthCard", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(mocks.login).toHaveBeenCalledWith("a@b.com", "password123"));
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
   });
 
   it("shows an error when login fails", async () => {
@@ -222,7 +222,7 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Code", "1234 5678");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-1", "1234 5678"));
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
@@ -232,7 +232,7 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Email", "a@b.com");
     typeIn("Password", "password123");
     press("Create account");
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
     expect(screen.queryByLabelText("Code")).toBeNull();
   });
 
@@ -246,7 +246,7 @@ describe("signing up where addresses are confirmed", () => {
     expect(mocks.replace).not.toHaveBeenCalled();
     typeIn("Code", "12345678");
     press("Confirm");
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/ask"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

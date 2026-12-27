@@ -7,6 +7,7 @@ import HomePage from "@/app/page";
 import sitemap from "@/app/sitemap";
 import Picture from "@/app/support/opengraph-image";
 import Support, { generateMetadata } from "@/app/support/page";
+import { AppFrame } from "@/components/layout/AppFrame";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { payAddress } from "@/components/support/UpiCode";
 import { qrCode } from "@/lib/qr";
@@ -16,7 +17,7 @@ import { waysToGive } from "@/lib/support";
 import { codeIn } from "../setup/appCode";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ ready: true, status: "anonymous" }) }));
-vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), usePathname: () => "/" }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), usePathname: () => "/", useRouter: () => ({ replace: () => {}, push: () => {} }) }));
 
 const SPONSORS = "https://github.com/sponsors/Surendra-4";
 /** Nobody's: no bank has this handle. */
@@ -37,7 +38,7 @@ const inSitemap = () => sitemap().map(({ url }) => url).includes(absolute("/supp
 /** The links to the page, from everything that has one once it is there. */
 function leadingToIt() {
   const served = document.createElement("div");
-  served.innerHTML = renderToStaticMarkup(<><About /><HomePage /></>);
+  served.innerHTML = renderToStaticMarkup(<><About /><AppFrame><HomePage /></AppFrame></>);
   return Array.from(served.querySelectorAll('a[href="/support"]'), (link) => link.textContent);
 }
 

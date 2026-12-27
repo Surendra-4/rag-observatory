@@ -8,7 +8,6 @@ import { Journal } from "@/components/home/Journal";
 import { LabDemo } from "@/components/home/LabDemo";
 import { Opening } from "@/components/home/Opening";
 import { ServedSteps } from "@/components/home/ServedSteps";
-import { HomeHeader } from "@/components/home/WayIn";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { JsonLd } from "@/components/seo/JsonLd";
 import libraryFile from "@/content/example/library.json";
@@ -34,8 +33,8 @@ const CHOICES = QUESTIONS.map(({ id, question }) => ({ id, question }));
 export default function HomePage() {
   return (
     <>
-      <HomeHeader />
-      <main>
+      {/* The header over it is the frame's (AppFrame), as on every page. */}
+      <main id="main" tabIndex={-1} className="focus:outline-none">
         <AccountDeletedNotice />
         <AskedProvider first={forCard(QUESTIONS[0])} questions={CHOICES}>
           <Opening />

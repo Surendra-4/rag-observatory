@@ -1,4 +1,4 @@
-import { APP_HOME, safeNext } from "@/lib/utils/paths";
+import { AFTER_SIGN_IN, safeNext } from "@/lib/utils/paths";
 
 /**
  * Ties the answer to a sign-in with Google or GitHub to the tab that asked for it. The answer is an address with a
@@ -17,7 +17,7 @@ export function beginOAuth(next: string | null = null): string {
     window.sessionStorage.setItem(KEY, tab);
     const wanted = safeNext(next);
     // What an earlier sign-in wanted does not count for this one.
-    if (wanted === APP_HOME) window.sessionStorage.removeItem(NEXT);
+    if (wanted === AFTER_SIGN_IN) window.sessionStorage.removeItem(NEXT);
     else window.sessionStorage.setItem(NEXT, wanted);
   } catch { /* storage blocked: the cookie of this sign-in is too, and the server turns it down */ }
   return tab;
@@ -41,6 +41,6 @@ export function wantedByOAuth(): string {
     window.sessionStorage.removeItem(NEXT);
     return safeNext(next);
   } catch {
-    return APP_HOME;
+    return AFTER_SIGN_IN;
   }
 }

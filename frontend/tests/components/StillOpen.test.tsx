@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const now = vi.hoisted(() => ({ path: "/login", auth: {} as object }));
-vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: () => {}, push: () => {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => now.auth }));
 
 import { AppFrame } from "@/components/layout/AppFrame";

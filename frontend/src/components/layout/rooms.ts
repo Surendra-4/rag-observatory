@@ -35,16 +35,19 @@ export const ACCOUNT_PAGES = [
   { href: "/terms", label: "Terms" },
 ] as const;
 
-/** Open to everyone, each with a top and a foot of its own. */
-const PUBLIC = ["/", "/login", "/signup", "/reset"];
+/** One sheet each, to come in by. Google and GitHub lead back to the last. */
+const SIGN_IN = ["/login", "/signup", "/reset", "/auth/callback"];
 
 /** They need an account. A new page of that sort is added here, or everyone may open it. */
 const OWN = ["/files", "/ask", "/indexes", "/build", "/evaluate", "/account", "/dashboard", "/settings"];
 /** So does the page of a file. */
 const OWN_FILE = /^\/files\/[^/]+$/;
 
-/** What the page at `pathname` needs around it: nothing, a header for whoever reads it, or an account. */
-export type PageKind = "public" | "reading" | "account";
+/**
+ * What the page at `pathname` is, for what stands around it under the header, which is the same on all of them: the home page,
+ * a sheet to sign in on, a page to read, or one that needs an account.
+ */
+export type PageKind = "home" | "sign-in" | "reading" | "account";
 
 /** Whether `pathname` is the page at `href` or one inside it, as /files/doc_1 is inside /files. */
 export function isIn(href: string, pathname: string): boolean {
@@ -52,9 +55,8 @@ export function isIn(href: string, pathname: string): boolean {
 }
 
 /**
- * Whether the page at `pathname` is a working screen as tall as the window, with parts that scroll by themselves. Its header
- * is lower, and the page has the rest of the window from edge to edge: it stands in a column (`flex`), and fills it with
- * `min-h-0 flex-1`.
+ * Whether the page at `pathname` is a working screen as tall as the window, with parts that scroll by themselves. The page has
+ * what the header leaves of the window, from edge to edge: it stands in a column (`flex`), and fills it with `min-h-0 flex-1`.
  */
 export const fillsWindow = (pathname: string): boolean => pathname === "/ask";
 
@@ -67,6 +69,7 @@ export const fillsWindow = (pathname: string): boolean => pathname === "/ask";
  */
 export function kindOf(pathname: string, pipelines = true): PageKind {
   if (!pipelines && WITH_PIPELINES.some(({ href }) => href === pathname)) return "reading";
-  if (PUBLIC.includes(pathname) || isIn("/auth", pathname)) return "public";
+  if (pathname === "/") return "home";
+  if (SIGN_IN.includes(pathname)) return "sign-in";
   return OWN.includes(pathname) || OWN_FILE.test(pathname) ? "account" : "reading";
 }

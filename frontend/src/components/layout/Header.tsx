@@ -1,10 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { APP_HOME } from "@/lib/utils/paths";
-import { HeaderBar } from "./HeaderBar";
+import { AccountMenu } from "./AccountMenu";
+import { AskFromHere } from "./AskFromHere";
+import { TopBar } from "./TopBar";
 
-/** The top of every signed-in page. Ask has a box of its own for a question. */
+/** The top of every page for someone who is signed in. */
 export function Header() {
-  return <HeaderBar question={usePathname() !== APP_HOME} />;
+  return <TopBar><AskFromHere /><AccountMenu /></TopBar>;
 }

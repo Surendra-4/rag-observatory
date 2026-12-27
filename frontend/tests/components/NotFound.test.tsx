@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** `ready` is false until it is known whether anyone is signed in. */
 const now = vi.hoisted(() => ({ path: "/no-such-page", replace: vi.fn(), auth: {} as object }));
-vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => now.auth }));
 // The page that broke tells the server so, and would load itself afresh: neither goes anywhere from a test.
 vi.mock("@/lib/pageErrors", () => ({ tellOfPageError: vi.fn() }));
@@ -76,9 +76,10 @@ describe("a page that broke", () => {
     expect(console.error).toHaveBeenCalledWith("[page error]", expect.objectContaining({ message: "boom" }));
   });
 
-  it.each(["/", "/login"])("has a frame of its own at %s, whose own went with it", (address) => {
+  it.each(["/", "/login", "/auth/callback"])("is under the same header at %s, in the one place for the page", (address) => {
     now.path = address;
     render(broken());
+    expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByRole("heading", { level: 1 })).toHaveTextContent("This page stopped working");
   });
 });

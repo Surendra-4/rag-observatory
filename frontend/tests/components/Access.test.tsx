@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
     return { status: user ? "authenticated" : "anonymous", ready: true, user, logout: () => {} };
   },
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 beforeEach(() => {
   now.replace.mockReset();
@@ -45,9 +45,10 @@ async function open(address: string, visitor: Visitor): Promise<"opens" | "nothi
 
 const READING = ["/learn", "/findings", "/findings/chunk-size", "/about", "/privacy", "/terms"];
 const ROOMS = [["Ask", "/ask"], ["Files", "/files"], ["Indexes", "/indexes"], ["How it works", "/learn"], ["Findings", "/findings"]];
-/** Of the foot for visitors, while a member could be the reader: where the browser holds a sign-in it is not shown. */
+/** Of the foot for visitors and of the way in, while a member could be the reader: where the browser holds a sign-in it is not shown. */
 const NOT_FOR_MEMBERS = "[[data-signed-in]_&]:hidden";
-const EVERYONE = ["/", "/login", "/signup", "/reset", "/auth/callback", ...READING];
+const SHEETS = ["/login", "/signup", "/reset", "/auth/callback"];
+const EVERYONE = ["/", ...SHEETS, ...READING];
 const SIGNED_IN = ["/files", "/files/doc_0123456789abcdef", "/ask", "/indexes", "/dashboard", "/account", "/settings"];
 
 describe("a visitor who is not signed in", () => {
@@ -79,10 +80,71 @@ describe.each(["a member", "the admin"] as const)("%s", (who) => {
   });
 });
 
-describe("a page to read", () => {
-  const top = () => screen.getByRole("banner");
-  const linksIn = (place: HTMLElement) => within(place).queryAllByRole("link").map((link) => [link.getAttribute("aria-label") ?? link.textContent, link.getAttribute("href")]);
+const top = () => screen.getByRole("banner");
+const linksIn = (place: HTMLElement) => within(place).queryAllByRole("link").map((link) => [link.getAttribute("aria-label") ?? link.textContent, link.getAttribute("href")]);
+const signIn = () => within(top()).queryByRole("link", { name: "Sign in" });
 
+describe("the header", () => {
+  /** What it is made of, down to the last class, but for what says where the reader is: the page that is marked, and the way back to it. */
+  const madeOf = () => {
+    const header = top().cloneNode(true) as HTMLElement;
+    for (const link of header.querySelectorAll("a")) {
+      link.removeAttribute("aria-current");
+      if (link.textContent === "Sign in") {
+        link.setAttribute("href", "/login");
+        link.removeAttribute("rel");
+      }
+      // The room that is open has its colour and its line, and nothing by which it would be wider than another time.
+      link.className = link.className.split(" ").filter((name) => !/^(hover:)?after:|^text-accent$/.test(name)).join(" ");
+    }
+    for (const button of header.querySelectorAll("button")) for (const name of ["aria-haspopup", "aria-expanded"]) button.removeAttribute(name);
+    return header.outerHTML;
+  };
+  const BROKEN = "/no-such-page";
+
+  it.each([["nobody", [...EVERYONE, BROKEN]], ["a member", [...SIGNED_IN, ...EVERYONE, BROKEN]], ["someone", [...SIGNED_IN, ...EVERYONE, BROKEN]]] as const)("is the same for %s on every page, whatever the page is", async (who, pages) => {
+    const seen = new Map<string, string[]>();
+    for (const page of pages) {
+      await open(page, who);
+      seen.set(madeOf(), [...(seen.get(madeOf()) ?? []), page]);
+      cleanup();
+    }
+    expect([...seen.values()]).toEqual([[...pages]]);
+  });
+
+  it.each(["/ask", "/files", "/learn", "/login", BROKEN])("stands over the page and not in it at %s, once, with the page it can be skipped to", async (path) => {
+    await open(path, "a member");
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getByRole("main")).not.toContainElement(top());
+    expect(screen.getByRole("link", { name: "Skip to the page" })).toHaveAttribute("href", `#${screen.getByRole("main").id}`);
+  });
+
+  // Crawlers are not sent to one sign-in address for every page there is.
+  it.each([["/ask", "/login?next=%2Fask", "nofollow"], ["/files", "/login?next=%2Ffiles", "nofollow"], ["/learn", "/login?next=%2Flearn", "nofollow"], ["/", "/login", null]])("leads from %s to the sign-in page, and back", async (path, to, rel) => {
+    await open(path, "nobody");
+    expect(signIn()).toHaveAttribute("href", to);
+    expect(signIn()!.getAttribute("rel")).toBe(rel);
+  });
+
+  it.each([["/login", "page"], ["/signup", null], ["/reset", null], ["/auth/callback", null]])("takes along from %s where they were going, and marks the sign-in page there", async (path, current) => {
+    await open(`${path}?next=%2Ffiles%3Ftype%3DPDF`, "nobody");
+    expect(signIn()).toHaveAttribute("href", "/login?next=%2Ffiles%3Ftype%3DPDF");
+    expect(signIn()?.getAttribute("aria-current") ?? null).toBe(current);
+    cleanup();
+    await open(`${path}?next=https%3A%2F%2Fother.example`, "nobody");
+    expect(signIn()).toHaveAttribute("href", "/login");
+  });
+
+  // They are not signed in yet when the page is drawn. The mark on the page says that they are about to be (tests/unit/carryOver).
+  it("shows no way in to someone who is just coming back from Google or GitHub", async () => {
+    await open("/auth/callback", "someone");
+    expect(signIn()!.parentElement).toHaveClass(NOT_FOR_MEMBERS);
+    expect(signIn()!.parentElement!.previousElementSibling).toHaveClass("hidden", "[[data-signed-in]_&]:flex");
+  });
+});
+
+describe("a page to read", () => {
   it.each(READING)("at %s has the way in for a visitor, and the foot of the pages for visitors", async (path) => {
     await open(path, "nobody");
     expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, ["Sign in", `/login?next=${encodeURIComponent(path)}`]]);
@@ -105,7 +167,10 @@ describe("a page to read", () => {
 
   it.each(READING)("at %s is there before it is known who reads it, with nothing that could be wrong for them", async (path) => {
     expect(await open(path, "someone")).toBe("opens");
-    expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS]);
+    // The way in is there for a visitor from the first paint. A browser that holds a sign-in does not show it, but keeps the place of what a member has there.
+    expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, ["Sign in", `/login?next=${encodeURIComponent(path)}`]]);
+    expect(signIn()!.parentElement).toHaveClass(NOT_FOR_MEMBERS);
+    expect(signIn()!.parentElement!.previousElementSibling).toHaveClass("hidden", "[[data-signed-in]_&]:flex");
     expect(now.replace).not.toHaveBeenCalled();
     // So the page is served, and a crawler finds the rest of the site at its foot. A member is not shown it.
     expect(linksIn(screen.getByRole("navigation", { name: "Footer" }))).toEqual(expect.arrayContaining([["About", "/about"], ["Privacy", "/privacy"], ["Terms", "/terms"]]));
@@ -113,6 +178,7 @@ describe("a page to read", () => {
     document.body.replaceChildren();
     expect(await open(path, "someone new")).toBe("opens");
     expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(signIn()).toBeNull();
   });
 
   it("has the Support page at its top from the start, before the way in, where a way to give is set", async () => {
@@ -123,22 +189,13 @@ describe("a page to read", () => {
       now.path = path;
       const served = document.createElement("div");
       served.innerHTML = renderToString(<AppFrame>the page</AppFrame>);
-      expect(linksIn(served.querySelector("header")!)).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support]);
+      expect(linksIn(served.querySelector("header")!)).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support, ["Sign in", `/login?next=${encodeURIComponent(path)}`]]);
     }
     await open("/support", "nobody");
     expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support, ["Sign in", "/login?next=%2Fsupport"]]);
     document.body.replaceChildren();
     await open("/support", "a member");
     expect(linksIn(top())).toEqual([["The RAG Observatory home", "/"], ...ROOMS, support]);
-  });
-
-  it("has nothing at its top beside the rooms before it is known who reads it, where none is set", () => {
-    now.visitor = "someone";
-    now.path = "/learn";
-    const served = document.createElement("div");
-    served.innerHTML = renderToString(<AppFrame>the page</AppFrame>);
-    // The place for what is about the reader has an edge of its own, which would be seen.
-    expect(served.querySelector("header nav")!.nextElementSibling).toBeNull();
   });
 
   it("is served with a foot, and a room without", () => {
