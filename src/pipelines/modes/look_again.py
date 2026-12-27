@@ -24,7 +24,7 @@ from src.pipelines.modes.asking import A_REPLY, Model, same
 RULES = (
     "A search for the question in the message found nothing good in a person’s files. Put the question in other words, so that a "
     "search can find what it asks for: use the words that a file about the matter would use, and write out what is short. Do not "
-    "answer it, and do not ask for anything else than it does.\n\n" + A_REPLY + " It is one search, in the language of the question."
+    "answer it, and do not ask for anything else than it does.\n\n" + A_REPLY + " Reply with one search, in the language of the question."
 )
 
 

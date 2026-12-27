@@ -26,6 +26,7 @@ const time = (ms: number | null | undefined) => (ms == null ? null : formatTime(
 const FELL_BACK: Record<NonNullable<RestatedStep["problem"]>, string> = {
   model_failed: "The chat model failed, so your previous question was put in front of this one.",
   no_usable_question: "What the chat model wrote could not be used, so your previous question was put in front of this one.",
+  no_call_left: "The chat model had no call free, so your previous question was put in front of this one.",
 };
 
 export function QuestionDetail({ question: { asked, searched, restated, reworded } }: { question: QuestionStep }) {

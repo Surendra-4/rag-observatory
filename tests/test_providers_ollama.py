@@ -349,6 +349,23 @@ def test_an_answer_that_ran_out_of_room_is_marked(provider, fake_requests):
     assert provider.generate("Q").startswith("Ollama ran out of room before it wrote an answer")
 
 
+def test_ollama_is_told_not_to_cut_a_prompt_that_is_too_long_and_says_so(provider, fake_requests):
+    """Left to itself it drops the beginning, which is where the rules stand, and answers as if nothing were missing."""
+    fake_requests.post_resp = _tokens("Fish.")
+    provider.generate("Q", ["a"])
+    sent = fake_requests.calls[-1][2]["json"]
+    assert (sent["truncate"], sent["shift"]) == (False, False)
+    refused = {"status_code": 400, "json_data": {"error": "the input length exceeds the context length"}}
+    fake_requests.post_resp = FakeResp(**refused)
+    with pytest.raises(ProviderError) as info:
+        list(provider.stream_generate("Q", ["a"]))
+    assert info.value.message == (
+        "This is longer than the chat model on this server can read. Try fewer passages, a shorter question or a new conversation."
+    )
+    fake_requests.post_resp = FakeResp(**refused)
+    assert "longer than the chat model on this server can read" in provider.generate("Q", ["a"])
+
+
 def test_a_note_holds_the_prompt_as_it_went_out_and_how_the_answer_ended(provider, fake_requests):
     last = {"model": "tinyllama:latest", "response": "", "done": True, "done_reason": "stop", "prompt_eval_count": 25, "eval_count": 15}
     for streamed in (False, True):

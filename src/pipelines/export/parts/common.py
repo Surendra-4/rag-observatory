@@ -32,8 +32,8 @@ from src.pipelines.question.rephrase import _TEMPERATURE, _read, _request, _room
 from src.pipelines.question.rules import _SMALL_TALK, _in_words, _is_named, abbreviations, clean_up, plain
 from src.pipelines.rereading.chat import _FORM, READ_CHARS, _order
 from src.pipelines.rereading.chat import messages as sorting_messages
-from src.prompting import messages
-from src.rag_pipeline import _REWRITE_ASK, HISTORY_ANSWER_CHARS, _earlier_turns, _pick_question
+from src.prompting import messages, to_restate
+from src.rag_pipeline import HISTORY_ANSWER_CHARS, _earlier_turns, _pick_question
 
 #: settings
 REPEATED_LINES = 60  # cleaning.repeated_lines: a line goes if it is on more than so many per cent of the pages
@@ -1604,8 +1604,7 @@ class Pipeline:
     def restated(self, question: str, history: Sequence[Tuple[str, str]]) -> str:
         """A follow-up such as "And for pets?" as a question that can be searched for by itself."""
         recent = _earlier_turns(list(history)[-FOLLOW_UP_TURNS:], 400)
-        turns = "\n".join(f"Question: {asked}\nAnswer: {answer}" for asked, answer in recent)
-        prompt = f"{_REWRITE_ASK}\n\n{turns}\n\nLast question: {question}\nRewritten question:"
+        prompt = to_restate(question, recent)
         try:
             picked = _pick_question(self.chat(None, prompt, 120, 0.0), question, prompt)
         except Exception as problem:

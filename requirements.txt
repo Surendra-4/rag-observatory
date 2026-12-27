@@ -1,5 +1,8 @@
 # Core dependencies, and all that hosted mode needs (Vercel installs this file).
 # To run everything on your own machine: requirements-local.txt
+#
+# The least version of a package that reads what other people send is the first without a hole that is known
+# (osv.dev, 26 December 2026): an environment made long ago is then brought up to it by the next install.
 
 # Retrieval
 numpy>=1.26.0,<2
@@ -9,20 +12,23 @@ tokenizers>=0.20,<1.0          # 1.0 renamed the padding and truncation API
 
 # API
 fastapi>=0.115.0
-python-multipart>=0.0.9        # file uploads
+python-multipart>=0.0.31       # file uploads
 pydantic>=2.9.0
 pydantic-settings>=2.0.0
-requests>=2.32.0               # LLM providers and OAuth
+requests>=2.33.0               # LLM providers and OAuth
+starlette>=1.3.1               # comes with fastapi: only the least version is said here
+urllib3>=2.8.0                 # comes with requests: the same
 
 # Document loaders
-pypdf>=4.0.0
+pypdf>=7.2.0
 python-docx>=1.1.0
+lxml>=6.1.0                    # comes with python-docx, and reads the file: the same
 openpyxl>=3.1.0
 
 # Accounts and database storage
 sqlalchemy>=2.0
 psycopg2-binary>=2.9           # only used with a postgres:// DATABASE_URL
 bcrypt>=4.0
-PyJWT>=2.8
+PyJWT>=2.15.0
 email-validator>=2.0
-cryptography>=42.0.0           # encrypts stored provider API keys
+cryptography>=50.0.0           # encrypts stored provider API keys

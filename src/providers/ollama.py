@@ -19,6 +19,7 @@ import requests
 from src.logging_setup import get_logger
 from src.prompting import Turns, messages
 from src.providers.base import (
+    SHORTER,
     ChatModelConfig,
     ChatNote,
     ConnectionStatus,
@@ -41,6 +42,8 @@ from src.providers.registry import register_provider
 logger = get_logger(__name__)
 
 DEFAULT_BASE_URL = "http://localhost:11434"
+#: What it says of a prompt that is longer than the context the model was loaded with.
+_TOO_LONG = "exceeds the context length"
 
 OLLAMA_CAPABILITIES = ProviderCapabilities(
     name="ollama",
@@ -198,6 +201,10 @@ class OllamaProvider(ModelProvider):
             "prompt": user,
             "options": {"num_predict": max_tokens, "temperature": temperature},
             "stream": True,
+            # Else Ollama cuts what is longer than the model reads, and says nothing: the rules would go first. With these it says
+            # so before the first word, or that the answer had no more room. An older one passes over what it does not know.
+            "truncate": False,
+            "shift": False,
         }
         if system:
             request["system"] = system
@@ -258,6 +265,8 @@ class OllamaProvider(ModelProvider):
         except (AttributeError, ValueError):  # no body, or not one Ollama wrote
             said = ""
         message = f"Ollama: {said}" if said else f"Ollama refused the request (HTTP {status})."
+        if _TOO_LONG in said:
+            message = f"This is longer than the chat model on this server can read. {SHORTER}"
         if status == 404:
             return ModelNotFoundError(message, provider=self.name)
         if status == 429 or status >= 500:

@@ -176,9 +176,10 @@ def test_an_answer_from_long_passages_can_be_sent(server, streamed):
     assert _bytes(sources) <= RESULTS_BYTES
     _check_beginnings(sources, texts)
 
-    # The chat model was sent every passage whole. The steps show the beginning, and say how much it was.
+    # The chat model was sent as much of every passage as a page shows of it, and not five megabytes, which no model reads.
+    # The steps show the beginning, and say how much it was.
     system, user = wire.bodies[0]["messages"]
-    assert all(text in user["content"] for text in texts.values())
+    assert all(text[:PASSAGE_CHARS] in user["content"] and text[:PASSAGE_CHARS + 1] not in user["content"] for text in texts.values())
     rules, shown = steps["prompt"]["messages"]
     assert _bytes(steps["prompt"]["messages"]) <= PROMPT_BYTES and rules == system
     assert (shown["role"], shown["chars"]) == ("user", len(user["content"]))

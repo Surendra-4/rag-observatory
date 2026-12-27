@@ -20,6 +20,8 @@ Error mapping (consistent across providers):
   key is not valid (Gemini)          → ProviderAuthError (not retriable)
 * 404 (unknown model)               → ModelNotFoundError
 * 429 / 5xx                          → ProviderUnavailableError (retriable)
+* 402, or a 400 or 429 that says the
+  account may spend no more          → UsedUpError, which is one too
 * other 4xx, or a body not JSON      → ProviderError
 * the model wrote nothing, or a
   safety check stopped it            → NoAnswerError
@@ -49,6 +51,7 @@ import dataclasses
 import json
 import re
 import time
+from datetime import datetime
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Mapping, NamedTuple, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -57,6 +60,7 @@ import requests
 from src.logging_setup import get_logger
 from src.prompting import Turns, messages
 from src.providers.base import (
+    SHORTER,
     ChatModelConfig,
     ChatNote,
     ConnectionStatus,
@@ -70,6 +74,7 @@ from src.providers.base import (
     ProviderUnavailableError,
     Trouble,
     Unanswered,
+    UsedUpError,
     without_places,
 )
 
@@ -219,18 +224,59 @@ _COUNTS = re.compile(
 _WAIT = re.compile(r"\b(?:in|after)\s+(?:\d+(?:\.\d+)?\s*(?:milliseconds?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|h|days?|d)(?![a-z])\s*)+", re.I)
 # A number on its own, not one in a name (gpt-oss-120b, llama3.1:8b).
 _LONE_NUMBER = re.compile(rf"(?<![\w./:-]){_NUMBER}(?![\w-]*[A-Za-z_])")
+# A sentence that is for whoever pays for the account: where to read up on it, whom to ask for more, what to buy.
+_FOR_THE_OWNER = re.compile(r"https?://|\b(?:upgrade|billing|sales|response headers|need more tokens)\b", re.I)
 
 
 def _without_counts(text: str) -> str:
-    """``text``, about how much an account may use, without how much that is or how much is
-    gone. Sentences that go on about numbers are left out; one that says how long to wait stays."""
+    """``text``, about how much an account may use, without how much that is, how much is gone, or how to
+    get more. Sentences that go on about numbers are left out; one that says how long to wait stays."""
 
     def gap(match: "re.Match[str]") -> str:
         return ", " if re.match(r"\s*,?\s*\w", text[match.end():]) else ""
 
     text = re.sub(r"(?:\s*,){2,}", ",", _COUNTS.sub(gap, text))
-    kept = [said for said in re.split(r"(?<=[.!?])\s+", text) if not _LONE_NUMBER.search(_WAIT.sub("", said))]
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    kept = [said for said in sentences if not _LONE_NUMBER.search(_WAIT.sub("", said)) and not _FOR_THE_OWNER.search(said)]
     return " ".join(kept) or "The limit of the account that this server uses is reached."
+
+
+# How a provider says that the account may spend no more, by its own code or in words. Anthropic: a 429 with the first code at
+# the cap of the account's tier, a 400 with the words at a limit its owner has set
+# (https://platform.claude.com/docs/en/api/rate-limits), and a 400 where credit was paid for ahead and is gone. OpenAI: a 429
+# with the second code (https://platform.openai.com/docs/guides/error-codes).
+_USED_UP_CODES = {"enforced_spend_limit_reached", "insufficient_quota"}
+_USED_UP = re.compile(r"\breached your (?:specified )?(?:workspace )?API usage limits\b|\bcredit balance is too low\b", re.I)
+# "You will regain access on 2026-09-01 at 00:00 UTC."
+_BACK_ON = re.compile(r"\baccess on (\d{4}-\d{2}-\d{2})(?: at (\d{2}:\d{2}) UTC)?")
+
+
+def _is_used_up(status_code: Optional[int], body: str, said: str) -> bool:
+    """Whether an error says that no question will be answered until the account may spend again."""
+    try:
+        error = json.loads(body).get("error")
+    except (ValueError, AttributeError):
+        error = None
+    codes = [dig(error, "code"), dig(error, "details", "error_code")]
+    by_code = any(isinstance(code, str) and code in _USED_UP_CODES for code in codes)
+    return status_code == 402 or status_code in (400, 429) and (by_code or _USED_UP.search(said) is not None)
+
+
+def _back_on(said: str) -> Optional[datetime]:
+    """The day it says it answers again, or None if it names none that is still to come."""
+    found = _BACK_ON.search(said)
+    try:
+        day = datetime.fromisoformat(f"{found[1]}T{found[2] or '00:00'}+00:00") if found else None
+    except ValueError:  # no day there is
+        return None
+    return day if day is not None and day.timestamp() > _now() else None
+
+
+# How a provider says that what it was sent is longer than its model reads.
+_TOO_LONG = re.compile(
+    r"\b(?:prompt|input|messages?) (?:is|are) too long\b|\bcontext[_ ](?:length|window)\b"
+    r"|\bexceeds? the maximum number of tokens\b|\breduce the length of the messages\b", re.I,
+)
 
 
 def _brief(text: str, limit: int = SAID_LIMIT) -> str:
@@ -527,6 +573,14 @@ class HTTPChatProvider(ModelProvider):
                 else f"{self.capabilities.label} rejected the API key (HTTP {status_code}).",
                 provider=self.name,
             )
+        elif _is_used_up(status_code, body, whole):
+            # Whose account, and what it may spend, is the admin's business: they read the provider's words.
+            day = _back_on(whole)
+            when = f" It says it will answer again on {day.day} {day:%B %Y}, {day:%H:%M} UTC." if day else ""
+            error = UsedUpError(
+                f"{self.capabilities.label} does not answer this server for now, because what its account may spend is used up.{when}",
+                provider=self.name, until=day.timestamp() if day else None,
+            )
         elif status_code == 404:
             error = ModelNotFoundError(
                 f"{self.capabilities.label}: model {self.config.model!r} not found (HTTP 404).",
@@ -544,7 +598,10 @@ class HTTPChatProvider(ModelProvider):
             whole = whole or _without_account(body)
             if not said and not self._own_address:
                 said = _brief(whole, 200)
-            error = ProviderError(f"{failed}: {said}" if said else f"{failed}.", provider=self.name)
+            message = f"{failed}: {said}" if said else f"{failed}."
+            if status_code == 400 and _TOO_LONG.search(whole):
+                message = f"{message}{'' if message[-1] in '.!?…' else '.'} {SHORTER}"
+            error = ProviderError(message, provider=self.name)
         error.status_code, error.body = status_code, body
         if whole and _brief(whole) not in error.message:
             error.detail = f"{error.message} All that it said: {_brief(whole, 1000)}"
@@ -577,8 +634,10 @@ class HTTPChatProvider(ModelProvider):
         label, status = self.capabilities.label, error.status_code
         if isinstance(error, ProviderAuthError) and status != 403:
             return Trouble(error.message, "Remove the key and save another one, or choose another model.")
-        if status == 402:  # not in its own words, which can go on about the request
-            return Trouble(f"{label} wants to be paid before it answers (HTTP 402).", "Add credit to the account of its key, or choose another model.")
+        if isinstance(error, UsedUpError):  # not in its own words, which can go on about the request
+            what = f"{label} wants to be paid before it answers (HTTP 402)." if status == 402 else error.message
+            until = None if error.until is None else time.monotonic() + error.until - _now()
+            return Trouble(what, "Add credit, or raise the limit, in the account of its key.", until=until, at_the_provider=True)
         if status == 404:
             return Trouble(error.message, "Choose another model.")
         if isinstance(error, ProviderUnavailableError) and status != 429:

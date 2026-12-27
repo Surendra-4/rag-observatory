@@ -45,6 +45,9 @@ HELD_S = 300
 LOOK_AGAIN_S = 5
 #: A provider that fails is asked again this much later, and so many times for one step of one question.
 FAILED_S, TRIES = 30, 3
+#: One that is away for everyone, and not for this question alone, is asked again this much later after those: for about an hour.
+#: If it is its key or its model that is wrong, the run keeps its place for as long as that takes.
+AWAY_S, TRIES_AWAY = 300, 15
 #: How often what was only searched is written down in the middle of a slice.
 WRITE_EVERY_S = 5.0
 
@@ -179,9 +182,9 @@ class _Slice:
             self.waits = runs.now() + exc.wait_s, exc.message
             return False
         except ProviderError as exc:
-            if failed + 1 < TRIES:
+            if failed + 1 < self._tries():
                 self._remember(question, failed=failed + 1)
-                self.waits = runs.now() + FAILED_S, str(exc)
+                self.waits = runs.now() + (FAILED_S if failed + 1 < TRIES else AWAY_S), str(exc)
                 return False
             asked = self._give_up(step, question, str(exc))
         except _NoneToBeHad as exc:
@@ -194,6 +197,14 @@ class _Slice:
         if asked or _clock() - self.written_at >= WRITE_EVERY_S:
             self._write_down(held=True)
         return True
+
+    def _tries(self) -> float:
+        """How often a step is tried whose last try failed. What stands in the way of every question must not cost any of them
+        its answer: going on without would end the run, with nothing in it (``ModelProvider.trouble``)."""
+        trouble = getattr(self.library.llm, "trouble", None)
+        if trouble is None:  # it is about this one question, as far as anybody knows
+            return TRIES
+        return math.inf if trouble.until is None else TRIES_AWAY
 
     def _give_up(self, step: Any, question: MarkedQuestion, why: str) -> bool:
         if step == self._find:

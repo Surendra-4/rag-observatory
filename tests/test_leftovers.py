@@ -384,7 +384,7 @@ def test_a_pipeline_rewrites_questions_as_its_own_settings_say(tmp_path, monkeyp
     asked = " ".join([QUESTION] * 30)  # more than the settings of the process let through
     _, trace = pipeline.search(asked, k=2, return_trace=True)
     assert (trace.expanded_queries, trace.hyde_documents) == ([asked, "pengu"], ["Reply"])
-    assert [f"Question: {asked}\n" in sent["prompt"] for sent in chat.sent] == [True, True]
+    assert [f"\n{asked}\n" in sent["prompt"] for sent in chat.sent] == [True, True]  # whole, in the block that marks it as text to be read
     assert "Write every phrasing in " in chat.sent[0]["prompt"]
 
     # The model for this stays on Ollama wherever the chat model is.

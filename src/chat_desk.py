@@ -46,7 +46,7 @@ from src.forms import in_a_form, read_as
 from src.logging_setup import get_logger
 from src.pipelines.contracts import FOR_A_QUESTION, Enough, NotNow, Purpose, Refused, Reply
 from src.providers import prices
-from src.providers.base import ChatNote, NoAnswerError, ProviderError
+from src.providers.base import ChatNote, NoAnswerError, ProviderError, UsedUpError
 from src.providers.online_base import Allowed
 from src.state import bump_version
 
@@ -86,6 +86,14 @@ def _sleep(seconds: float) -> None:
 
 def _until_midnight() -> int:
     return DAY - int(_now()) % DAY
+
+
+def _looks_again_in(used_up: UsedUpError) -> int:
+    """Seconds until the provider is asked again whose account may spend no more: when it says it answers, but a day at most,
+    since the limit can be raised before that. Where it does not say, an hour."""
+    if used_up.until is None:
+        return 60 * MINUTE
+    return min(DAY, max(MINUTE, math.ceil(used_up.until - _now())))
 
 
 def _come_back(why: str, wait_s: float) -> NotNow:
@@ -443,6 +451,8 @@ class _ForMeasuring:
                 note.error, note.model = None, llm.model
             made = self._after(purpose, llm, note, taken)
             failures.of_the_chat_model(exc)  # whoever asked goes on without the reply, or is told to come back
+            if isinstance(exc, UsedUpError):
+                raise NotNow(_looks_again_in(exc), str(exc)) from None
             if exc.status_code == 429:
                 said: Optional[Allowed] = getattr(llm, "allowed", None)
                 raise NotNow(max(1, math.ceil((said.retry_after_s if said else None) or MINUTE)), str(exc)) from None

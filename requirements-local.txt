@@ -4,12 +4,13 @@
 uvicorn[standard]>=0.30.0
 
 # PyTorch models (GPU support, multilingual profiles) and vector stores
-sentence-transformers>=3.0.0
-huggingface-hub>=0.24.0,<2.0   # the range this code is tested against
+sentence-transformers>=5.6.0   # the first without a hole that is known
+transformers>=5.25.0           # the same
+huggingface-hub>=1.3.0,<3.0    # the range this code is tested against
 chromadb==0.5.3                # pinned: src/vector_store.py uses its internals, and the on-disk format changes between releases
 faiss-cpu>=1.8.0
 
 langid>=1.1.6                  # optional language tagging
 pytesseract>=0.3.10            # image OCR; also needs the tesseract binary
-Pillow>=10.0.0
+Pillow>=13.0.0                 # it reads pictures that people send: the first without a hole in that
 redis>=5.0                     # only used with RAG_CACHE__BACKEND=redis

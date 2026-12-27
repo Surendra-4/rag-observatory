@@ -16,8 +16,15 @@ htmlcov/
 *.db
 *.sqlite3
 
-# Local configuration
+# Local configuration, and what `vercel env pull` writes: every form of it but the two examples
 .env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Editors and OS
 .vscode/

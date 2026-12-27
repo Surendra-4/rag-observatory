@@ -14,15 +14,16 @@ from typing import List, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
+from src.prompting import TO_BE_READ, to_reword
 from src.query_expansion.base import ExpansionResult, LLMExpander, dedupe_preserve_order, sanitize_query
 
 logger = get_logger(__name__)
 
 _PROMPT_TEMPLATE = (
     "You rewrite search queries. Produce {n} alternative phrasings of the "
-    "following question. Each phrasing must preserve the original intent. "
-    "Output ONE phrasing per line, no numbering, no commentary.\n\n"
-    "Question: {query}\n\nPhrasings:"
+    "question below. Each phrasing must preserve the original intent. "
+    "Output ONE phrasing per line, no numbering, no commentary. "
+    + TO_BE_READ + "\n\n{query}\n\nPhrasings:"
 )
 
 # LLMs sometimes add "1. ", "- " or "* " despite the prompt.
@@ -68,7 +69,7 @@ class MultiQueryExpander(LLMExpander):
         if not sanitized:
             return ExpansionResult(strategy=self.name, error="empty query")
 
-        prompt = _PROMPT_TEMPLATE.format(n=self.n_variants, query=sanitized)
+        prompt = _PROMPT_TEMPLATE.format(n=self.n_variants, query=to_reword(sanitized))
         if self.language_hint:
             from src.language import get_language_detector, language_name
 

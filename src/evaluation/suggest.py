@@ -24,7 +24,7 @@ from src.evaluation.places import InkOf, ink_of
 from src.pipelines import registry
 from src.pipelines.contracts import Refused, ink
 from src.pipelines.spec import Cleaning
-from src.prompting import block, mark
+from src.prompting import behind_numbers, block, mark
 
 MOST = 5
 #: A passage goes on to the end of a sentence once it is this long, and is cut off at the second.
@@ -149,9 +149,9 @@ def suggest(library: Any, user: Any, set_id: str, doc_ids: Optional[Sequence[str
     if not passages:
         raise Refused(NO_FILES, code="no_files", status=409)
     texts = [passage.text.text.strip() for passage in passages]
-    numbered = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(texts, 1))
+    own = mark("", texts, ())
     reply = registry.FOR_MEASURING()(library, user).ask(
-        "suggesting", RULES, block(mark("", texts, ()), "passages", numbered), form=_form(len(passages)), max_tokens=MOST_TOKENS,
+        "suggesting", RULES, block(own, "passages", behind_numbers(own, texts)), form=_form(len(passages)), max_tokens=MOST_TOKENS,
         temperature=0.5,
     )
     try:

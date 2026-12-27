@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from src.evaluation.answers import NO_ANSWER, NO_RIGHT_ANSWER
 from src.evaluation.contracts import Case, Claim, MarkedQuestion, Score, Verdict
 from src.pipelines.contracts import Desk
-from src.prompting import block, mark
+from src.prompting import behind_numbers, block, mark
 
 #: The version of the instructions and the form below. Another one is another scale, so it goes up with every change of a word
 #: of them (a test holds the two together).
@@ -111,8 +111,7 @@ def shown(asked: ToJudge) -> str:
     """The user part."""
     right = [] if asked.right is None else [asked.right]
     own = mark(asked.question, [*asked.passages, asked.answer, *right], ())
-    numbered = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(asked.passages, 1))
-    parts = [("question", asked.question), ("passages", numbered), ("answer", asked.answer), *(("right answer", text) for text in right)]
+    parts = [("question", asked.question), ("passages", behind_numbers(own, asked.passages)), ("answer", asked.answer), *(("right answer", text) for text in right)]
     return "\n\n".join(block(own, what, text) for what, text in parts)
 
 

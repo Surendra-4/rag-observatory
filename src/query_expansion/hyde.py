@@ -15,6 +15,7 @@ from typing import List, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
+from src.prompting import TO_BE_READ, to_reword
 from src.query_expansion.base import ExpansionResult, LLMExpander, sanitize_query
 
 logger = get_logger(__name__)
@@ -22,8 +23,8 @@ logger = get_logger(__name__)
 _PROMPT_TEMPLATE = (
     "Write a short, plausible-sounding answer to the question below. "
     "Use 2-3 sentences. Do not refuse, do not say 'I don't know', and "
-    "do not preface your answer. Use neutral, encyclopedic phrasing.\n\n"
-    "Question: {query}\n\nAnswer:"
+    "do not preface your answer. Use neutral, encyclopedic phrasing. "
+    + TO_BE_READ + "\n\n{query}\n\nAnswer:"
 )
 
 
@@ -52,7 +53,7 @@ class HyDEExpander(LLMExpander):
         if not sanitized:
             return ExpansionResult(strategy=self.name, error="empty query")
 
-        prompt = _PROMPT_TEMPLATE.format(query=sanitized)
+        prompt = _PROMPT_TEMPLATE.format(query=to_reword(sanitized))
         docs: List[str] = []
         error: Optional[str] = None
         start = time.perf_counter()

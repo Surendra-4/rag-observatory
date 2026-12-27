@@ -401,7 +401,8 @@ def test_on_a_question_with_no_call_left_is_told_so_and_keeps_its_passages(start
 
 @needs_models
 def test_on_a_follow_up_with_no_call_to_restate_it_says_so_to_a_program_too(start, monkeypatch):
-    """The page waits for as long as it says, and asks again. Without the code it has a sentence and nothing to go by."""
+    """The page waits for as long as it says, and asks again. Without the code it has a sentence and nothing to go by. The
+    passages are there meanwhile, found with the question before it in front."""
     client = start(True, library=True)
     who = _with_camels(client)
     put_in_place(monkeypatch, registry.FOR_A_QUESTION.path, lambda library, user: ListDesk(left=0))
@@ -409,8 +410,9 @@ def test_on_a_follow_up_with_no_call_to_restate_it_says_so_to_a_program_too(star
     r = client.post(f"{API}/ask", headers=who, json=asked)
     assert (r.status_code, r.json()["code"], r.json()["details"]) == (429, "not_now", {"retry_after_s": 60})
     events = _events(client.post(f"{API}/ask", headers=who, json={**asked, "stream": True}).text)
-    assert [name for name, _ in events] == ["error", "done"]
-    assert (events[0][1]["code"], events[0][1]["details"]) == ("not_now", {"retry_after_s": 60})
+    assert [name for name, _ in events] == ["sources", "error", "done"]
+    assert (events[0][1]["search_query"], len(events[0][1]["sources"])) == ("What are camels? And where do they live?", 1)
+    assert (events[1][1]["code"], events[1][1]["details"]) == ("not_now", {"retry_after_s": 60})
 
 
 # --------------------------------------------------------------------------- #

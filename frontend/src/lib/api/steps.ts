@@ -64,7 +64,7 @@ export interface RestatedStep extends Step {
   /** "previous_question": the model's rewrite could not be used, so the previous question was put in front. */
   method: "chat_model" | "previous_question" | null;
   /** Why the model's rewrite was not used. */
-  problem: "model_failed" | "no_usable_question" | null;
+  problem: "model_failed" | "no_usable_question" | "no_call_left" | null;
   model: string | null;
   messages: Message[];
   /** What the model wrote back, word for word; null if it failed. */

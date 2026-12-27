@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import StreamingResponse
 
 from src import failures
@@ -237,6 +237,8 @@ def offline_delete(
     provider: str = "ollama",
     request_id: str = Depends(get_request_id),
 ) -> DeleteModelResponse:
+    if not name.strip():
+        raise HTTPException(status_code=422, detail="Say which model to delete.")
     prov = _provider_for(provider)
     prov.delete_model(name)
     _record_provider_metric(provider, "delete")
@@ -376,7 +378,7 @@ def _cannot_answer(pipeline: Any) -> Optional[str]:
         return f"No API key for {label} is saved. Enter one, or choose another model."
     if llm.trouble:
         # One that does not pass by itself. The admin has no field that would change it.
-        if llm.trouble.until is None and fixed_chat_model() is not None:
+        if llm.trouble.until is None and not llm.trouble.at_the_provider and fixed_chat_model() is not None:
             return f"{llm.trouble.what} {FIXED_WAY_OUT}"
         return f"{llm.trouble.what} {llm.trouble.way_out}"
     if pipeline.chat_model_missing:  # a hosted server without one: there is no Ollama to ask

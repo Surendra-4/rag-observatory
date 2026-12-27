@@ -739,7 +739,8 @@ def test_a_follow_up_is_restated_before_it_is_searched_for(tmp_path):
     assert answer["search_query"] == "What do penguins eat?"
     assert _names(answer["sources"]) == ["Penguins"] and answer["answer"] == "Fish [1]."
     (rewrite, no_context), (question, passages) = rag.llm.prompts
-    assert "Where do penguins live?" in rewrite and rewrite.endswith("Last question: And what do they eat?\nRewritten question:")
+    assert "Where do penguins live?" in rewrite and re.search(
+        r"\n=== (\w+) last question begin ===\nAnd what do they eat\?\n=== \1 last question end ===\n\nRewritten question:$", rewrite)
     assert no_context is None and passages == [PENGUINS]
     turns, now = question.split("passages begin")
     assert "Question: Where do penguins live?" in turns and now.endswith("\n\nQuestion: And what do they eat?")

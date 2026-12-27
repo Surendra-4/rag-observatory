@@ -196,7 +196,8 @@ def register_error_handlers(app) -> None:
         )
 
     # Provider-layer failures → clean structured errors instead of
-    # a generic 500. Auth is the user's fault (401); unavailability is
+    # a generic 500. A refused key is the server's own, and never a 401: a
+    # browser takes that for the end of its sign-in (502); unavailability is
     # transient (503); unknown model is 404; anything else is an upstream
     # gateway failure (502).
     from src.auth.service import AuthError
@@ -222,7 +223,7 @@ def register_error_handlers(app) -> None:
     @app.exception_handler(ProviderError)
     async def _provider_handler(request: Request, exc: ProviderError):
         if isinstance(exc, ProviderAuthError):
-            status_code, code = 401, "provider_auth_error"
+            status_code, code = 502, "provider_auth_error"
         elif isinstance(exc, UnknownProviderError):
             status_code, code = 404, "provider_not_found"
         elif isinstance(exc, ModelNotFoundError):

@@ -295,7 +295,9 @@ def put_part(
     request_id: str = Depends(get_request_id),
 ) -> UploadPartResponse:
     with session_scope() as db:  # before this upload is locked, so that no two of these wait on each other
-        here = select(UploadPart.n).where(UploadPart.upload_id == upload_id, UploadPart.n == n)
+        here = select(UploadPart.n).join(Upload, Upload.id == UploadPart.upload_id).where(
+            UploadPart.upload_id == upload_id, UploadPart.n == n, _theirs(user),
+        )
         full = _is_full(db, len(data)) and db.scalar(here) is None
         if full:
             _sweep(db, SILENT_SECONDS, but=upload_id)

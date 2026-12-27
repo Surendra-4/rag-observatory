@@ -9,19 +9,20 @@ export const PARTS: Record<Message["role"], string> = {
 };
 
 /** From where to where the passages stand in a message: between two lines with the mark that its first line begins with. No text in between holds that mark. */
-function blockIn(message: string): TextRange | null {
+function blockIn(message: string): (TextRange & { mark: string }) | null {
   const mark = /^=== (\w+) [a-z ]+ begin ===\n/.exec(message)?.[1];
   const begin = `=== ${mark} passages begin ===\n`;
   const at = mark ? message.indexOf(begin) : -1;
-  if (at < 0) return null;
+  if (!mark || at < 0) return null;
   const end = message.indexOf(`\n=== ${mark} passages end ===`, at);
-  return { start: at + begin.length, end: end < 0 ? message.length : end }; // a very long message comes without its end
+  return { mark, start: at + begin.length, end: end < 0 ? message.length : end }; // a very long message comes without its end
 }
 
 /**
  * Where the kept passages stand in a message to the chat model. The server (`src/prompting.py`) puts each behind its
  * number, "[2] ", with an empty line between them. The steps hold only the first characters of a long one: that ends
- * where the next begins, or where they all end.
+ * where the next begins, or where they all end. Where a file has numbers at the start of its lines, a line with the mark
+ * stands in front of each passage, and belongs to none.
  */
 export function passagesIn(message: string, { sent_on, passages }: SearchSteps): TextRange[] {
   const block = blockIn(message);
@@ -35,7 +36,8 @@ export function passagesIn(message: string, { sent_on, passages }: SearchSteps):
     if (at < 0 || at >= block.end) continue;
     const start = at + number.length;
     const last = found.at(-1);
-    if (last && !last.whole) last.end = at - 2;
+    const line = `=== ${block.mark} passage ${rank} ===\n`;
+    if (last && !last.whole) last.end = (message.startsWith(line, at - line.length) ? at - line.length : at) - 2;
     const whole = chars <= Array.from(text).length;
     found.push({ start, end: whole ? start + text.length : block.end, whole });
     from = start + text.length;
