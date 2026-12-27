@@ -37,14 +37,16 @@ import Terms from "@/app/terms/page";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { setToken } from "@/lib/auth/token";
 import { noteWhatTheServerSays } from "@/lib/serverSays";
+import { ANSWERED_WITHIN, COMPLAINT_DECIDED_WITHIN, MAKER, RUN_BY_MAKER } from "@/lib/site";
 import { PUBLIC_PAGES, SENT_BY_PAGES } from "@/lib/usage";
 import { COUNTED, COUNTED_WITH_PIPELINES } from "@/lib/usageWords";
 import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 const PARTS = [
+  "In short", "Who runs this site", "Why it keeps this", "Who else gets your data", "How long it is kept", "Your rights", "What you can do yourself",
+  "If you delete your account", "Questions and complaints", "If data is lost or stolen", "People under 18", "When this page changes",
   "Your account", "Your files", "Your indexes", "Your questions", "Your conversations", "Counting how you use the site",
-  "The server’s log", "Limits", "In your browser",
-  "Other services", "What you can do yourself", "If you delete your account", "Servers without sign-in", "Contact",
+  "The server’s log", "Limits", "In your browser", "Servers without sign-in",
 ];
 
 /** The app's code without this page's own words. */
@@ -58,6 +60,9 @@ function keptByTheCode(): string[] {
 }
 const ADDRESS = "privacy@example.org";
 const REPOSITORY = path.resolve(__dirname, "../../..");
+const read = (file: string) => readFileSync(path.join(REPOSITORY, file), "utf8");
+/** Whom the page speaks of: words it puts in “…” to explain them, and no buttons. */
+const WHOM = ["I", "whoever runs this site", "The admin"];
 const NO_ADDRESS = "Whoever runs this copy of the site has not given an address for questions. Its code is public, so what this page says can be checked there.";
 
 function providers(auth_required: boolean) {
@@ -138,7 +143,7 @@ describe("the privacy page", () => {
 
   it("names every button and label as the app does", () => {
     render(<Privacy />);
-    const controls = namedIn([document.body.textContent!]).filter((name) => !["Whoever runs this site", "The admin"].includes(name)); // words the page explains
+    const controls = namedIn([document.body.textContent!]).filter((name) => !WHOM.includes(name));
     expect(controls.sort()).toEqual([
       "Clear my activity", "Count how I use the site", "Delete", "Delete file", "Delete my account", "Everyone on this server can search it", "Look in", "Only you can search it",
       "Passages only", "Sign out everywhere", "Your conversations",
@@ -215,7 +220,7 @@ describe("the privacy page", () => {
   it("says that a text tried in another cut is neither stored nor logged, and that such tries are limited", () => {
     render(<Privacy />);
     expect(screen.getByText(/^When you try another way to cut a text/)).toHaveTextContent("It does not store the text or the passages, and is written not to log them.");
-    expect(screen.getByText(/^To stop abuse, the server can limit how often people/)).toHaveTextContent("search, load passages to read or to build an index from, try other ways to cut a text, add files");
+    expect(screen.getByText(/^To stop abuse, the server can limit how often people/)).toHaveTextContent("search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations.");
     expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("Questions tried on an index count as searches.");
   });
 
@@ -326,8 +331,8 @@ describe("the privacy page", () => {
 
   it("says all that is counted for the whole site at once", () => {
     render(<Privacy />);
-    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent(
-      "For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
+    expect(screen.getByText(/^Some things it counts for the whole site at once/)).toHaveTextContent(
+      "Some things it counts for the whole site at once: the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
     );
     const forTheSite = Array.from(codeIn("../src").matchAll(/\("(\w+)", \("server",\)\)/g), ([, rule]) => rule);
     expect(forTheSite.sort()).toEqual(["page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors"]);
@@ -357,7 +362,7 @@ describe("the privacy page", () => {
     unmount();
     vi.stubEnv("NEXT_PUBLIC_GITHUB_SPONSORS_URL", "https://github.com/sponsors/Surendra-4");
     render(<Privacy />);
-    const link = within(screen.getByRole("region", { name: "Other services" })).getByRole("link", { name: "Support page" });
+    const link = within(screen.getByRole("region", { name: "Who else gets your data" })).getByRole("link", { name: "Support page" });
     expect(link).toHaveAttribute("href", "/support");
     expect(link.closest("li")).toHaveTextContent(
       "The Support page says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.",
@@ -367,7 +372,9 @@ describe("the privacy page", () => {
   it("shows the address set in NEXT_PUBLIC_CONTACT_EMAIL", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", ADDRESS);
     render(<Privacy />);
-    expect(screen.getByRole("link", { name: ADDRESS })).toHaveAttribute("href", `mailto:${ADDRESS}`);
+    for (const part of ["Who runs this site", "Questions and complaints"]) {
+      expect(within(screen.getByRole("region", { name: part })).getByRole("link", { name: ADDRESS })).toHaveAttribute("href", `mailto:${ADDRESS}`);
+    }
     expect(screen.getByText(/^If you have a question about this page, write to/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(NO_ADDRESS);
   });
@@ -454,6 +461,236 @@ describe("what it says of the companies that carry this copy's mail", () => {
     expect(server).toMatch(/^ {4}reset_token_expiry_minutes: int = 60$/m);
   });
 
+});
+
+describe("what it says of who keeps this, why, and what a person can ask", () => {
+  const server = codeIn("../src");
+  const part = (name: string) => screen.getByRole("region", { name });
+  /** A table of the page: what stands beside each of its names. */
+  const table = (name: string) => Object.fromEntries(Array.from(part(name).querySelectorAll("dt"), (dt) => [dt.textContent!, dt.parentElement!.querySelector("dd")!.textContent!]));
+  const withAddress = () => vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", ADDRESS);
+
+  it("begins with all of it in short, with the way to each part", () => {
+    withAddress();
+    render(<Privacy />);
+    const short = part("In short");
+    expect(Array.from(short.querySelectorAll("b"), (b) => b.textContent)).toEqual(["Who", "What", "Why", "Who else", "Answers", "How long", "Your rights", "Your age"]);
+    expect(short).toHaveTextContent("Who: ragobservatory.com is run by one person, Surendra.");
+    expect(short).toHaveTextContent("the site keeps your account, the text of the files you add, what you ask, and the answers. It also counts how you use it, unless you turn that off.");
+    expect(short).toHaveTextContent("To answer you, the site sends your question and the passages it found to the chat model. They can be in another country than you.");
+    expect(short).toHaveTextContent("Answers: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.");
+    expect(short).toHaveTextContent("You can also say no to some of it. If you ask me for any of this, I answer within four weeks.");
+    expect(short).toHaveTextContent("Your age: the site is for people of 13 and over. Under 18, a parent or guardian has to agree. See People under 18.");
+    expect(short.textContent!.split(/\s+/).length).toBeLessThanOrEqual(300);
+    for (const link of within(short).getAllByRole("link")) expect(document.querySelector(link.getAttribute("href")!)).toBeInTheDocument();
+    expect(document.querySelector("section")).toBe(short); // before every other part
+  });
+
+  it("says who runs the site by the one place that names them, from where if that is set, and that there is no officer", () => {
+    withAddress();
+    const { unmount } = render(<Privacy />);
+    expect(part("Who runs this site")).toHaveTextContent(`At ${RUN_BY_MAKER} that is ${MAKER.name}, who also makes it. A copy at another address is run by whoever set it up.`);
+    expect(part("Who runs this site")).toHaveTextContent(`I decide what is kept here and why, and I answer for it. To reach me, write to ${ADDRESS}. There is no separate data protection officer.`);
+    expect(document.body).not.toHaveTextContent("This site is run from");
+    expect(codeIn("src/components/privacy") + codeIn("src/app/privacy")).not.toMatch(/Surendra|ragobservatory/);
+    unmount();
+    vi.stubEnv("NEXT_PUBLIC_RUN_FROM", " Norway ");
+    render(<Privacy />);
+    expect(part("Who runs this site")).toHaveTextContent("run by whoever set it up. This site is run from Norway.");
+  });
+
+  it("gives the reason for everything that is kept, and that of the mails is right: the site sends no others", () => {
+    withAddress();
+    render(<Privacy />);
+    const reasons = table("Why it keeps this");
+    expect(Object.keys(reasons)).toEqual(["To do what you ask", "To stay safe and working", "To get better", "To answer you"]);
+    expect(reasons["To do what you ask"]).toContain("the mails with a code or a link. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.");
+    for (const name of ["To stay safe and working", "To get better"]) expect(reasons[name]).toMatch(/legitimate interest/);
+    expect(reasons["To get better"]).toMatch(/It is never what you typed or added, and you can turn it off\.$/);
+    // The last of these goes to the admin alone.
+    expect(Array.from(server.matchAll(/^def (send_\w+)\(/gm), ([, name]) => name).sort()).toEqual(["send_account_exists", "send_failure", "send_password_reset", "send_signup_code"]);
+  });
+
+  it("is right about what an account needs, and that nobody is asked how old they are", () => {
+    render(<Privacy />);
+    expect(part("Why it keeps this")).toHaveTextContent("For an account the site needs an email address, and a password or a sign-in with Google or GitHub. Without those you cannot have one. Your name is up to you");
+    expect(part("People under 18")).toHaveTextContent("The site does not ask how old you are, so I may not know. If you know of an account of someone under 13, write to me, and I delete it.");
+    const asked = server.match(/^class SignupRequest\(BaseModel\):\n((?: {4}\w+: .*\n)+)/m)![1];
+    expect(asked.trim().split("\n").map((line) => line.trim())).toEqual(["email: EmailStr", expect.stringMatching(/^password: str = /), expect.stringMatching(/^name: Optional\[str\] = Field\(default=None/)]);
+  });
+
+  it("is right that no program closes an account: the only one who can is its owner", () => {
+    render(<Privacy />);
+    expect(part("Why it keeps this")).toHaveTextContent("No program decides anything about you here, or works out what kind of person you are. By itself, the server only turns away what goes over a limit. Whether an account is closed, I decide.");
+    expect(server.match(/delete\(User\)/g)).toHaveLength(1);
+    expect(new Set(server.match(/(?<!def )\bdelete_account\([^)\n]*\)/g))).toEqual(new Set(["delete_account(db, user.id)"]));
+  });
+
+  it("says how long each thing is kept, each number as the code has it", () => {
+    withAddress();
+    render(<Privacy />);
+    expect(table("How long it is kept")).toEqual({
+      "Your account and what is in it": "Until you delete it. It has no end date, even if nobody uses it. Of your conversations the site keeps the 30 most recent.",
+      "A sign-up you did not finish": "An hour. It goes the next time anyone signs up after that, or when the server starts.",
+      "A sign-in, and a link for a new password": "A sign-in works for a week, or until you sign out. The link works for an hour. Whoever runs the site can set another time for both.",
+      "What is counted": "12 months. If you turn counting off, what was counted for you goes at once.",
+      "What failed": "30 days.",
+      "Recent searches": "Until the server restarts, and never more than the last 100. In a cache, if there is one, an hour to a day by default.",
+      "Logs": "As long as whoever runs the site and its host keep them.",
+      "Backups": "As long as whoever runs the site, or its database host, keeps them. What you delete stays in them until then.",
+      "Mail you write to me": "In my mailbox until I delete it. You can ask me to.",
+    });
+    expect(read("src/conversations.py")).toMatch(/^KEEP = 30$/m);
+    expect(read("src/auth/signups.py")).toMatch(/^CODE_MINUTES = 60$/m);
+    expect(server).toMatch(/^ {4}jwt_expiry_minutes: int = 60 \* 24 \* 7\b/m);
+    expect(server).toMatch(/^ {4}reset_token_expiry_minutes: int = 60$/m);
+    expect(read("src/usage.py")).toMatch(/year_ago = today\.replace\(year=today\.year - 1,[\s\S]*?for table in \(UsageEvent, UsageDay, UsagePublicReads\):\n +db\.execute\(delete\(table\)\.where\(table\.day <= year_ago\)\)/);
+    expect(read("src/failures.py")).toMatch(/^KEEP_DAYS = 30$/m);
+    expect(server).toMatch(/trace_buffer_size: int = 100\b/);
+    expect(server).toMatch(/^ {4}ttl_expansion_s: Optional\[int\] = 24 \* 3600$/m);
+    expect(server).toMatch(/^ {4}ttl_retrieval_s: Optional\[int\] = 3600$/m);
+  });
+
+  it("names every right with the way to use it, and is right that there is no button to change a name or an address", () => {
+    render(<Privacy />);
+    const rights = within(part("Your rights")).getAllByRole("listitem");
+    expect(rights.map((item) => item.querySelector("b")!.textContent)).toEqual([
+      "See it.", "Correct it.", "Delete it", "Take it with you.", "Say no.", "Take back your agreement", "Name someone to act for you",
+    ]);
+    for (const item of rights) expect(item).toHaveTextContent(/write to me|What you can do yourself says where|delete your account/i);
+    expect(part("Your rights")).toHaveTextContent("There is no button yet to change your name or your email address, so write to me and I change it.");
+    // All that a person can do to their account by themselves. One more here, and the sentence above has to be looked at.
+    expect(Array.from(read("src/api/routes/account.py").matchAll(/^@router\.\w+\("([^"]+)"/gm), ([, route]) => route)).toEqual(["/logout", "/sessions/end-all", "/password", "/delete"]);
+    expect(Array.from(read("src/api/routes/auth.py").matchAll(/^@router\.(?:put|patch|delete)\(/gm))).toEqual([]);
+  });
+
+  it("says how soon an answer comes, and that it costs nothing, only where there is somebody to write to, and always where else to complain", () => {
+    const COMPLAIN = "You can also complain to the data protection authority where you live, if there is one.";
+    const { unmount } = render(<Privacy />);
+    expect(part("Questions and complaints")).toHaveTextContent(COMPLAIN);
+    expect(document.body).not.toHaveTextContent(`within ${ANSWERED_WITHIN}`);
+    unmount();
+    withAddress();
+    render(<Privacy />);
+    expect(part("Questions and complaints")).toHaveTextContent("Use the address of your account, so that I can see that it is yours. I answer within four weeks, and it costs you nothing. If I cannot do what you ask, I say why.");
+    expect(part("Questions and complaints")).toHaveTextContent(
+      `A complaint goes there too, about your data, the site or anything on it. Whoever runs the site takes complaints: at ${RUN_BY_MAKER} that is ${MAKER.name}. I tell you within 24 hours that I have yours, and I decide it within ${COMPLAINT_DECIDED_WITHIN}.`,
+    );
+    expect(part("Questions and complaints")).toHaveTextContent(COMPLAIN);
+  });
+
+  it("tells a younger reader in a few plain sentences what to ask, what to leave out, and how to see and undo what is kept", () => {
+    render(<Privacy />);
+    const young = part("People under 18");
+    expect(young).toHaveTextContent("The site is for people of 13 and over. If you are younger, please do not make an account. If you are under 18, ask a parent or guardian first: they have to agree to the Terms for you.");
+    expect(within(young).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Do not put your address, your school, your phone number or other private things into a file or a question.",
+      "An AI writes the answers, not a person. It can be wrong, so check what it says against the passages.",
+      "You can turn off the counting, and delete files, conversations or your account: What you can do yourself says how. Your parent can help you.",
+      "To see what the site has about you, look on the Account page and in the app, or write to me. A parent or guardian can write too. I may ask them to show that the account is yours.",
+      "There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.",
+    ]);
+    for (const link of within(young).getAllByRole("link").map((one) => one.getAttribute("href")!)) {
+      if (link.startsWith("#")) expect(document.querySelector(link)).toBeInTheDocument();
+      else expect(link).toBe("/account");
+    }
+    // No advertising and nothing of another company: the site is built of these alone.
+    expect(Object.keys(JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")).dependencies).sort()).toEqual(["next", "react", "react-dom"]);
+  });
+
+  it("says that a Do Not Track signal changes nothing, which is so: nothing here reads it", () => {
+    render(<Privacy />);
+    expect(part("In your browser")).toHaveTextContent("The site follows nobody across other sites, so a Do Not Track signal from your browser changes nothing here. The counting has a switch of its own.");
+    expect(codeIn("src", "PrivacyPage") + server).not.toMatch(/doNotTrack|\bDNT\b|Sec-GPC/i);
+  });
+
+  it("says what happens if data is lost or stolen, and that a new use is told first", () => {
+    render(<Privacy />);
+    expect(part("If data is lost or stolen")).toHaveTextContent("I tell you without delay, by mail to the address of your account. I say what happened, what it can mean for you, what I do about it, and what you can do. I also tell the authorities where the law asks for that.");
+    expect(part("When this page changes")).toHaveTextContent("The date at the top is the day of the last change. Before I use what you have already given me for something new, I tell you.");
+  });
+
+  it("cites no law by its name, number or date, and names no authority", () => {
+    withAddress();
+    render(<Privacy />);
+    expect(document.body.textContent).not.toMatch(/GDPR|DPDP|\bArt(?:icle|\.) ?\d|\bsection \d|\bAct,? (?:of )?\d{4}|Data Protection Board|Information Commissioner/i);
+  });
+});
+
+describe("where accounts and answers are offered only in some countries", () => {
+  const SAID = "New accounts, and answers, are offered only in the countries where the chat model’s company offers its service. The host of the site tells the server which country, and which part of it, a request comes from. The server uses that for this check alone and does not keep it. The pages to read are open everywhere.";
+  const why = () => screen.getByRole("region", { name: "Why it keeps this" });
+
+  it("says so, and what becomes of the country, where the site is built to say it", () => {
+    vi.stubEnv("NEXT_PUBLIC_ROOMS_BY_COUNTRY", "true");
+    render(<Privacy />);
+    expect(why()).toHaveTextContent(SAID);
+    expect(why()).toHaveTextContent("By itself, the server only turns away what goes over a limit, and what is not offered where you are. Whether an account is closed, I decide.");
+  });
+
+  it.each(["", "false", "1"])("says nothing of countries where the setting is %j", (value) => {
+    vi.stubEnv("NEXT_PUBLIC_ROOMS_BY_COUNTRY", value);
+    render(<Privacy />);
+    expect(document.body).not.toHaveTextContent(/offered only|which country/);
+  });
+});
+
+describe("what it says of the companies behind this copy of the site", () => {
+  const ALL = {
+    NEXT_PUBLIC_HOSTING_SERVICE: "Example Hosting, a company in Norway", NEXT_PUBLIC_HOSTING_SERVICE_KEEPS_LOGS_FOR: "two hours",
+    NEXT_PUBLIC_DATABASE_SERVICE: "Example Data, a company in Iceland", NEXT_PUBLIC_DATA_KEPT_IN: "Finland", NEXT_PUBLIC_BACKUPS_KEPT_FOR: "nine nights",
+    NEXT_PUBLIC_CHAT_SERVICE: "Example Models, a company in Peru", NEXT_PUBLIC_CHAT_SERVICE_KEEPS_FOR: "10 days at most",
+  };
+  /** All that is said of them, to the letter. */
+  function said(settings: Record<string, string>) {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+    const { unmount } = render(<Privacy />);
+    const beside = (name: string) => screen.getByText(name).closest("dl > div")!.querySelector("dd")!.textContent;
+    const now = {
+      host: screen.getByText(/^Hosting, and anything/).textContent, database: screen.getByText(/^The database holds/).textContent, chat: screen.getByText(/^The chat model receives/).textContent,
+      abroad: screen.getByText(/^These companies can be/).textContent, short: screen.getByText("Who else").closest("li")!.textContent, logs: beside("Logs"), backups: beside("Backups"),
+    };
+    unmount();
+    return now;
+  }
+  const NOTHING = {
+    host: "Hosting, and anything the site is reached through, carries every request.",
+    database: "The database holds the accounts, your conversations, what is counted of how you use the site and, on some setups, the passages of your files.",
+    chat: "The chat model receives your questions and the passages they are answered from, as Your questions says.",
+    abroad: "These companies can be in another country than you, and so can their computers. Your data then leaves your country, and the law there may protect it less. If you want to know what protects your data there, write to me.",
+    short: "Who else: other companies may host the site, hold its database, send its mail and run its chat model. To answer you, the site sends your question and the passages it found to the chat model. They can be in another country than you. See Who else gets your data.",
+    logs: "As long as whoever runs the site and its host keep them.",
+    backups: "As long as whoever runs the site, or its database host, keeps them. What you delete stays in them until then.",
+  };
+
+  it("names each with its country, says where the data is and how long each keeps what it has, where all of it is set", () => {
+    expect(said(ALL)).toEqual({
+      host: `${NOTHING.host} On this site that is Example Hosting, a company in Norway.`,
+      database: `${NOTHING.database} The database of this site is at Example Data, a company in Iceland.`,
+      chat: `${NOTHING.chat} On this site that is the service of Example Models, a company in Peru. By its own rules it keeps them for 10 days at most.`,
+      abroad: NOTHING.abroad.replace(" If you want", " The server and the database of this site are in Finland. If you want"),
+      short: NOTHING.short.replace("to the chat model.", "to the chat model of Example Models, a company in Peru."),
+      logs: "The company that hosts this site keeps the server’s log for two hours. What it logs for itself is up to that company.",
+      backups: "Copies of the database are kept for nine nights, as a rule. What you delete stays in them until then, and goes with them.",
+    });
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["nothing", {}],
+    ["only blanks", Object.fromEntries(Object.keys(ALL).map((name) => [name, " "]))],
+    ["how long companies keep things, and not which", { NEXT_PUBLIC_HOSTING_SERVICE_KEEPS_LOGS_FOR: "two hours", NEXT_PUBLIC_CHAT_SERVICE_KEEPS_FOR: "10 days" }],
+  ])("says no more than was set: %s", (_, settings) => {
+    expect(said(settings)).toEqual(NOTHING);
+  });
+
+  it("has every setting it reads in the example file and in the guide, with the time that the nightly copies really stay", () => {
+    const settings = Array.from(read("frontend/src/app/privacy/page.tsx").matchAll(/process\.env\.(NEXT_PUBLIC_\w+)/g), ([, name]) => name);
+    expect(settings).toEqual(expect.arrayContaining(Object.keys(ALL)));
+    for (const name of settings) expect(read("frontend/.env.example")).toContain(`# ${name}=`);
+    for (const name of [...Object.keys(ALL), "NEXT_PUBLIC_RUN_FROM"]) expect(read("DEPLOYMENT.md")).toContain(`\`${name}\``);
+    expect(read("scripts/backup.py")).toMatch(/^KEEP = 5$/m);
+    expect(read("DEPLOYMENT.md")).toContain("how long you keep copies of the database: `five nights` once `backup.yml` is [switched on]");
+  });
 });
 
 describe("what it says of counting how the site is used", () => {
@@ -570,7 +807,7 @@ describe("what it says of counting how the site is used", () => {
     render(<Privacy />);
     expect(screen.getByText(/^It also stores when the account was made/)).toHaveTextContent("and whether you have turned off counting how you use the site.");
     expect(screen.getByText(/^Your browser builds, searches and measures the indexes itself/)).toHaveTextContent("That you built, measured or tried one is counted.");
-    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("how often pages send what they count, and how often they say that they stopped working.");
+    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("It can limit how often pages send what they count, and how often they say that they stopped working.");
     expect(screen.getByText(/^The database holds the accounts/)).toHaveTextContent("what is counted of how you use the site");
     expect(screen.getByText(/^Turn off counting how you use the site/)).toHaveTextContent("“Count how I use the site” on the Account page.");
     expect(screen.getByText(/^The server deletes your account/)).toHaveTextContent("what was counted of how you use the site");
@@ -681,7 +918,7 @@ describe("what it says where the server has pipelines", () => {
       session_cutoffs: /“Sign out everywhere” stores the time you pressed it/,
       site_errors: /When something fails on the server, or the chat model’s provider does not answer, the server also keeps that/,
       source_texts: /the server keeps the text it read from each file/,
-      spent: /for each day, how often the chat model was asked/,
+      spent: /For each day it also counts how often the chat model was asked/,
       test_runs: /A measurement keeps the pipeline and the test questions as they were/,
       test_sets: /Test questions you save in Evaluate are kept with your account/,
       upload_parts: /A large file is sent in parts, which wait in the database/,
@@ -743,22 +980,25 @@ describe("what it says where the server has pipelines", () => {
     ["conversations", /^It keeps your questions/, "not their words. If you asked through a pipeline, it keeps the pipeline’s name and reference number too, also after you delete the pipeline."],
     ["usage", /^Never counted/, "No question, answer, passage, file name, conversation title, name or setting of a pipeline, or search words are part of it"],
     ["usage", /^For someone who is not signed in/, "home, How it works, Findings, a post, this page and the page that opens a link to a pipeline."],
-    ["limits", /^To stop abuse/, "try other ways to cut a text, add files, save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model, how often pages send what they count, and how often they say that they stopped working."],
-    ["limits", /^To stop abuse/, "a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working, the emails about failures and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
+    ["limits", /^To stop abuse/, "add files and save conversations. The same goes for how often they work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model. Questions tried on an index count as searches."],
+    ["limits", /^Some things it counts/, "and the emails about failures. For each day it also counts how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
     ["limits", /^Each count is stored/, "whom it counted is never written down. The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."],
     ["services", /^The database holds/, "The database holds the accounts, your conversations, your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, what is counted of how you use the site and, on some setups, the passages of your files."],
-    ["services", /^The chat model receives/, "The chat model receives your questions and the passages they are answered from, and what your pipelines and measurements send it, as above."],
+    ["services", /^The chat model receives/, "The chat model receives your questions and the passages they are answered from, and what your pipelines and measurements send it, as Your questions says."],
+    ["why", /^To do what you ask/, "Your account, your files, your questions and the answers, your pipelines and test questions, and the mails with a code or a link."],
+    ["kept", /^Your account and what is in it/, "Of your conversations the site keeps the 30 most recent. It keeps as many of your measurements, unless whoever runs the site set another number."],
+    ["rights", /^Take it with you/, "Pipelines and measurements you can save as files in the app. For the rest, write to me, and I send it as a file that other programs can read."],
     ["deleting", /^The server deletes your account/, "your account, your conversations, your private files, the text kept from them, your pipelines with the passages made for them, your test questions and measurements, any file still on its way in,"],
   ])("puts right what is no longer the whole truth: %s, %s", (part, begins, said) => {
     open();
-    expect(within(document.getElementById(part)!).getByText(begins).closest("li")).toHaveTextContent(said);
+    expect(within(document.getElementById(part)!).getByText(begins).closest("li, dl > div")).toHaveTextContent(said);
   });
 
   it("says how to be rid of them, by the buttons that there are", () => {
     open();
     expect(screen.getByText("Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.")).toBeInTheDocument();
     expect(screen.getByText("Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.")).toBeInTheDocument();
-    const controls = namedIn([document.body.textContent!]).filter((name) => !["Whoever runs this site", "The admin"].includes(name));
+    const controls = namedIn([document.body.textContent!]).filter((name) => !WHOM.includes(name));
     expect(controls).toEqual(expect.arrayContaining(["Your pipelines", "Delete pipeline", "Delete set", "Delete run"]));
     expect(calledNowhere(controls, appCode())).toEqual([]);
   });

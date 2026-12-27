@@ -35,6 +35,23 @@ export const RUN_BY_MAKER = "ragobservatory.com";
 /** The page of terms, with its first sentence, which a shared link and a search result say too. */
 export const TERMS_OF_USE = { page: "/terms", title: "Terms", sentence: "What you can expect of this site, and what it expects of you." } as const;
 
+/**
+ * What whoever runs the site holds to, on the Privacy page, in the Terms and where an account is made. No code keeps any of it
+ * for them.
+ *
+ * The site is for people from `FROM_AGE`. Below `PARENT_AGREES_BELOW` a parent or guardian agrees to the Terms for them, since
+ * in some countries a child's own agreement binds nobody.
+ *
+ * Four weeks is never more than a month, the longest that any country asked about allows for a request about somebody's data.
+ * A complaint is quicker: India's rules for a site that keeps what people add want it acknowledged within 24 hours and decided
+ * within 7 days, and count as a complaint whatever is said about the site, its duties or what is on it, data included.
+ */
+export const FROM_AGE = 13;
+export const PARENT_AGREES_BELOW = 18;
+export const ANSWERED_WITHIN = "four weeks";
+export const COMPLAINT_ACKNOWLEDGED_WITHIN = "24 hours";
+export const COMPLAINT_DECIDED_WITHIN = "7 days";
+
 /** The name that an account goes by, from its address. */
 export const handleOf = (account: string): string => new URL(account).pathname.slice(1);
 

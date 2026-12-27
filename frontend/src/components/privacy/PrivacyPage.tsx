@@ -8,6 +8,7 @@ import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
 import { useHasPipelines } from "@/lib/serverSays";
+import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, PARENT_AGREES_BELOW, RUN_BY_MAKER } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { countedWith } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
@@ -17,8 +18,23 @@ import { UsageStatus } from "./UsageStatus";
 /** Change it whenever what the page says changes. */
 const LAST_UPDATED = "27 December 2026";
 
-/** The parts of the page, in order. */
+/**
+ * The parts of the page, in order: all of it in short, then what a person has to know of whoever keeps their data and can ask of
+ * them, then every single thing that is kept.
+ */
 const PARTS = [
+  { id: "short", title: "In short" },
+  { id: "who", title: "Who runs this site" },
+  { id: "why", title: "Why it keeps this" },
+  { id: "services", title: "Who else gets your data" },
+  { id: "kept", title: "How long it is kept" },
+  { id: "rights", title: "Your rights" },
+  { id: "yourself", title: "What you can do yourself" },
+  { id: "deleting", title: "If you delete your account" },
+  { id: "contact", title: "Questions and complaints" },
+  { id: "stolen", title: "If data is lost or stolen" },
+  { id: "age", title: `People under ${PARENT_AGREES_BELOW}` },
+  { id: "changes", title: "When this page changes" },
   { id: "account", title: "Your account" },
   { id: "files", title: "Your files" },
   { id: "indexes", title: "Your indexes" },
@@ -29,15 +45,12 @@ const PARTS = [
   { id: "log", title: "The server’s log" },
   { id: "limits", title: "Limits" },
   { id: "browser", title: "In your browser" },
-  { id: "services", title: "Other services" },
-  { id: "yourself", title: "What you can do yourself" },
-  { id: "deleting", title: "If you delete your account" },
   { id: "open-servers", title: "Servers without sign-in" },
-  { id: "contact", title: "Contact" },
 ] as const;
 
 /**
- * What the app keeps about people, where, and who can see it. Every sentence
+ * What the app keeps about people, why, where, for how long, who can see it, and what
+ * they can ask of whoever runs it, who is "I" here as on the Terms page. Every sentence
  * says what the code does, on the hosted site and on a copy someone runs
  * themselves, so a change to what is stored, logged, sent or kept in the
  * browser has to change this page too. No provider is named in the code: whoever
@@ -50,11 +63,16 @@ const PARTS = [
  * words that make them true there. Where there are none the page that is sent has not a word of it. That, and that the server's
  * own answer counts, is why this is code for the browser: a page made on the server alone would carry along what it leaves out.
  *
- * What no code can know of the site's mail, whoever runs it may set (see
- * app/privacy/page.tsx). Each is a name or a length of time that a sentence here is
- * made of, so the sentences stay here; what is not set is not said.
+ * What no code can know of the site, its mail and the companies behind it, whoever
+ * runs it may set (see app/privacy/page.tsx). Each is a name, a place or a length of time
+ * that a sentence here is made of, so the sentences stay here; what is not set is not said.
+ * How soon an answer comes and a complaint is decided, and from what age the site is for people, is what whoever runs it holds
+ * to (lib/site.ts): no code can keep that for them. That accounts and answers are offered only in some countries is said only
+ * once `roomsByCountry` is "true" (NEXT_PUBLIC_ROOMS_BY_COUNTRY), which goes with the server's check.
  */
-export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough }: {
+export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough,
+  runFrom, hostingService, databaseService, chatService, dataKeptIn, hostKeepsLogsFor, backupsKeptFor, chatKeepsFor, roomsByCountry,
+}: {
   contact?: string | null;
   /** What its server is set to, where the build knows it. */
   server?: ServerAsBuilt | null;
@@ -66,12 +84,29 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
   contactPassedOnBy?: string;
   contactKeptAt?: string;
   contactAnsweredThrough?: string;
+  /** The country from which the site is run: "Norway". */
+  runFrom?: string;
+  /** The companies behind the site, each with its country, as `mailService`: who hosts it, whose database it is, whose chat model answers. */
+  hostingService?: string;
+  databaseService?: string;
+  chatService?: string;
+  /** Where the server and the database are: "Norway". */
+  dataKeptIn?: string;
+  /** How long each keeps what it has. The first and the last are said only of a company that is named. */
+  hostKeepsLogsFor?: string;
+  backupsKeptFor?: string;
+  chatKeepsFor?: string;
+  /** "true" where the server offers accounts and answers only where the chat model's company offers its service. */
+  roomsByCountry?: string;
 }) {
   const email = contact?.trim() || null;
   const mail = email && <a href={`mailto:${email}`} className="link">{email}</a>;
   const [service, keptFor, passedOnBy, keptAt, answeredThrough] =
     [mailService, mailKeptFor, contactPassedOnBy, contactKeptAt, contactAnsweredThrough].map((set) => set?.trim());
+  const [country, host, database, chat, place, logsFor, backupsFor, chatFor] =
+    [runFrom, hostingService, databaseService, chatService, dataKeptIn, hostKeepsLogsFor, backupsKeptFor, chatKeepsFor].map((set) => set?.trim());
   const pipelines = useHasPipelines() ?? server?.hasPipelines ?? false;
+  const byCountry = roomsByCountry?.trim() === "true";
   const parts = PARTS.filter(({ id }) => pipelines || id !== "pipelines");
   const way = [passedOnBy && `passed on by ${passedOnBy}`, keptAt && `kept in a mailbox at ${keptAt}`].filter(Boolean).join(" and ");
 
@@ -85,11 +120,189 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
       {/* Text has the measure of every page to read. The two tables may be wider: their second column is what is read. */}
       <div className="max-w-[48rem] text-pretty text-[1.0625rem] leading-[1.7] [&_:is(p,ul)]:max-w-[var(--measure)]">
         <p className="text-[1.1875rem] leading-[1.6]">
-          The code of the RAG Observatory is public, and you can run a copy of it. This page says what its code does.
-          “Whoever runs this site” means the people who set up this copy: they control its server and database, and choose the services it uses.
-          “The admin” is the account they named to manage the site in the app, or else the first account created.
+          This page says what the site does with your data, first in short and then in full. The code of the RAG Observatory is public, so all of it can be checked there.
           What you may do here, and what the site does not promise, is on the <Link href="/terms" className="link">Terms page</Link>.
         </p>
+
+        <Part id="short">
+          <li><b>Who</b>: {RUN_BY_MAKER} is run by one person, {MAKER.name}. More is under <a href="#who" className="link">Who runs this site</a>.</li>
+          <li><b>What</b>: the site keeps your account, the text of the files you add, what you ask, and the answers. It also <a href="#usage" className="link">counts how you use it</a>, unless you turn that off.</li>
+          <li><b>Why</b>: to do what you ask of it, to stay safe, and to get better. It has no advertising. See <a href="#why" className="link">Why it keeps this</a>.</li>
+          <li>
+            <b>Who else</b>: other companies may host the site, hold its database, send its mail and run its chat model. To answer you, the site sends your question and the passages it found to the chat model{chat && ` of ${chat}`}.
+            They can be in another country than you. See <a href="#services" className="link">Who else gets your data</a>.
+          </li>
+          <li><b>Answers</b>: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.</li>
+          <li><b>How long</b>: most of it until you delete it, and what is counted for 12 months. See <a href="#kept" className="link">How long it is kept</a>.</li>
+          <li><b>Your rights</b>: you can see what the site has about you, correct it, delete it and take it with you. You can also say no to some of it.{mail && ` If you ask me for any of this, I answer within ${ANSWERED_WITHIN}.`} See <a href="#rights" className="link">Your rights</a>.</li>
+          <li><b>Your age</b>: the site is for people of {FROM_AGE} and over. Under {PARENT_AGREES_BELOW}, a parent or guardian has to agree. See <a href="#age" className="link">People under {PARENT_AGREES_BELOW}</a>.</li>
+        </Part>
+
+        <Part id="who" list={false}>
+          <p className="mt-4">
+            “I” on this page is whoever runs the site you are on. So is “whoever runs this site”: the person who set it up, controls its server and database, and chooses the services it uses.
+            At {RUN_BY_MAKER} that is {MAKER.name}, who also makes it. A copy at another address is run by whoever set it up.{country && ` This site is run from ${country}.`}
+          </p>
+          <p className="mt-4">
+            I decide what is kept here and why, and I answer for it.{" "}
+            {mail ? <>To reach me, write to {mail}. There is no separate data protection officer.</> : <>No address to write to was given for this copy.</>}
+          </p>
+          <p className="mt-4">“The admin” is the account that is named to manage the site in the app, or else the first account created.</p>
+        </Part>
+
+        <Part id="why" intro="Each thing the site keeps is there for one of these reasons." list={false}>
+          <dl className={TABLE}>
+            <Kept what="To do what you ask">
+              Your account, your files, your questions and the answers{pipelines && ", your pipelines and test questions"}, and the mails with a code or a link. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.
+            </Kept>
+            <Kept what="To stay safe and working">
+              The limits, the server’s log, what failed, and backups. This is my legitimate interest, and that of everyone here: nobody should abuse the site, and I have to be able to mend it.
+            </Kept>
+            <Kept what="To get better">
+              What is counted of how you use the site. My legitimate interest is to see which parts help people. It is never what you typed or added, and you can <a href="#usage" className="link">turn it off</a>.
+            </Kept>
+            {mail && <Kept what="To answer you">What you write to me, and the address you write from. You ask for this yourself, too.</Kept>}
+          </dl>
+          <p className="mt-6">
+            Where the law asks for your agreement, you give it by what you do: you make an account, add a file or ask a question. Under {PARENT_AGREES_BELOW}, a parent or guardian has to agree too.
+            You can <a href="#rights" className="link">take it back</a> at any time.
+          </p>
+          <p className="mt-4">
+            No law makes you give any of this. You can read the public pages without an account. For an account the site needs an email address, and a password or a sign-in with Google or GitHub.
+            Without those you cannot have one. Your name is up to you, and so is what you add and ask.
+          </p>
+          <p className="mt-4">
+            No program decides anything about you here, or works out what kind of person you are. By itself, the server only turns away what goes over a <a href="#limits" className="link">limit</a>{byCountry && ", and what is not offered where you are"}.
+            Whether an account is closed, I decide.
+          </p>
+          {byCountry && (
+            <p className="mt-4">
+              New accounts, and answers, are offered only in the countries where the chat model’s company offers its service. The host of the site tells the server which country, and which part of it, a request comes from.
+              The server uses that for this check alone and does not keep it. The pages to read are open everywhere.
+            </p>
+          )}
+        </Part>
+
+        <Part id="services" intro="Whoever runs this site chooses the services it uses. Some may be run by other companies, under their own terms.">
+          <li>Hosting, and anything the site is reached through, carries every request.{host && ` On this site that is ${host}.`}</li>
+          <li>The database holds the accounts, your conversations, {pipelines && "your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, "}what is counted of how you use the site and, on some setups, the passages of your files.{database && ` The database of this site is at ${database}.`}</li>
+          <li>The chat model receives your questions and the passages they are answered from, {pipelines && "and what your pipelines and measurements send it, "}as <a href="#questions" className="link">Your questions</a> says.{chat && ` On this site that is the service of ${chat}.`}{chat && chatFor && ` By its own rules it keeps them for ${chatFor}.`}</li>
+          <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
+          <li>
+            A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up and with the link when you ask for a new password.
+            {service && ` On this site that is ${service}.`}
+            {service && keptFor && ` It keeps a copy of each mail for ${keptFor}. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`}
+          </li>
+          <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site. If your account has a picture from there, your browser loads it from them.</li>
+          {waysToGive() && <li>The <Link href={SUPPORT} className="link">Support page</Link> says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.</li>}
+          <li>
+            These companies can be in another country than you, and so can their computers. Your data then leaves your country, and the law there may protect it less.
+            {place && ` The server and the database of this site are in ${place}.`} If you want to know what protects your data there, <a href="#contact" className="link">write to me</a>.
+          </li>
+        </Part>
+
+        <Part id="kept" list={false}>
+          <dl className={TABLE}>
+            <Kept what="Your account and what is in it">
+              Until you delete it. It has no end date, even if nobody uses it. Of your conversations the site keeps the 30 most recent.{pipelines && " It keeps as many of your measurements, unless whoever runs the site set another number."}
+            </Kept>
+            <Kept what="A sign-up you did not finish">An hour. It goes the next time anyone signs up after that, or when the server starts.</Kept>
+            <Kept what="A sign-in, and a link for a new password">A sign-in works for a week, or until you sign out. The link works for an hour. Whoever runs the site can set another time for both.</Kept>
+            <Kept what="What is counted">12 months. If you turn counting off, what was counted for you goes at once.</Kept>
+            <Kept what="What failed">30 days.</Kept>
+            <Kept what="Recent searches">Until the server restarts, and never more than the last 100. In a cache, if there is one, an hour to a day by default.</Kept>
+            <Kept what="Logs">{host && logsFor ? `The company that hosts this site keeps the server’s log for ${logsFor}. What it logs for itself is up to that company.` : "As long as whoever runs the site and its host keep them."}</Kept>
+            <Kept what="Backups">
+              {backupsFor ? `Copies of the database are kept for ${backupsFor}, as a rule. What you delete stays in them until then, and goes with them.`
+                : "As long as whoever runs the site, or its database host, keeps them. What you delete stays in them until then."}
+            </Kept>
+            {mail && <Kept what="Mail you write to me">In my mailbox until I delete it. You can ask me to.</Kept>}
+          </dl>
+          <p className="mt-6">What other companies keep is under <a href="#services" className="link">Who else gets your data</a>.</p>
+        </Part>
+
+        <Part id="rights" intro={<>You have these rights wherever you live. For some of them there is a button. For the others, <a href="#contact" className="link">write to me</a>.</>}>
+          <li><b>See it.</b> Your name, your email address and how you sign in are on the <Link href="/account" className="link">Account page</Link>. Your files, your conversations and your own counts are in the app too. For a copy of everything, write to me.</li>
+          <li><b>Correct it.</b> There is no button yet to change your name or your email address, so write to me and I change it. A file that is wrong you can delete and add again.</li>
+          <li><b>Delete it</b>, one thing at a time or your whole account. <a href="#yourself" className="link">What you can do yourself</a> says where.</li>
+          <li><b>Take it with you.</b> {pipelines && "Pipelines and measurements you can save as files in the app. "}For the {pipelines ? "rest" : "whole of it"}, write to me, and I send it as a file that other programs can read.</li>
+          <li><b>Say no.</b> The counting has a switch on the <Link href="/account#usage" className="link">Account page</Link>. If you object to anything else, or want me to leave your data alone while we settle something, write to me.</li>
+          <li><b>Take back your agreement</b>, as easily as you gave it: delete the file, turn off the counting, or delete your account. What was done before that stays allowed.</li>
+          <li><b>Name someone to act for you</b>, for when you die or cannot do it yourself. Write to me with their name and how to reach them.</li>
+        </Part>
+
+        <Part id="yourself">
+          <li>Delete a file: open it on the Files page and press “Delete”, then “Delete file”.</li>
+          <li>Delete a conversation, or all of them, on every device: under “Your conversations” on the Ask page.</li>
+          {pipelines && <li>Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.</li>}
+          {pipelines && <li>Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.</li>}
+          <li>Turn off counting how you use the site, and have what was counted deleted: “Count how I use the site” on the <Link href="/account#usage" className="link">Account page</Link>.</li>
+          <li>Clear your activity counts: “Clear my activity” on the <Link href="/dashboard" className="link">Dashboard</Link>.</li>
+          <li>Change your password, if your account has one: on the <Link href="/account" className="link">Account page</Link>. Every other device is signed out.</li>
+          <li>Sign out on every device: “Sign out everywhere” on the <Link href="/account" className="link">Account page</Link>.</li>
+          <li>Delete your account: “Delete my account” on the <Link href="/account" className="link">Account page</Link>.</li>
+        </Part>
+
+        <Part id="deleting">
+          <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
+          <li>The server deletes your account, your conversations, your private files, {pipelines && "the text kept from them, your pipelines with the passages made for them, your test questions and measurements, "}any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
+          <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
+          <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
+          <li>This browser forgets its copy of your conversations at once. Another browser where you are still signed in forgets its own the next time you open the site in it. One where your sign-in has run out keeps it until you clear this site’s data there.</li>
+          <li>Google or GitHub goes on listing this site among the apps you have approved, until you remove it there.</li>
+          <li>Where people sign in, the admin’s account can’t be deleted in the app, because someone else would become the admin.</li>
+        </Part>
+
+        <Part id="contact" list={false}>
+          <p className="mt-4">
+            {mail ? <>If you have a question about this page, write to {mail}.{way && ` Mail to this address is ${way}.`}{answeredThrough && ` Answers go out through ${answeredThrough}.`}</>
+              : <>Whoever runs this copy of the site has not given an address for questions. Its code is <a href={REPO} className="link">public</a>, so what this page says can be checked there.</>}
+          </p>
+          {mail && (
+            <>
+              <p className="mt-4">
+                Write there too if you want something done with your data. Use the address of your account, so that I can see that it is yours.
+                I answer within {ANSWERED_WITHIN}, and it costs you nothing. If I cannot do what you ask, I say why.
+              </p>
+              <p className="mt-4">
+                A complaint goes there too, about your data, the site or anything on it. Whoever runs the site takes complaints: at {RUN_BY_MAKER} that is {MAKER.name}.
+                I tell you within {COMPLAINT_ACKNOWLEDGED_WITHIN} that I have yours, and I decide it within {COMPLAINT_DECIDED_WITHIN}.
+              </p>
+            </>
+          )}
+          <p className="mt-4">You can also complain to the data protection authority where you live, if there is one.</p>
+        </Part>
+
+        <Part id="stolen" list={false}>
+          <p className="mt-4">
+            If I learn that someone got at your data who should not have, or that it was lost, I tell you without delay, by mail to the address of your account.
+            I say what happened, what it can mean for you, what I do about it, and what you can do. I also tell the authorities where the law asks for that.
+          </p>
+          <p className="mt-4">If you notice something yourself, please <a href="#contact" className="link">write to me</a>. And use a password here that you use nowhere else.</p>
+        </Part>
+
+        <Part id="age" list={false}>
+          <p className="mt-4">
+            The site is for people of {FROM_AGE} and over. If you are younger, please do not make an account. If you are under {PARENT_AGREES_BELOW}, ask a parent or guardian first: they have to agree to the Terms for you.
+          </p>
+          <ul className={cn(LIST, "mt-4")}>
+            <li>Do not put your address, your school, your phone number or other private things into a file or a question.</li>
+            <li>An AI writes the answers, not a person. It can be wrong, so check what it says against the passages.</li>
+            <li>You can turn off the counting, and delete files, conversations or your account: <a href="#yourself" className="link">What you can do yourself</a> says how. Your parent can help you.</li>
+            <li>To see what the site has about you, look on the <Link href="/account" className="link">Account page</Link> and in the app, or <a href="#contact" className="link">write to me</a>. A parent or guardian can write too. I may ask them to show that the account is yours.</li>
+            <li>There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.</li>
+          </ul>
+          <p className="mt-4">
+            The site does not ask how old you are, so I may not know. If you know of an account of someone under {FROM_AGE}, <a href="#contact" className="link">write to me</a>, and I delete it.
+          </p>
+        </Part>
+
+        <Part id="changes" list={false}>
+          <p className="mt-4">
+            When the site begins to keep or send something else, this page says so from the same day. The date at the top is the day of the last change.
+            Before I use what you have already given me for something new, I tell you.
+          </p>
+        </Part>
 
         <Part id="account">
           <li>When you sign up with an email address, the server stores the address, your name and a bcrypt hash of your password. It never stores the password itself. If you leave the name empty, the part of your address before the @ is used.</li>
@@ -186,7 +399,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <ul className={cn(LIST, "mt-6")}>
             <li>The admin sees it on the Dashboard as totals over all accounts but the admin’s own, for days that are over, and never whose they are. Where fewer than 3 accounts are behind a number, the Dashboard says that instead of the number. A day’s totals are worked out once and then stay as they are, also when someone turns counting off or deletes their account: if they fell, they would tell what that person did. The Dashboard also shows how many accounts were made, how many of those have added a file, asked a question or built an index, and how many have turned counting off. An admin who knows what the others behind a small number did can still work out the rest.</li>
             <li>Whoever runs the server can read the lines in its database, with the account each belongs to, as they can everything else there.</li>
-            <li>It is not sent to an analytics company or any other, and no other company’s code counts anything on these pages. The database itself may be one that a company runs for this site, as under <a href="#services" className="link">Other services</a>.</li>
+            <li>It is not sent to an analytics company or any other, and no other company’s code counts anything on these pages. The database itself may be one that a company runs for this site, as under <a href="#services" className="link">Who else gets your data</a>.</li>
             <li>Each line is kept for 12 months. Older ones are deleted once a day, when a server starts or while it runs.</li>
             <li>The counts that your own Dashboard shows you are kept apart from this, whether it is on or off. “Clear my activity” clears those, and not these.</li>
             <li>For someone who is not signed in, the site counts only how often its public pages are opened: home, How it works, Findings, a post{pipelines ? ", this page and the page that opens a link to a pipeline" : " and this page"}. It keeps one number for each page and day, for 12 months too, and nothing that tells one visitor from another. These numbers are rough: they wait in the server’s memory before they are written down, and are lost if it stops without warning.</li>
@@ -208,7 +421,17 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="limits">
-          <li>To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password, try to delete an account, ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files{pipelines ? ", save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model" : " and save conversations"}, how often pages send what they count, and how often they say that they stopped working. Questions tried on an index count as searches. It counts per network address, per email address typed, or per account. For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working{pipelines ? ", the emails about failures and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines" : " and the emails about failures"}.</li>
+          <li>
+            To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password or try to delete an account.
+            It can also limit how often they ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations.
+            {pipelines && " The same goes for how often they work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model."}
+            {" "}Questions tried on an index count as searches. It can limit how often pages send what they count, and how often they say that they stopped working.
+          </li>
+          <li>It counts per network address, per email address typed, or per account.</li>
+          <li>
+            Some things it counts for the whole site at once: the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.
+            {pipelines && " For each day it also counts how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."}
+          </li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, and for pages that stopped working, that is in the server’s memory only: whom it counted is never written down.{pipelines && " The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."}</li>
         </Part>
 
@@ -238,42 +461,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           </dl>
           <p className="mt-6">The app sets no other cookies. It has no advertising or tracking code, and no analytics code of another company. It does <a href="#usage" className="link">count how it is used</a>, and keeps none of the counts in your browser. The only thing it loads from another site is your profile picture from Google or GitHub, if your account has one.</p>
           <p className="mt-4">Nothing in this list is there to follow you, so the site does not ask you to agree to cookies. Reading alone leaves nothing there: each of these comes from something you did on the site, such as choosing a theme, opening a step or signing in. To be rid of all of them, clear this site’s data in your browser. That also signs you out there.</p>
-        </Part>
-
-        <Part id="services" intro="Whoever runs this site chooses the services it uses. Some may be run by other companies, under their own terms.">
-          <li>Hosting, and anything the site is reached through, carries every request.</li>
-          <li>The database holds the accounts, your conversations, {pipelines && "your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, "}what is counted of how you use the site and, on some setups, the passages of your files.</li>
-          <li>The chat model receives your questions and the passages they are answered from, {pipelines && "and what your pipelines and measurements send it, "}as above.</li>
-          <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
-          <li>
-            A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up and with the link when you ask for a new password.
-            {service && ` On this site that is ${service}.`}
-            {service && keptFor && ` It keeps a copy of each mail for ${keptFor}. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`}
-          </li>
-          <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site.</li>
-          {waysToGive() && <li>The <Link href={SUPPORT} className="link">Support page</Link> says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.</li>}
-        </Part>
-
-        <Part id="yourself">
-          <li>Delete a file: open it on the Files page and press “Delete”, then “Delete file”.</li>
-          <li>Delete a conversation, or all of them, on every device: under “Your conversations” on the Ask page.</li>
-          {pipelines && <li>Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.</li>}
-          {pipelines && <li>Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.</li>}
-          <li>Turn off counting how you use the site, and have what was counted deleted: “Count how I use the site” on the <Link href="/account#usage" className="link">Account page</Link>.</li>
-          <li>Clear your activity counts: “Clear my activity” on the <Link href="/dashboard" className="link">Dashboard</Link>.</li>
-          <li>Change your password, if your account has one: on the <Link href="/account" className="link">Account page</Link>. Every other device is signed out.</li>
-          <li>Sign out on every device: “Sign out everywhere” on the <Link href="/account" className="link">Account page</Link>.</li>
-          <li>Delete your account: “Delete my account” on the <Link href="/account" className="link">Account page</Link>.</li>
-        </Part>
-
-        <Part id="deleting">
-          <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
-          <li>The server deletes your account, your conversations, your private files, {pipelines && "the text kept from them, your pipelines with the passages made for them, your test questions and measurements, "}any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
-          <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
-          <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
-          <li>This browser forgets its copy of your conversations at once. Another browser where you are still signed in forgets its own the next time you open the site in it. One where your sign-in has run out keeps it until you clear this site’s data there.</li>
-          <li>Google or GitHub goes on listing this site among the apps you have approved, until you remove it there.</li>
-          <li>Where people sign in, the admin’s account can’t be deleted in the app, because someone else would become the admin.</li>
+          <p className="mt-4">The site follows nobody across other sites, so a Do Not Track signal from your browser changes nothing here. The <a href="#usage" className="link">counting</a> has a switch of its own.</p>
         </Part>
 
         <Part id="open-servers" list={false}>
@@ -284,13 +472,6 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             If it has no mail server, a link for a new password is written to its log, without the email address it is for.
           </p>
           <SignInStatus built={server?.requiresSignIn} />
-        </Part>
-
-        <Part id="contact" list={false}>
-          <p className="mt-4">
-            {mail ? <>If you have a question about this page, write to {mail}.{way && ` Mail to this address is ${way}.`}{answeredThrough && ` Answers go out through ${answeredThrough}.`}</>
-              : <>Whoever runs this copy of the site has not given an address for questions. Its code is <a href={REPO} className="link">public</a>, so what this page says can be checked there.</>}
-          </p>
         </Part>
       </div></div>
     </>
@@ -303,7 +484,7 @@ const TABLE = "mt-6 divide-y divide-border border-b border-t border-border borde
 
 /** One part of the page: its heading, a sentence if it needs one, then short points (or, with `list={false}`, anything). */
 function Part({ id, intro, list = true, children }: {
-  id: (typeof PARTS)[number]["id"]; intro?: string; list?: boolean; children: React.ReactNode;
+  id: (typeof PARTS)[number]["id"]; intro?: React.ReactNode; list?: boolean; children: React.ReactNode;
 }) {
   return (
     <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className={cn(SECTION, "mt-14 border-t border-border pt-8")}>
@@ -314,13 +495,13 @@ function Part({ id, intro, list = true, children }: {
   );
 }
 
-/** A line of a table: one thing that is kept, in the browser or as a count, by what it is and the name it is kept under, and beside it why or what with. */
-function Kept({ what, name, children }: { what: string; name: string; children: React.ReactNode }) {
+/** A line of a table: one thing that is kept, or a reason to keep it, and beside it what there is to say of it. `name`: what it is kept under, in the browser or as a count. */
+function Kept({ what, name, children }: { what: string; name?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-x-8 gap-y-1 py-3.5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
       <dt>
         <span className="block font-display text-[1.125rem] italic leading-6">{what}</span>
-        <code className="break-all font-mono text-[0.8125rem] text-fg-muted">{name}</code>
+        {name && <code className="break-all font-mono text-[0.8125rem] text-fg-muted">{name}</code>}
       </dt>
       <dd className="text-base leading-6">{children}</dd>
     </div>

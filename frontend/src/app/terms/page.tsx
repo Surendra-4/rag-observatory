@@ -12,11 +12,11 @@ export const metadata = pageMeta({
   description: `${TERMS_OF_USE.sentence} It is free and comes as it is, and what you add stays yours.`,
 });
 
-/** Public: AppFrame lets signed-out visitors read it. The contact address and the law are whoever runs this copy's, set when the site is built. */
+/** Public: AppFrame lets signed-out visitors read it. The contact address, the law and where the rooms are offered are whoever runs this copy's, set when the site is built. */
 export default function Terms() {
   return (
     <>
-      <TermsPage contact={process.env.NEXT_PUBLIC_CONTACT_EMAIL} server={serverAsBuilt()} law={process.env.NEXT_PUBLIC_TERMS_LAW} />
+      <TermsPage contact={process.env.NEXT_PUBLIC_CONTACT_EMAIL} server={serverAsBuilt()} law={process.env.NEXT_PUBLIC_TERMS_LAW} roomsByCountry={process.env.NEXT_PUBLIC_ROOMS_BY_COUNTRY} />
       <JsonLd graph={termsGraph(metadata)} />
     </>
   );
