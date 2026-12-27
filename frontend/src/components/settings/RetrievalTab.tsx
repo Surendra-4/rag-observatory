@@ -103,7 +103,7 @@ export function RetrievalTab({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-6">
-      <ErrorBox error={unread} onRetry={load} />
+      <ErrorBox title="The search settings did not load" error={unread} onRetry={load} />
       {/* Without it nothing here says why the server would refuse a switch. */}
       <ErrorBox title="What this server leaves out could not be loaded, so it may refuse a switch here." error={unknown} onRetry={reload} />
       {saved?.problem && <Note tone="warning">{saved.problem}</Note>}
@@ -254,7 +254,7 @@ function Told({ change, of }: { change: Change | null; of: string }) {
 /** Under the setting that could not be changed: why, and the same change again. */
 function Failed({ change, of }: { change: Change | null; of: string }) {
   if (change?.key !== of || change.state !== "failed") return null;
-  return <ErrorBox error={change.error} onRetry={change.again} className="mb-2 mt-1" />;
+  return <ErrorBox title="Saving it did not finish" error={change.error} onRetry={change.again} className="mb-2 mt-1" />;
 }
 
 function LeftOut({ children }: { children: React.ReactNode }) {

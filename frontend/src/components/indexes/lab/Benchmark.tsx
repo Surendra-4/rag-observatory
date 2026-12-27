@@ -73,7 +73,7 @@ function Measuring({ data, exact, indexes }: { data: PassageVectors; exact: Room
   // The others keep their numbers only while the questions are the same, and with a single one there is nothing to spare.
   const one = current && indexes.length > 1;
   // With one thing above the other, what is asked is folded away: the way to start it and what comes out of it are in sight together.
-  const folded = useMedia("(max-width: 1023px)");
+  const folded = useMedia("(max-width: 63.9375rem)");
   const own = runs.flatMap(({ index: { id }, benchmark }) => (id === index.id && benchmark ? [benchmark] : []));
   return (
     // What is asked at the left, what came out of it at the right, and the numbers under both: a setting and what it moves are in sight together.

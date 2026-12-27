@@ -266,8 +266,8 @@ function OnlySome() {
   // One that was deleted since stays in the list, or it could not be taken out.
   const documents = [...names.keys(), ...only.documents.filter((id) => !names.has(id))];
   return (
-    <details open={open} className="border-y border-border py-3">
-      <summary className="min-h-8 font-semibold">Only some files<ChevronIcon className="text-fg-muted" /><span className="font-normal text-fg-muted">{inUse ? `${inUse} in use` : "off"}</span></summary>
+    <details open={open} className="border-y border-border py-1.5">
+      <summary className="min-h-11 font-semibold">Only some files<ChevronIcon className="text-fg-muted" /><span className="font-normal text-fg-muted">{inUse ? `${inUse} in use` : "off"}</span></summary>
       <div className="space-y-6 pb-2 pt-4">
         <p className={cn("max-w-[50ch]", SMALL)}>What is left out is not searched at all. Leave everything empty to search all of your files.</p>
         {documents.length > 0 && (

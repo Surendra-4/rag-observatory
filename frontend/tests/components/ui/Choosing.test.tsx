@@ -185,7 +185,7 @@ describe("Tabs", () => {
     const css = readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8");
     /** What a rule for tabs with this in it applies to, or whose line under it does. */
     const tabsWith = (style: string) => [...css.matchAll(/^ *([^{}]*\.tab\[[^{}]*) \{([^{}]*)\}/gm)].filter(([, , styles]) => styles.includes(style)).map(([, selector]) => selector.replaceAll("::after", "")).join(", ");
-    for (const style of ["bg-accent;", "background: Highlight;"]) { // and where the system chooses the colours
+    for (const style of ["bg-accent;", "background: Highlight !important;"]) { // and where the system chooses the colours
       expect(screen.getByRole("tab", { selected: true }).matches(tabsWith(style)), style).toBe(true);
       for (const other of screen.getAllByRole("tab", { selected: false })) expect(other.matches(tabsWith(style)), style).toBe(false);
     }
@@ -216,7 +216,7 @@ describe("Tabs", () => {
 
   it("stands upright beside its panels where there is room, and says so", () => {
     const wide = (is: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
-      matches: is && media === "(min-width: 1024px)", media, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+      matches: is && media === "(min-width: 64rem)", media, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
     }));
     wide(true);
     const { unmount } = render(<Searches upright />);

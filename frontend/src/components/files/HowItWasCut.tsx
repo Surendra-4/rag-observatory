@@ -47,7 +47,7 @@ export function HowItWasCut({ doc, read }: { doc: DocumentInNumbers; read: Docum
   return (
     <Section title="How it was cut" className="!mt-0"><div ref={part}>
       <Figure caption={`${plural(count, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}, drawn to scale.${count > 1 ? " Press one to read it." : ""}`}>
-        <Strip passages={passages} count={count} characters={doc.characters} chosen={chosen} onChoose={choose} onPoint={setPointed} pageName={pageName} describe={describe} />
+        <Strip passages={passages} count={count} characters={doc.characters} paged={(doc.pages ?? 0) > 1} chosen={chosen} onChoose={choose} onPoint={setPointed} pageName={pageName} describe={describe} />
       </Figure>
       {missing && <p className="mt-2 text-sm text-fg-muted">{missing}</p>}
       <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">

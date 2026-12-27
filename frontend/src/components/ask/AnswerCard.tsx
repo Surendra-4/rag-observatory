@@ -8,6 +8,7 @@ import { ProblemIcon } from "@/components/ui/icons";
 import { Popover } from "@/components/ui/Popover";
 import { RefMark } from "@/components/ui/Reference";
 import { Facts } from "@/components/ui/Section";
+import { useLong } from "@/components/ui/useLong";
 import { fileTitle } from "@/components/files/kinds";
 import type { AskMetrics, RetrievalResult } from "@/lib/api";
 import type { AnswerStep } from "@/lib/api/steps";
@@ -76,14 +77,14 @@ export function AnswerBody({ onCite, lit }: { onCite: (passage: number) => void;
   if (!asked) return null;
   if (asked.mode === "passages") {
     if (passages.busy) return <Thinking text="Looking through your files" />;
-    if (passages.error) return <ErrorBox error={passages.error} />;
+    if (passages.error) return <ErrorBox title="Your files could not be searched" error={passages.error} />;
     return <AnswerText>{passages.results?.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched. Try other words."}</AnswerText>;
   }
   if (answer.state === "error") return <Problem message={answer.errorMessage ?? ""} found={answer.sources.length} step={answer.steps?.answer} />;
   if (answer.asksAgainAt) return <WaitsItsTurn at={answer.asksAgainAt} />;
   if (answer.answer) return <CitedAnswer answer={answer.answer} sources={answer.sources} onCite={onCite} lit={lit} />;
-  if (answer.state === "streaming") return <Thinking text={answer.waitsFor != null ? waiting(answer.waitsFor) : answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
-  return <p className="text-[1.0625rem] text-fg-muted">Stopped.</p>;
+  if (answer.state === "streaming") return <Thinking stops text={answer.waitsFor != null ? waiting(answer.waitsFor) : answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
+  return <p className="text-[1.0625rem] text-fg-muted">{answer.cutOff ? "The connection broke before the answer began." : "Stopped."}</p>;
 }
 
 /** Under the answer: that it stops early, that it is not kept, that nothing more can be asked of its file, or the way to ask again. */
@@ -118,7 +119,7 @@ export function AnswerFoot({ files }: { files: number }) {
   const pipeline = conversation?.turns.at(-1)?.pipeline;
   if (!where && !done && !took && (busy || !pipeline)) return null;
   return (
-    <div aria-live="off" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-fg-muted">
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-fg-muted">
       {done && <CopyButton text={answer.answer} />}
       {where && <p>{where}</p>}
       <Through pipeline={pipeline} />
@@ -146,11 +147,14 @@ function Took({ metrics, written }: { metrics: AskMetrics; written: boolean }) {
   );
 }
 
-function Thinking({ text }: { text: string }) {
+/** `stops`: there is a button beside the box that ends it. A line that broke without a word looks like a slow model, and only the person can tell. */
+function Thinking({ text, stops }: { text: string; stops?: boolean }) {
+  const long = useLong(text);
   return (
-    <div role="status" className="max-w-[42rem] space-y-3">
+    <div className="max-w-[42rem] space-y-3">
       <p className="text-[1.0625rem] text-fg-muted">{text}</p>
       <div className="waiting h-3.5 w-11/12 !rounded-sm" /><div className="waiting h-3.5 w-8/12 !rounded-sm" />
+      {long && <p className="text-sm text-fg-muted">This takes longer than usual.{stops && " You can wait, or press Stop and ask again."}</p>}
     </div>
   );
 }
@@ -173,7 +177,8 @@ function Problem({ message, found, step }: { message: string; found: number; ste
   const why = useNoModel(step);
   const notSetUp = why === "no_chat_model";
   return (
-    <div role="alert" className="grid max-w-[42rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+    // Why the model did not answer can come a moment later. Only that is then said, and not all of it once more.
+    <div role="alert" aria-atomic={false} className="grid max-w-[42rem] grid-cols-[auto_minmax(0,1fr)] gap-x-3">
       <span aria-hidden="true" className={cn("grid h-8 place-items-center text-2xl", notSetUp ? "text-fg-muted" : "text-danger")}><ProblemIcon /></span>
       <div className="space-y-1.5 text-[1.0625rem] leading-7">
         <p className="font-display text-[1.375rem] leading-8">{notSetUp ? "Written answers aren’t switched on yet." : "The answer couldn’t be written."}</p>

@@ -27,7 +27,7 @@ export function Tabs({ tabs, active, onChange, label = "Sections", upright = fal
   upright?: boolean;
   className?: string;
 }) {
-  const beside = useMedia("(min-width: 1024px)") && upright;
+  const beside = useMedia("(min-width: 64rem)") && upright;
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const to = moveTo(e, tabs.findIndex((t) => t.id === active), tabs.length);
     if (to === null) return;

@@ -64,7 +64,7 @@ export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
     void load();
   }, [load]);
 
-  if (!providers) return loading ? <Waiting label="Loading providers" /> : <ErrorBox error={error} onRetry={load} />;
+  if (!providers) return loading ? <Waiting label="Loading providers" /> : <ErrorBox title="The providers did not load" error={error} onRetry={load} />;
 
   const changed = () => {
     void load();
@@ -82,7 +82,7 @@ export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
         : active ? <StateLine title state="answers" name={<Names text={active.model} />}>writes every answer, through {labelOf(active.provider)}.</StateLine>
         : notInUse ? <StateLine title state="stopped" name="The chosen model is not in use">No answer can be written until that is put right.</StateLine>
         : <StateLine title state="none" name="No chat model yet">Answers need one. Choose a provider, add its key, then pick a model.</StateLine>}
-      <ErrorBox error={error} onRetry={load} className="mt-4" />
+      <ErrorBox title="What stands here could not be updated" error={error} onRetry={load} className="mt-4" />
       {/* Where unread keys are why the model is not in use, the first says that too. */}
       {(notInUse || (keysUnread && !fixed)) && <Note tone="warning" className="mt-4"><Names text={notInUse ?? keysUnread ?? ""} /></Note>}
       {cannotAnswer && cannotAnswer !== keysUnread && <Note tone="warning" className="mt-4"><Names text={cannotAnswer} /></Note>}

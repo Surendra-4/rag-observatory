@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { fileKind, fileTitle } from "@/components/files/kinds";
+import { fileKind } from "@/components/files/kinds";
 import { FileName } from "@/components/files/FileName";
 import { LibraryProblem } from "@/components/files/LibraryProblem";
 import { IngestForm } from "@/components/ingest/IngestForm";
@@ -52,7 +52,9 @@ export function Conversation({ exchanges, ...panel }: { exchanges: Exchange[] } 
     const question = document.getElementById(HEADING_ID);
     if (!box.current || !question || seen.current === turn) return;
     seen.current = turn;
-    box.current.scrollTop += question.getBoundingClientRect().top - box.current.getBoundingClientRect().top - 28;
+    // In a low window it is not the column that scrolls but the whole room, and the box to ask in has the focus under the answer.
+    if (getComputedStyle(box.current).overflowY === "visible") question.scrollIntoView?.({ block: "start" });
+    else box.current.scrollTop += question.getBoundingClientRect().top - box.current.getBoundingClientRect().top - 28;
   }, [turn]);
   return (
     <div ref={box} className="ask-scroll ask-thread px-4 pt-5 sm:px-8 sm:pt-7">
@@ -80,9 +82,10 @@ function Latest({ exchange, turn, interrupted, showing, onPassage, onSteps }: Pa
   const searchedFor = answer.searchQuery && answer.searchQuery.trim().toLowerCase() !== question.trim().toLowerCase() ? answer.searchQuery : null;
   const shown = showing?.turn === turn && showing.tab === "sources" ? showing.passage : null;
   return (
-    <section aria-live="polite" aria-labelledby={HEADING_ID}>
+    // Not a live region: what a screen reader is told of it is in `Heard`.
+    <section aria-labelledby={HEADING_ID}>
       <div className="flex flex-col items-end">
-        <h1 id={HEADING_ID} tabIndex={-1} dir="auto" className={ASKED}>{question}</h1>
+        <h1 id={HEADING_ID} tabIndex={-1} dir="auto" className={cn(ASKED, "scroll-mt-5")}>{question}</h1>
         {searchedFor && <p dir="auto" className="mt-1.5 max-w-[84%] text-end text-sm text-fg-muted">Searched for “{searchedFor}”</p>}
       </div>
       <div className="mt-[1.125rem]">{interrupted ? <Interrupted /> : <AnswerBody onCite={(n) => onPassage(turn, n)} lit={shown} />}</div>
@@ -162,10 +165,10 @@ export function Start() {
               {library?.slice(0, 5).map((d) => (
                 <li key={d.doc_id} className="border-b border-border">
                   <button
-                    type="button" aria-label={`Ask about ${fileTitle(d.document_name)}`} onClick={() => { setLookIn(d.doc_id); document.getElementById(QUESTION_ID)?.focus(); }}
+                    type="button" onClick={() => { setLookIn(d.doc_id); document.getElementById(QUESTION_ID)?.focus(); }}
                     className="group flex min-h-[3.25rem] w-full items-center gap-4 py-2.5 text-start"
                   >
-                    <span className="min-w-0 flex-1 break-words font-display text-[1.1875rem] italic leading-[1.625rem] decoration-1 underline-offset-4 group-hover:text-accent-text group-hover:underline"><FileName name={d.document_name} /></span>
+                    <span className="min-w-0 flex-1 break-words font-display text-[1.1875rem] italic leading-[1.625rem] decoration-1 underline-offset-4 group-hover:text-accent-text group-hover:underline"><span className="sr-only">Ask about </span><FileName name={d.document_name} /></span>
                     <span className="shrink-0 text-sm tabular-nums text-fg-muted">{fileKind(d.document_name)}, {plural(d.chunk_count, "passage")}</span>
                     <ArrowRightIcon className="shrink-0 text-accent" />
                   </button>

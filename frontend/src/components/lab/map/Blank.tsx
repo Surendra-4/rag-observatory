@@ -1,4 +1,5 @@
 import * as React from "react";
+import { TAKES_LONG, useLong } from "@/components/ui/useLong";
 import { cn } from "@/lib/utils/cn";
 
 /** Places for dots that are not there yet: a loose cloud, the same every time, open in the middle for a few words. */
@@ -24,10 +25,12 @@ function Cloud({ className }: { className?: string }) {
 
 /** While the vectors are fetched and laid out. */
 export function LoadingMap({ words, className }: { words: string; className?: string }) {
+  const long = useLong(words);
   return (
-    <div role="status" className={cn("relative grid w-full place-items-center overflow-hidden rounded border border-border p-6", className)}>
+    <div role="status" className={cn("relative grid w-full content-center place-items-center overflow-hidden rounded border border-border p-6", className)}>
       <Cloud className="animate-pulse" />
       <p className="relative text-center font-display text-lg italic">{words}</p>
+      {long && <p className="relative mt-2 max-w-[24rem] text-balance text-center text-sm text-fg-muted">{TAKES_LONG}</p>}
     </div>
   );
 }

@@ -40,7 +40,7 @@ export function ServerSetup({ onChange }: Change) {
   const { setup, error, reload } = useSetup();
   return (
     <div className="space-y-6">
-      <ErrorBox error={error} onRetry={reload} />
+      <ErrorBox title="How this server is set up did not load" error={error} onRetry={reload} />
       {setup ? <Groups setup={setup} onChange={onChange} /> : !error && <Waiting label="Loading how this server is set up" />}
     </div>
   );

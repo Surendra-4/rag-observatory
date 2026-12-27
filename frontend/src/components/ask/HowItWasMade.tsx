@@ -33,7 +33,7 @@ export function useMaking(): { title: string; making: Making; kept: boolean; sea
   if (!steps && !busy && !there) return null;
 
   const failed = !searchOnly && answer.state === "error";
-  const standing: Standing = busy ? "running" : answer.cutOff || answer.state === "error" ? "broken" : answer.cutShort === "stopped" ? "stopped" : "over";
+  const standing: Standing = busy ? "running" : answer.cutOff ? "broken" : answer.state === "error" ? "refused" : answer.cutShort === "stopped" ? "stopped" : "over";
   const making: Making = { question: asked.question, steps, standing };
   const kept = steps !== null || busy;
   // The counts are for work that got somewhere. Where it did not, the sentence says why.

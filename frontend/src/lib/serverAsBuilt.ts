@@ -13,8 +13,29 @@ export type ServerAsBuilt = { requiresSignIn: boolean; countsUsage: boolean; has
 /** A setting was called otherwise once, and a server still reads it by its old name (`src/config.py`). */
 const PREFIXES = ["RAG_", "VFR_"];
 
-export function serverAsBuilt(env: Readonly<Record<string, string | undefined>> = process.env): ServerAsBuilt | null {
-  if (env.NEXT_PUBLIC_API_BASE_URL !== "/") return null;
-  const isOn = (name: string, byDefault = true) => !/^(?:0|off|f|false|n|no)$/i.test(PREFIXES.map((prefix) => env[prefix + name]).find((value) => value !== undefined)?.trim() || String(byDefault));
-  return { requiresSignIn: isOn("AUTH__REQUIRED"), countsUsage: isOn("USAGE__COUNTED"), hasPipelines: isOn("PIPELINES__ENABLED", false) };
+type Env = Readonly<Record<string, string | undefined>>;
+
+const builtTogether = (env: Env): boolean => env.NEXT_PUBLIC_API_BASE_URL === "/";
+const setTo = (env: Env, name: string): string => PREFIXES.map((prefix) => env[prefix + name]).find((value) => value !== undefined)?.trim() ?? "";
+const isOn = (env: Env, name: string, byDefault = true): boolean => !/^(?:0|off|f|false|n|no)$/i.test(setTo(env, name) || String(byDefault));
+
+export function serverAsBuilt(env: Env = process.env): ServerAsBuilt | null {
+  if (!builtTogether(env)) return null;
+  return { requiresSignIn: isOn(env, "AUTH__REQUIRED"), countsUsage: isOn(env, "USAGE__COUNTED"), hasPipelines: isOn(env, "PIPELINES__ENABLED", false) };
+}
+
+/** What the sign-in pages show of the server's settings, as the answer to `getProviders` says it a moment later. */
+export type SignInAsBuilt = { google: boolean; github: boolean; confirms: boolean; counts: boolean };
+
+/**
+ * The same for the ways to sign in. Without it their buttons came in over the form when the server had answered, and moved the
+ * field somebody was about to press. Of the two halves that the server wants of each app only the public one is looked at: the
+ * build of the site has no business with a secret.
+ */
+export function signInAsBuilt(env: Env = process.env): SignInAsBuilt | null {
+  if (!builtTogether(env)) return null;
+  return {
+    google: setTo(env, "AUTH__GOOGLE_CLIENT_ID") !== "", github: setTo(env, "AUTH__GITHUB_CLIENT_ID") !== "",
+    confirms: isOn(env, "AUTH__REQUIRED") && setTo(env, "AUTH__SMTP_HOST") !== "", counts: isOn(env, "USAGE__COUNTED"),
+  };
 }

@@ -66,7 +66,7 @@ export function AnotherCut({ doc, beginning: start, loading: coming, problem, on
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {nothing && problem ? <ErrorBox title="The beginning of this file could not be loaded" error={problem} onRetry={onRetry} />
           : nothing && coming ? <Waiting label="Loading the beginning of this file" />
-          : error ? <ErrorBox error={error} onRetry={retry} />
+          : error ? <ErrorBox title="This cut could not be tried" error={error} onRetry={retry} />
           : preview ? <div aria-busy={loading} className={cn("transition-opacity", loading && "opacity-60")}><CutText text={text} format={doc.format} preview={preview} why={typed === null ? whyOther(doc, start, preview) : null} /></div>
           : loading ? <Waiting label="Cutting the text" />
           : !tooLong && <p className="text-fg-muted">Write or paste a text to see how it would be cut.</p>}

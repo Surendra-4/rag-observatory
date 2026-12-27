@@ -82,7 +82,7 @@ describe("the top of a page with all seven rooms", () => {
   const comesAt = (banner: HTMLElement) => {
     const { getByRole } = within(banner);
     return [getByRole("navigation", { name: "Main" }), getByRole("button", { name: "Rooms" }), getByRole("link", { name: "Support" })]
-      .map((one) => [...one.className.matchAll(/(?:min-\[(\d+)px\]:(?:block|hidden)|max-\[(\d+)\.98px\]:hidden)/g)].map(([, from, to]) => (from ? Number(from) : Number(to) + 1)));
+      .map((one) => [...one.className.matchAll(/(?:min-\[([\d.]+)rem\]:(?:block|hidden)|max-\[([\d.]+)rem\]:hidden)/g)].map(([, from, to]) => Math.round(Number(from ?? to) * 16)));
   };
 
   it("has Support after them, set apart as the reader is, and last in the menu of a phone", async () => {
@@ -92,14 +92,17 @@ describe("the top of a page with all seven rooms", () => {
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([...WITH_BOTH, "Support"]);
   });
 
+  /** A width as the code has it: in rem, so that larger letters bring the menu sooner. */
+  const rem = (px: number) => `${px / 16}rem`;
+
   // Seven rooms, Support and a member's own things do not fit beside the name below 1000px.
   it.each([[false, 860, 920], [true, 1000, 1060]] as const)("with pipelines %s, all of the row comes at %i px, and stands closer together up to %i", (pipelines, comes, wide) => {
     const banner = top(pipelines);
     expect(comesAt(banner)).toEqual([[comes], [comes], [comes]]);
     const row = within(banner).getByRole("navigation", { name: "Main" }).querySelector("ul")!;
-    expect(row).toHaveClass(`max-[${wide - 1}.98px]:!gap-x-4`);
-    expect(within(banner).getByRole("link", { name: "Support" })).toHaveClass(`min-[${wide}px]:me-[1.125rem]`);
-    expect(within(banner).getByRole("link", { name: "Support" }).parentElement).toHaveClass(`min-[${comes}px]:max-[${wide - 1}.98px]:!ml-4`, `min-[${comes}px]:border-l`);
+    expect(row).toHaveClass(`max-[${rem(wide - 0.02)}]:!gap-x-4`);
+    expect(within(banner).getByRole("link", { name: "Support" })).toHaveClass(`min-[${rem(wide)}]:me-[1.125rem]`);
+    expect(within(banner).getByRole("link", { name: "Support" }).parentElement).toHaveClass(`min-[${rem(comes)}]:max-[${rem(wide - 0.02)}]:!ml-4`, `min-[${rem(comes)}]:border-l`);
   });
 
   it("is as it was where there is no way to give", () => {
@@ -185,7 +188,7 @@ describe("a build of the site", () => {
     const lead = beforeFiles.filter(({ destination }) => destination === "/no-page-here").map(({ source }) => source);
     expect(lead).toEqual(none ? [...WITH_PIPELINES.map(({ href }) => href), "/p"] : []);
     expect(existsSync(path.resolve(__dirname, "../../src/app/no-page-here"))).toBe(false);
-    expect(config.env).toEqual(known);
+    expect(config.env).toEqual({ ...known, EXAMPLE_VECTORS: expect.any(String) });
     // Next.js would read an older one in its place, without a word.
     expect(existsSync(path.resolve(__dirname, "../../next.config.mjs"))).toBe(false);
   });

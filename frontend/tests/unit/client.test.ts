@@ -76,6 +76,17 @@ describe("apiFetch", () => {
     });
   });
 
+  it("says what to do where the host has only a page or the name of a status for it", async () => {
+    for (const [status, says] of [
+      [500, "The server could not answer right now. Try again in a minute."], [502, "The server could not answer right now. Try again in a minute."],
+      [503, "The server could not answer right now. Try again in a minute."], [429, "Too many requests came at once. Wait a minute, then try again."],
+      [404, "The server did not take the request (status 404). Reload the page and try again."],
+    ] as const) {
+      fetchMock.mockResolvedValue(new Response("<h1>Service Unavailable</h1>", { status, statusText: "Service Unavailable" }));
+      await expect(apiFetch("/api/v1/documents")).rejects.toMatchObject({ status, code: `http_${status}`, message: says });
+    }
+  });
+
   it("returns parsed JSON on success", async () => {
     fetchMock.mockResolvedValue(mockResponse({ body: { answer: "hi" } }));
     const res = await apiFetch<{ answer: string }>("/api/v1/x");

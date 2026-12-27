@@ -55,7 +55,7 @@
 /* The observatory keeps its size on a phone and shows its dome: the wings run out at both sides. */
 .crop { overflow: hidden; }
 .observatory { display: block; width: 100%; height: auto; }
-@media (max-width: 900px) {
+@media (max-width: 56.25rem) {
   .observatory { width: 900px; max-width: none; margin-inline-start: calc(50% - 650px); }
 }
 

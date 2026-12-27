@@ -24,7 +24,7 @@ export function Journal() {
       <div>
       <ol className="border-t border-accent">
         {JOURNAL.map(({ post: { slug, title, results: { facts } }, result, chart }) => (
-          <li key={slug} className="group relative grid gap-x-12 gap-y-5 border-b border-border py-7 lg:grid-cols-[minmax(0,1fr)_16.5rem]">
+          <li key={slug} className="group relative grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-5 border-b border-border py-7 lg:grid-cols-[minmax(0,1fr)_16.5rem]">
             <div className="min-w-0">
               <h3 className="font-display text-[1.625rem] leading-[1.2] tracking-[-0.008em]">
                 {/* All of the entry leads to the post. */}

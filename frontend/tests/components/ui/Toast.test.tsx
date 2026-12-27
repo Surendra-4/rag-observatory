@@ -76,7 +76,7 @@ describe("a message while a side sheet is open", () => {
 
   it("is shown in what comes up from below on a phone too", () => {
     vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
-      matches: media.includes("max-width: 639px"), media, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+      matches: media.includes("max-width: 39.9375rem"), media, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
     }));
     render(<ToastProvider><Popover title="Delete?" trigger={<button>Delete</button>}><Say text="It could not be deleted" /></Popover></ToastProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));

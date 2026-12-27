@@ -61,7 +61,7 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
   // While the answer is being written, what is typed waits for it.
   const prompt = mode === "passages" ? "Search your files" : follows || busy ? "Ask a follow-up" : asked ? "Ask a new question" : "Ask your files a question";
   return (
-    <form onSubmit={(e) => { e.preventDefault(); send(); }} className="shrink-0 bg-bg px-3 pb-2.5 pt-2 max-[859px]:border-t max-[859px]:border-border sm:px-8 sm:pb-4">
+    <form onSubmit={(e) => { e.preventDefault(); send(); }} className="shrink-0 bg-bg px-3 pb-2.5 pt-2 max-[53.6875rem]:border-t max-[53.6875rem]:border-border sm:px-8 sm:pb-4">
       <div className="mx-auto max-w-[43.5rem]">
         <FilesProblem className="mb-3" />
         <div className={cn("flex items-end gap-2 rounded border bg-surface py-[0.3125rem] pe-[0.3125rem] ps-4 transition-colors focus-within:outline focus-within:outline-1", room.refusal ? "border-danger focus-within:outline-danger" : "border-border-strong focus-within:border-accent focus-within:outline-accent hover:border-fg-muted focus-within:hover:border-accent")}>
@@ -85,8 +85,9 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
             </button>
           ) : (
             <button
-              type="submit" disabled={busy} aria-label={follows ? "Ask the follow-up" : "Ask"}
-              className="grid h-11 w-[2.875rem] shrink-0 place-items-center rounded bg-accent text-xl text-accent-fg transition-colors hover:bg-accent-strong active:bg-accent-strong disabled:cursor-progress"
+              // `disabled` would take the focus of whoever pressed it, and the keyboard would start again at the top. `send` takes nothing meanwhile.
+              type="submit" aria-disabled={busy || undefined} aria-label={follows ? "Ask the follow-up" : "Ask"}
+              className="grid h-11 w-[2.875rem] shrink-0 place-items-center rounded bg-accent text-xl text-accent-fg transition-colors hover:bg-accent-strong active:bg-accent-strong aria-disabled:cursor-progress"
             >
               {busy ? <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <ArrowUpIcon />}
             </button>

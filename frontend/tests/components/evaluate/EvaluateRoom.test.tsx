@@ -1,10 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { METRICS } from "@/content/pipelines";
 import { room } from "@/lib/evaluate/room";
 import { GROUPS, METRIC_WORDS, toldIn } from "@/lib/evaluate/words";
 import { toTheCourse } from "@/lib/learn/inTheCourse";
 import { ask, askedBefore, FILES, LEASE, openRoom, requests, serve, SLEEP } from "./open";
+import { expectAccessible } from "../../setup/accessible";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -549,4 +550,16 @@ describe("comparing two", () => {
     await openRoom();
     expect(await screen.findByText(/^These two runs were not made with the same test questions/)).toBeInTheDocument();
   });
+});
+
+it("breaks none of the rules of accessibility that a program can tell, empty and with a run", async () => {
+  const server = serve();
+  await openRoom();
+  await expectAccessible();
+  cleanup();
+  room.forget();
+  server.addSet("Exam week", THREE);
+  await openRoom();
+  await screen.findByRole("list", { name: "Your test questions" });
+  await expectAccessible();
 });

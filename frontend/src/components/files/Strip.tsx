@@ -56,12 +56,14 @@ function pagesOf(passages: readonly DocumentPassage[], starts: readonly number[]
  * A file as one strip, divided into its passages true to scale. It is pressed or drawn along to choose one of them, and the
  * arrow keys, Home and End do the same. What is left of the file after the `passages` is drawn in one piece.
  */
-export function Strip({ passages, count, characters, chosen, onChoose, onPoint, pageName, describe }: {
+export function Strip({ passages, count, characters, paged, chosen, onChoose, onPoint, pageName, describe }: {
   passages: readonly DocumentPassage[];
   /** How many the file has. */
   count: number;
   /** Of all of them together. */
   characters: number;
+  /** It has more than one page: the numbers of these have their room before the passages are there. */
+  paged: boolean;
   chosen: number;
   onChoose: (passage: number) => void;
   /** The one under the pointer. */
@@ -92,7 +94,7 @@ export function Strip({ passages, count, characters, chosen, onChoose, onPoint, 
   const each = (end - 0.5) / Math.max(1, passages.length);
   const from = (i: number) => starts[i];
   const wide = (i: number) => (starts[i + 1] ?? end) - starts[i];
-  const height = TOP + TALL + (pages.length > 1 ? PAGES : OUT + 2);
+  const height = TOP + TALL + (pages.length > 1 || (paged && !passages.length) ? PAGES : OUT + 2);
   const last = passages.length - 1;
   const several = count > 1 && last > 0;
 

@@ -63,7 +63,7 @@ function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boo
       {(sources.length > 0 || busy) && (
         <section aria-labelledby="sources">
           <h2 id="sources" className={TITLE}>{about.title}</h2>
-          {busy ? <div className="mt-4 border-t border-border pt-5"><Waiting label="Looking for the passages" /></div> : (
+          {busy ? <div className="mt-4 border-t border-border pt-5"><Waiting patient label={sources.length ? "Found. They stand here once the answer is written" : "Looking for the passages"} /></div> : (
             <>
               <p className="mb-4 mt-1 text-sm leading-5 text-fg-muted">{about.about}</p>
               <SourcePanel sources={sources} showAll={mode === "passages"} reference={reference} focus={focus} cited={cited} />

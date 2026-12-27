@@ -45,7 +45,7 @@
   /* How wide the text of a page to read is: about 70 letters of Hanken Grotesk at the size of .reading. */
   --measure: 34rem;
 }
-@media (min-width: 860px) { :root { --header: calc(4.9375rem + 6px); } }
+@media (min-width: 53.75rem) { :root { --header: calc(4.9375rem + 6px); } }
 
 .dark {
   color-scheme: dark;
@@ -89,6 +89,10 @@
   h1, h2 { @apply font-display font-normal; line-height: 1.15; letter-spacing: -0.012em; }
   h1 { line-height: 1.08; letter-spacing: -0.018em; }
   h3, h4, b, strong { @apply font-semibold; }
+  /* A stressed word leans in the typeface it stands in. The italic of Hanken Grotesk is a file of its own (app/layout.tsx). */
+  body, .font-sans { --leaning: var(--font-sans-italic), system-ui, sans-serif; }
+  h1, h2, .font-display { --leaning: var(--font-display), Georgia, serif; }
+  em { font-family: var(--leaning); }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   /* A link takes the colour of what it stands in. Where it is underlined, that is a fine line in coral. */
@@ -167,7 +171,7 @@
 
   /* On a phone a row of tabs or filters (OneRow) stays one line: it scrolls sideways, and fades out on the side where there
      is more of it. Such a row cuts off what stands out of it, so there the line under the tabs and the ring lie inside. */
-  @media (max-width: 639px) {
+  @media (max-width: 39.9375rem) {
     .one-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 2.5rem; --way: to right; --before: 0px; --after: 0px; }
     .one-row:dir(rtl) { --way: to left; }
     .one-row::-webkit-scrollbar { display: none; }
@@ -188,8 +192,8 @@
   /* The contents of a long page where there is no room for them beside it: a bar of its own under the header. The page begins
      below it, and so does whatever a link in the page leads to. In a very short window the header scrolls away, and this too. */
   .contents-bar { @apply fixed inset-x-0 z-30 bg-bg; top: var(--header); }
-  @media (max-width: 1279px) { main:has(.contents-bar) { padding-top: var(--contents-bar); } }
-  @media (max-width: 1279px) and (min-height: 30.01rem) { html:has(.contents-bar) { scroll-padding-top: calc(6.5rem + var(--contents-bar)); } }
+  @media (max-width: 79.9375rem) { main:has(.contents-bar) { padding-top: var(--contents-bar); } }
+  @media (max-width: 79.9375rem) and (min-height: 30.01rem) { html:has(.contents-bar) { scroll-padding-top: calc(6.5rem + var(--contents-bar)); } }
   @media (max-height: 30rem) { .contents-bar { position: absolute; } }
 
   /* Evidence. The highlight draws itself across once, when it appears. */
@@ -248,6 +252,12 @@
 
   .waiting { @apply rounded bg-sunken; animation: waiting 1.2s ease-in-out infinite alternate; }
   @keyframes waiting { to { opacity: 0.4; } }
+  /* What is waited for, in words. It has its room from the start, and is seen once the wait is long enough to wonder. */
+  .waiting-words { animation: appear 300ms ease-out 2.5s backwards; }
+  @keyframes appear { from { opacity: 0; } }
+  /* The next page is on its way (layout/Going). One that is there within a moment never shows it. */
+  .going { @apply fixed inset-x-0 top-0 z-[60] h-[3px] bg-accent; animation: appear 200ms ease-out 400ms backwards, waiting 900ms ease-in-out 600ms infinite alternate; }
+  @media (forced-colors: active) { .going { background: Highlight; } }
   .rise { animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
 
@@ -345,14 +355,19 @@
     .chip:is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]), .tab[aria-selected="true"], .segment[aria-checked="true"] {
       forced-color-adjust: none;
       border-color: Highlight;
-      background: Highlight;
-      color: HighlightText;
+      /* Before the quiet ground of a list of tabs (ui/Tabs), on which the system's ink could not be read. */
+      background: Highlight !important;
+      color: HighlightText !important;
     }
+    /* What else is open is told by a ground or a line of ours, and both are gone, as is every gradient. A border stays. */
+    :is([aria-current]:not([aria-current="false"]), [role="tab"][aria-selected="true"]):not(.chip, .tab) { border-bottom: 3px solid Highlight; }
+    /* The ground of marked words is a gradient, and goes too, while their ink stays that of a mark: black, and on a dark ground nobody could see them. */
+    mark, .marked { background: Mark; color: MarkText; }
   }
 }
 
 /* The page behind a panel stays where it is. Only on phones: elsewhere the vanishing scrollbar would move it. */
-@media (max-width: 639px) {
+@media (max-width: 39.9375rem) {
   html:has(dialog[open]) { overflow: hidden; }
 }
 

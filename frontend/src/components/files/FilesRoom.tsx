@@ -14,6 +14,7 @@ import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
 import { Thread, ThreadStep } from "@/components/ui/Thread";
 import { useToast } from "@/components/ui/Toast";
+import { WaitingWords } from "@/components/ui/WaitingWords";
 import { documentsApi, type DocumentSummary } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -93,9 +94,8 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
 /** The lines of the list, before what stands on them. */
 function Opening() {
   return (
-    <>
-      <p role="status" className="sr-only">Loading your files</p>
-      <div className="divide-y divide-border border-y border-border">
+    <div role="status">
+      <div aria-hidden="true" className="divide-y divide-border border-y border-border">
         {["w-56", "w-72", "w-48", "w-64"].map((width) => (
           <div key={width} className="flex h-[3.125rem] items-center justify-between gap-8">
             <div className={cn("waiting h-5 max-w-[60%]", width)} />
@@ -103,7 +103,8 @@ function Opening() {
           </div>
         ))}
       </div>
-    </>
+      <div className="mt-3"><WaitingWords label="Loading your files" /></div>
+    </div>
   );
 }
 

@@ -102,6 +102,9 @@ describe("the thread while an answer is written", () => {
     expect(last(followUp, "broken")).toEqual(Array(2).fill("waiting: The connection broke before this."));
     expect(last(prompted, "stopped")[1]).toBe("You stopped it before it was finished");
     expect(last(prompted, "broken")[1]).toBe("failed: The connection broke before it was finished.");
+    // The server said why, as when the questions of a day are used up. Nothing broke.
+    expect(last(followUp, "refused")).toEqual(Array(2).fill("waiting: It did not get this far."));
+    expect(last(prompted, "refused")[1]).toBe("failed: No answer came back.");
   });
 });
 

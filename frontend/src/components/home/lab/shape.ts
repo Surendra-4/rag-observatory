@@ -7,9 +7,9 @@ import { SPREAD } from "../look";
  * The columns of the page: at the left the section's title and under it the way to build an index, at the right the map. In one
  * column the map comes under the title, and what builds an index under the map.
  */
-export const COLUMNS = cn(SPREAD, "min-[901px]:grid-rows-[auto_1fr] min-[901px]:items-start");
-export const MAP_SIDE = "min-w-0 min-[901px]:col-start-2 min-[901px]:row-span-2 min-[901px]:row-start-1";
-export const BUILD_SIDE = "min-w-0 min-[901px]:col-start-1 min-[901px]:row-start-2";
+export const COLUMNS = cn(SPREAD, "min-[56.3125rem]:grid-rows-[auto_1fr] min-[56.3125rem]:items-start");
+export const MAP_SIDE = "min-w-0 min-[56.3125rem]:col-start-2 min-[56.3125rem]:row-span-2 min-[56.3125rem]:row-start-1";
+export const BUILD_SIDE = "min-w-0 min-[56.3125rem]:col-start-1 min-[56.3125rem]:row-start-2";
 
 /** The ways to build an index, between fine rules. */
 export const BOARD = "divide-y divide-border border-y border-border";

@@ -35,24 +35,24 @@ export function TopBar({ home, children }: {
     // toasts (z-50). In a very short window it scrolls away with the page instead of taking a third of it.
     <header className="sticky top-0 z-[45] shrink-0 bg-bg [@media(max-height:30rem)]:static">
       <div className={fills ? undefined : WRAP}>
-        <div className={cn("flex h-14 items-center", fills ? "px-4 sm:px-6 min-[860px]:h-[3.625rem]" : "min-[860px]:h-[4.9375rem]")}>
-          <RoomsMenu className={cn("-ms-3 me-1", wide ? "min-[1000px]:hidden" : "min-[860px]:hidden")} />
-          <Link href={home.href} prefetch={pathname === home.href ? false : undefined} aria-label={home.label} className="flex min-h-11 items-center rounded">
-            <Logo size={cn("text-base min-[375px]:text-lg", fills ? "min-[860px]:text-xl" : "min-[860px]:text-[1.375rem]")} name="max-[349px]:sr-only" />
+        <div className={cn("flex h-14 items-center", fills ? "px-4 sm:px-6 min-[53.75rem]:h-[3.625rem]" : "min-[53.75rem]:h-[4.9375rem]")}>
+          <RoomsMenu className={cn("-ms-3 me-1", wide ? "min-[62.5rem]:hidden" : "min-[53.75rem]:hidden")} />
+          <Link href={home.href} prefetch={pathname === home.href ? false : undefined} aria-label={home.label} className="flex min-h-11 min-w-0 items-center rounded">
+            <Logo size={cn("text-base min-[23.4375rem]:text-lg", fills ? "min-[53.75rem]:text-xl" : "min-[53.75rem]:text-[1.375rem]")} name="max-[21.8125rem]:sr-only" />
           </Link>
-          <RoomLinks className={cn("ml-auto hidden", wide ? "min-[1000px]:block" : "min-[860px]:block")} />
+          <RoomLinks className={cn("ml-auto hidden", wide ? "min-[62.5rem]:block" : "min-[53.75rem]:block")} />
           {(giving || children) && (
             <div className={cn(
-              "ml-auto flex min-h-11 items-center gap-1 xl:ml-10 xl:pl-[2.125rem]",
-              wide ? "min-[1000px]:ml-6 min-[1000px]:border-l min-[1000px]:border-border min-[1000px]:pl-6" : "min-[860px]:ml-6 min-[860px]:border-l min-[860px]:border-border min-[860px]:pl-6",
-              giving && (wide ? "min-[1000px]:max-[1059.98px]:!ml-4 min-[1000px]:max-[1059.98px]:!pl-4" : "min-[860px]:max-[919.98px]:!ml-4 min-[860px]:max-[919.98px]:!pl-4"),
+              "ml-auto flex min-h-11 shrink-0 items-center gap-1 xl:ml-10 xl:pl-[2.125rem]",
+              wide ? "min-[62.5rem]:ml-6 min-[62.5rem]:border-l min-[62.5rem]:border-border min-[62.5rem]:pl-6" : "min-[53.75rem]:ml-6 min-[53.75rem]:border-l min-[53.75rem]:border-border min-[53.75rem]:pl-6",
+              giving && (wide ? "min-[62.5rem]:max-[66.24875rem]:!ml-4 min-[62.5rem]:max-[66.24875rem]:!pl-4" : "min-[53.75rem]:max-[57.49875rem]:!ml-4 min-[53.75rem]:max-[57.49875rem]:!pl-4"),
             )}>
               {giving && (
                 <Link
                   href={SUPPORT} prefetch={pathname === SUPPORT ? false : undefined} aria-current={pathname === SUPPORT ? "page" : undefined}
                   className={cn(
                     inTopRow(pathname === SUPPORT), "me-1.5 text-[0.96875rem] last:!me-0",
-                    wide ? "max-[999.98px]:hidden min-[1060px]:me-[1.125rem]" : "max-[859.98px]:hidden min-[920px]:me-[1.125rem]",
+                    wide ? "max-[62.49875rem]:hidden min-[66.25rem]:me-[1.125rem]" : "max-[53.74875rem]:hidden min-[57.5rem]:me-[1.125rem]",
                   )}
                 >
                   Support

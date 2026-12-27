@@ -53,9 +53,12 @@ export function EvaluateRoom() {
 
 /** The one main action of the room: the next step of the work. */
 function MainAction({ onWrite }: { onWrite: () => void }) {
-  const { open } = useRoom();
+  const { sets, open } = useRoom();
   const { library } = useAsk();
   const n = open.answer?.questions.length ?? 0;
+  // What comes next is known once the questions are. Until then the button has its room, and says nothing that may be wrong.
+  const known = !!sets.error || (sets.answer !== null && (open.id === null || open.answer !== null || !!open.error));
+  if (!known) return <Button aria-hidden="true" tabIndex={-1} className="invisible">Write a test question</Button>;
   if (library && !library.length && !n) return <Link href="/files" className={buttonClass()}>Add a file</Link>;
   if (!n) return <Button onClick={onWrite}>Write a test question</Button>;
   return <Button onClick={() => goTo("run")}>Measure {plural(n, "question")}</Button>;
