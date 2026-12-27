@@ -158,5 +158,5 @@ def test_a_page_that_did_not_load_is_no_number(lighthouse):
 
 def test_the_pages_that_are_measured_are_there():
     assert measures.SITE == script("smoke").ADDRESS
-    chapters = re.findall(r'^  "?([\w-]+)"?: \{$|^  "?([\w-]+)"?: \{ name:', (ROOT / "frontend/src/lib/learn/addresses.ts").read_text(encoding="utf-8"), re.M)
+    chapters = re.findall(r'^  "?([\w-]+)"?: \{$|^  "?([\w-]+)"?: \{ name:', (ROOT / "frontend/src/lib/learn/chapters.ts").read_text(encoding="utf-8"), re.M)
     assert measures.PAGES[1].removeprefix("/learn/") in {name for pair in chapters for name in pair}
