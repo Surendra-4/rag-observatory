@@ -315,7 +315,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- The answer ---- //
   "answer.instructions": {
     name: "Your own instructions", term: "custom instructions",
-    what: "Tells the chat model something more with each question, such as “Answer in two sentences”. The rules on sources and on orders inside files stay as they are.",
+    what: "Tells the chat model something more with each question, such as “Answer in two sentences”. The site’s own rules for the chat model stay as they are.",
   },
   "answer.helpful": {
     name: "Helpful", term: "ungrounded answers",

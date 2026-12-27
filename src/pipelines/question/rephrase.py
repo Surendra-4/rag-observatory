@@ -19,7 +19,7 @@ from src.pipelines.contracts import Desk, Enough, Refused, Rephrased, Reply
 from src.pipelines.question.language import in_another_language
 from src.pipelines.question.rules import plain
 from src.pipelines.spec import Question
-from src.prompting import block, mark
+from src.prompting import NOTHING_HARMFUL, block, mark
 from src.providers.base import ProviderError
 
 #: The longest wording, wider question or part, and the longest imagined answer, in characters. The rules ask for less.
@@ -95,7 +95,7 @@ def _request(question: str, how: Question) -> Tuple[str, str, Dict[str, Any]]:
     if how.imagined:
         fields["imagined"], rules["imagined"] = texts, (
             f"exactly {how.imagined} short {'passage' if how.imagined == 1 else 'passages'} of two or three sentences and at most 100 words, "
-            "such as a file with the answer could hold. Make up what you do not know."
+            f"such as a file with the answer could hold. Make up what you do not know. {NOTHING_HARMFUL}."
         )
     if how.wider:
         fields["wider"], rules["wider"] = a_text, "one more general question, about the matter that this one is a detail of."

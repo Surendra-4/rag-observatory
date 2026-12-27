@@ -63,6 +63,8 @@ _NOT_THERE = re.compile("|".join([
     r"\b(?:not\s+enough|insufficient)\s+information\b",
     r"\b(?:cannot|can\s*not|can['’]t|could\s+not|couldn['’]t|unable\s+to)\s+(?:be\s+)?(?:answer|find|found|determine|tell|say)",
     r"\bi\s+(?:do\s+not|don['’]t)\s+know\b",
+    # As the rules have a model turn down what is no question about the passages.
+    rf"\bi\s+can\s+only\s+answer\s+(?:\w+\s+){{0,2}}?(?:from|about)\s+(?:the|your|these)\s+(?:\w+\s+)?{_SOURCES}\b",
 ]), re.IGNORECASE)
 #: Between two sentences. The number of a passage behind a full stop belongs to the sentence before it.
 _BETWEEN = re.compile(r"(?<=[.!?])\s+(?![\[【［])")
