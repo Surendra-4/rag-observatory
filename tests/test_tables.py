@@ -40,8 +40,10 @@ ON_THE_LIVE_SITE: Dict[str, str] = {
                   "reset_at? created_at",
     "users": "id email name? avatar_url? password_hash? provider email_verified reset_token? reset_token_expires? created_at updated_at",
 }
-# For pipelines of one's own. Not there before the release that brings them, so until then they may still change.
+# For pipelines of one's own, and for what fails on the site. Not there before the release that brings them, so until then
+# they may still change.
 NEW: Dict[str, str] = {
+    "site_errors": "day kind place times first_at last_at route method? status? request_id? version?",
     "source_texts": "document user_id? at body",
     "pipelines": "user_id id rev at in_use set_key body",
     "passage_parts": "user_id set_key document n made_from start passages used_at body",

@@ -34,6 +34,7 @@ people have stored.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import math
 import threading
@@ -45,7 +46,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from src import usage
+from src import failures, usage
 from src.api.dependencies import (
     can_administer,
     count_later,
@@ -148,6 +149,8 @@ def ask(
     read, error = response["metrics"]["num_context_docs"], getattr(response["answer"], "error", None)
     if read:
         _count_answer(pipeline.llm, response["answer"], error)
+    if isinstance(error, ProviderError):  # it was answered with a sentence and not with an error
+        failures.of_the_chat_model(error)
     ended = _how_it_ended(response["answer"], error, response["cut_short"]) if read else "nothing_to_read"
     count(viewer, "asked", kind=ended, n=read, ms=usage.ms_since(t0), own=_OWN)
     found = response["sources"] if req.return_sources and "sources" in response else None
@@ -227,6 +230,16 @@ def _failed(exc: Exception, request_id: str) -> str:
     return UNEXPECTED
 
 
+def _keep(exc: Exception) -> None:
+    """Have what broke off a streamed answer kept for the admin, unless it is no failure: see :func:`_failed`."""
+    if isinstance(exc, ProviderError):
+        failures.of_the_chat_model(exc)
+    elif not isinstance(exc, Refused):
+        failures.unforeseen(exc)
+    elif exc.status >= 500:  # as if it had been answered with that
+        failures.unforeseen(exc, kind=exc.code)
+
+
 def _stream_ask_response(
     req: AskRequest, pipeline, request_id: str,
     viewer: Optional[str], document_ids: Optional[Collection[str]], history: List[Tuple[str, str]],
@@ -241,6 +254,7 @@ def _stream_ask_response(
         t_total = time.perf_counter()
         # How it ended, for the count of how the site is used: stopped, unless it gets to an end.
         ended, read, stopped = "stopped", 0, False
+        failure: Optional[Exception] = None
         # Mark this session as open in the gauge so concurrent SSE
         # connections are visible to the dashboard. We always decrement
         # in the `finally` below — even if the client disconnects.
@@ -334,7 +348,7 @@ def _stream_ask_response(
                     note.error = exc
                 yield _sse_event("error", {"message": str(exc), "code": exc.code, "details": exc.details, "request_id": request_id})
             except Exception as exc:
-                went_wrong = exc
+                went_wrong = failure = exc
                 _count_answer(llm, full_text, exc)
                 message = _failed(exc, request_id)
                 if steps is not None:
@@ -376,7 +390,7 @@ def _stream_ask_response(
             stopped = True
             raise
         except Exception as exc:  # the search failed: without this the stream would just stop, and say nothing
-            ended = "failed"
+            ended, failure = "failed", exc
             refused = {"code": exc.code, "details": exc.details} if isinstance(exc, Refused) else {}  # only through a pipeline
             yield _sse_event("error", {"message": _failed(exc, request_id), **refused, "request_id": request_id})
             yield _sse_event("done", {"request_id": request_id})
@@ -390,10 +404,16 @@ def _stream_ask_response(
             # The whole answer is with whoever asked. One that was stopped is closed on the thread that serves
             # every request, which must not wait for the database.
             asked = partial(usage.record, viewer, "asked", kind=ended, n=read, ms=usage.ms_since(t_total), own=_OWN)
-            if stopped:
-                threading.Thread(target=asked, daemon=True).start()
-            else:
+
+            def write_down() -> None:
+                if failure is not None:
+                    _keep(failure)
                 asked()
+
+            if stopped:
+                threading.Thread(target=contextvars.copy_context().run, args=(write_down,), daemon=True).start()
+            else:
+                write_down()
 
     return StreamingResponse(
         generate(),

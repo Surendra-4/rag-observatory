@@ -17,6 +17,7 @@ import { inARow } from "@/lib/lab/words";
 import { formatNumber, formatTime, formatUptime, plural } from "@/lib/utils/format";
 import { Counts, Part, PartHeading, type Count } from "./Part";
 import { requestsIn } from "./requests";
+import { ErrorsPanel } from "./ErrorsPanel";
 import { TraceTable } from "./TraceTable";
 import { UsagePanel } from "./UsagePanel";
 
@@ -30,20 +31,23 @@ const TABS = [
   { id: "requests", label: "Requests" },
   { id: "traces", label: "Recent searches" },
   { id: "usage", label: "Usage" },
+  { id: "errors", label: "Errors" },
 ];
+/** These come from the database and not from the memory of one server. */
+const KEPT: Readonly<Record<string, React.ReactNode>> = { usage: <UsagePanel />, errors: <ErrorsPanel /> };
 
 /**
  * Live counts for this server since it started, and how long things took in
  * the five minutes that it keeps its timings, refreshed every few seconds.
- * How the site is used is the one tab that comes from the database and goes
- * back for months. Admins only: the counts add up what everyone does, so the
+ * How the site is used and what failed on it are the two tabs that come from
+ * the database and go back for weeks or months. Admins only: the counts add up what everyone does, so the
  * server refuses them to members. For a member it asks for nothing and shows
  * nothing.
  */
 export function MetricsPanel() {
   const isAdmin = useAuth().user?.is_admin ?? false;
   const [active, open] = useTabInAddress(TABS);
-  const live = active !== "usage";
+  const live = active === null || !Object.hasOwn(KEPT, active);
   const { data, error } = usePolling(metricsApi.getMetricsSnapshot, 5000, isAdmin && live && active !== null);
   if (!isAdmin) return null;
   const tab = active ?? "";
@@ -51,7 +55,7 @@ export function MetricsPanel() {
   return (
     <Part title="This server" description={live ? since : "Counted day by day, in the site’s own database."}>
       <Tabs tabs={TABS} active={tab} onChange={open} label="Server" className="mb-6" />
-      {!live ? <TabPanel id="usage" active={tab}><UsagePanel /></TabPanel> : error ? <ErrorBox error={error} /> : !data ? <Waiting label="Loading metrics" /> : (
+      {!live ? <TabPanel id={tab} active={tab}>{KEPT[tab]}</TabPanel> : error ? <ErrorBox error={error} title="The numbers did not load. This page keeps trying by itself." /> : !data ? <Waiting label="Loading metrics" /> : (
         <>
           <TabPanel id="overview" active={tab}><Overview data={data} /></TabPanel>
           <TabPanel id="speed" active={tab}><Speed data={data} /></TabPanel>

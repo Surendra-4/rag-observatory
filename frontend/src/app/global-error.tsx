@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /*
  * Stands in for the whole page, frame and layout included, when one of those broke. So it uses nothing of theirs: its
@@ -29,12 +29,20 @@ let tried = false;
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const [theme, setTheme] = useState<string>();
-  useEffect(() => { console.error("[site error]", error); }, [error]);
+  useEffect(() => {
+    console.error("[site error]", error);
+    // Fetched only now: this page needs nothing of it, and stands also where it cannot be had.
+    import("@/lib/pageErrors").then(({ tellOfPageError }) => tellOfPageError(error)).catch(() => {});
+  }, [error]);
   useLayoutEffect(() => {
     try {
       setTheme(window.localStorage.getItem("rag_theme") ?? undefined);
     } catch { /* storage blocked: as the device has it */ }
   }, []);
+
+  // Whoever uses the keys alone was on something that is gone now: they go on from the way out.
+  const wayOut = useRef<HTMLButtonElement>(null);
+  useEffect(() => wayOut.current?.focus(), []);
 
   const again = () => {
     if (tried) window.location.reload();
@@ -50,10 +58,13 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <body className="broken">
         <main>
           <p className="name"><img src="/icon.svg" alt="" width={40} height={40} />The RAG Observatory</p>
-          <h1>This page stopped working</h1>
-          <p>Your files are safe. Try again, or go to the home page.</p>
+          {/* An alert, so that it is said at once to whoever cannot see that the page changed. */}
+          <div role="alert">
+            <h1>This page stopped working</h1>
+            <p>Your files are safe. Try again, or go to the home page.</p>
+          </div>
           <div className="ways">
-            <button type="button" onClick={again}>Try again</button>
+            <button type="button" ref={wayOut} onClick={again}>Try again</button>
             {/* With a place on it, or whoever is signed in is sent on to Ask, whose frame may be what broke. */}
             <a href="/#top">Home page</a>
           </div>

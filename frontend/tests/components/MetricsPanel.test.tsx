@@ -40,6 +40,12 @@ describe("MetricsPanel", () => {
     expect(screen.getByText(/Loading metrics/i)).toBeInTheDocument();
   });
 
+  it("says what did not load, and that the page keeps trying", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ code: "internal_error", message: "Something went wrong on the server." }), { status: 500, headers: { "Content-Type": "application/json" } }));
+    render(<MetricsPanel />);
+    expect(await screen.findByText("The numbers did not load. This page keeps trying by itself.")).toBeInTheDocument();
+  });
+
   it("renders counters and histograms when data arrives", async () => {
     fetchMock.mockResolvedValue(
       snapshotResponse({
@@ -127,7 +133,7 @@ describe("MetricsPanel", () => {
       },
     }));
     render(<MetricsPanel />);
-    const tiles = (await screen.findByText("Errors")).parentElement!.parentElement!;
+    const tiles = (await screen.findByText("Errors", { selector: "dt" })).parentElement!.parentElement!;
     expect([...tiles.children].map((tile) => tile.textContent)).toEqual(["Searches9", "Answers61 being written now", "Errors42 from the chat model, 1 file not read and 1 in the server", "Passages added26"]);
     expect(screen.queryByText(/cache/)).toBeNull(); // nothing came from it
     // As the server counts: any answer by how it ended, and a 500 for nothing but what broke in the server itself.
@@ -143,7 +149,7 @@ describe("MetricsPanel", () => {
       labeled_counters: { provider_errors_total: [{ provider: "groq", error_type: "NoAnswerError", value: 2 }], requests_total: requests(["/ask", "200", 2]) },
     }));
     render(<MetricsPanel />);
-    expect((await screen.findByText("Errors")).parentElement).toHaveTextContent(/^Errors2From the chat model$/);
+    expect((await screen.findByText("Errors", { selector: "dt" })).parentElement).toHaveTextContent(/^Errors2From the chat model$/);
   });
 
   it("says on the tab where no request failed that Overview counts other errors", async () => {
@@ -152,7 +158,7 @@ describe("MetricsPanel", () => {
       labeled_counters: { provider_errors_total: [{ provider: "groq", error_type: "NoAnswerError", value: 1 }], requests_total: requests(["/ask", "200", 2]) },
     }));
     render(<MetricsPanel />);
-    expect((await screen.findByText("Errors")).parentElement).toHaveTextContent(/^Errors1From the chat model$/);
+    expect((await screen.findByText("Errors", { selector: "dt" })).parentElement).toHaveTextContent(/^Errors1From the chat model$/);
     fireEvent.click(screen.getByRole("tab", { name: "Requests" }));
     expect(screen.getByText("2 requests. None failed.")).toBeInTheDocument();
     expect(screen.getByText(/^What the site and other programs asked/)).toHaveTextContent(
@@ -163,7 +169,7 @@ describe("MetricsPanel", () => {
   it("does not take a count that the server did not send for none", async () => {
     fetchMock.mockResolvedValue(snapshotResponse({ uptime_s: 1, counters: { retrievals_total: 9 }, labeled_counters: {} }));
     render(<MetricsPanel />);
-    expect((await screen.findByText("Errors")).nextSibling).toHaveTextContent(/^unknown$/);
+    expect((await screen.findByText("Errors", { selector: "dt" })).nextSibling).toHaveTextContent(/^unknown$/);
     expect(screen.getByText("Answers").nextSibling).toHaveTextContent(/^unknown$/);
     fireEvent.click(screen.getByRole("tab", { name: "Requests" }));
     expect(screen.getByText("The server did not send its count of requests.")).toBeInTheDocument();
