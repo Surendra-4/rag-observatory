@@ -162,6 +162,12 @@ _ACTIONS: Dict[str, _Action] = {
         ("usage_by_visitors_per_caller", ("caller",)),
         ("usage_by_visitors", ("server",)),
     )),
+    # In memory only as well: a page that broke in somebody's browser (src/failures.py).
+    "page_errors": _Action("Too many errors to count.", (
+        ("page_errors_per_block", ("block",)),
+        ("page_errors_per_caller", ("caller",)),
+        ("page_errors", ("server",)),
+    )),
     # Pipelines of one's own and test sets, and the slices of work behind them.
     "saving": _Action("Too many changes at once.", (("saving", ("account",)),)),
     "making": _Action("Too many passages were asked for.", (("making", ("account",)),)),

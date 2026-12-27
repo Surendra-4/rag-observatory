@@ -46,11 +46,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src import usage
+from src import failures, usage
 from src.api import ratelimit
 from src.api.dependencies import get_current_user, get_request_id, require_admin_if_enabled, require_user_if_enabled
 from src.api.errors import register_error_handlers
-from src.api.middleware import CorrelationIdMiddleware, TimingMiddleware
+from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, TimingMiddleware
 from src.api.schemas import ErrorResponse, Spent, SpentCall, SpentCost, SpentStage
 from src.config import OLD_PREFIX, PREFIX, Settings, get_settings, given_in, old_names_in_use
 from src.logging_setup import configure_from_settings, get_logger, why_not
@@ -200,6 +200,7 @@ def _make_tables_and_sweep() -> None:
     init_db()
     with session_scope() as db:
         forget_ended(db)  # nobody may sign up again for a long time
+        failures.forget_old(db)
     usage.forget_old()
 
 
@@ -216,9 +217,15 @@ def _note_who_made_the_vectors(pipeline: Any) -> None:
 
 
 async def _write_out_what_waits() -> None:
-    """The pages that visitors opened since something was last written, which are only in memory.
-    On a thread that ends with the process: a database that is away does not hold the stop up."""
-    writing = threading.Thread(target=usage.write_out, daemon=True)
+    """The pages that visitors opened since something was last written, which are only in memory, and
+    what failed while the database was away. On a thread that ends with the process: a database that
+    is away does not hold the stop up."""
+
+    def write() -> None:
+        usage.write_out()
+        failures.write_out(stopping=True)
+
+    writing = threading.Thread(target=write, daemon=True)
     writing.start()
     await run_in_threadpool(writing.join, WRITE_OUT_S)
 
@@ -228,6 +235,7 @@ async def _forget_old_usage_every_day() -> None:
     while True:
         await asyncio.sleep(usage.SWEEP_EVERY_S)
         await run_in_threadpool(usage.forget_old)
+        await run_in_threadpool(failures.forget_old_now)
 
 
 def _wire_job_metrics(job_registry) -> None:
@@ -285,6 +293,7 @@ def create_app(
     # Order matters: correlation ID must run before timing so timing logs include it.
     app.add_middleware(TimingMiddleware)
     app.add_middleware(CorrelationIdMiddleware)
+    app.add_middleware(FailuresMiddleware)
 
     register_error_handlers(app)
     app.add_exception_handler(ratelimit.TooManyRequests, ratelimit.refusal)
@@ -309,6 +318,7 @@ def create_app(
         uploads,
     )
     from src.api.routes import config as config_routes
+    from src.api.routes import failures as failure_routes
     from src.api.routes import usage as usage_routes
 
     app.include_router(health.router)
@@ -317,6 +327,7 @@ def create_app(
     app.include_router(auth.router, prefix="/api/v1")
     # Its routes say who may use them: anyone, the account itself, or the admin.
     app.include_router(usage_routes.router, prefix="/api/v1")
+    app.include_router(failure_routes.router, prefix="/api/v1")
     if resolved.pipelines.enabled:
         # Loaded only here: without them the server is what it was. Each router is filled in by one package. They come
         # before the others, since GET /documents/copies is no document. All of it belongs to an account, so it takes
@@ -370,6 +381,8 @@ def _described_without_pipelines(app: FastAPI) -> Dict[str, Any]:
 async def refused(request: Request, exc: Exception) -> JSONResponse:
     """Something of a pipeline that is not done, in the app's usual error shape: see ``Refused``."""
     assert isinstance(exc, Refused)
+    if exc.status >= 500:
+        failures.note(request, exc, exc.code)
     body = ErrorResponse(code=exc.code, message=exc.message, details=exc.details, request_id=get_request_id(request))
     wait = (exc.details or {}).get("retry_after_s")
     return JSONResponse(

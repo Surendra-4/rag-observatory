@@ -36,7 +36,7 @@ from typing import Any, Counter, Dict, Generator, Iterator, List, Mapping, Named
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from src import spent
+from src import failures, spent
 from src.api import ratelimit
 from src.api.routes.ask import MEMBER_TIMING_STEP_MS
 from src.config import Limit, get_settings
@@ -442,6 +442,7 @@ class _ForMeasuring:
             if unfit:  # the model wrote something, and its provider keeps it to itself
                 note.error, note.model = None, llm.model
             made = self._after(purpose, llm, note, taken)
+            failures.of_the_chat_model(exc)  # whoever asked goes on without the reply, or is told to come back
             if exc.status_code == 429:
                 said: Optional[Allowed] = getattr(llm, "allowed", None)
                 raise NotNow(max(1, math.ceil((said.retry_after_s if said else None) or MINUTE)), str(exc)) from None

@@ -398,6 +398,38 @@ export interface UsageReport {
   not_counted: FromThree;
 }
 
+/** One kind of failure at one place in the code (src/failures.py). From `route` on it is as it was the last time. */
+export interface SiteError {
+  /** The class of the error, or the site's own word for it. */
+  kind: string;
+  /** What that means, where it is known. */
+  said: string | null;
+  /** The module and the line. Of a page that broke: which one, and its kind of error. */
+  place: string;
+  times: number;
+  /** On how many days. */
+  days: number;
+  /** Seconds since 1970. */
+  first_at: number;
+  last_at: number;
+  /** As the code names it, or the job or the page it was. */
+  route: string;
+  method: string | null;
+  /** Null where an answer had begun already, a job ended or a page broke. */
+  status: number | null;
+  request_id: string | null;
+  version: string | null;
+}
+
+export interface SiteErrors {
+  /** How many days this goes back, today included. */
+  days: number;
+  /** Whether the first of a kind on a day is mailed to whoever runs the site. */
+  mails: boolean;
+  /** The latest first. */
+  errors: SiteError[];
+}
+
 export interface RecentTracesResponse {
   /** Oldest first. */
   traces: Array<Record<string, unknown>>;

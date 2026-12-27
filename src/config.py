@@ -513,6 +513,11 @@ class LimitsSettings(BaseModel):
     usage_by_visitors_per_caller: Limit = Limit(60, 15 * 60)
     usage_by_visitors_per_block: Limit = Limit(180, 15 * 60)
     usage_by_visitors: Limit = Limit(600, 60)
+    # What a page tells of an error that broke it, signed in or not (src/failures.py): for each caller and block, and for
+    # all together. In the memory of each running server too. Nobody is told that it was too much.
+    page_errors_per_caller: Limit = Limit(10, 15 * 60)
+    page_errors_per_block: Limit = Limit(30, 15 * 60)
+    page_errors: Limit = Limit(60, 15 * 60)
     # Pipelines of one's own (section ``pipelines`` below): saving pipelines and test sets, and the slices of work
     # that making passages and measuring are done in. The admin is exempt.
     saving: Limit = Limit(60, 60)
@@ -535,6 +540,30 @@ class UsageSettings(BaseModel):
 
     # False: nothing is counted, for anyone. What was counted before stays until it is a year old.
     counted: bool = True
+
+
+class AlertsSettings(BaseModel):
+    """Telling whoever runs the site by mail that something failed on it (src/failures.py). What fails is kept for the
+    admin's Dashboard on every server, whatever is set here."""
+
+    # Who gets the mail. None or blank: nobody. It goes out through the mail server of the accounts (``auth.smtp_*``).
+    to: Optional[str] = None
+    # At most so many in a day (UTC) from the whole site: the mail server has a limit of its own, and the codes and links
+    # that people wait for come first. 0: none.
+    mails_per_day: int = Field(default=5, ge=0)
+
+    @field_validator("to")
+    @classmethod
+    def _one_address(cls, value: Optional[str]) -> Optional[str]:
+        """A typo stops the server from starting, and does not leave its owner waiting for a mail that never comes."""
+        from src.auth.service import normalize_email  # the service reads these settings
+
+        if not (value or "").strip():
+            return None
+        try:
+            return normalize_email(value or "")
+        except ValueError:
+            raise ValueError("RAG_ALERTS__TO is not an email address.") from None
 
 
 class PipelinesSettings(BaseModel):
@@ -664,6 +693,7 @@ class Settings(BaseSettings):
     auth: AuthSettings = Field(default_factory=AuthSettings)
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
     usage: UsageSettings = Field(default_factory=UsageSettings)
+    alerts: AlertsSettings = Field(default_factory=AlertsSettings)
     pipelines: PipelinesSettings = Field(default_factory=PipelinesSettings)
     chat_budget: ChatBudgetSettings = Field(default_factory=ChatBudgetSettings)
 

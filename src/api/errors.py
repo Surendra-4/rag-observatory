@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from src import failures
 from src.api.schemas import ErrorResponse
 from src.loaders.base import LoaderError
 from src.logging_setup import get_logger, where_it_failed
@@ -67,7 +68,13 @@ def _error(
     code: str,
     message: str,
     details=None,
+    because: Optional[Exception] = None,
+    kind: Optional[str] = None,
 ) -> JSONResponse:
+    """``because`` is the error that is answered. Of one with a status of 500 or above its place in the code is kept for the
+    admin (src/failures.py), under its class or, where it has a word of its own for what happened, that ``kind``."""
+    if because is not None and status_code >= 500:
+        failures.note(request, because, kind)
     payload = ErrorResponse(
         code=code,
         message=message,
@@ -107,6 +114,7 @@ def register_error_handlers(app) -> None:
             status_code=exc.status_code,
             code=code,
             message=str(exc.detail),
+            because=exc, kind=code,
         )
 
     # Register the same handler for both exception types so the structured
@@ -208,6 +216,7 @@ def register_error_handlers(app) -> None:
             status_code=exc.status,
             code=exc.code,
             message=exc.message,
+            because=exc, kind=exc.code,
         )
 
     @app.exception_handler(ProviderError)
@@ -238,6 +247,7 @@ def register_error_handlers(app) -> None:
             code=code,
             message=exc.message,
             details={"provider": exc.provider, "retriable": exc.retriable},
+            because=exc, kind=failures.kind_of_chat_failure(exc) or code,
         )
 
     @app.exception_handler(SecretsUnreadable)
@@ -249,6 +259,7 @@ def register_error_handlers(app) -> None:
             status_code=503,
             code="service_unavailable",
             message=str(exc),
+            because=exc,
         )
 
     @app.exception_handler(Exception)
@@ -264,4 +275,5 @@ def register_error_handlers(app) -> None:
             status_code=500,
             code="internal_error",
             message=UNEXPECTED,
+            because=exc,
         )

@@ -19,7 +19,7 @@ from typing import Any, Collection, Dict, Iterator, List, Optional, Union
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from src import usage
+from src import failures, usage
 from src.api.dependencies import (
     can_administer,
     count_later,
@@ -417,7 +417,10 @@ def _add_in_background(
     except Exception as exc:
         # No traceback: it would quote the folder the files were saved in, and their names.
         logger.error("Adding files failed in job %s (%s)", ctx.job.id, type(exc).__name__)
-        raise JobFailed(_plain_error(exc)) from None
+        told = _plain_error(exc)
+        if told == UNEXPECTED:
+            failures.unforeseen(exc, job=ctx.job.type)
+        raise JobFailed(told) from None
     finally:
         remove_uploaded(folder)
     ctx.set_progress(100, "Done")

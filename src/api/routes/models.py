@@ -31,6 +31,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import StreamingResponse
 
+from src import failures
 from src.api.dependencies import (
     count_later,
     get_ingest_lock,
@@ -220,6 +221,7 @@ def offline_install(
             count("failure")
             # The stream has begun, so src.api.errors can no longer log this and answer.
             logger.error("install failed for %s request_id=%s\n%s", req.name, request_id, where_it_failed(exc))
+            failures.unforeseen(exc)
             yield _sse("error", {"message": UNEXPECTED, "request_id": request_id})
 
     return StreamingResponse(

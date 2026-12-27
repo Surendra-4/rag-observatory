@@ -1,6 +1,6 @@
 """
 ORM models: accounts, what is kept with them (statistics, conversations,
-sessions, limits, how the site is used), files on their way in, and — only when ``settings.storage``
+sessions, limits, how the site is used), what failed on the site, files on their way in, and — only when ``settings.storage``
 is ``"database"`` — the document corpus and instance settings.
 """
 
@@ -209,6 +209,33 @@ class UsagePublicReads(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     page: Mapped[str] = mapped_column(String(20), primary_key=True)
     reads: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class SiteError(Base):
+    """One kind of failure at one place in the code on one day (UTC), and how often; see :mod:`src.failures`.
+
+    The Privacy page says what is in a row. Never the text of an error, and nothing of whoever met it: an error can
+    quote a question, a file or an address, so there is no column that could hold one.
+    """
+
+    __tablename__ = "site_errors"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    # The error's class, or the site's own word for it.
+    kind: Mapped[str] = mapped_column(String(60), primary_key=True)
+    # The module and the line it was raised at. Of a page in a browser: which page, and the kind of error there.
+    place: Mapped[str] = mapped_column(String(160), primary_key=True)
+    times: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Unix seconds: compared the same way by every database.
+    first_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # The rest is as it was the last time. The route is the code's name for it ("/api/v1/documents/{doc_id}"), never the
+    # address that was asked for.
+    route: Mapped[str] = mapped_column(String(160), nullable=False)
+    method: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    request_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    version: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
 
 
 class SavedConversation(Base):

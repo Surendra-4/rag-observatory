@@ -17,6 +17,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
+from src import failures
 from src.jobs.base import Job, JobCancelled, JobContext, JobFailed, JobStatus
 from src.logging_setup import get_logger, where_it_failed
 
@@ -90,6 +91,7 @@ class JobRegistry:
         except Exception as exc:  # noqa: BLE001 - jobs must never crash the pool
             job._finalize(JobStatus.FAILED, error=f"{type(exc).__name__}: {exc}")
             logger.error("Job %s failed\n%s", job.id, where_it_failed(exc))
+            failures.unforeseen(exc, job=job.type)
         finally:
             self._fire_metrics(job)
 

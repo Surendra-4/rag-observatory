@@ -276,19 +276,62 @@ describe("the privacy page", () => {
     expect(codeIn("../src")).toMatch(/_request_id\(request\), where_it_failed\(exc\)/);
   });
 
+  it("says what is kept of a failure, for how long, and that there is no place in it for anything of a person", () => {
+    render(<Privacy />);
+    const server = codeIn("../src");
+    expect(screen.getByText(/^When something fails on the server/)).toHaveTextContent(
+      "When something fails on the server, or the chat model’s provider does not answer, the server also keeps that in the site’s own database, for 30 days. " +
+      "A line there says what kind of error it was and where in the code, how often it happened that day, and when first and last. " +
+      "Of the last time it also has what the request was for (such as /ask), the result, its reference number and which version of the code ran. " +
+      "It has no place for the text of an error, for anything you typed or added, for your account or for your network address.",
+    );
+    expect(server).toMatch(/^KEEP_DAYS = 30$/m);
+    // Every column of the table, and the word for it here. tests/test_failures.py holds what may be in each.
+    const said: Record<string, RegExp> = {
+      day: /that day/, kind: /what kind of error/, place: /where in the code/, times: /how often/, first_at: /when first/, last_at: /and last/,
+      route: /what the request was for/, method: /what the request was for/, status: /the result/, request_id: /its reference number/, version: /which version of the code/,
+    };
+    const table = server.match(/^class SiteError\(Base\):\n([\s\S]*?)\n\n\n/m)![1];
+    expect(Array.from(table.matchAll(/^ {4}(\w+): Mapped/gm), ([, name]) => name)).toEqual(Object.keys(said));
+    for (const words of Object.values(said)) expect(screen.getByText(/^When something fails on the server/)).toHaveTextContent(words);
+  });
+
+  it("says what a page that stopped working sends, and that it goes without the sign-in", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^If a page of this site stops working in your browser/)).toHaveTextContent(
+      "the page tells the server so once, whether you are signed in or not: which page it was (for a file or a post, not which one), the kind of error, and which version of the site it came from. " +
+      "It does not send the text of the error or your sign-in. The server keeps it in the same way.",
+    );
+    // Three words and no more, and the server takes no other.
+    expect(appCode()).toMatch(/body: JSON\.stringify\(\{ page, kind, \.\.\.\(version && \{ version \}\) \}\)/);
+    expect(appCode()).toMatch(/headers\.delete\("Authorization"\);/);
+    expect(codeIn("../src")).toMatch(/^class PageError\(BaseModel\):[\s\S]*?extra="forbid"[\s\S]*?^ {4}page: Literal\[[\s\S]*?^ {4}kind: Literal\[[\s\S]*?^ {4}version: Optional\[str\][^\n]*\n\n\n/m);
+  });
+
+  it("says who sees what failed, and what a mail about it says", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^The admin sees these lines on the Dashboard\./)).toHaveTextContent(
+      "Whoever runs the site can choose to get an email about the first failure of a kind on a day. It says what the Dashboard says, and nothing else.",
+    );
+    expect(codeIn("../src")).toMatch(/"\/dashboard\/errors", response_model=SiteErrors, dependencies=\[Depends\(require_admin_if_enabled\)\]/);
+    expect(screen.getByText(/^That something failed is kept apart from this/)).toHaveTextContent("without your account, whether counting is on or off: see The server’s log.");
+  });
+
   it("says that whom a limit counted is not written down of people who are not signed in", () => {
     render(<Privacy />);
-    expect(screen.getByText(/^Each count is stored under a keyed hash/)).toHaveTextContent("For pages opened by people who are not signed in, that is in the server’s memory only: whom it counted is never written down.");
+    expect(screen.getByText(/^Each count is stored under a keyed hash/)).toHaveTextContent("For pages opened by people who are not signed in, and for pages that stopped working, that is in the server’s memory only: whom it counted is never written down.");
     expect(codeIn("../src")).toMatch(/ratelimit\.fits_here\(request, "usage_by_visitors"/);
+    expect(codeIn("../src")).toMatch(/ratelimit\.fits_here\(request, "page_errors"/);
   });
 
   it("says all that is counted for the whole site at once", () => {
     render(<Privacy />);
     expect(screen.getByText(/^To stop abuse/)).toHaveTextContent(
-      "For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, and the pages opened by people who are not signed in.",
+      "For the whole site at once, it also counts the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
     );
     const forTheSite = Array.from(codeIn("../src").matchAll(/\("(\w+)", \("server",\)\)/g), ([, rule]) => rule);
-    expect(forTheSite.sort()).toEqual(["reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors"]);
+    expect(forTheSite.sort()).toEqual(["page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors"]);
+    expect(codeIn("../src")).toMatch(/ratelimit\.take\("failure_mails", /);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
@@ -527,7 +570,7 @@ describe("what it says of counting how the site is used", () => {
     render(<Privacy />);
     expect(screen.getByText(/^It also stores when the account was made/)).toHaveTextContent("and whether you have turned off counting how you use the site.");
     expect(screen.getByText(/^Your browser builds, searches and measures the indexes itself/)).toHaveTextContent("That you built, measured or tried one is counted.");
-    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("and how often pages send what they count.");
+    expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("how often pages send what they count, and how often they say that they stopped working.");
     expect(screen.getByText(/^The database holds the accounts/)).toHaveTextContent("what is counted of how you use the site");
     expect(screen.getByText(/^Turn off counting how you use the site/)).toHaveTextContent("“Count how I use the site” on the Account page.");
     expect(screen.getByText(/^The server deletes your account/)).toHaveTextContent("what was counted of how you use the site");
@@ -636,6 +679,7 @@ describe("what it says where the server has pipelines", () => {
       pipelines: /Pipelines you save in Build are kept with your account/,
       rate_limits: /Each count is stored under a keyed hash/,
       session_cutoffs: /“Sign out everywhere” stores the time you pressed it/,
+      site_errors: /When something fails on the server, or the chat model’s provider does not answer, the server also keeps that/,
       source_texts: /the server keeps the text it read from each file/,
       spent: /for each day, how often the chat model was asked/,
       test_runs: /A measurement keeps the pipeline and the test questions as they were/,
@@ -699,8 +743,8 @@ describe("what it says where the server has pipelines", () => {
     ["conversations", /^It keeps your questions/, "not their words. If you asked through a pipeline, it keeps the pipeline’s name and reference number too, also after you delete the pipeline."],
     ["usage", /^Never counted/, "No question, answer, passage, file name, conversation title, name or setting of a pipeline, or search words are part of it"],
     ["usage", /^For someone who is not signed in/, "home, How it works, Findings, a post, this page and the page that opens a link to a pipeline."],
-    ["limits", /^To stop abuse/, "try other ways to cut a text, add files, save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model, and how often pages send what they count."],
-    ["limits", /^To stop abuse/, "a new password sent in a day, the pages opened by people who are not signed in and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
+    ["limits", /^To stop abuse/, "try other ways to cut a text, add files, save conversations, work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model, how often pages send what they count, and how often they say that they stopped working."],
+    ["limits", /^To stop abuse/, "a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working, the emails about failures and, for each day, how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
     ["limits", /^Each count is stored/, "whom it counted is never written down. The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."],
     ["services", /^The database holds/, "The database holds the accounts, your conversations, your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, what is counted of how you use the site and, on some setups, the passages of your files."],
     ["services", /^The chat model receives/, "The chat model receives your questions and the passages they are answered from, and what your pipelines and measurements send it, as above."],

@@ -1,5 +1,5 @@
 """
-Email over stdlib ``smtplib``: password-reset links and sign-up codes.
+Email over stdlib ``smtplib``: password-reset links and sign-up codes, and word of a failure for whoever runs the site.
 
 Without SMTP settings nothing can be sent. On a server without sign-in (local
 use, one trusted person) a reset link is written to the server log instead.
@@ -22,7 +22,7 @@ import ssl
 import time
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
@@ -176,6 +176,24 @@ def send_account_exists(email: str, *, deadline: Optional[float] = None) -> bool
     if not _send(email, "You have an account at the RAG Observatory", text, what="Mail about an account", deadline=deadline):
         return False
     logger.info("Told an address that signed up that it has an account")
+    return True
+
+
+def send_failure(email: str, *, said: str, facts: Mapping[str, str], mails_a_day: int, deadline: Optional[float] = None) -> bool:
+    """Tell whoever runs the site that something failed on it, for the first time that day. ``facts`` is what the admin's
+    Dashboard shows of it (src/failures.py), and nothing else is in the mail."""
+    wide = max(len(name) for name in facts) + 2
+    text = (
+        f"Something failed on the RAG Observatory.\n\n{said}\n\n"
+        + "".join(f"{f'{name}:':<{wide}}{value}\n" for name, value in facts.items())
+        + "\nHow often it happens, and all that failed in the last 30 days, is on the Dashboard:\n\n"
+        f"{get_settings().auth.frontend_url.rstrip('/')}/dashboard?tab=errors\n\n"
+        f"No other mail comes today about this kind of failure, and {mails_a_day} at most about all kinds. "
+        "The day begins at midnight UTC.\n"
+    )
+    if not _send(email, "Something failed on the RAG Observatory", text, what="Mail about a failure", deadline=deadline):
+        return False
+    logger.info("Sent a mail about a failure")
     return True
 
 

@@ -369,9 +369,10 @@ CASES = {
 
 def test_every_rule_has_a_case_here():
     # Counted by changing the password and by deleting the account: see below, and tests/test_delete_account.py.
-    # What pages tell of how they are used is never refused, only not counted: see tests/test_usage.py.
+    # What pages tell of how they are used, and that they broke, is never refused, only not counted: see tests/test_usage.py
+    # and tests/test_failures.py.
     # Nobody is told that the site has sent its reset mails of the day: see tests/test_reset_mail.py.
-    told = {rule for rule in RULES if not rule.startswith("usage")} - {"reset_mails_per_day"}
+    told = {rule for rule in RULES if not rule.startswith(("usage", "page_errors"))} - {"reset_mails_per_day"}
     assert set(CASES) == told - {"password_change"}
 
 
