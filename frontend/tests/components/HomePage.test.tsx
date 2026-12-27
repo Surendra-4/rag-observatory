@@ -26,6 +26,7 @@ vi.mock("@/components/home/answered", async (original) => {
 });
 
 import HomePage from "@/app/page";
+import { expectAccessible } from "../setup/accessible";
 
 const questions = questionsFile as unknown as ExampleQuestion[];
 const [food, sleep, voyager, water, stars] = questions;
@@ -666,4 +667,9 @@ it("asks for nothing but the vectors of the example, for the map in one of the s
   await waitFor(() => expect(requests).toEqual([libraryFile.vectors]));
   await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
   expect(requests).toHaveLength(1);
+});
+
+it("breaks none of the rules of accessibility that a program can tell", async () => {
+  await act(async () => { render(<HomePage />); });
+  await expectAccessible();
 });

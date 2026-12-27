@@ -85,6 +85,9 @@ const onAPhone = () => vi.spyOn(window, "matchMedia").mockImplementation((query)
 
 beforeAll(() => setWindow(1440));
 
+/** The answer as it is read, and not as it is told to a screen reader while it comes (ask/Heard). */
+const ON_THE_PAGE = { ignore: "[role=log] *" };
+
 describe("saved conversations", () => {
   const sent: AskRequest[] = [];
   let scripts: Script[] = [];
@@ -325,7 +328,7 @@ describe("saved conversations", () => {
       const lookIn = () => screen.getByLabelText("Look in");
       await open();
       fireEvent.change(lookIn(), { target: { value: "doc_2" } });
-      fireEvent.click(screen.getByRole("button", { name: "Ask about File 1" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Ask about File 1/ }));
       expect(lookIn()).toHaveDisplayValue("File 1");
       await ask("How long can guests stay?", answers("Three weeks at most."));
       expect(sent[0].document_ids).toEqual(["doc_1"]);
@@ -570,7 +573,7 @@ describe("saved conversations", () => {
       await again();
       expect(sent).toMatchObject([{ query: GUESTS }]);
       expect(sent[0].history).toBeUndefined();
-      expect(screen.getByText(/Three weeks at most/)).toBeInTheDocument();
+      expect(screen.getByText(/Three weeks at most/, ON_THE_PAGE)).toBeInTheDocument();
     });
 
     it("can be asked again when it was stopped before the first word", async () => {
@@ -839,7 +842,7 @@ describe("saved conversations", () => {
       refuse();
       await ask("How long can guests stay?", answers("Three weeks at most [1]."));
       expect(await screen.findByText(LOST)).toHaveTextContent("Until it does, it is gone when you reload or close the page. Copy the answer if you need it.");
-      expect(screen.getByText(/Three weeks at most/)).toBeInTheDocument();
+      expect(screen.getByText(/Three weeks at most/, ON_THE_PAGE)).toBeInTheDocument();
 
       server.down = false;
       await act(async () => { await ctx.syncConversations(); });
@@ -1011,7 +1014,7 @@ describe("saved conversations", () => {
       await slow.release();
       await waitFor(() => expect(saved()[0].turns[0].state).toBe("done"));
       await heard();
-      expect(view.getByText(/Three weeks at most/)).toBeInTheDocument();
+      expect(view.getByText(/Three weeks at most/, ON_THE_PAGE)).toBeInTheDocument();
       expect(view.queryByText(/in another tab/)).toBeNull();
     });
 

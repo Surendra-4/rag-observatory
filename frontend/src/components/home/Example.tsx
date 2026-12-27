@@ -17,7 +17,7 @@ import { Passage } from "./Passage";
 import { QuestionLinks } from "./QuestionLinks";
 
 /** Between two columns of the card there is a fine line, and between two rows where it is narrower. */
-const COLUMN = "min-w-0 min-[901px]:px-7 min-[901px]:border-l min-[901px]:border-border";
+const COLUMN = "min-w-0 min-[56.3125rem]:px-7 min-[56.3125rem]:border-l min-[56.3125rem]:border-border";
 
 type Thread = { ExampleThread: typeof import("./ExampleThread").ExampleThread; all: readonly Answered[] };
 
@@ -78,16 +78,16 @@ export function Example({ documents, passages, children }: {
   return (
     <section id="example" aria-label="The built-in example" tabIndex={-1} className={cn(WRAP, "mt-5 focus:outline-none")}>
       <div aria-busy={coming !== null || undefined} className="rounded-card bg-surface p-5 shadow-float dark:ring-1 dark:ring-border sm:px-[1.875rem] sm:pb-6 sm:pt-[1.5625rem]">
-        <div aria-live="polite" className="grid gap-y-5 min-[901px]:gap-y-0 min-[901px]:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)_21.125rem]">
-          <div key={`question ${turn}`} {...arriving(turn, 0, "min-w-0 min-[901px]:pr-7")}>
+        <div aria-live="polite" className="grid gap-y-5 min-[56.3125rem]:gap-y-0 min-[56.3125rem]:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)_21.125rem]">
+          <div key={`question ${turn}`} {...arriving(turn, 0, "min-w-0 min-[56.3125rem]:pr-7")}>
             <h2 className="text-2xl italic leading-[1.22] tracking-normal">{asked.question.replace(/ (?=\d)/g, "\u00a0")}</h2>
             <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">From the built-in example: four files, {formatNumber(passages)} passages.</p>
           </div>
-          <p key={`answer ${turn}`} dir="auto" {...arriving(turn, 1, cn(COLUMN, "font-display text-[1.03125rem] leading-[1.55] max-xl:min-[901px]:pr-0"))}>
+          <p key={`answer ${turn}`} dir="auto" {...arriving(turn, 1, cn(COLUMN, "font-display text-[1.03125rem] leading-[1.55] max-xl:min-[56.3125rem]:pr-0"))}>
             {inPrint(asked.answer, sources.length).map((part, i) => (typeof part === "string" ? part
               : <RefMark key={i} n={part} lit={open === part} onClick={() => press(part)} label={`Passage ${part}, ${titleOf(sources[part - 1].doc_id)}`} />))}
           </p>
-          <div key={`sources ${turn}`} {...arriving(turn, 2, cn(COLUMN, "text-sm leading-[1.35] xl:-my-[0.4375rem] min-[901px]:pr-0 max-[900px]:border-t max-[900px]:border-border max-[900px]:pt-2 max-xl:min-[901px]:col-start-2 max-xl:min-[901px]:pt-3"))}>
+          <div key={`sources ${turn}`} {...arriving(turn, 2, cn(COLUMN, "text-sm leading-[1.35] xl:-my-[0.4375rem] min-[56.3125rem]:pr-0 max-[56.25rem]:border-t max-[56.25rem]:border-border max-[56.25rem]:pt-2 max-xl:min-[56.3125rem]:col-start-2 max-xl:min-[56.3125rem]:pt-3"))}>
             <ol aria-label="Sources">
               {sources.map(({ doc_id, chunk_index }, i) => {
                 const n = i + 1;
@@ -95,7 +95,7 @@ export function Example({ documents, passages, children }: {
                   <li key={n} className="border-t border-border first:border-0">
                     <button type="button" aria-expanded={open === n} aria-controls={open === n ? `passage-${n}` : undefined} onClick={() => press(n)} className="group flex w-full items-center gap-2.5 rounded py-[0.4375rem] text-start [@media(pointer:coarse)]:min-h-11">
                       <span className="-ms-[3px] flex"><RefMark n={n} uncited={!cited.includes(n)} label={cited.includes(n) ? `Source ${n}` : `Source ${n}, not cited`} /></span>
-                      <cite className={cn("min-w-0 font-display text-[0.96875rem] italic leading-[1.35] decoration-accent decoration-1 underline-offset-4 group-hover:underline group-aria-expanded:underline min-[400px]:whitespace-nowrap", !cited.includes(n) && "text-fg-muted")}>{titleOf(doc_id)}</cite>
+                      <cite className={cn("min-w-0 font-display text-[0.96875rem] italic leading-[1.35] decoration-accent decoration-1 underline-offset-4 group-hover:underline group-aria-expanded:underline min-[25rem]:whitespace-nowrap", !cited.includes(n) && "text-fg-muted")}>{titleOf(doc_id)}</cite>
                       <span className="ml-auto whitespace-nowrap tabular-nums text-fg-muted">
                         passage {(chunk_index ?? 0) + 1}
                       </span>

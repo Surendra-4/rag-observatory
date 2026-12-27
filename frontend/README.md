@@ -69,6 +69,7 @@ src/
     example/      the types of the worked example
     findings/     what a post and its results file may hold, and what checks and prints their numbers
     usage.ts      counting how the site is used; usageWords.ts and usageTold.ts belong to it
+    going.ts      whether the next page is on its way, told by src/instrumentation-client.ts and shown by layout/Going
     carryOver.ts  gives what a browser stored under earlier names today's; to be deleted in December 2027
     utils/
 tests/            components/ tests what is drawn, unit/ the code and hooks behind it;
@@ -76,6 +77,8 @@ tests/            components/ tests what is drawn, unit/ the code and hooks behi
 ```
 
 **The kit** (`components/ui/`). A page starts with `PageHeader`; `Section`, `Panel`, `Stat`, `EmptyState`, `DataTable` and `Note` make up the rest. `Figure` gives a chart its number and its caption, `Reference` sets a source like one in a paper. `Thread` is a numbered list of steps that open in place, and shows both what happened to a file and how an answer was made. `Term` puts the usual term beside a plain name, and pressing it explains it. `Sheet` is for side panels, `Popover` for small ones, `useToast()` for confirmations. `WhenNear` leaves a heavy part of a page, such as a chart, as the server sent it until the reader is near.
+
+**For everyone.** The widths at which the layout changes are in rem, never in pixels: whoever sets larger letters in the browser gets the layout for as many letters as fit (`tests/unit/breakpoints.test.ts`). `tests/setup/accessible.ts` holds a page to those rules of WCAG 2.2 A and AA that a program can tell without drawing it; a test of a new page calls it. What changes on the page is told to a screen reader once: a region that grows word by word, as an answer does, has its words in a log beside it (`components/ask/Heard.tsx`).
 
 **The lab** (`lib/lab/`). Pages build, search and measure through `client.ts`: `createLab()` does the work in Web Workers. `recipes.ts` lists the fourteen kinds of index by family (`FAMILIES`), with the settings to suggest for them. `types.ts` is the contract a recipe keeps, `flat.ts` the shortest example of one. Eight kinds are put together from parts: `parts.ts` is the contract a part keeps, `parts/` holds them, `compose.ts` is the engine, and `custom.ts` makes the recipes, "Your own" among them. What the parts do is in [the architecture notes](../docs/ARCHITECTURE.md#the-index-lab). The library is plain TypeScript and can be tested without a browser. The vectors from `useLabVectors()` are shared by every page: read them, never write to them.
 

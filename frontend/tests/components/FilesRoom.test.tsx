@@ -6,6 +6,7 @@ import { AskProvider, useAsk } from "@/lib/ask/AskContext";
 import { STEPS } from "@/lib/learn/steps";
 import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 import { FilesServer, plainPassages, type StoredFile } from "../setup/filesServer";
+import { expectAccessible } from "../setup/accessible";
 
 const who = vi.hoisted(() => ({ user: { id: "sam", email: "sam@example.com", is_admin: false } }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -388,4 +389,13 @@ describe("deleting every file", () => {
       expect(opened()).toHaveLength(3);
     });
   });
+});
+
+it("breaks none of the rules of accessibility that a program can tell, with files and without", async () => {
+  const { unmount } = await open();
+  await expectAccessible();
+  unmount();
+  server.files = [];
+  await open();
+  await expectAccessible();
 });

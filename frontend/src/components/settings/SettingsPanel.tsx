@@ -109,7 +109,7 @@ export function SettingsPanel() {
   return (
     <div className="space-y-6">
       <LibraryProblem problem={status?.library_problem} />
-      <ErrorBox error={error} onRetry={load} />
+      <ErrorBox title="The state of the server did not load" error={error} onRetry={load} />
       {status && (
         <Panel
           title="Server" actions={<StatusBadge />}
@@ -128,7 +128,7 @@ export function SettingsPanel() {
       )}
       {cache && (cache.backend === "null" ? <Panel title="Cache" description="Off. Every search runs in full." /> : (
         <Panel title="Cache" actions={<><Help title="Cache" className="me-2">{keptIn(cache.backend)}</Help><Button size="sm" variant="secondary" onClick={clearCache}>Clear cache</Button></>}>
-          <ErrorBox error={notCleared} onRetry={clearCache} className="mb-4" />
+          <ErrorBox title="Clearing the cache did not finish" error={notCleared} onRetry={clearCache} className="mb-4" />
           <dl className={LINES}>
             <Fact name="Found there" value={formatShare(cache.hit_ratio)} note={`${formatNumber(cache.hits)} of ${formatNumber(cache.hits + cache.misses)} look-ups`} />
             <Fact name="Not there" value={formatNumber(cache.misses)} />

@@ -25,7 +25,7 @@ export function RoomLinks({ className }: { className?: string }) {
   const wide = useMoreRooms();
   return (
     <nav aria-label="Main" className={className}>
-      <ul className={cn("flex gap-x-[1.375rem] text-[0.96875rem] xl:gap-x-[2.125rem]", waysToGive() && (wide ? "max-[1059.98px]:!gap-x-4" : "max-[919.98px]:!gap-x-4"))}>
+      <ul className={cn("flex gap-x-[1.375rem] text-[0.96875rem] xl:gap-x-[2.125rem]", waysToGive() && (wide ? "max-[66.24875rem]:!gap-x-4" : "max-[57.49875rem]:!gap-x-4"))}>
         {useRooms().map(({ href, label }) => {
           const here = isIn(href, pathname);
           return (

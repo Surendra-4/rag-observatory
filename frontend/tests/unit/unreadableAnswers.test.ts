@@ -3,6 +3,7 @@ import { apiFetch, UNREACHABLE } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { streamAsk } from "@/lib/api/ask";
 import { installModel } from "@/lib/api/models";
+import { asError } from "@/lib/utils/asError";
 
 const events = (...all: string[]) => new Response(all.map((event) => `${event}\n\n`).join(""), { status: 200 });
 
@@ -79,5 +80,26 @@ describe("an event of a model being installed that cannot be read", () => {
     await installModel("tinyllama", "ollama", (event, data) => got.push([event, data]));
     expect(got).toEqual([["progress", { percent: 40 }], ["error", {}]]);
     expect(complained).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an answer of another shape than the page knows", () => {
+  const TOLD = "What the server sent could not be read. Load the page again. If that does not help, tell whoever runs the site.";
+
+  it("is told in plain words, and not in those of the browser", () => {
+    for (const broke of [
+      new TypeError("Cannot read properties of null (reading 'in_use')"), new TypeError("Cannot destructure property 'source_path' of 'object null' as it is null."),
+      new TypeError("null is not an object (evaluating 'a.in_use')"), new TypeError("can't access property \"in_use\", a is null"), new TypeError("a.map is not a function"), new ReferenceError("a is not defined"),
+    ]) {
+      const error = asError(broke);
+      expect(error.message).toBe(TOLD);
+      expect(error.cause).toBe(broke);
+      expect(complained).toHaveBeenLastCalledWith("What came could not be read.", broke);
+    }
+  });
+
+  it("leaves what was written for a person as it is", () => {
+    for (const error of [new Error("Give the pipeline a name first."), new TypeError("Cells must be a number, not “many”."), new RangeError("a query of 3 numbers cannot be compared with vectors of 4")]) expect(asError(error)).toBe(error);
+    expect(asError("no").message).toBe("no");
   });
 });

@@ -11,6 +11,7 @@ import { GLOSSARY } from "@/lib/learn/glossary";
 import { signInAs } from "../setup/accountServer";
 import { FULL, HOSTED, MODEL_NOT_IN_USE, NOT_DOWNLOADED, NOT_IN_OLLAMA, NO_CHAT_MODEL, NO_DISK, NO_OCR, NO_OLLAMA, NO_RERANKER, OFF } from "../setup/serverSetup";
 import { json, standInForFetch, type Sent } from "../unit/studyServer";
+import { expectAccessible } from "../setup/accessible";
 
 /** A file of the server's own code. */
 const serverFile = (file: string) => readFileSync(path.resolve(__dirname, "../../../src", file), "utf8");
@@ -620,4 +621,9 @@ it.each([
   const found = screen.queryByText("Found there");
   if (buttons) expect(found!.parentElement).toHaveTextContent(/^Found there25%8 of 32 look-ups$/);
   else expect(found).toBeNull();
+});
+
+it.each(["/settings", "/settings?tab=setup"])("%s breaks none of the rules of accessibility that a program can tell", async (address) => {
+  await open(address);
+  await expectAccessible();
 });

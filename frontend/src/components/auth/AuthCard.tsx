@@ -11,17 +11,20 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
 import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
+import type { SignInAsBuilt } from "@/lib/serverAsBuilt";
 import { safeNext } from "@/lib/utils/paths";
 import { SheetFoot, SheetTitle } from "./AuthShell";
 import { ConfirmEmail } from "./ConfirmEmail";
 import { CountsLine } from "./CountsLine";
+import { SHEETS } from "./sheets";
 import { SocialButtons } from "./SocialButtons";
 import { TermsLine } from "./TermsLine";
 import { whyNot } from "./whyNot";
 
 type Mode = "login" | "signup";
 
-export function AuthCard({ mode }: { mode: Mode }) {
+/** `asBuilt`: what the server offers, as far as the build of the site knew it. Its own answer comes after that, and counts. */
+export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignInAsBuilt | null }) {
   const router = useRouter();
   const params = useSearchParams();
   const { login, signup, confirmSignup } = useAuth();
@@ -29,7 +32,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
   const next = params.get("next");
 
   // Until the server has said that it does not count how it is used, whoever signs up is told that it does.
-  const [providers, setProviders] = React.useState({ google: false, github: false, confirms: false, counts: true });
+  const [providers, setProviders] = React.useState(asBuilt ?? { google: false, github: false, confirms: false, counts: true });
   /** The server did not say which of them there are. */
   const [unsaid, setUnsaid] = React.useState(false);
   const [name, setName] = React.useState("");
@@ -126,12 +129,8 @@ export function AuthCard({ mode }: { mode: Mode }) {
 
   return (
     <div>
-      <SheetTitle>{isSignup ? "Create your account" : "Welcome back"}</SheetTitle>
-      <p className="mt-2 text-fg-muted">
-        {isSignup
-          ? "Files you add are private: only you can search them."
-          : "Sign in to ask a question."}
-      </p>
+      <SheetTitle>{SHEETS[mode].title}</SheetTitle>
+      <p className="mt-2 text-fg-muted">{SHEETS[mode].line}</p>
 
       <div className="mt-6 space-y-5">
         <SocialButtons google={providers.google} github={providers.github} next={next}>

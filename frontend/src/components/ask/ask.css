@@ -1,8 +1,8 @@
 /* The Ask room is an app: it fills the window under the header, and its columns scroll on their own. In a window too low
    for that (a phone on its side, a page made very large) it scrolls as a whole, like any other page. */
 .ask-room { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 860px) { .ask-room[data-side] { grid-template-columns: 16rem minmax(0, 1fr); } }
-@media (min-width: 1180px) {
+@media (min-width: 53.75rem) { .ask-room[data-side] { grid-template-columns: 16rem minmax(0, 1fr); } }
+@media (min-width: 73.75rem) {
   .ask-room[data-panel] { grid-template-columns: minmax(0, 1fr) 26.5rem; }
   .ask-room[data-side][data-panel] { grid-template-columns: 16rem minmax(0, 1fr) 26.5rem; }
 }
@@ -16,7 +16,7 @@
 
 /* Files being added report at the foot of every page. Beside a conversation they do so over the right column, which is as wide
    as they are and can be scrolled out from under them, so that the box to ask in stays where it is. */
-@media (min-width: 1180px) and (min-height: 30.01rem) {
+@media (min-width: 73.75rem) and (min-height: 30.01rem) {
   div:has(> main > .ask-room[data-panel]) > section[aria-labelledby="uploads-dock-title"] { position: fixed; inset-inline-end: 0; bottom: 0; }
   .ask-room > aside:last-child > .ask-scroll { padding-bottom: calc(2rem + var(--uploads-dock, 0px)); }
 }

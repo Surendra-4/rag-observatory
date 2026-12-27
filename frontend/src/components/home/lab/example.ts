@@ -3,6 +3,7 @@
 import type { MapPassage } from "@/components/lab/PassageMap";
 import libraryFile from "@/content/example/library.json";
 import questionsFile from "@/content/example/questions.json";
+import { versioned } from "@/lib/example/address";
 import type { ExampleLibrary, ExampleQuestion } from "@/lib/example/types";
 import { createLab, type Lab } from "@/lib/lab/client";
 import type { Projection } from "@/lib/lab/pca";
@@ -72,7 +73,7 @@ export function placeExample(): Promise<Projection> {
 }
 
 async function place(): Promise<Projection> {
-  const vectors = await receive(fetch(library.vectors), () => {});
+  const vectors = await receive(fetch(versioned(library.vectors)), () => {});
   const lab = createLab();
   try {
     await lab.load(vectors);

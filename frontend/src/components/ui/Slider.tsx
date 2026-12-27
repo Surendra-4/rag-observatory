@@ -83,7 +83,7 @@ export function Slider({ label, description, value, min, max, step = 1, onChange
         <button
           // Pressed, it has nothing more to do, so the keyboard goes on from the slider.
           type="button" disabled={disabled || value === suggested} onClick={() => { go(suggested); document.getElementById(id)?.focus(); }}
-          className="link relative -mt-1.5 block rounded text-sm before:absolute before:-inset-x-2 before:-bottom-2.5 before:top-0 disabled:cursor-default disabled:text-fg-muted disabled:no-underline"
+          className="link relative -mb-0.5 -mt-2 block min-h-6 rounded text-sm before:absolute before:-inset-x-2 before:-bottom-2 before:top-0 disabled:cursor-default disabled:text-fg-muted disabled:no-underline"
         >
           {suggestedAs}: {format(suggested)}
         </button>

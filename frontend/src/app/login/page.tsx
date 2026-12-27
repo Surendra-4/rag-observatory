@@ -1,15 +1,19 @@
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthCard } from "@/components/auth/AuthCard";
+import { SheetOpening } from "@/components/auth/SheetOpening";
+import { SHEETS } from "@/components/auth/sheets";
 import { pageMeta } from "@/lib/seo/meta";
+import { signInAsBuilt } from "@/lib/serverAsBuilt";
 
 export const metadata = pageMeta({ kind: "room", path: "/login", title: "Sign in" });
 
 export default function LoginPage() {
+  const asBuilt = signInAsBuilt();
   return (
     <AuthShell>
-      <Suspense>
-        <AuthCard mode="login" />
+      <Suspense fallback={<SheetOpening {...SHEETS.login} fields={2} asBuilt={asBuilt} />}>
+        <AuthCard mode="login" asBuilt={asBuilt} />
       </Suspense>
     </AuthShell>
   );

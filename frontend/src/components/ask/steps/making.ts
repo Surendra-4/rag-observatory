@@ -18,7 +18,9 @@ export type Standing =
   /** The person pressed Stop. */
   | "stopped"
   /** The connection broke on the way. */
-  | "broken";
+  | "broken"
+  /** The server said why there is no answer: a limit, or a model that did not reply. */
+  | "refused";
 
 export interface Making {
   /** As it was typed. */
@@ -101,6 +103,7 @@ const LEFT: Record<Exclude<Standing, "running">, string | undefined> = {
   over: undefined,
   stopped: "You stopped the answer before this.",
   broken: "The connection broke before this.",
+  refused: "It did not get this far.",
 };
 
 function promptLine({ steps, standing }: { steps: StepsSoFar; standing: Standing }): Line {
@@ -119,7 +122,8 @@ function answerLine({ steps: { prompt, answer }, standing }: { steps: StepsSoFar
   }
   if (standing === "running") return prompt ? { status: "running", said: `${shortModel(prompt.model)} is writing` } : { status: "waiting" };
   if (!prompt) return { status: "waiting", said: LEFT[standing] };
-  return standing === "stopped" ? { said: "You stopped it before it was finished" } : { status: "failed", said: "The connection broke before it was finished." };
+  if (standing === "stopped") return { said: "You stopped it before it was finished" };
+  return { status: "failed", said: standing === "refused" ? "No answer came back." : "The connection broke before it was finished." };
 }
 
 function lineOf(id: Exclude<ThreadStepId, "question">, steps: StepsSoFar, standing: Standing): Line {

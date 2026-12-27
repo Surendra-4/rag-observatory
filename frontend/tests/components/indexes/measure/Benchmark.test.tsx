@@ -95,7 +95,7 @@ describe("before there is anything to measure", () => {
 
 describe("in a window without room for two columns", () => {
   it("begins with the button and what it asks and costs, and has the settings one press away", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(max-width: 1023px)", addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(max-width: 63.9375rem)", addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
     someoneNew(who, 120, asked());
     await open();
     await build({ kind: "ivf" });

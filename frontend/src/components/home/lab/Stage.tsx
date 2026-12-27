@@ -116,8 +116,8 @@ function Placeholder({ words, children }: { words: string; children: React.React
         <div aria-hidden="true" className="mt-5">
           <Bar className="h-4 max-w-96" />
           <Bar className="mt-2 h-4 w-1/2" />
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-7 sm:gap-y-6">{times(4, (i) => <Bar key={i} className="h-4 w-52" />)}</div>
-          <Bar className="mt-6 h-4 w-64" />
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-7 sm:gap-y-6">{times(4, (i) => <Bar key={i} className="h-4 w-52 max-w-full" />)}</div>
+          <Bar className="mt-6 h-4 max-w-64" />
           <Bar className="mt-8 h-4 w-48" />
         </div>
       </div>

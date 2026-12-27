@@ -22,7 +22,7 @@ export function OneExample() {
   return (
     <Figure
       className="mt-12"
-      caption={<>A test question about a text on the home page, and what a search made of it: {result.found.slice(0, k).filter((passage) => question.marks.some((mark) => holds(passage, mark))).length} of its first {k} passages are right. <button type="button" onClick={() => goTo("results")} className="link not-italic">See the whole example</button></>}
+      caption={<>A test question about a text on the home page, and what a search made of it: {result.found.slice(0, k).filter((passage) => question.marks.some((mark) => holds(passage, mark))).length} of its first {k} passages are right. <button type="button" onClick={() => goTo("results")} className="link relative not-italic before:absolute before:-inset-x-2 before:-inset-y-2">See the whole example</button></>}
     >
       <div className="border-b border-t border-b-border border-t-accent py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">

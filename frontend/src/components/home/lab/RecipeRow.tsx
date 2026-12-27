@@ -107,12 +107,12 @@ function Controls({ recipe, exact }: { recipe: Recipe; exact: ExactTime }) {
             </p>
           )}
       </div>
-      <ErrorBox className="mt-4" error={error} onRetry={build} />
+      <ErrorBox title="The index was not built" className="mt-4" error={error} onRetry={build} />
       {!index && !busy && <p className="mt-3 text-sm text-fg-muted">Until then the map shows what the <KindPill kind="flat" idea term={{ term: "exact scan" }} /> finds.</p>}
       {index && (
         <>
           {/* In one column the map is not beside this but above it. */}
-          <a href={`#${MAP_ID}`} className={cn(SMALL_LINK, "mt-3 block w-fit text-fg min-[901px]:hidden")}>See it on the map</a>
+          <a href={`#${MAP_ID}`} className={cn(SMALL_LINK, "mt-3 block w-fit text-fg min-[56.3125rem]:hidden")}>See it on the map</a>
           <Setting {...building} className="mt-5" />
         </>
       )}

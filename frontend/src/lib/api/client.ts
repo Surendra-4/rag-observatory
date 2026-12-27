@@ -6,8 +6,12 @@ const DEFAULT_BASE_URL = "http://localhost:8000";
 /** Responses that come from the host rather than the app, so carry no message. */
 const PLATFORM_ERRORS: Record<number, string> = {
   413: "That upload is too large for this server.",
+  429: "Too many requests came at once. Wait a minute, then try again.",
   504: "The server took too long. Try again with less text at once.",
 };
+/** The same without a line of its own: the name of a status, "Bad Gateway", helps nobody, and over HTTP/2 there is not even that. */
+const hostSays = (status: number): string =>
+  PLATFORM_ERRORS[status] ?? (status >= 500 ? "The server could not answer right now. Try again in a minute." : `The server did not take the request (status ${status}). Reload the page and try again.`);
 
 /** Said when the connection fails. The browser's own words for it ("Failed to fetch") help nobody. */
 export const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
@@ -155,7 +159,7 @@ export async function refusalOf(res: Response): Promise<ApiError> {
   return new ApiError({
     status: res.status,
     code: typeof body?.code === "string" ? body.code : `http_${res.status}`,
-    message: typeof body?.message === "string" ? body.message : PLATFORM_ERRORS[res.status] ?? (res.statusText || `HTTP ${res.status}`),
+    message: typeof body?.message === "string" ? body.message : hostSays(res.status),
     requestId: res.headers.get("X-Request-ID"),
     details: (body?.details as Record<string, unknown> | undefined) ?? null,
   });

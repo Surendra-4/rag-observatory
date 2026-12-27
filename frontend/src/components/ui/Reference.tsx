@@ -48,11 +48,12 @@ const LayoutContext = React.createContext<"list" | "row">("list");
 
 /**
  * The sources of an answer, set like the references of a paper, between fine rules: `list` is one to a line, `row` up to
- * three beside each other, as under an answer, and on a phone under each other.
+ * three beside each other, as under an answer, and on a phone under each other. One or two have the whole width, so that no title
+ * is cut short beside an empty column.
  */
 export function References({ label = "Sources", layout = "list", className, children }: { label?: string; layout?: "list" | "row"; className?: string; children: React.ReactNode }) {
   return (
-    <ol aria-label={label} className={cn(layout === "row" ? "border-y border-border max-sm:divide-y max-sm:divide-border sm:grid sm:grid-cols-3 sm:gap-y-2 sm:py-2" : "divide-y divide-border", className)}>
+    <ol aria-label={label} className={cn(layout === "row" ? "border-y border-border max-sm:divide-y max-sm:divide-border sm:grid sm:grid-cols-3 sm:gap-y-2 sm:py-2 sm:has-[>:nth-child(2):last-child]:grid-cols-2 sm:has-[>:only-child]:grid-cols-1" : "divide-y divide-border", className)}>
       <LayoutContext.Provider value={layout}>{children}</LayoutContext.Provider>
     </ol>
   );

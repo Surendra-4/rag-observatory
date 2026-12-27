@@ -33,7 +33,7 @@ const known = (id: string) => STAGES.some((stage) => stage.id === id);
 
 /** The twelve stages of a pipeline: beside the open one where there is room, else a list in which each opens in place. */
 export function Stages() {
-  const wide = useMedia("(min-width: 1024px)");
+  const wide = useMedia("(min-width: 64rem)");
   const [address, inAddress] = useInAddress(AT_FIRST);
   /** Where the focus goes once a stage that was asked for from elsewhere is open. */
   const [going, setGoing] = React.useState<string | null>(null);

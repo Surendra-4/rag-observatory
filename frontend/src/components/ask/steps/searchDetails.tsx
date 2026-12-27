@@ -204,11 +204,11 @@ const SIGN = "grid h-5 min-w-5 shrink-0 place-items-center";
 function MergeKey() {
   return (
     <div className="mt-3 text-sm text-fg-muted [container-type:inline-size]">
-      <p className="hidden flex-wrap items-center gap-x-5 gap-y-1 [@container(min-width:640px)]:flex">
+      <p className="hidden flex-wrap items-center gap-x-5 gap-y-1 [@container(min-width:40rem)]:flex">
         <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><svg width="20" height="8"><path d="M0 4H20" stroke="rgb(var(--border-strong))" strokeDasharray="3 3" /></svg></span>A passage that was left out</span>
         <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><span className="h-2 w-2 rounded-full border-[1.5px] border-border-strong" /></span>Not in the list on that side</span>
       </p>
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 [@container(min-width:640px)]:hidden">
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 [@container(min-width:40rem)]:hidden">
         <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon /></span>Ended higher than in that list</span>
         <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon className="rotate-180" /></span>Ended lower</span>
       </p>

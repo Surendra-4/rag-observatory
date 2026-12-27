@@ -41,7 +41,7 @@ function Kind({ kind }: { kind: IndexKind }) {
         <IndexMark kind={kind} /><span>{name} <span className="text-sm text-fg-muted">{term}</span></span>
       </Link>
       {settings.length > 0 && (
-        <ul aria-label={`Settings of ${name}`} className="ps-6 text-sm leading-relaxed text-fg-muted">
+        <ul aria-label={`Settings of ${name}`} className="ps-6 text-sm leading-7 text-fg-muted">
           {settings.map((key, i) => <li key={key} id={settingAnchor(key)} className="inline">{i > 0 && " · "}<Link href={learnHref(settingAnchor(key))} className="underline decoration-border-strong decoration-1 underline-offset-4 hover:text-fg">{SETTINGS[key].label}</Link></li>)}
         </ul>
       )}

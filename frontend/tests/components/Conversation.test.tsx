@@ -96,8 +96,8 @@ describe("follow-up questions", () => {
     await press("Not copied");
     expect(write).toHaveBeenLastCalledWith("Three weeks at most [1].");
     expect(screen.getByRole("status")).toHaveTextContent("Copied.");
-    // The card is read out as it changes. Its buttons are not, or this would be said twice.
-    expect(screen.getByRole("button", { name: "Copied" }).closest("[aria-live]")).toHaveAttribute("aria-live", "off");
+    // The button says it, and stands in nothing that is read out as it changes: this would be said twice.
+    expect(screen.getByRole("button", { name: "Copied" }).closest("[aria-live], [role=log]")).toBeNull();
   });
 
   it("sends the conversation along, keeps earlier turns in sight, and says what was searched for", async () => {

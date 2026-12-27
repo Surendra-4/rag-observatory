@@ -21,7 +21,7 @@ export function VisitorHeader({ known }: { known: boolean }) {
     <TopBar home={HOME}>
       {known && (
         // As far from Support as one room is from the next.
-        <nav aria-label="Account" className={waysToGive() ? (wide ? "min-[1000px]:ms-3 min-[1060px]:ms-0 xl:ms-3" : "min-[860px]:ms-3 min-[920px]:ms-0 xl:ms-3") : undefined}>
+        <nav aria-label="Account" className={waysToGive() ? (wide ? "min-[62.5rem]:ms-3 min-[66.25rem]:ms-0 xl:ms-3" : "min-[53.75rem]:ms-3 min-[57.5rem]:ms-0 xl:ms-3") : undefined}>
           <Link href={login} className="flex min-h-11 items-center whitespace-nowrap rounded text-[0.96875rem] font-semibold text-accent hover:underline">Sign in</Link>
         </nav>
       )}

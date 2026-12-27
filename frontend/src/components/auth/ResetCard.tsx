@@ -9,6 +9,7 @@ import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { signInPage } from "@/lib/auth/signInPage";
 import { SheetFoot, SheetTitle } from "./AuthShell";
+import { SHEETS } from "./sheets";
 import { whyNot } from "./whyNot";
 
 /** Why the server turned a link down, by the code of its answer (complete_password_reset in src/auth/service.py). */
@@ -75,7 +76,7 @@ function RequestReset({ over }: { over?: string }) {
     }
   };
 
-  const title = over ? "This link no longer works" : "Reset your password";
+  const title = over ? "This link no longer works" : SHEETS.reset.title;
   if (possible === false) {
     // Saying "a link is on its way" here would be untrue: this server cannot send one.
     return <Frame title={title} intro={`${over ? `${over} ` : ""}This server can’t send password reset emails yet. Ask whoever runs it for help. If you are still signed in on another device, you can change your password there under Account.`} />;
@@ -84,7 +85,7 @@ function RequestReset({ over }: { over?: string }) {
     return <Frame title="Check your email" intro={<>If <span className="font-semibold text-fg">{email}</span> has an account, a link to set a new password is on its way.</>} />;
   }
   return (
-    <Frame title={title} intro={over ? `${over} Enter your email and we’ll send you a new one.` : "Enter your email and we’ll send you a link to set a new one."}>
+    <Frame title={title} intro={over ? `${over} Enter your email and we’ll send you a new one.` : SHEETS.reset.line}>
       <form onSubmit={submit} className="mt-6 space-y-5">
         <Field label="Email" htmlFor="email"><Input id="email" type="email" required autoFocus={!!over} aria-describedby={over && INTRO_ID} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
         {error && <FormError>{error}</FormError>}

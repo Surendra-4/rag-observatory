@@ -10,7 +10,7 @@ const press = (target: Element) => { fireEvent.pointerDown(target); fireEvent.cl
 
 function onAPhone() {
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
-    matches: query.includes("max-width: 639px"), media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+    matches: query.includes("max-width: 39.9375rem"), media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
   }));
 }
 
