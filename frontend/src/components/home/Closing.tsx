@@ -6,7 +6,7 @@ import { SUPPORT, waysToGive } from "@/lib/support";
 import { cn } from "@/lib/utils/cn";
 import { QUIET, SAY, SPREAD, TITLE } from "./look";
 import { OwnQuestion } from "./OwnQuestion";
-import { UseOwnFiles } from "./WayIn";
+import { SigningUp, UseOwnFiles } from "./WayIn";
 
 /** The end of the page. Where no way to give is set, it is served as if there had never been a word about one. */
 export function Closing() {
@@ -21,7 +21,7 @@ function OwnFiles() {
         <div className={SPREAD}>
           <div>
             <h2 id="own-files" className={TITLE}>Now ask your own files</h2>
-            <p className={cn(SAY, "mt-[1.125rem]")}>Signing up costs nothing.</p>
+            <SigningUp className={cn(SAY, "mt-[1.125rem]")} />
             <UseOwnFiles className="mt-3" />
           </div>
           <OwnQuestion />

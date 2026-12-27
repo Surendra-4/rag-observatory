@@ -21,7 +21,7 @@ import { useLatest } from "@/lib/hooks/useLatest";
 import { asError } from "@/lib/utils/asError";
 import { formatWhen, plural } from "@/lib/utils/format";
 import { notCleaned } from "@/lib/utils/notCleaned";
-import { APP_HOME } from "@/lib/utils/paths";
+import { ASK_ROOM } from "@/lib/utils/paths";
 import { fileKind, fileTitle } from "./kinds";
 import { FileName } from "./FileName";
 import { FileSteps } from "./FileSteps";
@@ -73,7 +73,7 @@ export function FilePage({ id }: { id: string }) {
 
   const ask = () => {
     setLookIn(id);
-    router.push(APP_HOME);
+    router.push(ASK_ROOM);
   };
   const deleted = async (left: number) => {
     if (lookIn === id) setLookIn(null);

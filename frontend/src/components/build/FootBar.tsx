@@ -12,7 +12,7 @@ import { PRESETS } from "@/lib/pipelines/presets";
 import { room, type Making } from "@/lib/pipelines/room";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber, plural } from "@/lib/utils/format";
-import { APP_HOME } from "@/lib/utils/paths";
+import { ASK_ROOM } from "@/lib/utils/paths";
 import "./build.css";
 import { roughly, until } from "./times";
 import { HOLDS_FOCUS } from "./useFocusStays";
@@ -36,7 +36,7 @@ export function FootBar() {
   if (!opened) return null;
   const entry = room.entry();
   const mine = making && making.id === opened.id ? making : null;
-  const next = room.unsaved() ? notSaved() : entry ? saved(entry, mine, () => router.push(APP_HOME)) : null;
+  const next = room.unsaved() ? notSaved() : entry ? saved(entry, mine, () => router.push(ASK_ROOM)) : null;
   if (!next && !problem && !elsewhere) return null;
   const { does, also } = next ?? {};
   return (

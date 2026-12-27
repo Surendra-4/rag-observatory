@@ -82,6 +82,20 @@ describe("the note about counting", () => {
     },
   );
 
+  // Signing up leads there, and whoever stays there for an hour is not to be told later that the site counts "now".
+  it("is noted as read for an account that was made just now and lands on the home page", async () => {
+    now.user = { ...ANN, created_at: new Date().toISOString() };
+    const { unmount } = await open("/");
+    expect(notice()).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBe("yes");
+    unmount();
+    window.localStorage.clear();
+    now.user = ANN; // one from before is told in a room, and not there
+    await open("/");
+    expect(notice()).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
   it("is for one that is a few hours old, and for one whose age the server does not say", async () => {
     for (const created_at of [new Date(Date.now() - 3 * HOUR).toISOString(), null]) {
       now.user = { ...ANN, created_at };

@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
     logout: auth.logout,
   }),
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => auth.path, useRouter: () => ({ replace: () => {}, push: () => {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => auth.path, useRouter: () => ({ replace: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
 
 const added = (names: string[]): IngestionResponse => ({ successes: names, failures: [], chunks: 3 * names.length, documents_ingested: names.length, request_id: "r" });

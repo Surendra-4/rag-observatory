@@ -43,13 +43,14 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before the first paint: no flash of the wrong theme, and `data-signed-in` where this browser holds a sign-in, so that
-// the foot for visitors is not seen by a member (AppFrame). It sends nobody on: the site's address shows the home page to
-// everyone, signed in or not.
+// Runs before the first paint: no flash of the wrong theme, and `data-signed-in` where this browser holds a sign-in, or is just
+// coming back from Google or GitHub with one. So a member does not see the foot for visitors (AppFrame), and the end of the header
+// is right from the start and nothing beside it moves (VisitorHeader). It sends nobody on: the site's address shows the home page
+// to everyone, signed in or not.
 const BEFORE_PAINT = `${CARRY_OVER}try{
 var t=localStorage.getItem("rag_theme");
 if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");
-if(localStorage.getItem("rag_access_token"))document.documentElement.setAttribute("data-signed-in","");
+if(localStorage.getItem("rag_access_token")||(location.pathname==="/auth/callback"&&location.hash.indexOf("access_token=")>-1))document.documentElement.setAttribute("data-signed-in","");
 }catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

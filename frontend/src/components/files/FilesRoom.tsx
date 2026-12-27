@@ -23,7 +23,7 @@ import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber, formatWhen, plural } from "@/lib/utils/format";
 import { notCleaned } from "@/lib/utils/notCleaned";
-import { APP_HOME } from "@/lib/utils/paths";
+import { ASK_ROOM } from "@/lib/utils/paths";
 import { fileKind, fileTitle } from "./kinds";
 import { FileName } from "./FileName";
 import { FilesProblem } from "./FilesProblem";
@@ -193,7 +193,7 @@ function List({ files, markWordsOnly, refresh, type, sort: start, showAs }: {
   };
   const ask = (id: string) => {
     setLookIn(id);
-    router.push(APP_HOME);
+    router.push(ASK_ROOM);
   };
 
   return (

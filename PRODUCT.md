@@ -30,7 +30,7 @@ Most tools in this category show an answer and a list of sources, and keep the m
 
 ## Operating Context
 
-- Signed-out visitors see a public home page that shows the product at work on example data made by the real pipeline. How it works, Findings and Privacy are open to them too. The rooms Files, Ask and Indexes, and the account pages, need an account.
+- Signed-out visitors see a public home page that shows the product at work on example data made by the real pipeline. How it works, Findings and Privacy are open to them too. The rooms Files, Ask and Indexes, and the account pages, need an account. Signing up or in leads to the home page as well, which then shows the way to the rooms, unless they were on the way to another page.
 - Runs in two forms: hosted on Vercel, or in full on the owner's machine.
 - Hosted form: files up to 32 MB (sent in parts), 3,000 passages in total and 1,000 per member, no local chat models, no OCR. First request after a quiet spell takes a few seconds.
 - The index lab runs in the browser, for every signed-in person, in both forms: the server sends a person the vectors of the passages they can search, and indexes are built, searched and measured in the tab. The indexes never reach the server; where use is counted, it is told that one was built, its kind, its size and how long that took. On a full server the admin also has the server's own FAISS index tools.

@@ -8,11 +8,14 @@ import { cn } from "@/lib/utils/cn";
 import { isIn, kindOf } from "./rooms";
 import { useMoreRooms, useRooms } from "./useRooms";
 
-/** How a way to a page looks in the row at the top: `here`, it is the one that is open. */
+/**
+ * How a way to a page looks in the row at the top: `here`, it is the one that is open. That changes its colour and its line, and not
+ * the weight of its letters: heavier ones are wider, and the whole row would stand a little elsewhere on every page.
+ */
 export const inTopRow = (here: boolean): string => cn(
-  "relative flex min-h-11 items-center whitespace-nowrap rounded",
+  "relative flex min-h-11 items-center whitespace-nowrap rounded font-medium",
   "after:absolute after:inset-x-0 after:bottom-1.5 after:origin-left after:bg-accent after:transition-transform after:duration-300 after:ease-[cubic-bezier(.16,1,.3,1)]",
-  here ? "font-semibold text-accent after:h-0.5" : "font-medium after:h-px after:scale-x-0 hover:after:scale-x-100",
+  here ? "text-accent after:h-0.5" : "after:h-px after:scale-x-0 hover:after:scale-x-100",
 );
 
 /**

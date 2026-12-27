@@ -9,7 +9,7 @@ import { FormError } from "@/components/ui/FormError";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { answersOAuth, wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
-import { APP_HOME } from "@/lib/utils/paths";
+import { AFTER_SIGN_IN } from "@/lib/utils/paths";
 
 /**
  * Where Google and GitHub sign-in ends. The token arrives in the URL fragment,
@@ -62,7 +62,7 @@ function Refused({ wanted }: { wanted: string }) {
       {ready && (
         <>
           {member && <p className="mt-4">You are still signed in as <span className="break-words font-semibold">{user.email}</span>.</p>}
-          <Link href={member ? APP_HOME : signInPage("/login", wanted)} className={buttonClass({}, "mt-6 w-full")}>{member ? "Continue" : "Sign in"}</Link>
+          <Link href={member ? AFTER_SIGN_IN : signInPage("/login", wanted)} className={buttonClass({}, "mt-6 w-full")}>{member ? "Continue" : "Sign in"}</Link>
         </>
       )}
     </AuthShell>

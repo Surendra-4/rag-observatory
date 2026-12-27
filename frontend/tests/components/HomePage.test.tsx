@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({ status: "anonymous", load: null as null | (() 
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ status: mocks.status, ready: true, user: mocks.status === "authenticated" ? { id: "u", email: "sam@example.com", name: "Sam" } : null, accountDeleted: false }) }));
+// The counting of pages has a test of its own, as has the note about it, and both would ask the server here.
+vi.mock("@/components/layout/useCountedPages", () => ({ useCountedPages: () => {} }));
+vi.mock("@/components/layout/UsageNotice", () => ({ UsageNotice: () => null }));
 // The questions that do not come with the page. A test can keep them back, or make them fail.
 vi.mock("@/components/home/answered", async (original) => {
   const real = await original<typeof import("@/components/home/answered")>();
@@ -26,7 +29,12 @@ vi.mock("@/components/home/answered", async (original) => {
 });
 
 import HomePage from "@/app/page";
+import { AppFrame } from "@/components/layout/AppFrame";
+import { setToken } from "@/lib/auth/token";
 import { expectAccessible } from "../setup/accessible";
+
+/** The page with what the frame puts around it: the header, the place it stands in, and its foot. */
+const InFrame = () => <AppFrame><HomePage /></AppFrame>;
 
 const questions = questionsFile as unknown as ExampleQuestion[];
 const [food, sleep, voyager, water, stars] = questions;
@@ -460,7 +468,7 @@ describe("a question of one's own", () => {
     type("How long is my lease?");
     const said = screen.getByText(/Only the example’s five questions are answered here\./);
     expect(said).toHaveTextContent("Only the example’s five questions are answered here. Load your own files to ask yours. It is kept for you until then.");
-    expect(within(said).getByRole("link", { name: "Load your own files" })).toHaveAttribute("href", "/signup");
+    expect(within(said).getByRole("link", { name: "Load your own files" })).toHaveAttribute("href", "/signup?next=%2Fask"); // where it then stands in the box
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBe("How long is my lease?");
     expect(answered(food)).not.toBeNull();
   });
@@ -556,23 +564,59 @@ describe("the way in", () => {
     expect(ways[0].compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(ways[0].className).not.toMatch(/hidden/); // on no screen, a phone included: jsdom has no sizes to try
     expect(end).toContainElement(ways[1]);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login"); // on into the app, not back here
   });
 
-  it("is to their rooms for someone who is signed in", () => {
+  it("is to their rooms for someone who is signed in", async () => {
     mocks.status = "authenticated";
-    render(<HomePage />);
+    await act(async () => { render(<InFrame />); });
     expect(within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/ask", "/files", "/indexes", "/learn", "/findings"]);
     expect(new Set(screen.getAllByRole("link", { name: "Go to your files" }).map((way) => way.getAttribute("href")))).toEqual(new Set(["/files"]));
     expect(screen.queryByRole("link", { name: /^(Sign in|Sign up|Use your own files|Load your own files)$/ })).toBeNull();
-    // The header of the rooms, with the account in it, and like theirs it stays in sight.
+    expect(screen.queryByText(/sign(ing)? (up|in)/i)).toBeNull();
+    expect([...document.querySelectorAll("a")].filter((link) => /^\/(login|signup)/.test(link.getAttribute("href") ?? ""))).toEqual([]);
+    // The header of the rooms, with the question and the account in it, and like theirs it stays in sight.
     const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("button", { name: "Ask your files" })).toHaveAttribute("aria-haspopup", "dialog");
     expect(header.getByRole("button", { name: "Account: Sam" })).toBeInTheDocument();
     expect(header.getByRole("link", { name: "The RAG Observatory home" })).toHaveAttribute("href", "/"); // the name leads here
     expect(screen.getByRole("banner")).toHaveClass("sticky");
     type("How long is my lease?");
     expect(screen.getByRole("link", { name: "Ask your own files" })).toHaveAttribute("href", "/ask");
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
+  });
+
+  it("is to their rooms already while the server is asked who they are, in a browser that holds a sign-in", () => {
+    mocks.status = "loading";
+    const { unmount } = render(<HomePage />);
+    expect(screen.getAllByRole("link", { name: "Use your own files" })[0]).toHaveAttribute("href", "/signup?next=%2Ffiles");
+    unmount();
+    setToken(["any", "thing"].join("."));
+    render(<HomePage />);
+    expect(screen.getAllByRole("link", { name: "Go to your files" })[0]).toHaveAttribute("href", "/files");
+    setToken(null);
+  });
+
+  it.each(["anonymous", "authenticated"])("can be skipped to from the first link, as on every page, and has the one foot (%s)", async (status) => {
+    mocks.status = status;
+    await act(async () => { render(<InFrame />); });
+    const [first] = document.querySelectorAll("a");
+    expect(first).toHaveTextContent("Skip to the page");
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+    expect(document.querySelector(first.getAttribute("href")!)).toBe(document.querySelector("main"));
+    expect(document.querySelector("main")).not.toContainElement(screen.getByRole("banner"));
+    expect(document.querySelectorAll("footer")).toHaveLength(1);
+  });
+
+  it("is the same page, not made anew, once the server has said who they are: what was typed is still there", async () => {
+    mocks.status = "loading";
+    const page = render(<InFrame />);
+    fireEvent.change(field(), { target: { value: "How long is" } });
+    const box = field();
+    mocks.status = "authenticated";
+    await act(async () => { page.rerender(<InFrame />); });
+    expect(within(screen.getByRole("banner")).getByRole("button", { name: "Account: Sam" })).toBeInTheDocument();
+    expect(field()).toBe(box);
+    expect(box).toHaveValue("How long is");
   });
 
   it("promises no more than is true, and says where to read the rest", () => {
@@ -591,7 +635,7 @@ describe("the way to give something", () => {
   const section = (page: ParentNode) => page.querySelector<HTMLElement>('main section[aria-labelledby="support-the-site"]');
   const served = () => {
     const page = document.createElement("div");
-    page.innerHTML = renderToString(<HomePage />);
+    page.innerHTML = renderToString(<InFrame />);
     return page;
   };
   afterEach(() => { vi.unstubAllEnvs(); });
@@ -623,13 +667,13 @@ describe("the way to give something", () => {
     const wrong: unknown[] = [];
     vi.spyOn(console, "error").mockImplementation((...said) => { wrong.push(said); });
     const place = document.body.appendChild(served());
-    const root = await act(async () => hydrateRoot(place, <HomePage />, { onRecoverableError: (error) => { wrong.push(error); } }));
+    const root = await act(async () => hydrateRoot(place, <InFrame />, { onRecoverableError: (error) => { wrong.push(error); } }));
     expect(wrong).toEqual([]);
     const words = section(place)!.textContent;
     act(() => root.unmount());
     place.remove();
     mocks.status = "authenticated";
-    render(<HomePage />);
+    await act(async () => { render(<InFrame />); });
     expect(section(document)!.textContent).toBe(words);
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Support" })).toHaveAttribute("href", "/support");
   });
@@ -670,6 +714,6 @@ it("asks for nothing but the vectors of the example, for the map in one of the s
 });
 
 it("breaks none of the rules of accessibility that a program can tell", async () => {
-  await act(async () => { render(<HomePage />); });
+  await act(async () => { render(<InFrame />); });
   await expectAccessible();
 });

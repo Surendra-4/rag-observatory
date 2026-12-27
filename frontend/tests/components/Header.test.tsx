@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { Header } from "@/components/layout/Header";
+import { HEADING_ID, QUESTION_ID } from "@/components/ask/heading";
 import { documentsApi, statusApi } from "@/lib/api";
 import { AskProvider } from "@/lib/ask/AskContext";
 
@@ -180,9 +181,21 @@ describe("asking", () => {
     expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue("How long is the notice");
   });
 
-  it("is not there on Ask, which has a box of its own", async () => {
-    await at("/ask");
-    expect(askButton()).toBeNull();
+  it("puts the keyboard into the box of the page on Ask, and opens no second one over it", async () => {
+    now.path = "/ask";
+    await act(async () => { render(<AskProvider><Header /><h1 id={HEADING_ID} tabIndex={-1}>What would you like to know?</h1><textarea id={QUESTION_ID} aria-label="Question" /></AskProvider>); });
+    expect(askButton()).not.toHaveAttribute("aria-haspopup"); // it is not said to open anything
+    expect(askButton()).not.toHaveAttribute("aria-expanded");
+    fireEvent.click(askButton()!);
+    expect(screen.getByRole("textbox", { name: "Question" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leads to what the room says to do first where there is no file to ask yet, and so no box", async () => {
+    now.path = "/ask";
+    await act(async () => { render(<AskProvider><Header /><h1 id={HEADING_ID} tabIndex={-1}>Add your first file.</h1></AskProvider>); });
+    fireEvent.click(askButton()!);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 });
 

@@ -14,7 +14,7 @@ import { lacking, pipelineOf, PRESETS, type Preset } from "@/lib/pipelines/prese
 import { room } from "@/lib/pipelines/room";
 import { changesInWords, inWords } from "@/lib/pipelines/say";
 import { formatNumber, plural } from "@/lib/utils/format";
-import { APP_HOME } from "@/lib/utils/paths";
+import { ASK_ROOM } from "@/lib/utils/paths";
 import { HOLDS_FOCUS } from "./useFocusStays";
 import { useRoom, useWork } from "./useRoom";
 
@@ -31,7 +31,7 @@ export function InUse() {
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {used && <Button size="sm" variant="secondary" onClick={() => void room.use(used.id, false)}>Ask as the site does it</Button>}
-        <Link href={APP_HOME} className="link relative before:absolute before:-inset-x-2 before:-inset-y-3">Ask a question</Link>
+        <Link href={ASK_ROOM} className="link relative before:absolute before:-inset-x-2 before:-inset-y-3">Ask a question</Link>
       </div>
     </div>
   );

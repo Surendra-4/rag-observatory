@@ -19,14 +19,21 @@ beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
 // What it says, and that it can be tried again, is in NotFound.test.tsx.
-it("leads home past what sends a member on to Ask, which may be what broke", () => {
+it("leads home", () => {
   show("/ask");
-  expect(screen.getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/#top");
+  expect(screen.getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/");
 });
 
-it.each([["/", 1], ["/login", 1], ["/auth/callback", 1], ["/dashboard", 0], ["/ask", 0], ["/learn", 0]])("bears the crest at %s only where the header went with the page (%i)", (path, crests) => {
-  const { container } = show(path);
-  expect(container.querySelectorAll("svg")).toHaveLength(crests);
+it.each(["/", "/login", "/auth/callback", "/dashboard", "/ask", "/learn"])("has no crest of its own at %s, as the header stands on every page", (path) => {
+  expect(show(path).container.querySelectorAll("svg")).toHaveLength(0);
+});
+
+it.each([["/", 1], ["/login", 0], ["/ask", 0], ["/learn", 0]])("is the main part of the page itself only at %s, where the page brings its own (%i)", (path, mains) => {
+  expect(show(path).container.querySelectorAll("main#main")).toHaveLength(mains);
+});
+
+it.each([["/", 1], ["/login", 1], ["/ask", 1], ["/dashboard", 0], ["/learn", 0]])("keeps its text in line with the header at %s, where the page had the whole width (%i)", (path, wrapped) => {
+  expect(show(path).container.querySelectorAll(`.${CSS.escape("max-w-[80.5rem]")}`)).toHaveLength(wrapped);
 });
 
 it("hands the error on, to be told to the server without its text", () => {

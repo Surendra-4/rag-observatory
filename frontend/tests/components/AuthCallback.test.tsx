@@ -67,7 +67,7 @@ describe("the answer to a sign-in with Google or GitHub", () => {
     const tab = begin();
     await arrive(`#access_token=${MINE}&tab=${tab}`);
     expect(getToken()).toBe(MINE);
-    expect(mocks.replace.mock.calls).toEqual([["/ask"]]);
+    expect(mocks.replace.mock.calls).toEqual([["/"]]);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -75,7 +75,7 @@ describe("the answer to a sign-in with Google or GitHub", () => {
     const tab = begin();
     await arrive(`#access_token=${MINE}&tab=${tab}`, React.StrictMode);
     expect(getToken()).toBe(MINE);
-    expect(mocks.replace.mock.calls).toEqual([["/ask"]]);
+    expect(mocks.replace.mock.calls).toEqual([["/"]]);
   });
 
   it("is refused in a tab that did not ask", async () => {
@@ -97,7 +97,7 @@ describe("the answer to a sign-in with Google or GitHub", () => {
   it("leaves whoever is signed in as they are when nobody asked for it", async () => {
     setToken(MINE);
     await arrive(`#access_token=${THEIRS}`);
-    refused(["Continue", "/ask"]);
+    refused(["Continue", "/"]);
     expect(screen.getByText("me@example.com")).toBeInTheDocument();
     expect(getToken()).toBe(MINE);
     expect(window.localStorage.getItem("rag_access_token")).toBe(MINE);
@@ -109,7 +109,7 @@ describe("the answer to a sign-in with Google or GitHub", () => {
     unmount();
     mocks.replace.mockReset();
     await arrive(`#access_token=${THEIRS}&tab=${tab}`);
-    refused(["Continue", "/ask"]);
+    refused(["Continue", "/"]);
     expect(getToken()).toBe(MINE);
   });
 
@@ -159,20 +159,20 @@ describe("where a sign-in with Google or GitHub leads", () => {
     expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("rag_oauth"))).toEqual([]);
   });
 
-  it("is Ask without one, also where an earlier try in this tab had one", async () => {
+  it("is the home page without one, also where an earlier try in this tab had one", async () => {
     begin("/files");
     const tab = begin();
     await arrive(`#access_token=${MINE}&tab=${tab}`);
-    expect(landed()).toEqual([["/ask"]]);
+    expect(landed()).toEqual([["/"]]);
   });
 
-  it.each(["https://other.example/", "//other.example", "/\t/other.example", "/.//other.example", "/login?next=/files", `/auth/callback#access_token=${THEIRS}`, "files"])("is Ask where the page asked for is none to go to (%j)", async (next) => {
+  it.each(["https://other.example/", "//other.example", "/\t/other.example", "/.//other.example", "/login?next=/files", `/auth/callback#access_token=${THEIRS}`, "files"])("is the home page where the page asked for is none to go to (%j)", async (next) => {
     const tab = begin(next);
     expect(window.sessionStorage.getItem("rag_oauth_next")).toBeNull();
     // And not either if something else in the browser put it there.
     window.sessionStorage.setItem("rag_oauth_next", next);
     await arrive(`#access_token=${MINE}&tab=${tab}`);
-    expect(landed()).toEqual([["/ask"]]);
+    expect(landed()).toEqual([["/"]]);
   });
 
   it("lets no answer in that was not asked for, and is over with the one that came", async () => {
@@ -252,14 +252,14 @@ describe("someone who comes back from Google or GitHub without a sign-in", () =>
   });
 });
 
-it("a sign-in page whose `next` is such an answer leads to the app, as whoever signed in", async () => {
+it("a sign-in page whose `next` is such an answer leads to the home page, as whoever signed in", async () => {
   mocks.query = `next=${encodeURIComponent(`/auth/callback#access_token=${THEIRS}`)}`;
   vi.spyOn(authApi, "login").mockResolvedValue({ access_token: MINE, user: { id: "me", email: "me@example.com" } } as never);
   await act(async () => { render(<AuthProvider><AuthCard mode="login" /></AuthProvider>); });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.com" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: ["made", "up", "word"].join("-") } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  await waitFor(() => expect(mocks.replace.mock.calls).toEqual([["/ask"]]));
+  await waitFor(() => expect(mocks.replace.mock.calls).toEqual([["/"]]));
   expect(getToken()).toBe(MINE);
 });
 

@@ -9,7 +9,7 @@ import { keepForLater } from "@/lib/ask/pendingQuestion";
 import { roomFor } from "@/lib/ask/question";
 import { cn } from "@/lib/utils/cn";
 import { sameAs, useAsked } from "./asked";
-import { useSignedIn } from "./WayIn";
+import { RoomLink, useSignedIn } from "./WayIn";
 
 /** A question of the visitor's own. It is kept until they are in; one of the example's is answered on the card at the top. */
 export function OwnQuestion() {
@@ -62,7 +62,8 @@ export function OwnQuestion() {
             Only the example’s five questions are answered here.{" "}
             {signedIn
               ? <><Link href="/ask" className="link">Ask your own files</Link> anything.</>
-              : <><Link href="/signup" className="link">Load your own files</Link> to ask yours.{said === "kept" && " It is kept for you until then."}</>}
+              // On to Ask, where the question that is kept stands in the box.
+              : <><RoomLink room="/ask" className="link">Load your own files</RoomLink> to ask yours.{said === "kept" && " It is kept for you until then."}</>}
           </>
         )}
       </p>

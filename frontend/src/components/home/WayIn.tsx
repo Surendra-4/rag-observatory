@@ -2,22 +2,21 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { HeaderBar } from "@/components/layout/HeaderBar";
-import { VisitorHeader } from "@/components/layout/VisitorHeader";
 import { buttonClass } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { getToken, onTokenChange } from "@/lib/auth/token";
 import { cn } from "@/lib/utils/cn";
 import { QUIET } from "./look";
 
-/*
- * Someone who is signed in sees this page too: the site's address and the name at the top of every page bring them
- * here. They are shown the way to their rooms, not to an account they already have.
+/**
+ * Someone who is signed in sees this page too: signing in leads here, and so do the site's address and the name at the top of
+ * every page. They are shown the way to their rooms, not to an account they already have, also while a page that was just
+ * loaded still waits for the server to say who they are.
  */
-export const useSignedIn = (): boolean => useAuth().status === "authenticated";
-
-export function HomeHeader() {
-  // The question has its place on the page, as at the start of Ask.
-  return useSignedIn() ? <HeaderBar /> : <VisitorHeader known />;
+export function useSignedIn(): boolean {
+  const { status } = useAuth();
+  const holdsSignIn = React.useSyncExternalStore(onTokenChange, () => getToken() !== null, () => false);
+  return status === "authenticated" || (status === "loading" && holdsSignIn);
 }
 
 /** The way into a room that needs an account. Whoever has none yet makes one first, and goes on to that very room. */
@@ -30,6 +29,9 @@ export function RoomLink({ room, ...rest }: { room: string } & Omit<React.Compon
 
 /** The one thing to do first: the example is on this page, and asks for no account. */
 export const StartWithExample = () => <a href="#example" className={buttonClass({ size: "lg" })}>Start with the example</a>;
+
+/** Of no use to someone who has an account. */
+export const SigningUp = ({ className }: { className?: string }) => (useSignedIn() ? null : <p className={className}>Signing up costs nothing.</p>);
 
 /** For whoever comes with files. */
 export function UseOwnFiles({ className }: { className?: string }) {

@@ -1,11 +1,19 @@
 /* The Ask room is an app: it fills the window under the header, and its columns scroll on their own. In a window too low
    for that (a phone on its side, a page made very large) it scrolls as a whole, like any other page. */
 .ask-room { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 53.75rem) { .ask-room[data-side] { grid-template-columns: 16rem minmax(0, 1fr); } }
+/* The rule under the header is as wide as the column of the other pages, and the room as wide as the window: a hairline goes on
+   from it to both edges, or the columns at the sides would begin at nothing. */
+@media (min-width: 53.75rem) {
+  .ask-room { border-top: 1px solid rgb(var(--border)); }
+  .ask-room[data-side] { grid-template-columns: 16rem minmax(0, 1fr); }
+}
 @media (min-width: 73.75rem) {
   .ask-room[data-panel] { grid-template-columns: minmax(0, 1fr) 26.5rem; }
   .ask-room[data-side][data-panel] { grid-template-columns: 16rem minmax(0, 1fr) 26.5rem; }
 }
+/* What is placed in a column scrolls with it, and so do words that are only for a screen reader. Placed on the page, they stood
+   where the column would end if it did not scroll, and made the window scroll as well. */
+.ask-scroll { position: relative; }
 @media (min-height: 30.01rem) {
   .ask-room { min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .ask-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

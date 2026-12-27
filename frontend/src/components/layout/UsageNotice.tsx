@@ -24,8 +24,9 @@ function justMade({ created_at: at }: AuthUser): boolean {
 /**
  * Tells the owner of an account that was there before the site counted how it is used that it does now: at the top of a
  * room, until they press either of the two. Someone whose account is new has read the same on the page where they made it.
+ * That is noted on the home page too (`inRoom` false), where signing up leads: without showing anything there.
  */
-export function UsageNotice({ user }: { user: AuthUser }) {
+export function UsageNotice({ user, inRoom }: { user: AuthUser; inRoom: boolean }) {
   const pathname = usePathname();
   const told = useTold(user.id);
   const [counted, setCounted] = React.useState(false);
@@ -43,7 +44,7 @@ export function UsageNotice({ user }: { user: AuthUser }) {
     return () => { wanted = false; };
   }, [told, fresh, user.id, pathname]);
 
-  if (told || !counted) return null;
+  if (!inRoom || told || !counted) return null;
   const gotIt = () => {
     setTold(user.id);
     document.getElementById("main")?.focus({ preventScroll: true }); // the button goes, and the focus with it

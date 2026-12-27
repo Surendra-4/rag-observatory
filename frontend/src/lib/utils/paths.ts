@@ -1,5 +1,8 @@
-/** Where people land after signing in. */
-export const APP_HOME = "/ask";
+/** The home page: where people land after signing in, unless they were on their way to another page. */
+export const AFTER_SIGN_IN = "/";
+
+/** The room to ask in. */
+export const ASK_ROOM = "/ask";
 
 /** Any site: `next` is read against it, and must still be on it afterwards. */
 const THIS_SITE = "https://this.site";
@@ -14,13 +17,13 @@ const SIGNS_IN = /^\/(login|signup|reset|auth)(\/|$)/;
  * begin with two slashes: "/.//other.example" is on this site, and its path, once the dot is gone, is another one.
  */
 export function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/")) return APP_HOME;
+  if (!next || !next.startsWith("/")) return AFTER_SIGN_IN;
   let url: URL;
   try {
     url = new URL(next, THIS_SITE);
   } catch {
-    return APP_HOME;
+    return AFTER_SIGN_IN;
   }
-  if (url.origin !== THIS_SITE || url.pathname.startsWith("//") || SIGNS_IN.test(url.pathname)) return APP_HOME;
+  if (url.origin !== THIS_SITE || url.pathname.startsWith("//") || SIGNS_IN.test(url.pathname)) return AFTER_SIGN_IN;
   return url.pathname + url.search + url.hash;
 }

@@ -83,6 +83,8 @@
 @layer base {
   /* What a link or the Tab key scrolls to stops below the header. */
   html { scroll-padding-top: 6.5rem; -webkit-tap-highlight-color: transparent; }
+  /* Room for a scroll bar also on a page that has none, as Ask: or the header would stand a little further right there. */
+  html { scrollbar-gutter: stable; }
   /* The browser may not make up a weight or a slant: Castoro has the one weight, and both typefaces have an italic of their own. */
   body { @apply bg-bg font-sans text-base text-fg antialiased; line-height: 1.55; font-synthesis: none; caret-color: rgb(var(--accent)); }
   /* The title of a page and of its sections. A smaller heading is running text, in its semibold, unless it asks for `font-display`. */

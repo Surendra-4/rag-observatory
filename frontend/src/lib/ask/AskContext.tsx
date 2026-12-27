@@ -145,8 +145,11 @@ const AskContext = React.createContext<AskContextValue | null>(null);
 /** One conversation at a time, shared by every search bar in the app. */
 export function AskProvider({ children }: { children: React.ReactNode }) {
   const userId = useAuth().user?.id ?? null;
-  // Everything starts afresh for another account, so nothing of one person's stays on screen for the next.
-  return <AskState key={userId} userId={userId}>{children}</AskState>;
+  // Everything starts afresh once an account has left, so nothing of one person's stays on screen for the next. Where nobody was
+  // signed in there is nothing to drop, and the page that somebody signs in on stays as it is.
+  const [now, setNow] = React.useState({ userId, left: 0 });
+  if (now.userId !== userId) setNow({ userId, left: now.userId === null ? now.left : now.left + 1 });
+  return <AskState key={now.left} userId={userId}>{children}</AskState>;
 }
 
 function AskState({ userId, children }: { userId: string | null; children: React.ReactNode }) {
@@ -214,10 +217,7 @@ function AskState({ userId, children }: { userId: string | null; children: React
     }
   }, []);
 
-  React.useEffect(() => {
-    void refreshLibrary();
-    if (new URLSearchParams(window.location.search).get("mode") === "passages") setMode("passages");
-  }, [refreshLibrary]);
+  React.useEffect(() => { if (userId) void refreshLibrary(); }, [userId, refreshLibrary]);
 
   const unfinishedOf = React.useCallback((c: Conversation): Unfinished | null => {
     const last = c.turns[c.turns.length - 1];
