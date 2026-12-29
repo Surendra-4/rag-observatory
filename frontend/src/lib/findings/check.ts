@@ -34,8 +34,9 @@ function* inPost({ slug, date, topics, answer, sections }: Post): Generator<Prob
 
 const quotesNumber = (piece: Piece): boolean => (piece.type === "quote" ? piece.unit !== undefined : piece.type !== "words" && piece.pieces.some(quotesNumber));
 
-function* inTexts({ title, answer, head, sections, results: { facts } }: Post): Generator<Problem> {
+function* inTexts({ title, answer, head, mailed, sections, results: { facts } }: Post): Generator<Problem> {
   const texts: [where: string, text: Text][] = [["the title", title], ["the answer", answer]];
+  if (mailed?.source) texts.push(["the source in a mail", mailed.source]);
   if (head) texts.push(["the title in the head", head.title], ["the description in the head", head.description]);
   for (const { id, title, blocks } of sections) texts.push([id, title], ...blocks.flatMap(textsOf).map((text): [string, Text] => [id, text]));
   for (const [where, text] of texts) {
@@ -104,8 +105,11 @@ function* inBlocks({ sections, results }: Post): Generator<Problem> {
   }
 }
 
-/** What a chart is about, and what the small chart in the list shows, are named, and a name can be wrong. */
-function* inCharts({ chart, sections, results }: Post): Generator<Problem> {
+/** What a chart is about, what the small chart in the list shows and what a mail shows are named, and a name can be wrong. */
+function* inCharts({ chart, mailed, sections, results }: Post): Generator<Problem> {
+  if (mailed?.of !== undefined && !Object.hasOwn(results.sweeps, mailed.of) && !Object.hasOwn(results.bars, mailed.of)) {
+    yield ["the figure in a mail", `the results have no sweep and no bars “${mailed.of}”`];
+  }
   const drawn = sections.flatMap(({ id, blocks }) => blocks.flatMap((block) => (block.type === "sweep" || block.type === "bars" || block.type === "sets" ? [{ id, block }] : [])));
   for (const { id, block } of drawn) {
     if (block.about === undefined) continue;

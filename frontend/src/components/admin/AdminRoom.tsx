@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils/cn";
 import { Accounts } from "./Accounts";
 import { Freshness } from "./Freshness";
 import { Missing, NotOnThisServer } from "./Missing";
+import { NewFindings } from "./NewFindings";
 import { Numbers } from "./Numbers";
 import { Splits, Holds } from "./Splits";
 import { Trends } from "./Trends";
@@ -43,6 +44,7 @@ export function AdminRoom({ me }: { me: string }) {
       ) : problems.overview ? (
         <Note tone="warning" title="The numbers have not come yet" className="my-6">{problems.overview.message} The page keeps trying by itself.</Note>
       ) : <div className="py-6"><Waiting label="Loading the numbers" /></div>}
+      <NewFindings />
       <Accounts live={live} query={query} onQuery={setQuery} me={me} />
     </>
   );

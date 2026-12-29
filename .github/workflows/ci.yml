@@ -84,7 +84,7 @@ jobs:
           tests/test_evaluation_runs.py tests/test_evaluation_suggest.py tests/test_evaluation_together.py tests/test_every_route.py tests/test_pipelines_ask_pipeline.py
           tests/test_conversations.py tests/test_db.py tests/test_delete_account.py tests/test_empty_vocabulary.py
           tests/test_files_of_one_name.py tests/test_hosted_mode.py tests/test_ingest_metadata.py
-          tests/test_lab_api.py tests/test_model_changed.py tests/test_pipelines_api.py tests/test_pipelines_cuts.py
+          tests/test_lab_api.py tests/test_model_changed.py tests/test_newsletter.py tests/test_pipelines_api.py tests/test_pipelines_cuts.py
           tests/test_pipelines_desk.py tests/test_pipelines_export_out.py tests/test_pipelines_kept.py tests/test_pipelines_measures.py
           tests/test_pipelines_models.py tests/test_pipelines_modes_together.py tests/test_pipelines_question_together.py
           tests/test_pipelines_run.py

@@ -8,7 +8,7 @@ from __future__ import annotations
 import hmac
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from pydantic.networks import validate_email
 from sqlalchemy import CursorResult, and_, delete, exists, or_, select, update
@@ -46,6 +46,7 @@ from src.db.models import (
     UserStats,
 )
 from src.logging_setup import get_logger
+from src.newsletter import stopping
 
 logger = get_logger(__name__)
 
@@ -350,6 +351,7 @@ def delete_account(db: Session, user_id: str) -> None:
     db.execute(delete(UserStats).where(UserStats.user_id == user_id))
     db.execute(delete(EndedSession).where(EndedSession.user_id == user_id))
     db.execute(delete(SessionCutoff).where(SessionCutoff.user_id == user_id))
+    _stop_new_findings(db, user_id)
     db.execute(delete(User).where(User.id == user_id))
     db.execute(delete(SavedConversation).where(SavedConversation.user_id == user_id))
     db.execute(delete(UsageEvent).where(UsageEvent.user_id == user_id))
@@ -357,6 +359,15 @@ def delete_account(db: Session, user_id: str) -> None:
     # Of its pipelines and measurements, also where they are turned off now: they may have been on.
     for table in (SourceText, SavedPipeline, PassagePart, SavedTestSet, SavedTestRun):
         db.execute(delete(table).where(table.user_id == user_id))
+
+
+def _stop_new_findings(db: Session, user_id: str) -> None:
+    """The sign-up of the account's address for new findings by mail goes with the account, also one made without it. Of an
+    account whose address was never confirmed, only one that its own switch made: nothing shows that another is its own."""
+    # Locked first, so that a switch turned on at this moment waits for this and then finds no account.
+    account = db.execute(select(User.email, User.email_verified).where(User.id == user_id).with_for_update()).one_or_none()
+    if account is not None:
+        stopping.stop_address(db, account.email, stopping.DELETED, own_only=not account.email_verified)
 
 
 def _email_taken() -> AuthError:
@@ -445,7 +456,15 @@ def _waiting_hash(db: Session, email: str) -> Optional[str]:
 def upsert_oauth_user(
     db: Session, *, email: str, provider: str, name: Optional[str], avatar_url: Optional[str]
 ) -> User:
-    """Link an OAuth login to an existing account (by email) or create one.
+    """:func:`upsert_oauth_account`, for a caller that needs the account alone."""
+    return upsert_oauth_account(db, email=email, provider=provider, name=name, avatar_url=avatar_url)[0]
+
+
+def upsert_oauth_account(
+    db: Session, *, email: str, provider: str, name: Optional[str], avatar_url: Optional[str]
+) -> Tuple[User, bool]:
+    """Link an OAuth login to an existing account (by email) or create one; the
+    second value says whether it was made now.
 
     The provider has just proven ``email``. If the account was never proven,
     whoever made it may not own the address, so what they set (password,
@@ -455,6 +474,7 @@ def upsert_oauth_user(
     """
     email = _valid_email(email)
     user = get_user_by_email(db, email)
+    made = user is None
     if user is None:
         where_offered.check(where_offered.ACCOUNTS)  # as in add_local_user: whoever has an account can still sign in
         user = User(
@@ -484,7 +504,7 @@ def upsert_oauth_user(
         if name and not user.name:
             user.name = name
     db.flush()
-    return user
+    return user, made
 
 
 def begin_password_reset(db: Session, email: str) -> Optional[tuple[str, str]]:

@@ -1,7 +1,8 @@
 """Password-reset links and sign-up codes, sent to a real (local) mail server.
 
-The server here speaks just enough SMTP for one message and notes what it was
-told before and after the connection was encrypted. No outside network.
+The server here speaks just enough SMTP for the mails of one connection and notes what it was
+told before and after the connection was encrypted. No outside network. What the mails say, and
+the welcome mail and many mails over one connection, are held in ``test_mailing.py``.
 
 No test here measures seconds: a busy machine can need more of them for a
 password hash than a mail server is given. See ``clock`` and ``allowed``.
@@ -113,8 +114,18 @@ def _authority(tmp_path, label: str, names: tuple[str, ...] = ("localhost",)) ->
     return paths
 
 
+def part(raw: str, subtype: str = "plain") -> str:
+    """The text part (or, with "html", the HTML part) of a mail as it was sent."""
+    wanted = [one for one in message_from_string(raw).walk() if one.get_content_type() == f"text/{subtype}"]
+    (only,) = wanted
+    return only.get_payload(decode=True).decode()
+
+
 class MailServer:
-    """Enough SMTP for one message, noting what arrived encrypted and what did not."""
+    """Enough SMTP for the mails of one connection, noting what arrived encrypted and what did not.
+
+    It refuses the addresses of ``refuses``, and hangs up after ``hangs_up_after`` mails.
+    """
 
     def __init__(
         self,
@@ -123,10 +134,15 @@ class MailServer:
         starttls: bool = True,
         from_first_byte: bool = False,
         greeting_after: float = 0.0,
+        refuses: tuple[str, ...] = (),
+        hangs_up_after: int = 0,
     ):
         self.starttls = starttls and files is not None
         self.from_first_byte = from_first_byte
         self.greeting_after = greeting_after
+        self.refuses = refuses
+        self.hangs_up_after = hangs_up_after
+        self.connections = 0
         self.messages: list[dict] = []
         self.logins: list[tuple[str, str, bool]] = []  # (user, word, encrypted)
         self.said_in_clear: list[str] = []
@@ -157,6 +173,7 @@ class MailServer:
             except OSError:
                 return
             conn.settimeout(SILENT)
+            self.connections += 1
             try:
                 self._talk(conn)
             except (OSError, ssl.SSLError):
@@ -209,21 +226,30 @@ class MailServer:
                 sender = line
                 say("250 ok")
             elif verb == "RCPT":
-                to.append(line)
-                say("250 ok")
+                if any(f"<{address}>" in line for address in self.refuses):
+                    say("550 5.1.1 no such mailbox")
+                else:
+                    to.append(line)
+                    say("250 ok")
             elif verb == "DATA":
                 say("354 go on")
                 body = b""
-                while not body.endswith(b"\r\n.\r\n"):
+                while True:
                     more = lines.readline()
                     if not more:
                         return
-                    body += more
+                    if more == b".\r\n":
+                        break
+                    body += more[1:] if more.startswith(b".") else more  # a doubled dot, as every mail server undoes it
                 self.messages.append(
-                    {"from": sender, "to": to, "text": body[:-5].decode(), "encrypted": encrypted}
+                    {"from": sender, "to": to, "text": body[:-2].decode(), "encrypted": encrypted}
                 )
                 say("250 queued")
+                sender, to = None, []
+                if len(self.messages) == self.hangs_up_after:
+                    return
             elif verb in ("RSET", "NOOP"):
+                sender, to = None, []
                 say("250 ok")
             elif verb == "QUIT":
                 say("221 bye")
@@ -386,9 +412,10 @@ def test_the_link_arrives_encrypted_at_a_server_that_proved_who_it_is(mail):
     assert parsed["From"] == MAIL_USER and parsed["To"] == "r@example.com"
     assert parsed["Subject"] == "Reset your password for the RAG Observatory"
     assert parsed["Date"] and parsed["Message-ID"].endswith("@example.com>")
-    body = parsed.get_payload(decode=True).decode()
+    body = part(message["text"])
     assert "works once, for 60 minutes" in body
     assert f"{SITE}/reset?token={TOKEN}" in body
+    assert f'href="{SITE}/reset?token={TOKEN}"' in part(message["text"], "html")
 
 
 def test_the_link_is_one_unbroken_line_in_the_mail_as_sent(mail):
@@ -532,6 +559,8 @@ ACCOUNT_MAILS = {
     "a reset link": lambda: emails.send_password_reset("r@example.com", TOKEN),
     "a code": lambda: emails.send_signup_code("r@example.com", "04821773", minutes=60),
     "that there is an account": lambda: emails.send_account_exists("r@example.com"),
+    "a welcome": lambda: emails.send_welcome("r@example.com"),
+    "a confirmation": lambda: emails.send_newsletter_confirm("r@example.com", f"{SITE}/newsletter/confirm?t={TOKEN}"),
 }
 
 
@@ -559,9 +588,11 @@ def test_without_such_an_address_the_mail_names_none(mail, monkeypatch, said, va
         reset_settings_cache()
     assert ACCOUNT_MAILS[said]() is True
     headers = message_from_string(server.messages[0]["text"]).keys()
-    assert sorted(headers) == [
-        "Content-Transfer-Encoding", "Content-Type", "Date", "From", "MIME-Version", "Message-ID", "Subject", "To",
-    ]
+    # Each part says for itself how it is encoded.
+    assert sorted(headers) == ["Content-Type", "Date", "From", "MIME-Version", "Message-ID", "Subject", "To"]
+    parsed = message_from_string(server.messages[0]["text"])
+    assert parsed.get_content_type() == "multipart/alternative"
+    assert [one.get_content_type() for one in parsed.get_payload()] == ["text/plain", "text/html"]
 
 
 # --------------------------------------------------------------------------- #
@@ -711,7 +742,7 @@ def test_a_forgotten_password_is_reset_through_the_mail(site, mail, clock):
         _signup(client)
         _ask(clock, client.app, "r@example.com")
         (message,) = server.messages
-        body = message_from_string(message["text"]).get_payload(decode=True).decode()
+        body = part(message["text"])
         token = re.search(re.escape(SITE) + r"/reset\?token=(\S+)", body).group(1)
         changed = client.post(f"{API}/reset/confirm", json={"token": token, "password": NEW_WORD})
         assert changed.status_code == 200
@@ -817,7 +848,7 @@ def test_a_request_over_the_days_limit_leaves_the_link_sent_before_it(one_a_day,
     site.ask("zelda")
     site.ask("zelda")
     (message,) = server.messages
-    body = message_from_string(message["text"]).get_payload(decode=True).decode()
+    body = part(message["text"])
     token = re.search(re.escape(SITE) + r"/reset\?token=(\S+)", body).group(1)
     assert site.client.post(f"{API}/reset/confirm", json={"token": token, "password": NEW_WORD}).status_code == 200
 
@@ -893,12 +924,12 @@ def test_the_code_arrives_with_nothing_the_other_person_typed(mail, caplog):
     assert message["encrypted"] is True and message["to"][0].partition(":")[2] == "<r@example.com>"
     parsed = message_from_string(message["text"])
     assert (parsed["Subject"], parsed["To"]) == ("Your code for the RAG Observatory", "r@example.com")
-    body = parsed.get_payload(decode=True).decode()
+    body = part(message["text"])
     assert "04821773" in body.splitlines()  # on a line of its own
     assert "It works for 60 minutes." in body
     assert "If you didn't sign up, ignore this email: without the code, no account is made." in body
     assert "Don't give the code to anyone." in body
-    assert "http" not in body  # nothing to press
+    assert "http" not in body and "http" not in part(message["text"], "html")  # nothing to press
     assert "Sent a sign-up code" in caplog.text
     assert "r@example.com" not in caplog.text and "04821773" not in caplog.text
 
@@ -911,8 +942,9 @@ def test_an_address_that_has_an_account_is_told_so_and_given_no_code(mail, caplo
     assert message["encrypted"] is True and message["to"][0].partition(":")[2] == "<r@example.com>"
     parsed = message_from_string(message["text"])
     assert parsed["Subject"] == "You have an account at the RAG Observatory"
-    body = parsed.get_payload(decode=True).decode()
-    assert "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed." in body
+    body = part(message["text"])
+    said = " ".join(body.split())  # its lines are wrapped
+    assert "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed." in said
     assert f"{get_settings().auth.frontend_url}/login" in body.splitlines()
     assert "If it wasn't you, you can ignore this email." in body and "code" not in body
     assert "r@example.com" not in caplog.text
@@ -949,8 +981,8 @@ def test_signing_up_takes_the_code_from_the_mail(closed_site, mail):
         assert asked.status_code == 202, asked.text
         (message,) = server.messages  # there before the answer was
         assert message["to"][0].partition(":")[2] == "<r@example.com>"
-        body = message_from_string(message["text"]).get_payload(decode=True).decode()
-        assert "Eve" not in body
+        body = part(message["text"])
+        assert "Eve" not in body and "Eve" not in part(message["text"], "html")
         [code] = [line for line in body.splitlines() if line.isdigit()]
         done = client.post(f"{API}/signup/confirm", json={"signup_id": asked.json()["signup_id"], "code": code})
         assert done.status_code == 201, done.text

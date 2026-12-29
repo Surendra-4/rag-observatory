@@ -40,8 +40,8 @@ ON_THE_LIVE_SITE: Dict[str, str] = {
                   "reset_at? created_at",
     "users": "id email name? avatar_url? password_hash? provider email_verified reset_token? reset_token_expires? created_at updated_at",
 }
-# For pipelines of one's own, and for what fails on the site. Not there before the release that brings them, so until then
-# they may still change.
+# For pipelines of one's own, for what fails on the site, and for new findings by mail. Not there before the release that
+# brings them, so until then they may still change.
 NEW: Dict[str, str] = {
     "site_errors": "day kind place times first_at last_at route method? status? request_id? version?",
     "source_texts": "document user_id? at body",
@@ -50,6 +50,10 @@ NEW: Dict[str, str] = {
     "test_sets": "user_id id rev at head body",
     "test_runs": "user_id id test_set rev at state head body",
     "spent": "day what n",
+    "newsletter_subscribers": "id email state source wording asked_at confirmed_at? confirm_digest? stop_token",
+    "newsletter_proofs": "id address_hash source wording asked_at confirmed_at stopped_at stopped_by delete_after",
+    "newsletter_issues": "slug title subject text html started_at total sent failed",
+    "newsletter_deliveries": "slug subscriber_id state at",
 }
 
 

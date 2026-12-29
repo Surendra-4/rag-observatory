@@ -40,6 +40,8 @@ export const ADMIN_PAGE = { href: "/admin", label: "Admin" } as const;
 
 /** One sheet each, to come in by. Google and GitHub lead back to the last. */
 const SIGN_IN = ["/login", "/signup", "/reset", "/auth/callback"];
+/** One sheet each too: a link in a mail leads here, and there is one thing to press (components/newsletter/FromMail.tsx). */
+const FROM_A_MAIL = ["/newsletter/confirm", "/newsletter/stop"];
 
 /** They need an account. A new page of that sort is added here, or everyone may open it. */
 const OWN: readonly string[] = ["/files", "/ask", "/indexes", "/build", "/evaluate", "/account", "/dashboard", "/settings", ADMIN_PAGE.href];
@@ -73,6 +75,6 @@ export const fillsWindow = (pathname: string): boolean => pathname === "/ask";
 export function kindOf(pathname: string, pipelines = true): PageKind {
   if (!pipelines && WITH_PIPELINES.some(({ href }) => href === pathname)) return "reading";
   if (pathname === "/") return "home";
-  if (SIGN_IN.includes(pathname)) return "sign-in";
+  if (SIGN_IN.includes(pathname) || FROM_A_MAIL.includes(pathname)) return "sign-in";
   return OWN.includes(pathname) || OWN_FILE.test(pathname) ? "account" : "reading";
 }

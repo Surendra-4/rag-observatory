@@ -6,6 +6,8 @@ no class, and the first test here fails until somebody has thought about who may
 nobody, as a member, as another one and as the admin, with ids of their own, of somebody else and of nobody, and with
 bodies that no page would send.
 
+New findings by mail is on here, with stand-ins for its mails: without it none of its routes is there.
+
 Postgres with ``RAG_TEST_DATABASE_URL``.
 """
 
@@ -21,10 +23,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, update
 
 import src.api.ratelimit as ratelimit
+from src import newsletter
 from src.api.middleware import STRANGER_BYTES
+from src.auth import emails
 from src.config import Limit, LimitsSettings, get_settings
 from src.db.models import RateLimit, UploadPart, User
 from src.db.session import session_scope
+from src.newsletter import findings
 from tests.test_chat_model_from_environment import (  # noqa: F401
     ANTHROPIC,
     Provider,
@@ -42,14 +47,16 @@ class Class(NamedTuple):
     limit: str
     #: Why anyone may call it, or why nothing has to count it.
     why: str
+    #: What else counts it, where it is counted twice.
+    also: Tuple[str, ...] = ()
 
 
-def anyone(limit: str, why: str) -> Class:
-    return Class("anyone", limit, why)
+def anyone(limit: str, why: str, also: Tuple[str, ...] = ()) -> Class:
+    return Class("anyone", limit, why, also)
 
 
-def member(limit: str = "", why: str = "") -> Class:
-    return Class("signed in", limit, why)
+def member(limit: str = "", why: str = "", also: Tuple[str, ...] = ()) -> Class:
+    return Class("signed in", limit, why, also)
 
 
 ADMIN = Class("admin", "", "The admin is counted where members are, and never refused.")
@@ -75,6 +82,13 @@ CLASSES: Dict[str, Class] = {
     "GET /auth/{provider}/callback": anyone("oauth_callback", "Google or GitHub sends the browser back here, and the cookie shows that it was sent from here."),
     "POST /usage": anyone("usage_by_visitors", "Reads of the public pages are counted too. It always answers 204, whatever was sent."),
     "POST /page-errors": anyone("page_errors", "A page that broke says so, whoever was reading it: three words from fixed lists, and nothing of them."),
+    # ---- New findings by mail, only where it is on ---- #
+    "POST /newsletter/ask": anyone("newsletter_ask", "Nobody needs an account to ask. It answers the same for every address.",
+                                   also=("newsletter_ask_today",)),
+    "POST /newsletter/confirm": anyone("newsletter_act", "The token in the confirming mail is what lets them in."),
+    "POST /newsletter/stop": anyone("newsletter_act", "The token in the mail is what lets them in: a mail program has no other way."),
+    "GET /newsletter/mine": member(why=_OF_ONE_ROW),
+    "PUT /newsletter/mine": member("newsletter_ask", also=("newsletter_ask_today",)),
     # ---- One's own account ---- #
     "GET /auth/me": member(why=_OF_ONE_ROW),
     "GET /auth/me/stats": member(why=_OF_ONE_ROW),
@@ -147,6 +161,8 @@ CLASSES: Dict[str, Class] = {
         "DELETE /models/online/{provider}/key", "GET /models/online/{provider}/key", "POST /models/online/{provider}/validate",
         "GET /models/active", "POST /models/select",
         "GET /admin/overview", "GET /admin/accounts",
+        "GET /admin/newsletter", "POST /admin/newsletter/{slug}/test", "POST /admin/newsletter/{slug}/start",
+        "POST /admin/newsletter/{slug}/next", "POST /admin/newsletter/{slug}/again",
         # Only on a machine of one's own.
         "GET /indexes/recipes", "POST /indexes/recipes/validate", "GET /indexes", "GET /indexes/{name}", "POST /indexes",
         "POST /indexes/benchmark", "POST /indexes/{name}/switch", "POST /indexes/activate-default", "DELETE /indexes/{name}",
@@ -155,7 +171,10 @@ CLASSES: Dict[str, Class] = {
     )},
 }
 #: Those of the admin's that ask more of the admin than the others do: a confirmed address too.
-NAMES_PEOPLE = {"GET /admin/overview", "GET /admin/accounts"}
+NAMES_PEOPLE = {
+    "GET /admin/overview", "GET /admin/accounts", "GET /admin/newsletter", "POST /admin/newsletter/{slug}/test",
+    "POST /admin/newsletter/{slug}/start", "POST /admin/newsletter/{slug}/next", "POST /admin/newsletter/{slug}/again",
+}
 #: What ends the session it is called with: these come last, each with an account of its own.
 ENDS_THE_SESSION = {"POST /auth/logout", "POST /auth/sessions/end-all", "POST /auth/password", "POST /auth/delete"}
 
@@ -217,6 +236,10 @@ def _call(route: str, ids: Ids) -> Dict[str, Any]:
         "POST /usage": lambda: {"json": {"events": [{"name": "page_read", "kind": "home"}]}},
         "POST /page-errors": lambda: {"json": {"page": "/ask", "kind": "TypeError"}},
         "PUT /account/usage": lambda: {"json": {"counted": True}},
+        "POST /newsletter/ask": lambda: {"json": {"email": "reader@example.com"}},
+        "POST /newsletter/confirm": lambda: {"json": {"token": "0" * 43}},
+        "POST /newsletter/stop": lambda: {"json": {"token": "0" * 43}},
+        "PUT /newsletter/mine": lambda: {"json": {"on": True}},
         "POST /ingest/text": lambda: {"json": {"documents": ["Terns fly far."]}, "params": {"replaces": ids["doc"]}},
         "POST /ingest/files": lambda: {**a_file, "params": {"replaces": ids["doc"]}},
         "POST /ingest/paths": lambda: {"json": {"paths": ["x.txt"]}},
@@ -260,7 +283,7 @@ def _call(route: str, ids: Ids) -> Dict[str, Any]:
         "doc_id": "doc", "pipeline_id": "pipeline", "test_set_id": "set", "run_id": "run", "upload_id": "upload", "job_id": "job",
         "conversation_id": "conversation",
     }
-    known = {"provider": "google" if "/auth/" in path else "groq", "n": "0", "name": "a"}
+    known = {"provider": "google" if "/auth/" in path else "groq", "n": "0", "name": "a", "slug": "otters"}
     filled = re.sub(r"\{(\w+)(?::path)?\}", lambda place: ids[places[place[1]]] if place[1] in places else known[place[1]], path)
     under = "" if path in ("/health", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc") else API
     return {"method": method, "url": under + filled, "follow_redirects": False, **how}
@@ -324,13 +347,28 @@ def _suggests(there: Provider) -> None:
 
 
 @pytest.fixture
-def site(start, give, provider) -> Iterator[Callable[..., Tuple[TestClient, People]]]:  # noqa: F811
+def mails_by(tmp_path, monkeypatch) -> Iterator[None]:
+    """New findings by mail is there without a mail server: its mails are stand-ins, and its findings made up."""
+    file = tmp_path / "findings.json"
+    file.write_text(json.dumps([{"slug": "otters", "title": "Otters", "date": "2026-12-20", "verdict": "Yes.", "rest": "Often.", "figure": None}]))
+    monkeypatch.setattr(findings, "FILE", file)
+    monkeypatch.setattr(newsletter, "is_on", lambda settings=None: True)
+    monkeypatch.setattr(emails, "send_newsletter_confirm", lambda address, link, **how: True)
+    yield
+    findings._read.cache_clear()
+
+
+@pytest.fixture
+def site(start, give, provider, mails_by) -> Iterator[Callable[..., Tuple[TestClient, People]]]:  # noqa: F811
     """A server as the live site is, with people. Nobody is counted unless ``limits`` are on."""
 
     def _site(form: str = "hosted with pipelines", limits: bool = False, people: bool = True) -> Tuple[TestClient, People]:
         _suggests(provider)
         give(**ANTHROPIC)
-        c = start(**FORMS[form], RAG_LIMITS__ENABLED=str(limits).lower(), RAG_AUTH__GOOGLE_CLIENT_ID=_made_up(), RAG_AUTH__GOOGLE_CLIENT_SECRET=_made_up())
+        c = start(
+            **FORMS[form], RAG_LIMITS__ENABLED=str(limits).lower(), RAG_AUTH__GOOGLE_CLIENT_ID=_made_up(),
+            RAG_AUTH__GOOGLE_CLIENT_SECRET=_made_up(), RAG_NEWSLETTER__ENABLED="true", RAG_AUTH__RESET_FLOOR_SECONDS="0.5",
+        )
         return c, _people(c) if people else People({}, {}, {})
 
     yield _site
@@ -352,7 +390,7 @@ def test_every_route_of_the_server_stands_in_one_class_and_nothing_else_does(sit
     assert set(CLASSES) - seen == set() and len(seen) > 90
     for route, its in CLASSES.items():
         assert its.may == "signed in" and its.limit or its.why, route  # else somebody has to say why
-        assert not its.limit or its.limit in ratelimit._ACTIONS, route
+        assert all(limit in ratelimit._ACTIONS for limit in (its.limit, *its.also) if limit), route
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -483,7 +521,7 @@ def test_each_route_is_counted_by_what_its_class_says_and_refuses_when_it_is_too
             r = c.post(f"{API}/auth/signup", json={"email": f"{name}@example.com", "password": MINE})
             who = {"Authorization": f"Bearer {_ok(r)['access_token']}"}  # an account of its own
         counted, _ = _counted(c, route, who, ids)
-        rules = {name for name, _ in ratelimit._ACTIONS[its.limit].rules} if its.limit else set()
+        rules = {name for action in (its.limit, *its.also) if action for name, _ in ratelimit._ACTIONS[action].rules}
         if not (counted <= rules and bool(counted) == bool(rules)):
             wrong.append((route, sorted(counted), sorted(rules)))
     assert wrong == []
@@ -500,7 +538,8 @@ def test_what_is_over_a_limit_is_refused_and_says_when_to_come_back(site, monkey
     seen = 0
     for route in _routes(c):
         its = CLASSES[route]
-        if its.may != "signed in" or not its.limit or route in ENDS_THE_SESSION:
+        # The newsletter's switch is counted for the network too, as asking is: see tests/test_newsletter.py.
+        if its.may != "signed in" or not its.limit or route in ENDS_THE_SESSION | {"PUT /newsletter/mine"}:
             continue
         _counted(c, route, people.bob, ids)  # an account of its own is counted, whatever the ids are
         again = _send(c, route, people.bob, ids)

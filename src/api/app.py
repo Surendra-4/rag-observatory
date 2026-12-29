@@ -46,7 +46,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src import failures, usage, where_offered
+from src import failures, newsletter, usage, where_offered
 from src.api import ratelimit
 from src.api.dependencies import (
     get_current_user,
@@ -202,11 +202,13 @@ def _say_what_is_in_use(settings: Settings) -> None:
 def _make_tables_and_sweep() -> None:
     from src.auth.signups import forget_ended
     from src.db.session import init_db, session_scope
+    from src.newsletter import sweeps
 
     init_db()
     with session_scope() as db:
         forget_ended(db)  # nobody may sign up again for a long time
         failures.forget_old(db)
+        sweeps.forget_old(db)  # also where new findings by mail are off now: they may have been on
     usage.forget_old()
 
 
@@ -238,10 +240,13 @@ async def _write_out_what_waits() -> None:
 
 async def _forget_old_usage_every_day() -> None:
     """For a server that runs for long: one that starts looks for itself."""
+    from src.newsletter import sweeps
+
     while True:
         await asyncio.sleep(usage.SWEEP_EVERY_S)
         await run_in_threadpool(usage.forget_old)
         await run_in_threadpool(failures.forget_old_now)
+        await run_in_threadpool(sweeps.run_now)
 
 
 def _wire_job_metrics(job_registry) -> None:
@@ -349,6 +354,16 @@ def create_app(
             app.include_router(router, prefix="/api/v1", dependencies=[Depends(get_current_user)])
     else:
         app.openapi = partial(_described_without_pipelines, app)  # type: ignore[method-assign]
+    from src.api.routes import newsletter as newsletter_routes
+
+    # Always there: a mail that was sent has to be able to stop the mails, whatever the settings are by then.
+    app.include_router(newsletter_routes.stop_router, prefix="/api/v1")
+    if newsletter.is_on(resolved):  # else nothing more of it is there
+        from src.api.routes import admin_newsletter
+
+        app.add_exception_handler(Refused, refused)  # also where there are no pipelines
+        app.include_router(newsletter_routes.router, prefix="/api/v1")  # each route says who may use it
+        app.include_router(admin_newsletter.router, prefix="/api/v1", dependencies=[Depends(require_site_admin)])
     # Access control lives here, so a new route is never open by accident. Single
     # admin-only routes inside the member routers declare it themselves. Rate
     # limits for what costs money or fills the server follow the guard.

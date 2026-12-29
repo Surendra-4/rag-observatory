@@ -27,8 +27,9 @@ change most:
 3. the address typed in a sign-in or reset request, whether or not it has an
    account, so that a refusal says nothing about that, or the one a sign-up code
    would go to;
-4. the server as a whole, for the sign-up codes it sends in a day, and for the
-   reset mails: its mail account has a limit of its own.
+4. the server as a whole, for the sign-up codes it sends in a day, for the
+   reset mails, and for the mails that confirm a sign-up for new findings: its
+   mail account has a limit of its own.
 
 All the rules of one request are counted in one transaction, a stage at a time.
 A stage that refuses ends the counting, so whatever a refused caller sends next,
@@ -127,6 +128,10 @@ _ACTIONS: Dict[str, _Action] = {
     "reset_mails_today": _Action("This site has sent all the reset mails it can for today.", (
         ("reset_mails_per_day", ("server",)),
     )),
+    # Nobody is told: see ``_welcome`` in src.api.routes.auth.
+    "welcome_mails_today": _Action("This site has sent all the welcome mails it can for today.", (
+        ("welcome_mails_per_day", ("server",)),
+    )),
     "reset_confirm": _Action("Too many password reset attempts.", (
         ("reset_confirm_per_block", ("block",)),
         ("reset_confirm_per_caller", ("caller",)),
@@ -175,6 +180,20 @@ _ACTIONS: Dict[str, _Action] = {
     "password_change": _Action("Too many password change attempts.", (("password_change", ("account",)),)),
     # The same count: both are guesses at the account's current password.
     "account_deletion": _Action("Too many attempts to delete this account.", (("password_change", ("account",)),)),
+    # New findings by mail: asking for them, and pressing the links in those mails.
+    "newsletter_ask": _Action("Too many sign-ups for new findings.", (
+        ("newsletter_ask_per_block", ("block",)),
+        ("newsletter_ask_per_caller", ("caller",)),
+        ("newsletter_ask_per_address", ("address",)),
+    )),
+    # The route answers this one with a code and words of its own: see src.api.routes.newsletter.
+    "newsletter_ask_today": _Action("Too many sign-ups today.", (
+        ("newsletter_confirm_mails_per_day", ("server",)),
+    )),
+    "newsletter_act": _Action("Too many presses on the links in these mails.", (
+        ("newsletter_act_per_block", ("block",)),
+        ("newsletter_act_per_caller", ("caller",)),
+    )),
 }
 
 # The stage each subject is counted in (see the module's docstring). A rule's

@@ -48,6 +48,11 @@ export const TERMS_OF_USE = { page: "/terms", title: "Terms", sentence: "What yo
  */
 export const FROM_AGE = 13;
 export const PARENT_AGREES_BELOW = 18;
+/**
+ * New findings by mail is for people from this age, older than the site itself: in the EU a newsletter rests on consent,
+ * and below 16 a parent's consent would be needed, which the site cannot check. A younger reader has the feed.
+ */
+export const NEWSLETTER_FROM_AGE = 16;
 export const ANSWERED_WITHIN = "four weeks";
 export const COMPLAINT_ACKNOWLEDGED_WITHIN = "24 hours";
 export const COMPLAINT_DECIDED_WITHIN = "7 days";

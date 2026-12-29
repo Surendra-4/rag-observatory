@@ -28,7 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from src import where_offered
+from src import newsletter, where_offered
 from src.api import ratelimit
 from src.api.auth_schemas import (
     CodeSent,
@@ -52,7 +52,13 @@ from src.api.dependencies import (
     unauthorized,
 )
 from src.auth import oauth, service, signups
-from src.auth.emails import reset_links_reach_people, send_account_exists, send_password_reset, send_signup_code
+from src.auth.emails import (
+    reset_links_reach_people,
+    send_account_exists,
+    send_password_reset,
+    send_signup_code,
+    send_welcome,
+)
 from src.auth.security import generate_state
 from src.config import get_settings
 from src.db.models import User
@@ -75,6 +81,8 @@ _resets: set[asyncio.Task] = set()
 _MAIL_MARGIN_SECONDS = 0.2
 # How long someone signing up waits for the mail server to take their code.
 SIGN_UP_MAIL_SECONDS = 20
+# And how long whoever just got an account waits for it to take the mail that welcomes them.
+WELCOME_MAIL_SECONDS = 5
 
 
 def _token_response(user, request_id: str, count: Count) -> TokenResponse:
@@ -89,6 +97,27 @@ def _token_response(user, request_id: str, count: Count) -> TokenResponse:
     )
 
 
+def _welcome(request: Request, email: str) -> None:
+    """Mail a new account, whose address is confirmed, once: before the answer,
+    because some hosts stop a server's work once its response has gone. Whatever
+    fails is logged and changes nothing."""
+    if not get_settings().auth.smtp_host:
+        return
+    counted: list = []
+    sent = False
+    try:
+        counted = ratelimit.enforce(request, "welcome_mails_today")
+        sent = send_welcome(email, deadline=time.monotonic() + WELCOME_MAIL_SECONDS)
+    except ratelimit.TooManyRequests:
+        logger.warning(
+            "No welcome mail was sent: this site has sent all it may for today (RAG_LIMITS__WELCOME_MAILS_PER_DAY)"
+        )
+    except Exception as exc:
+        logger.error("Welcome mail could not be sent (%s)", type(exc).__name__)
+    if not sent:
+        ratelimit.give_back(counted)  # no mail went out
+
+
 @router.get("/providers", response_model=ProvidersAvailable)
 def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
     cfg = get_settings().auth
@@ -101,6 +130,7 @@ def providers(request_id: str = Depends(get_request_id)) -> ProvidersAvailable:
         confirm_email=signups.code_needed(),
         usage_counted=counting(),
         pipelines=get_settings().pipelines.enabled or None,
+        newsletter=newsletter.is_on(),
         request_id=request_id,
     )
 
@@ -179,6 +209,7 @@ def confirm_signup(
     user = signups.confirm(db, signup_id=req.signup_id, code=req.code)
     db.commit()
     db.refresh(user)
+    _welcome(request, user.email)
     return _token_response(user, request_id, count)
 
 
@@ -430,7 +461,7 @@ def oauth_callback(
     try:
         token = oauth.exchange_code(provider, code)
         info = oauth.fetch_user(provider, token)
-        user = service.upsert_oauth_user(
+        user, made = service.upsert_oauth_account(
             db, email=info.email, provider=provider, name=info.name, avatar_url=info.avatar_url
         )
     except (oauth.OAuthError, service.AuthError) as exc:
@@ -442,6 +473,8 @@ def oauth_callback(
     db.commit()
     db.refresh(user)
     count(user.id, "signed_in", kind=provider)
+    if made:  # not at a later sign-in, and not where an account that was there is linked
+        _welcome(request, user.email)
 
     # Fragment carries the token to the SPA without hitting the server/logs.
     answer = {"access_token": service.issue_token(user)}

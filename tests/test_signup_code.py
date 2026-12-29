@@ -54,6 +54,14 @@ def told(monkeypatch) -> List[str]:
     return addresses
 
 
+@pytest.fixture(autouse=True)
+def welcomed(monkeypatch) -> List[str]:
+    """The addresses that were welcomed by mail once their account was made (``test_mailing.py`` holds that mail)."""
+    addresses: List[str] = []
+    monkeypatch.setattr("src.api.routes.auth.send_welcome", lambda email, *, deadline: addresses.append(email) or True)
+    return addresses
+
+
 @pytest.fixture
 def start(temp_dir, monkeypatch, database_url, mails) -> Iterator[Start]:
     """Start a server people sign in to, with a mail server set up; ``env`` on top."""
@@ -115,7 +123,7 @@ def _count(model) -> int:
 # --------------------------------------------------------------------------- #
 
 
-def test_the_code_makes_the_account_and_nothing_does_before_it(start, mails):
+def test_the_code_makes_the_account_and_nothing_does_before_it(start, mails, welcomed):
     c = start()
     assert c.get(f"{API}/providers").json()["confirm_email"] is True
     r = _sign_up(c, " Ann@Example.com ")
@@ -125,9 +133,11 @@ def test_the_code_makes_the_account_and_nothing_does_before_it(start, mails):
     [(to, code)] = mails
     assert to == ANN and len(code) == 8 and code.isdigit() and code not in r.text
     assert (_count(User), _count(PendingSignup)) == (0, 1)
+    assert welcomed == []
 
     done = _confirm(c, r.json()["signup_id"], code)
     assert done.status_code == 201, done.text
+    assert welcomed == [ANN]
     me = c.get(f"{API}/me", headers={"Authorization": f"Bearer {done.json()['access_token']}"}).json()["user"]
     assert (me["email"], me["name"], me["email_verified"], me["has_password"]) == (ANN, "Ann", True, True)
     assert (_count(User), _count(PendingSignup)) == (1, 0)

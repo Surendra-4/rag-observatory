@@ -16,6 +16,7 @@ export * as jobsApi from "./jobs";
 export * as authApi from "./auth";
 export * as accountApi from "./account";
 export * as adminApi from "./admin";
+export * as newsletterApi from "./newsletter";
 export * as labApi from "./lab";
 export * as studyApi from "./study";
 export * as pipelinesApi from "./pipelines";
