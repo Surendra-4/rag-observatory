@@ -883,6 +883,7 @@ def test_the_setup_gives_no_secret_and_no_address_away(start, database_url, tmp_
         **{name: f"http://{word}.internal:8080" if name.endswith("URL") else word for name, word in words.items()},
         "RAG_AUTH__ADMIN_EMAILS": f"admin@example.com,{words['RAG_AUTH__ADMIN_EMAILS']}@example.com",
         "RAG_ALERTS__TO": f"{words['RAG_ALERTS__TO']}@example.com",
+        "RAG_NEWSLETTER__SENDER": f"{words['RAG_NEWSLETTER__SENDER']}@example.com",  # a sender has to be an address
         "RAG_LLM__ALLOWED_BASE_URLS": f'["http://{model_server}.internal/v1"]',
         "RAG_SECRET_KEY": secret_key,
     })
