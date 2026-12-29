@@ -92,6 +92,7 @@ it("asks for an account on every page of the app but those that are for everyone
   expect(pages.length).toBeGreaterThan(12);
   // But for the page that opens the link to a pipeline, which is for everyone too, once it is written.
   expect(pages.filter((page) => kindOf(page) !== "account" && page !== "/p").sort()).toEqual([
-    "/", "/about", "/auth/callback", "/findings", "/findings/one", "/learn", "/learn/glossary", "/learn/one", "/login", "/privacy", "/reset", "/signup", "/support", "/terms",
+    "/", "/about", "/auth/callback", "/findings", "/findings/one", "/learn", "/learn/glossary", "/learn/one", "/login",
+    "/newsletter/confirm", "/newsletter/stop", "/privacy", "/reset", "/signup", "/support", "/terms",
   ]);
 });

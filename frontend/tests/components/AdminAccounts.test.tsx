@@ -5,6 +5,7 @@ import { dateOf, exact } from "@/components/admin/words";
 import type { AdminAccount } from "@/lib/api/types";
 import { account, ACCOUNTS, accountsOf, ME, overviewOf } from "../setup/adminAnswers";
 import { standInForFetch, type Sent } from "../unit/studyServer";
+import { newsletterOf } from "../setup/newsletterAnswers";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ status: "authenticated", ready: true, user: { id: "u-admin", is_admin: true } }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin", useRouter: () => ({ replace: () => {}, push: () => {} }) }));
@@ -21,6 +22,7 @@ beforeEach(() => {
   sent = standInForFetch(({ path, query }) => {
     if (broken) return new Response(JSON.stringify({ message: "Broken." }), { status: 500 });
     if (path.endsWith("/overview")) return overviewOf(Number(query.get("days")));
+    if (path.endsWith("/newsletter")) return newsletterOf();
     const { rows, matching, total } = list(query);
     return accountsOf(query, rows, matching, total);
   });

@@ -45,7 +45,7 @@ import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 const PARTS = [
   "In short", "Who runs this site", "Why it keeps this", "Who else gets your data", "What the admin sees", "How long it is kept", "Your rights", "What you can do yourself",
   "If you delete your account", "Questions and complaints", "If data is lost or stolen", "People under 18", "When this page changes",
-  "Your account", "Your files", "Your indexes", "Your questions", "Your conversations", "Counting how you use the site",
+  "Your account", "Your files", "Your indexes", "Your questions", "Your conversations", "New findings by mail", "Counting how you use the site",
   "The server’s log", "Limits", "In your browser", "Servers without sign-in",
 ];
 
@@ -332,11 +332,14 @@ describe("the privacy page", () => {
   it("says all that is counted for the whole site at once", () => {
     render(<Privacy />);
     expect(screen.getByText(/^Some things it counts for the whole site at once/)).toHaveTextContent(
-      "Some things it counts for the whole site at once: the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
+      "Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail and the mails of findings, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
     );
     const forTheSite = Array.from(codeIn("../src").matchAll(/\("(\w+)", \("server",\)\)/g), ([, rule]) => rule);
-    expect(forTheSite.sort()).toEqual(["page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors"]);
+    expect(forTheSite.sort()).toEqual(["newsletter_confirm_mails_per_day", "page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors", "welcome_mails_per_day"]);
     expect(codeIn("../src")).toMatch(/ratelimit\.take\("failure_mails", /);
+    // The mails of findings are counted for the day under one name, whoever they go to.
+    expect(read("src/newsletter/issues.py")).toMatch(/^DAY_COUNT = "newsletter_mails"$/m);
+    expect(read("src/newsletter/issues.py")).toMatch(/ratelimit\.take\(DAY_COUNT, /);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
@@ -430,13 +433,16 @@ describe("what it says of the companies that carry this copy's mail", () => {
     return { server: screen.getByText(/^A mail server, if one is set up/).textContent, contact: document.querySelector("#contact p")!.textContent };
   }
 
-  const SERVER = "A mail server, if one is set up, receives your email address, with the code when you sign up and with the link when you ask for a new password.";
-  const NAMED = "A mail server, if one is set up, receives your email address and the mail itself, with the code when you sign up and with the link when you ask for a new password. On this site that is Example Mail, a company in Norway.";
+  /** Said after everything else of the mail server, whatever is set. */
+  const LIST = " If a mail cannot be delivered, or someone marks it as spam, a mail service may keep that address on a list of its own, so that it is not written to again.";
+  const SERVER = "A mail server, if one is set up, receives your email address, with the code when you sign up, with the link when you ask for a new password, with the mail about how to start, and with new findings if you asked for them." + LIST;
+  const NAMED_ALONE = "A mail server, if one is set up, receives your email address and the mail itself, with the code when you sign up, with the link when you ask for a new password, with the mail about how to start, and with new findings if you asked for them. On this site that is Example Mail, a company in Norway.";
+  const NAMED = NAMED_ALONE + LIST;
   const WRITE = `If you have a question about this page, write to ${ADDRESS}.`;
 
   it("says all of it where everything is set", () => {
     expect(said(EVERYTHING)).toEqual({
-      server: `${NAMED} It keeps a copy of each mail for 10 days. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`,
+      server: `${NAMED_ALONE} It keeps a copy of each mail for 10 days. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.${LIST}`,
       contact: `${WRITE} Mail to this address is passed on by Example Domains and kept in a mailbox at Example Post. Answers go out through Example Mail.`,
     });
   });
@@ -474,8 +480,9 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     withAddress();
     render(<Privacy />);
     const short = part("In short");
-    expect(Array.from(short.querySelectorAll("b"), (b) => b.textContent)).toEqual(["Who", "What", "Why", "Who else", "The admin", "Answers", "How long", "Your rights", "Your age"]);
+    expect(Array.from(short.querySelectorAll("b"), (b) => b.textContent)).toEqual(["Who", "What", "Why", "Who else", "The admin", "Mails", "Answers", "How long", "Your rights", "Your age"]);
     expect(short).toHaveTextContent("The admin: sees each account’s name and email address, and how much it is used. Never your questions, your answers or your files. See What the admin sees.");
+    expect(short).toHaveTextContent("Mails: a code or a link when you ask for one, and one mail about how to start. New findings come by mail only if you ask, and no mail tracks you. See New findings by mail.");
     expect(short).toHaveTextContent("Who: ragobservatory.com is run by one person, Surendra.");
     expect(short).toHaveTextContent("the site keeps your account, the text of the files you add, what you ask, and the answers. It also counts how you use it, unless you turn that off.");
     expect(short).toHaveTextContent("To answer you, the site sends your question and the passages it found to the chat model. They can be in another country than you.");
@@ -504,12 +511,15 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     withAddress();
     render(<Privacy />);
     const reasons = table("Why it keeps this");
-    expect(Object.keys(reasons)).toEqual(["To do what you ask", "To stay safe and working", "To get better", "To answer you"]);
-    expect(reasons["To do what you ask"]).toContain("the mails with a code or a link. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.");
+    expect(Object.keys(reasons)).toEqual(["To do what you ask", "To send what you asked for", "To stay safe and working", "To get better", "To answer you"]);
+    expect(reasons["To do what you ask"]).toContain("the mails with a code or a link, and one about how to start. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.");
+    expect(reasons["To send what you asked for"]).toBe("Your email address, if you ask for new findings by mail. You agree to that when you press the button in the first mail, or turn the switch on in your account. You can take it back at any time.");
     for (const name of ["To stay safe and working", "To get better"]) expect(reasons[name]).toMatch(/legitimate interest/);
     expect(reasons["To get better"]).toMatch(/It is never what you typed or added, and you can turn it off\.$/);
     // The last of these goes to the admin alone.
-    expect(Array.from(server.matchAll(/^def (send_\w+)\(/gm), ([, name]) => name).sort()).toEqual(["send_account_exists", "send_failure", "send_password_reset", "send_signup_code"]);
+    expect(Array.from(server.matchAll(/^def (send_\w+)\(/gm), ([, name]) => name).sort()).toEqual([
+      "send_account_exists", "send_batch", "send_failure", "send_newsletter_confirm", "send_password_reset", "send_signup_code", "send_test", "send_welcome",
+    ]);
   });
 
   it("is right about what an account needs, and that nobody is asked how old they are", () => {
@@ -533,6 +543,7 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     expect(table("How long it is kept")).toEqual({
       "Your account and what is in it": "Until you delete it. It has no end date, even if nobody uses it. Of your conversations the site keeps the 30 most recent.",
       "A sign-up you did not finish": "An hour. It goes the next time anyone signs up after that, or when the server starts.",
+      "New findings by mail": "Your address until you stop the mails. A sign-up you do not confirm: 7 days. After you stop, a record that you had asked, with your address only as a keyed hash: 3 years. Whoever runs the site can set other times.",
       "A sign-in, and a link for a new password": "A sign-in works for a week, or until you sign out. The link works for an hour. Whoever runs the site can set another time for both.",
       "What is counted": "12 months. If you turn counting off, what was counted for you goes at once.",
       "What failed": "30 days.",
@@ -542,6 +553,8 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
       "Mail you write to me": "In my mailbox until I delete it. You can ask me to.",
     });
     expect(read("src/conversations.py")).toMatch(/^KEEP = 30$/m);
+    expect(server).toMatch(/^ {4}unconfirmed_days: int = Field\(default=7, ge=1\)$/m);
+    expect(server).toMatch(/^ {4}proof_days: int = Field\(default=1095, ge=1\)$/m); // three years
     expect(read("src/auth/signups.py")).toMatch(/^CODE_MINUTES = 60$/m);
     expect(server).toMatch(/^ {4}jwt_expiry_minutes: int = 60 \* 24 \* 7\b/m);
     expect(server).toMatch(/^ {4}reset_token_expiry_minutes: int = 60$/m);
@@ -590,6 +603,7 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
       "You can turn off the counting, and delete files, conversations or your account: What you can do yourself says how. Your parent can help you.",
       "To see what the site has about you, look on the Account page and in the app, or write to me. A parent or guardian can write too. I may ask them to show that the account is yours.",
       "There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.",
+      "New findings by mail are for people of 16 and over. If you are younger, a parent or guardian can ask for them with their own address.",
     ]);
     for (const link of within(young).getAllByRole("link").map((one) => one.getAttribute("href")!)) {
       if (link.startsWith("#")) expect(document.querySelector(link)).toBeInTheDocument();
@@ -912,6 +926,10 @@ describe("what it says where the server has pipelines", () => {
       chunks: /It keeps each passage, a list of numbers made from it/,
       conversations: /The server saves your conversations with your account/,
       ended_sessions: /the server stores a hash of the token/,
+      newsletter_deliveries: /For each finding that is mailed, the site keeps the mail, and whether it went to you, until you stop\./,
+      newsletter_issues: /For each finding that is mailed, the site keeps the mail/,
+      newsletter_proofs: /the site keeps a record for 3 years: when you asked, confirmed and stopped, how you stopped, which wording you saw, and your address only as a keyed hash/,
+      newsletter_subscribers: /The site keeps your address, whether you asked with the form or with the switch, which wording you saw, and when you asked and confirmed/,
       passage_parts: /the server also keeps the passages made for it/,
       pending_signups: /Until then the server keeps what you typed/,
       pipelines: /Pipelines you save in Build are kept with your account/,
@@ -986,7 +1004,7 @@ describe("what it says where the server has pipelines", () => {
     ["limits", /^Each count is stored/, "whom it counted is never written down. The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."],
     ["services", /^The database holds/, "The database holds the accounts, your conversations, your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, what is counted of how you use the site and, on some setups, the passages of your files."],
     ["services", /^The chat model receives/, "The chat model receives your questions and the passages they are answered from, and what your pipelines and measurements send it, as Your questions says."],
-    ["why", /^To do what you ask/, "Your account, your files, your questions and the answers, your pipelines and test questions, and the mails with a code or a link."],
+    ["why", /^To do what you ask/, "Your account, your files, your questions and the answers, your pipelines and test questions, and the mails with a code or a link, and one about how to start."],
     ["kept", /^Your account and what is in it/, "Of your conversations the site keeps the 30 most recent. It keeps as many of your measurements, unless whoever runs the site set another number."],
     ["rights", /^Take it with you/, "Pipelines and measurements you can save as files in the app. For the rest, write to me, and I send it as a file that other programs can read."],
     ["deleting", /^The server deletes your account/, "your account, your conversations, your private files, the text kept from them, your pipelines with the passages made for them, your test questions and measurements, any file still on its way in,"],
@@ -1094,6 +1112,7 @@ describe("what it says of the admin’s own page", () => {
       "If you turn counting off, the admin sees your name, your email address, when your account was made, how you sign in and whether your address is confirmed, and nothing of what you do. You are then one of the accounts. What you keep here is in the totals of what the site holds, and in how many accounts have a file. You are in no number of what accounts did.",
       "The page also adds things up: how many accounts there are, how many are new, how they sign in, and how many were active now, today, this week and this month. By day it shows how many questions, searches and added files there were, and which pages were opened. These are exact numbers of what accounts did, and the admin’s own account is not in them.",
       "It shows three things for the whole site, every account included: how often the chat model was asked, how much failed, and how many files, passages and conversations the site holds.",
+      "Of new findings by mail the admin sees how many people asked, confirmed and stopped, and how many mails of each finding were sent or failed. Not their addresses. The admin sends each finding from this page.",
       "Nothing new is kept for this page: it shows what the site kept already. One value is noted more often than before. When you were last active is now also noted while you use the site signed in, at most once a minute, and only while counting is on.",
       "What the page shows is sent to nobody else, and the server writes none of it to its log. What the admin types to find an account travels outside the address of the request, so that no log of addresses holds it.",
       "This is so since 29 December 2026. Before, the admin saw totals only.",

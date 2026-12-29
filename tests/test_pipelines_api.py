@@ -174,7 +174,8 @@ def test_off_no_route_of_it_is_there_and_the_server_does_not_say_a_word_of_it(st
     for model, field in (("AskRequest", "pipeline"), ("SearchRequest", "draft"), ("AskResponse", "spent"), ("ProvidersAvailable", "pipelines")):
         assert field not in described[model]["properties"]
     assert set(client.get(f"{API}/auth/providers").json()) == {
-        "password", "google", "github", "auth_required", "password_reset", "confirm_email", "usage_counted", "request_id",
+        "password", "google", "github", "auth_required", "password_reset", "confirm_email", "usage_counted", "newsletter",
+        "request_id",
     }
 
 

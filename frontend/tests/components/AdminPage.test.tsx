@@ -12,6 +12,7 @@ import { countedPage } from "@/components/layout/useCountedPages";
 import { documentsApi, statusApi, type AuthUser } from "@/lib/api";
 import { pageAt } from "@/lib/pageErrors";
 import { accountsOf, AS_OF, emptyOverview, ME, overviewOf, unknownOverview } from "../setup/adminAnswers";
+import { newsletterOf } from "../setup/newsletterAnswers";
 import { expectAccessible } from "../setup/accessible";
 import { standInForFetch, type Sent } from "../unit/studyServer";
 import type { AdminOverview } from "@/lib/api/types";
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
   sent = standInForFetch(({ path, query }) => {
     if (answer.status !== 200) return new Response(JSON.stringify({ message: "No." }), { status: answer.status });
+    if (path.endsWith("/newsletter")) return newsletterOf();
     return path.endsWith("/overview") ? answer.overview(Number(query.get("days"))) : accountsOf(query);
   });
 });
@@ -97,11 +99,12 @@ describe("who may see the admin page", () => {
     expect(sent).toEqual([]);
   });
 
-  it("asks both of the two routes for the admin, with their own sign-in and nothing else", async () => {
+  it("asks its three routes for the admin, with their own sign-in and nothing else", async () => {
     render(<AdminPage />);
     await waitFor(() => expect(admin()).toBeInTheDocument());
-    await waitFor(() => expect(ofAdmin(sent)).toHaveLength(2));
-    const [overview, accounts] = ofAdmin(sent);
+    await waitFor(() => expect(ofAdmin(sent)).toHaveLength(3));
+    const [overview, accounts, mails] = ["/overview", "/accounts", "/newsletter"].map((end) => ofAdmin(sent).find(({ path }) => path.endsWith(end))!);
+    expect([mails.path, mails.method, mails.query.toString()]).toEqual(["/api/v1/admin/newsletter", "GET", ""]);
     expect([overview.path, overview.query.toString()]).toEqual(["/api/v1/admin/overview", "days=30"]);
     expect([accounts.path, Object.fromEntries(accounts.query), accounts.find]).toEqual(["/api/v1/admin/accounts", { offset: "0", limit: "50", sort: "last_active", order: "desc" }, undefined]);
     await waitFor(() => expect(document.title).toBe("Admin · The RAG Observatory"));
@@ -137,7 +140,7 @@ describe("who may see the admin page", () => {
     render(<AdminPage />);
     await waitFor(() => expect(missing()).toBeInTheDocument());
     const asked = sent.length;
-    expect(asked).toBeLessThanOrEqual(2);
+    expect(asked).toBeLessThanOrEqual(3); // the numbers, the accounts and the mails, at once
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     await settle();
     expect(sent).toHaveLength(asked);

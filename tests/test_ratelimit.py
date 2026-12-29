@@ -95,6 +95,13 @@ def codes(monkeypatch) -> List[str]:
 
 
 @pytest.fixture(autouse=True)
+def newsletter_mails(monkeypatch) -> None:
+    """New findings by mail is there where a test turns it on, without a mail server: its mails are stand-ins."""
+    monkeypatch.setattr("src.newsletter.is_on", lambda settings=None: (settings or get_settings()).newsletter.enabled)
+    monkeypatch.setattr("src.auth.emails.send_newsletter_confirm", lambda address, link, **how: True)
+
+
+@pytest.fixture(autouse=True)
 def exchanges(monkeypatch) -> List[str]:
     """GitHub, as far as these tests go: it refuses every code, and each one it is asked about is noted."""
     asked: List[str] = []
@@ -118,6 +125,8 @@ def _only(rule: str = "", times: int = 3) -> Dict[str, str]:
         env[f"RAG_LIMITS__{rule.upper()}"] = f"[{times}, {_usual(rule).seconds}]"
     if rule in ("saving", "making", "measuring"):
         env["RAG_PIPELINES__ENABLED"] = "true"
+    if rule.startswith("newsletter"):
+        env.update(RAG_NEWSLETTER__ENABLED="true", RAG_AUTH__RESET_FLOOR_SECONDS="0.5")
     return env
 
 
@@ -205,6 +214,15 @@ def _back_from_github(c, caller=CALLER):
     """With a state cookie made up to match the state, as anyone can."""
     headers = {**_from(caller), "Cookie": "rag_oauth_state=s"}
     return c.get(f"{API}/auth/github/callback", params={"code": "c", "state": "s"}, headers=headers, follow_redirects=False)
+
+
+def _ask_for_findings(c, address="new@example.com", caller=CALLER):
+    return c.post(f"{API}/newsletter/ask", json={"email": address}, headers=_from(caller))
+
+
+def _press(c, caller=CALLER):
+    """A press on a link of one of those mails, with a token that nothing has."""
+    return c.post(f"{API}/newsletter/stop", json={"token": "0" * 43}, headers=_from(caller))
 
 
 def _refused(r) -> bool:
@@ -327,6 +345,18 @@ CASES = {
         lambda c, p, i: _reset(c, f"n{i}@example.com", _in_block(1, i)), lambda c, p: _reset(c, caller=_in_block(2, 0)),
     ),
     "reset_confirm_per_block": (lambda c, p, i: _confirm(c, _in_block(1, i)), lambda c, p: _confirm(c, _in_block(2, 0))),
+    "newsletter_ask_per_address": (
+        lambda c, p, i: _ask_for_findings(c, caller=f"198.51.100.{20 + i}"), lambda c, p: _ask_for_findings(c, "other@example.com"),
+    ),
+    "newsletter_ask_per_caller": (
+        lambda c, p, i: _ask_for_findings(c, f"n{i}@example.com"), lambda c, p: _ask_for_findings(c, caller=OTHER_CALLER),
+    ),
+    "newsletter_ask_per_block": (
+        lambda c, p, i: _ask_for_findings(c, f"n{i}@example.com", _in_block(1, i)),
+        lambda c, p: _ask_for_findings(c, "other@example.com", _in_block(2, 0)),
+    ),
+    "newsletter_act_per_caller": (lambda c, p, i: _press(c), lambda c, p: _press(c, OTHER_CALLER)),
+    "newsletter_act_per_block": (lambda c, p, i: _press(c, _in_block(1, i)), lambda c, p: _press(c, _in_block(2, 0))),
     "oauth_start_per_caller": (lambda c, p, i: _github(c), lambda c, p: _github(c, OTHER_CALLER)),
     "oauth_start_per_block": (lambda c, p, i: _github(c, _in_block(1, i)), lambda c, p: _github(c, _in_block(2, 0))),
     "oauth_callback_per_caller": (lambda c, p, i: _back_from_github(c), lambda c, p: _back_from_github(c, OTHER_CALLER)),
@@ -372,7 +402,10 @@ def test_every_rule_has_a_case_here():
     # What pages tell of how they are used, and that they broke, is never refused, only not counted: see tests/test_usage.py
     # and tests/test_failures.py.
     # Nobody is told that the site has sent its reset mails of the day: see tests/test_reset_mail.py.
-    told = {rule for rule in RULES if not rule.startswith(("usage", "page_errors"))} - {"reset_mails_per_day"}
+    # Nor that it has sent its welcome mails of the day: see tests/test_mailing.py.
+    # The day's confirming mails for new findings are refused with a code and words of their own: see below.
+    untold = {"reset_mails_per_day", "welcome_mails_per_day", "newsletter_confirm_mails_per_day"}
+    told = {rule for rule in RULES if not rule.startswith(("usage", "page_errors"))} - untold
     assert set(CASES) == told - {"password_change"}
 
 
@@ -390,6 +423,15 @@ def test_each_rule_refuses_at_its_limit_and_lets_through_after_its_window(start,
     assert _refused(again(c, people, 4))
     clock.now += 1
     assert not _refused(again(c, people, 5))
+
+
+def test_the_days_confirming_mails_for_new_findings_are_refused_for_everyone_until_the_day_is_over(start, clock):
+    c = start(**_only("newsletter_confirm_mails_per_day", times=3))
+    answers = [_ask_for_findings(c, f"n{i}@example.com", f"198.51.100.{20 + i}") for i in range(4)]
+    assert [r.status_code for r in answers] == [202, 202, 202, 429]
+    assert (answers[-1].json()["code"], answers[-1].json()["message"]) == ("mail_cap", "Too many sign-ups today. Try again tomorrow.")
+    clock.now += 24 * 60 * 60
+    assert _ask_for_findings(c, "later@example.com").status_code == 202
 
 
 def test_a_refused_sign_up_sends_no_code_and_says_why(start, codes):

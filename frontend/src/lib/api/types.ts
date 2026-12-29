@@ -805,8 +805,42 @@ export interface AuthProvidersInfo {
   usage_counted?: boolean;
   /** There, and true, only where the server has pipelines: see lib/serverSays.ts. */
   pipelines?: boolean;
+  /** There, and true, only where the server mails new findings: the form, the switch and the pages show only then. */
+  newsletter?: boolean;
   request_id: string;
 }
+
+// ---- New findings by mail --------------------------------------------- //
+
+/** Where an account's own address stands: not asked, asked and waiting for the press in the mail, or confirmed. */
+export type MailState = "none" | "pending" | "confirmed";
+
+/** One finding on the admin's page: whether its mail was started, and what became of the mail to each person. No address. */
+export interface AdminIssue {
+  slug: string;
+  title: string;
+  date: string;
+  state: "not_sent" | "sending" | "sent";
+  total: number;
+  waiting: number;
+  sent: number;
+  failed: number;
+  /** Claimed by a batch that never finished: nobody knows whether that mail left. */
+  not_known: number;
+  started_at: string | null;
+}
+
+export interface AdminNewsletter {
+  request_id: string;
+  as_of: string;
+  people: { confirmed: number; pending: number; stopped: number };
+  /** Mails about findings, test mails included, sent today and allowed a day. */
+  today: { sent: number; allowed: number };
+  issues: AdminIssue[];
+}
+
+/** A finding's line after one batch. */
+export type IssueBatch = AdminIssue & { done: boolean; day_used_up: boolean };
 
 export interface UserStats {
   searches: number;

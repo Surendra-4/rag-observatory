@@ -1,7 +1,7 @@
 """
 ORM models: accounts, what is kept with them (statistics, conversations,
-sessions, limits, how the site is used), what failed on the site, files on their way in, and — only when ``settings.storage``
-is ``"database"`` — the document corpus and instance settings.
+sessions, limits, how the site is used), who asked for new findings by mail, what failed on the site, files on their way in,
+and — only when ``settings.storage`` is ``"database"`` — the document corpus and instance settings.
 """
 
 from __future__ import annotations
@@ -20,6 +20,10 @@ class Base(DeclarativeBase):
 
 def _uuid() -> str:
     return uuid.uuid4().hex
+
+
+def _long_uuid() -> str:
+    return str(uuid.uuid4())
 
 
 def _utcnow() -> datetime:
@@ -438,3 +442,78 @@ class Spent(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     what: Mapped[str] = mapped_column(String(40), primary_key=True)
     n: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+# --------------------------------------------------------------------------- #
+# New findings by mail (src/newsletter)
+#
+# Its columns are fixed once on the live site, as those of the tables above are (see there). No network address, no
+# name and no account is here: a subscriber is found by its address, and the Account page looks its own one up.
+# --------------------------------------------------------------------------- #
+
+
+class NewsletterSubscriber(Base):
+    """An address that asked for new findings by mail: "pending" until the button in the mail was pressed, then "confirmed".
+    One that stops is deleted; see :class:`NewsletterProof`."""
+
+    __tablename__ = "newsletter_subscribers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_long_uuid)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)  # through service.normalize_email
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)  # "form" or "account"
+    wording: Mapped[str] = mapped_column(String(32), nullable=False)  # which wording they saw: newsletter.WORDING
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # SHA-256 of the token in the confirming mail, kept once confirmed so that a second press answers the same.
+    confirm_digest: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # Kept as it is, because every issue needs it: a leaked one only lets someone stop the mails.
+    stop_token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+
+
+class NewsletterProof(Base):
+    """That a sign-up which had been confirmed was stopped, and when it was asked for: so that it can be shown that the
+    mails were asked for. The address is in it only as a keyed hash, and it goes after ``newsletter.proof_days``."""
+
+    __tablename__ = "newsletter_proofs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_long_uuid)
+    address_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    wording: Mapped[str] = mapped_column(String(32), nullable=False)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stopped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stopped_by: Mapped[str] = mapped_column(String(16), nullable=False)  # "link", "one-click", "account" or "deleted"
+    delete_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class NewsletterIssue(Base):
+    """A mail about one finding, as it was when the admin first sent it, so that every batch says the same."""
+
+    __tablename__ = "newsletter_issues"
+
+    slug: Mapped[str] = mapped_column(String(120), primary_key=True)  # that of the finding
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    # With the placeholders %%STOP_PAGE%% and %%STOP_POST%%, filled for each subscriber at sending.
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    html: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)  # deliveries made
+    sent: Mapped[int] = mapped_column(Integer, nullable=False)  # kept when the delivery rows go
+    failed: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class NewsletterDelivery(Base):
+    """One issue for one subscriber: "waiting", "claimed" by the request that sends it, then "sent" or "failed"."""
+
+    __tablename__ = "newsletter_deliveries"
+
+    slug: Mapped[str] = mapped_column(
+        String(120), ForeignKey("newsletter_issues.slug", ondelete="CASCADE"), primary_key=True
+    )
+    # No foreign key: a subscriber who stops takes the delivery along, in the same transaction.
+    subscriber_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)  # of the last change

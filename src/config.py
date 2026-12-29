@@ -515,6 +515,9 @@ class LimitsSettings(BaseModel):
     # How many reset mails the whole server sends in a day. Over it none goes out, and
     # only the log says so: the answer is the same as ever, or it would tell who has an account.
     reset_mails_per_day: Limit = Limit(200, 24 * 60 * 60)
+    # How many welcome mails, one to each new account with a confirmed address, the whole server sends in a day. Over it
+    # none goes out and only the log says so.
+    welcome_mails_per_day: Limit = Limit(200, 24 * 60 * 60)
     reset_confirm_per_caller: Limit = Limit(20, 60 * 60)
     reset_confirm_per_block: Limit = Limit(60, 60 * 60)
     # Google and GitHub sign-in: going to the provider, and coming back from it
@@ -567,6 +570,14 @@ class LimitsSettings(BaseModel):
     # Per account, the admin included: each try is a guess at the current password.
     # Trying to delete the account counts here too.
     password_change: Limit = Limit(10, 15 * 60)
+    # New findings by mail (src/newsletter). Asking for them: per address typed, caller and block, and the confirming
+    # mails that the whole server sends in a day. Then pressing the links in those mails, to confirm and to stop.
+    newsletter_ask_per_address: Limit = Limit(3, 24 * 60 * 60)
+    newsletter_ask_per_caller: Limit = Limit(10, 60 * 60)
+    newsletter_ask_per_block: Limit = Limit(30, 60 * 60)
+    newsletter_confirm_mails_per_day: Limit = Limit(30, 24 * 60 * 60)
+    newsletter_act_per_caller: Limit = Limit(30, 60 * 60)
+    newsletter_act_per_block: Limit = Limit(90, 60 * 60)
 
     @model_validator(mode="after")
     def _check_rules(self):
@@ -605,6 +616,45 @@ class AlertsSettings(BaseModel):
             return normalize_email(value or "")
         except ValueError:
             raise ValueError("RAG_ALERTS__TO is not an email address.") from None
+
+
+class MailSettings(BaseModel):
+    """What the mails say of who sends them (src/mailing). Both empty: a name and a place are the owner's to give."""
+
+    # The name the welcome mail and a newsletter issue are signed with. Empty: no signature, and the welcome begins
+    # "This is the RAG Observatory, a place to …".
+    signed_by: str = ""
+    # The country in the footer's "The RAG Observatory, run from …". Empty: ", run from …" is left out.
+    run_from: str = ""
+
+
+class NewsletterSettings(BaseModel):
+    """New findings by mail (src/newsletter). It is there only where this is on and a mail server is set (``auth.smtp_host``):
+    else no route of it answers, the site shows no form, and nothing of it is written."""
+
+    enabled: bool = False
+    # Issue mails, those to try one included, that the whole server sends in a day (UTC). What the mail service allows
+    # is shared with the codes and links that people wait for. 0: none.
+    mails_a_day: int = Field(default=50, ge=0)
+    # Issue mails that one request sends at most.
+    batch: int = Field(default=10, ge=1)
+    # The place named under each issue ("City, State 000000, Country"), which some mail services ask for. Blank: left out.
+    sent_from: str = ""
+    # The name of a header by which a mail service refuses a second copy of the same mail. Blank: not sent.
+    idempotency_header: str = ""
+    # How long the record of a sign-up that was stopped is kept.
+    proof_days: int = Field(default=1095, ge=1)
+    # After how many days a sign-up that was never confirmed is deleted.
+    unconfirmed_days: int = Field(default=7, ge=1)
+
+    @field_validator("idempotency_header")
+    @classmethod
+    def _name_of_a_header(cls, value: str) -> str:
+        """A typo stops the server from starting, and not every mail from going out."""
+        value = value.strip()
+        if value and not re.fullmatch(r"[!-9;-~]+", value):  # printable, no space and no colon
+            raise ValueError("RAG_NEWSLETTER__IDEMPOTENCY_HEADER is not a name of a header.")
+        return value
 
 
 class PipelinesSettings(BaseModel):
@@ -735,6 +785,8 @@ class Settings(BaseSettings):
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
     usage: UsageSettings = Field(default_factory=UsageSettings)
     alerts: AlertsSettings = Field(default_factory=AlertsSettings)
+    mail: MailSettings = Field(default_factory=MailSettings)
+    newsletter: NewsletterSettings = Field(default_factory=NewsletterSettings)
     pipelines: PipelinesSettings = Field(default_factory=PipelinesSettings)
     chat_budget: ChatBudgetSettings = Field(default_factory=ChatBudgetSettings)
 

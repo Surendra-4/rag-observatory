@@ -120,6 +120,8 @@ class ProvidersAvailable(OfPipelines):
     confirm_email: bool = False
     # Whether this server counts how it is used (RAG_USAGE__COUNTED). Here because it takes no sign-in to read.
     usage_counted: bool = False
+    # True where new findings can be asked for by mail (RAG_NEWSLETTER__ENABLED and a mail server): the site shows the form.
+    newsletter: bool = False
     # There, and true, only where the server has pipelines (RAG_PIPELINES__ENABLED): the site then shows their rooms.
     pipelines: Optional[bool] = None
     request_id: str

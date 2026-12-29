@@ -3,6 +3,9 @@ import { toFinding } from "@/lib/learn/findings";
 import { learnHref } from "@/lib/learn/terms";
 import file from "./chunk-size.json";
 
+/** What the papers are, said where the test is described and under the figure of the mail. */
+const PAPERS = "*Research papers*: {papers_files:count} papers with {papers_questions:count} questions from the data set QASPER.";
+
 export const post: Post = {
   slug: "chunk-size",
   title: "What chunk size should you choose?",
@@ -22,6 +25,8 @@ export const post: Post = {
   topics: ["passages", "search"],
   results: file as Results,
   chart: { of: "papers_in_a_prompt" },
+  // The same five numbers as the line of the chart above, in a chart of the results that is about them alone.
+  mailed: { of: "papers_in_a_prompt_by_search", source: PAPERS },
   sections: [
     {
       id: "tested",
@@ -35,7 +40,7 @@ export const post: Post = {
           type: "list",
           items: [
             "*Wikipedia*: {wikipedia_files:count} articles, searched all at once, with {wikipedia_questions:count} questions from the data set SQuAD.",
-            "*Research papers*: {papers_files:count} papers with {papers_questions:count} questions from the data set QASPER. Each question is asked of its own paper alone.",
+            `${PAPERS} Each question is asked of its own paper alone.`,
           ],
         },
         {

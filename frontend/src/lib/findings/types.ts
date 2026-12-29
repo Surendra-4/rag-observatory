@@ -144,6 +144,12 @@ export type Post = {
    * which value its mark stands. Without it that is the first chart, marked where this site starts, or at the end of the line.
    */
   chart?: { of?: string; at?: string };
+  /**
+   * The figure of the mail about this post (lib/findings/mail.ts). `of` names a sweep or bars of the results: of a sweep the
+   * line that it is about is drawn. Without it that is the chart in the list, where it is one row of bars or one line.
+   * `source` is the sentence under it that says where the numbers are from; without it the data is named.
+   */
+  mailed?: { of?: string; source?: Text };
   /** What I tested; what came out; what I think it means; what I would do; where this could be wrong; try it yourself. */
   sections: readonly { id: SectionId; title: string; blocks: readonly Block[] }[];
 };

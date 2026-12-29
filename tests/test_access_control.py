@@ -25,6 +25,7 @@ PUBLIC = {
     "/auth/reset/request", "/auth/reset/confirm", "/auth/{provider}", "/auth/{provider}/callback",
     "/usage",  # reads of the public pages are counted too, and it always answers 204
     "/page-errors",  # a page can break for anyone
+    "/newsletter/stop",  # a mail that was sent can always stop the mails: the token in it is what lets them in
 }
 ADMIN_ONLY = [
     ("DELETE", "/index?confirm=true", None),

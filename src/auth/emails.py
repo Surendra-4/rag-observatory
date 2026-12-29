@@ -1,5 +1,7 @@
 """
-Email over stdlib ``smtplib``: password-reset links and sign-up codes, and word of a failure for whoever runs the site.
+Email over stdlib ``smtplib``: password-reset links, sign-up codes, the mail that welcomes a new account and the mails
+about new findings, and word of a failure for whoever runs the site. What the mails say and how they look is in
+``src/mailing``; every one has a text part and an HTML part, but the one about a failure, which is text alone.
 
 Without SMTP settings nothing can be sent. On a server without sign-in (local
 use, one trusted person) a reset link is written to the server log instead.
@@ -20,14 +22,21 @@ from __future__ import annotations
 import smtplib
 import ssl
 import time
+from contextlib import contextmanager
+from email import policy
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
-from typing import Any, Mapping, Optional
+from typing import Any, Iterator, Mapping, Optional
 
 from src.config import get_settings
 from src.logging_setup import get_logger
+from src.mailing import Mail, mails
 
 logger = get_logger(__name__)
+
+# A line of a mail may be 998 characters long. Left at the usual 78, a long List-Unsubscribe address is turned into
+# encoded words, which no mail program can use.
+POLICY = policy.SMTP.clone(max_line_length=998)
 
 # The port on which mail servers expect TLS before the first SMTP line.
 IMPLICIT_TLS_PORT = 465
@@ -104,8 +113,21 @@ class _InTimeTLS(_InTime, smtplib.SMTP_SSL):
     """The same, encrypted from the first byte."""
 
 
-def _message(sender: str, to: str, subject: str, text: str) -> EmailMessage:
-    msg = EmailMessage()
+class NoMailServer(Exception):
+    """No mail server is set up, so nothing can be sent."""
+
+
+def _sender() -> str:
+    cfg = get_settings().auth
+    return cfg.smtp_from or cfg.smtp_user or "no-reply@ragobservatory.local"
+
+
+def _message(
+    sender: str, to: str, subject: str, text: str, *, html: Optional[str] = None, headers: Optional[Mapping[str, str]] = None,
+) -> EmailMessage:
+    """The mail as it goes out: the text part first and, with ``html``, the HTML part after it, the one a mail program
+    that can show it takes."""
+    msg = EmailMessage(policy=POLICY)
     msg["Subject"] = subject
     msg["From"] = sender
     reply_to = (get_settings().auth.smtp_reply_to or "").strip()
@@ -115,9 +137,13 @@ def _message(sender: str, to: str, subject: str, text: str) -> EmailMessage:
     # Mail without these two is more often taken for spam.
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rpartition("@")[2] or None)
-    # Sent as it is written. Left to choose, the library wraps a line as long as
+    for name, value in (headers or {}).items():
+        msg[name] = value
+    # The text is sent as it is written. Left to choose, the library wraps a line as long as
     # the link (quoted-printable), which breaks it for anything reading the source.
-    msg.set_content(text, cte="7bit" if text.isascii() else None)
+    msg.set_content(text, cte="7bit" if text.isascii() else "quoted-printable")
+    if html is not None:
+        msg.add_alternative(html, subtype="html", cte="quoted-printable")
     return msg
 
 
@@ -134,12 +160,8 @@ def send_password_reset(email: str, token: str, *, deadline: Optional[float] = N
             logger.warning("SMTP is not configured. Password-reset link: %s", link)
         return False
 
-    text = (
-        f"Reset your password for the RAG Observatory using the link below.\n\n{link}\n\n"
-        f"The link works once, for {cfg.reset_token_expiry_minutes} minutes. "
-        "If you didn't request this, you can ignore this email.\n"
-    )
-    if not _send(email, "Reset your password for the RAG Observatory", text, what="Password-reset email", deadline=deadline):
+    mail = mails.password_reset(link, cfg.reset_token_expiry_minutes)
+    if not _send(email, mail.subject, mail.text, what="Password-reset email", deadline=deadline, html=mail.html):
         return False
     logger.info("Sent a password-reset email")
     return True
@@ -151,14 +173,9 @@ def send_signup_code(email: str, code: str, *, minutes: int, deadline: Optional[
     Whoever signed up may not be the person who reads this, so nothing they
     typed (their name) is in it, and it says not to pass the code on.
     """
-    text = (
-        f"Your code to finish signing up for the RAG Observatory:\n\n{code}\n\n"
-        f"Type it on the page where you signed up. It works for {minutes} minutes.\n\n"
-        "If you didn't sign up, ignore this email: without the code, no account is made. "
-        "Don't give the code to anyone.\n"
-    )
+    mail = mails.signup_code(code, minutes)
     # Not logged with the address: it may be that of someone who never came here.
-    if not _send(email, "Your code for the RAG Observatory", text, what="Sign-up code", deadline=deadline):
+    if not _send(email, mail.subject, mail.text, what="Sign-up code", deadline=deadline, html=mail.html):
         return False
     logger.info("Sent a sign-up code")
     return True
@@ -167,15 +184,29 @@ def send_signup_code(email: str, code: str, *, minutes: int, deadline: Optional[
 def send_account_exists(email: str, *, deadline: Optional[float] = None) -> bool:
     """What goes out in place of a code to an address that has an account. Whoever
     signed up is told nothing of that: the address may not be theirs."""
-    text = (
-        "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed.\n\n"
-        "If it was you, sign in with the account you have:\n\n"
-        f"{get_settings().auth.frontend_url.rstrip('/')}/login\n\n"
-        "If you forgot your password, you can set a new one from there. If it wasn't you, you can ignore this email.\n"
-    )
-    if not _send(email, "You have an account at the RAG Observatory", text, what="Mail about an account", deadline=deadline):
+    mail = mails.account_exists(f"{get_settings().auth.frontend_url.rstrip('/')}/login")
+    if not _send(email, mail.subject, mail.text, what="Mail about an account", deadline=deadline, html=mail.html):
         return False
     logger.info("Told an address that signed up that it has an account")
+    return True
+
+
+def send_welcome(email: str, *, deadline: Optional[float] = None) -> bool:
+    """Welcome an account just made with a confirmed address (src/api/routes/auth.py). It holds nothing of the person:
+    no name, no link that signs in."""
+    mail = mails.welcome()
+    if not _send(email, mail.subject, mail.text, what="Welcome mail", deadline=deadline, html=mail.html):
+        return False
+    logger.info("Sent a welcome mail")
+    return True
+
+
+def send_newsletter_confirm(email: str, link: str, *, deadline: Optional[float] = None) -> bool:
+    """Ask an address to confirm that it wants new findings by mail; ``link`` opens the page with the button."""
+    mail = mails.newsletter_confirm(link)
+    if not _send(email, mail.subject, mail.text, what="Confirming mail", deadline=deadline, html=mail.html):
+        return False
+    logger.info("Sent a confirming mail for new findings")
     return True
 
 
@@ -197,34 +228,144 @@ def send_failure(email: str, *, said: str, facts: Mapping[str, str], mails_a_day
     return True
 
 
-def _send(to: str, subject: str, text: str, *, what: str, deadline: Optional[float]) -> bool:
+def _connect(deadline: Optional[float]) -> _InTime:
+    """A conversation with the mail server, encrypted and, where there is a login, logged in."""
+    cfg = get_settings().auth
+    if not cfg.smtp_host:
+        raise NoMailServer("No mail server is set up.")
+    context = _tls_context()
+    if cfg.smtp_port == IMPLICIT_TLS_PORT:
+        server: _InTime = _InTimeTLS(cfg.smtp_host, cfg.smtp_port, deadline=deadline, context=context)
+    else:
+        server = _InTime(cfg.smtp_host, cfg.smtp_port, deadline=deadline)
+    try:
+        if cfg.smtp_port != IMPLICIT_TLS_PORT:
+            # Raises where the server offers no STARTTLS: never in the clear.
+            server.starttls(context=context)
+        if cfg.smtp_user and cfg.smtp_password:
+            server.login(cfg.smtp_user, cfg.smtp_password)
+    except BaseException:
+        _hang_up(server)
+        raise
+    return server
+
+
+def _hang_up(server: _InTime) -> None:
+    """Say goodbye where that can still be said, and close. A mail already taken stays taken whatever happens here."""
+    try:
+        server.quit()
+    except Exception:
+        pass
+    finally:
+        server.close()
+
+
+def _hand_over(server: _InTime, msg: EmailMessage, sender: str, to: str) -> None:
+    # The envelope is given, not read back from the headers: parsing a
+    # header can turn an oddly spelt address into another one.
+    server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[to])
+
+
+def _send(
+    to: str, subject: str, text: str, *, what: str, deadline: Optional[float],
+    html: Optional[str] = None, headers: Optional[Mapping[str, str]] = None,
+) -> bool:
     """Hand one mail to the mail server. False, and a line in the log, if it did not take it.
 
     ``deadline`` is a ``time.monotonic()`` reading: a mail server that has not
     taken the mail by then is given up on.
     """
-    cfg = get_settings().auth
-    if not cfg.smtp_host:
+    if not get_settings().auth.smtp_host:
         logger.error("%s could not be sent (no mail server is set up)", what)
         return False
-    sender = cfg.smtp_from or cfg.smtp_user or "no-reply@ragobservatory.local"
+    sender = _sender()
     try:
-        msg = _message(sender, to, subject, text)
-        context = _tls_context()
-        if cfg.smtp_port == IMPLICIT_TLS_PORT:
-            server: _InTime = _InTimeTLS(cfg.smtp_host, cfg.smtp_port, deadline=deadline, context=context)
-        else:
-            server = _InTime(cfg.smtp_host, cfg.smtp_port, deadline=deadline)
-        with server:
-            if cfg.smtp_port != IMPLICIT_TLS_PORT:
-                # Raises where the server offers no STARTTLS: never in the clear.
-                server.starttls(context=context)
-            if cfg.smtp_user and cfg.smtp_password:
-                server.login(cfg.smtp_user, cfg.smtp_password)
-            # The envelope is given, not read back from the headers: parsing a
-            # header can turn an oddly spelt address into another one.
-            server.send_message(msg, from_addr=parseaddr(sender)[1] or sender, to_addrs=[to])
+        msg = _message(sender, to, subject, text, html=html, headers=headers)
+        server = _connect(deadline)
+        try:
+            _hand_over(server, msg, sender, to)
+        finally:
+            _hang_up(server)
     except Exception as exc:
         logger.error("%s could not be sent (%s)", what, _why(exc))
         return False
     return True
+
+
+class Post:
+    """Sends many mails over one connection: what :func:`many` gives, called once for each mail.
+
+    A mail the server refuses leaves the connection open for the next. A connection that drops is made anew for the
+    next; one that could not be made at all is not tried again, so a server that is away costs one try.
+    """
+
+    def __init__(self, deadline: float) -> None:
+        self.deadline = deadline  # a time.monotonic() reading, for all of them together
+        self._server: Optional[_InTime] = None
+        self._away = ""  # why no connection could be made
+
+    def __call__(self, to: str, mail: Mail, *, headers: Optional[Mapping[str, str]] = None, what: str = "A mail") -> bool:
+        """Whether the mail server took it. ``what`` names the kind of mail in the log."""
+        try:
+            sender = _sender()
+            msg = _message(sender, to, mail.subject, mail.text, html=mail.html, headers=headers)
+            _time_left(self.deadline)  # out of time: nothing is begun
+            if self._server is not None and not self._there():
+                self.close()
+            if self._server is None:
+                if self._away:
+                    logger.error("%s could not be sent (%s)", what, self._away)
+                    return False
+                try:
+                    self._server = _connect(self.deadline)
+                except Exception as exc:
+                    self._away = _why(exc)
+                    raise
+            _hand_over(self._server, msg, sender, to)
+        except Exception as exc:
+            logger.error("%s could not be sent (%s)", what, _why(exc))
+            self._recover()
+            return False
+        logger.info("%s was sent", what)
+        return True
+
+    def _there(self) -> bool:
+        """Whether the connection that took the last mail still answers: a server may have hung up in between."""
+        if self._server is None or self._server.sock is None:
+            return False
+        try:
+            return self._server.noop()[0] == 250
+        except Exception:
+            return False
+
+    def _recover(self) -> None:
+        """After a mail that did not go: clear what was begun, or give the connection up."""
+        if self._server is None or self._server.sock is None:
+            return
+        try:
+            self._server.rset()
+        except Exception:
+            self.close()
+
+    def close(self) -> None:
+        if self._server is not None:
+            _hang_up(self._server)
+            self._server = None
+
+
+@contextmanager
+def many(*, deadline_seconds: float) -> Iterator[Post]:
+    """One connection for many mails, with ``deadline_seconds`` for all of them::
+
+        with emails.many(deadline_seconds=20) as post:
+            took = post(to, mail, headers={...}, what="An issue")
+
+    Raises :class:`NoMailServer` where none is set up. It connects when the first mail is posted.
+    """
+    if not get_settings().auth.smtp_host:
+        raise NoMailServer("No mail server is set up.")
+    post = Post(time.monotonic() + deadline_seconds)
+    try:
+        yield post
+    finally:
+        post.close()

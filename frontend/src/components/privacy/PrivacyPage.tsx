@@ -8,7 +8,7 @@ import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
 import { useHasPipelines } from "@/lib/serverSays";
-import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, PARENT_AGREES_BELOW, RUN_BY_MAKER } from "@/lib/site";
+import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, NEWSLETTER_FROM_AGE, PARENT_AGREES_BELOW, RUN_BY_MAKER } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { countedWith } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
@@ -45,6 +45,7 @@ const PARTS = [
   { id: "questions", title: "Your questions" },
   { id: "conversations", title: "Your conversations" },
   { id: "pipelines", title: "Your pipelines and test questions" },
+  { id: "mail", title: "New findings by mail" },
   { id: "usage", title: "Counting how you use the site" },
   { id: "log", title: "The server’s log" },
   { id: "limits", title: "Limits" },
@@ -137,6 +138,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             They can be in another country than you. See <a href="#services" className="link">Who else gets your data</a>.
           </li>
           <li><b>The admin</b>: sees each account’s name and email address, and how much it is used. Never your questions, your answers or your files. See <a href="#admin" className="link">What the admin sees</a>.</li>
+          <li><b>Mails</b>: a code or a link when you ask for one, and one mail about how to start. New findings come by mail only if you ask, and no mail tracks you. See <a href="#mail" className="link">New findings by mail</a>.</li>
           <li><b>Answers</b>: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.</li>
           <li><b>How long</b>: most of it until you delete it, and what is counted for 12 months. See <a href="#kept" className="link">How long it is kept</a>.</li>
           <li><b>Your rights</b>: you can see what the site has about you, correct it, delete it and take it with you. You can also say no to some of it.{mail && ` If you ask me for any of this, I answer within ${ANSWERED_WITHIN}.`} See <a href="#rights" className="link">Your rights</a>.</li>
@@ -158,8 +160,9 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="why" intro="Each thing the site keeps is there for one of these reasons." list={false}>
           <dl className={TABLE}>
             <Kept what="To do what you ask">
-              Your account, your files, your questions and the answers{pipelines && ", your pipelines and test questions"}, and the mails with a code or a link. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.
+              Your account, your files, your questions and the answers{pipelines && ", your pipelines and test questions"}, and the mails with a code or a link, and one about how to start. You ask for this yourself, when you make an account under the Terms. The site cannot do it without them.
             </Kept>
+            <Kept what="To send what you asked for">Your email address, if you ask for new findings by mail. You agree to that when you press the button in the first mail, or turn the switch on in your account. You can take it back at any time.</Kept>
             <Kept what="To stay safe and working">
               The limits, the server’s log, what failed, and backups. This is my legitimate interest, and that of everyone here: nobody should abuse the site, and I have to be able to mend it.
             </Kept>
@@ -194,9 +197,10 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>The chat model receives your questions and the passages they are answered from, {pipelines && "and what your pipelines and measurements send it, "}as <a href="#questions" className="link">Your questions</a> says.{chat && ` On this site that is the service of ${chat}.`}{chat && chatFor && ` By its own rules it keeps them for ${chatFor}.`}</li>
           <li>A cache server, if one is set up, holds recent search results, reworded searches and the numbers made from passages and questions.</li>
           <li>
-            A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up and with the link when you ask for a new password.
+            A mail server, if one is set up, receives your email address{service && " and the mail itself"}, with the code when you sign up, with the link when you ask for a new password, with the mail about how to start, and with new findings if you asked for them.
             {service && ` On this site that is ${service}.`}
             {service && keptFor && ` It keeps a copy of each mail for ${keptFor}. The code in it works for an hour at most, and so does the link, unless whoever runs the site set another time for the link.`}
+            {" "}If a mail cannot be delivered, or someone marks it as spam, a mail service may keep that address on a list of its own, so that it is not written to again.
           </li>
           <li>Google or GitHub, if you sign in with one of them, learns that you signed in to this site. If your account has a picture from there, your browser loads it from them.</li>
           {waysToGive() && <li>The <Link href={SUPPORT} className="link">Support page</Link> says how to give something to the site. The site itself takes no payment, and learns nothing of a gift. The service you pay with has its own rules, and by those it may tell whoever gets the money who gave and how much.</li>}
@@ -213,6 +217,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>If you <a href="#usage" className="link">turn counting off</a>, the admin sees your name, your email address, when your account was made, how you sign in and whether your address is confirmed, and nothing of what you do. You are then one of the accounts. What you keep here is in the totals of what the site holds, and in how many accounts have a file. You are in no number of what accounts did.</li>
           <li>The page also adds things up: how many accounts there are, how many are new, how they sign in, and how many were active now, today, this week and this month. By day it shows how many questions, searches and added files there were, and which pages were opened. These are exact numbers of what accounts did, and the admin’s own account is not in them.</li>
           <li>It shows three things for the whole site, every account included: how often the chat model was asked, how much failed, and how many files, passages and conversations the site holds.</li>
+          <li>Of <a href="#mail" className="link">new findings by mail</a> the admin sees how many people asked, confirmed and stopped, and how many mails of each finding were sent or failed. Not their addresses. The admin sends each finding from this page.</li>
           <li>Nothing new is kept for this page: it shows what the site kept already. One value is noted more often than before. When you were last active is now also noted while you use the site signed in, at most once a minute, and only while counting is on.</li>
           <li>What the page shows is sent to nobody else, and the server writes none of it to its log. What the admin types to find an account travels outside the address of the request, so that no log of addresses holds it.</li>
           <li>This is so since {ADMIN_SEES_SINCE}. Before, the admin saw totals only.</li>
@@ -224,6 +229,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
               Until you delete it. It has no end date, even if nobody uses it. Of your conversations the site keeps the 30 most recent.{pipelines && " It keeps as many of your measurements, unless whoever runs the site set another number."}
             </Kept>
             <Kept what="A sign-up you did not finish">An hour. It goes the next time anyone signs up after that, or when the server starts.</Kept>
+            <Kept what="New findings by mail">Your address until you stop the mails. A sign-up you do not confirm: 7 days. After you stop, a record that you had asked, with your address only as a keyed hash: 3 years. Whoever runs the site can set other times.</Kept>
             <Kept what="A sign-in, and a link for a new password">A sign-in works for a week, or until you sign out. The link works for an hour. Whoever runs the site can set another time for both.</Kept>
             <Kept what="What is counted">12 months. If you turn counting off, what was counted for you goes at once.</Kept>
             <Kept what="What failed">30 days.</Kept>
@@ -263,6 +269,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="deleting">
           <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
           <li>The server deletes your account, your conversations, your private files, {pipelines && "the text kept from them, your pipelines with the passages made for them, your test questions and measurements, "}any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
+          <li>New findings by mail to the account’s address stop, if that address is confirmed or you asked for them on the Account page. Otherwise use the link in one of the mails.</li>
           <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
           <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
           <li>This browser forgets its copy of your conversations at once. Another browser where you are still signed in forgets its own the next time you open the site in it. One where your sign-in has run out keeps it until you clear this site’s data there.</li>
@@ -308,6 +315,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             <li>You can turn off the counting, and delete files, conversations or your account: <a href="#yourself" className="link">What you can do yourself</a> says how. Your parent can help you.</li>
             <li>To see what the site has about you, look on the <Link href="/account" className="link">Account page</Link> and in the app, or <a href="#contact" className="link">write to me</a>. A parent or guardian can write too. I may ask them to show that the account is yours.</li>
             <li>There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.</li>
+            <li>New findings by mail are for people of {NEWSLETTER_FROM_AGE} and over. If you are younger, a parent or guardian can ask for them with their own address.</li>
           </ul>
           <p className="mt-4">
             The site does not ask how old you are, so I may not know. If you know of an account of someone under {FROM_AGE}, <a href="#contact" className="link">write to me</a>, and I delete it.
@@ -324,6 +332,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="account">
           <li>When you sign up with an email address, the server stores the address, your name and a bcrypt hash of your password. It never stores the password itself. If you leave the name empty, the part of your address before the @ is used.</li>
           <li>If the site has a mail server, it first emails a code to that address, and makes the account when you type the code. Until then the server keeps what you typed, with your password and the code only as hashes. If the address has an account already, it emails that instead. A sign-up that is never finished is deleted once it is an hour old, the next time anyone signs up or the server starts.</li>
+          <li>When the account is made and its address is confirmed, by the code or by Google or GitHub, the site mails you once about how to start. That mail holds nothing you typed. If it cannot be sent, it is not tried again.</li>
           <li>It also stores when the account was made and last changed, the last of Google or GitHub you signed in with (if any), whether your address has been confirmed, and whether you have turned off <a href="#usage" className="link">counting how you use the site</a>.</li>
           <li>When you sign in with Google, the site asks Google for your email address and basic profile (name and picture). With GitHub, it asks to read your profile and your email addresses. Either way it keeps one verified email address, your name (on GitHub, your username if you have not given a name) and the web address of your picture. It uses the access Google or GitHub gives it once, to read these, and does not keep it.</li>
           <li>For your Dashboard, the server counts your searches, your questions and the files and passages you add, and notes when you were last active and when you last cleared the counts. The admin sees these counts and that time too, unless you have turned off counting how you use the site: <a href="#admin" className="link">What the admin sees</a>.</li>
@@ -399,6 +408,19 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           </Part>
         )}
 
+        <Part id="mail" intro="Where the site offers it, you can have each new finding mailed to you, with or without an account. Only if you ask.">
+          <li>You give your email address, then press the button in the mail the site sends you. Until you press it, nothing more is sent. A sign-up that is not confirmed within 7 days is deleted.</li>
+          <li>With an account whose address is confirmed, the switch on the <Link href="/account" className="link">Account page</Link> is enough, and no mail asks again.</li>
+          <li>The site keeps your address, whether you asked with the form or with the switch, which wording you saw, and when you asked and confirmed. It also keeps the random code of the link that stops the mails. It keeps no name, no network address and no account number with them.</li>
+          <li>I use the address for these mails and for nothing else. You agreed to them, and you can take that back at any time: with the link in any of them, with the switch on the Account page, or by <a href="#contact" className="link">writing to me</a>. It works at once.</li>
+          <li>For each finding that is mailed, the site keeps the mail, and whether it went to you, until you stop.</li>
+          <li>The mails load no picture and nothing else from anywhere, and their links lead straight to this site. So the site cannot tell whether you opened one.</li>
+          <li>The links to confirm and to stop carry a random code in their address. The log of requests holds it like any address. The code can do nothing but confirm or stop these mails.</li>
+          <li>When you stop, your address is deleted at once. If you had confirmed, the site keeps a record for 3 years: when you asked, confirmed and stopped, how you stopped, which wording you saw, and your address only as a keyed hash. It is there so that I can show the mails were asked for.</li>
+          <li>These mails are for people of {NEWSLETTER_FROM_AGE} and over. The site does not ask your age.</li>
+          {byCountry && <li>Where accounts are not offered, these mails are not offered either. The feed of the Findings works everywhere.</li>}
+        </Part>
+
         <Part
           id="usage" list={false}
           intro="To see which parts of it people use, and to improve it, the site counts how it is used. This is on from the start for every account. You can turn it off for yours."
@@ -447,7 +469,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           </li>
           <li>It counts per network address, per email address typed, or per account.</li>
           <li>
-            Some things it counts for the whole site at once: the sign-up codes and the links for a new password sent in a day, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.
+            Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail and the mails of findings, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.
             {pipelines && " For each day it also counts how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."}
           </li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, and for pages that stopped working, that is in the server’s memory only: whom it counted is never written down.{pipelines && " The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."}</li>

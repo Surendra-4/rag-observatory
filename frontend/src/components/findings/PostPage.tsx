@@ -1,6 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { SECTION } from "@/components/learn/SectionTitle";
+import { AskForm } from "@/components/newsletter/AskForm";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { firstSentence, plainText } from "@/lib/findings/text";
 import type { Post, Results, Sweep, Text } from "@/lib/findings/types";
@@ -65,6 +66,8 @@ export function PostPage({ post, others = [] }: { post: Post; others?: readonly 
         )}
         <Link href="/findings" className="link mt-6 inline-flex min-h-11 items-center gap-2"><ArrowRightIcon className="rotate-180" />Back to all findings</Link>
       </article>
+      {/* Outside the article: it is no part of what was measured, and the Markdown copy has nothing of it. */}
+      <AskForm className="mt-12 border-t border-border pt-9 xl:col-start-2" />
     </div>
   );
 }

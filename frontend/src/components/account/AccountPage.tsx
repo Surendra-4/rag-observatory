@@ -1,6 +1,7 @@
 "use client";
 
 import { Fact, LINES } from "@/components/settings/Lines";
+import { useNewsletterOffered } from "@/components/newsletter/useOffered";
 import { PanelLinks, SettingsFrame } from "@/components/settings/SettingsFrame";
 import { PageHeader, Panel } from "@/components/ui/Page";
 import type { AuthUser } from "@/lib/api";
@@ -8,6 +9,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { ChangePassword } from "./ChangePassword";
 import { CountingUse } from "./CountingUse";
 import { DeleteAccount } from "./DeleteAccount";
+import { FindingsByMail } from "./FindingsByMail";
 import { SignOutEverywhere } from "./SignOutEverywhere";
 
 const PROVIDERS: Record<string, string> = { google: "Google", github: "GitHub" };
@@ -21,12 +23,14 @@ export function signInMethod(user: AuthUser): string {
 
 export function AccountPage() {
   const { user } = useAuth();
+  const mails = useNewsletterOffered(!!user) === true;
   if (!user) return null; // only signed-in pages get this far
   const parts = [
     { id: "details", title: "Your details" },
     ...(user.has_password ? [{ id: "password", title: "Change password" }] : []),
     { id: "sessions", title: "Sign out everywhere" },
     { id: "usage", title: "Counting how you use the site" },
+    ...(mails ? [{ id: "new-findings", title: "New findings by mail" }] : []),
     { id: "delete-account", title: "Delete your account" },
   ];
   return (
@@ -44,6 +48,7 @@ export function AccountPage() {
           {user.has_password && <ChangePassword />}
           <SignOutEverywhere />
           <CountingUse />
+          {mails && <FindingsByMail />}
           <DeleteAccount />
         </div>
       </SettingsFrame>

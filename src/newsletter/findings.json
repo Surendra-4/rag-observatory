@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "chunk-size",
+    "title": "What chunk size should you choose?",
+    "date": "2026-12-24",
+    "verdict": "About 500 characters, if you hold the length of the prompt fixed.",
+    "rest": "In 3,000 characters from a research paper, passages (chunks) of 500 held the answer to 60.5% of my questions, and passages of 3,000 to 34.6%. If you send five passages of any length, large ones win: 86.7% against 49.2%.",
+    "figure": {
+      "caption": "The answer is in 3,000 characters of passages",
+      "rows_are": "Passage size, in characters",
+      "rows": [
+        {
+          "name": "200",
+          "value": "60.0%",
+          "share": 0.6,
+          "marked": false
+        },
+        {
+          "name": "500",
+          "value": "60.5%",
+          "share": 0.6047,
+          "marked": true
+        },
+        {
+          "name": "1,000",
+          "value": "54.3%",
+          "share": 0.5426,
+          "marked": false
+        },
+        {
+          "name": "2,000",
+          "value": "44.3%",
+          "share": 0.4434,
+          "marked": false
+        },
+        {
+          "name": "3,000",
+          "value": "34.6%",
+          "share": 0.3457,
+          "marked": false
+        }
+      ],
+      "source": "Research papers: 253 papers with 645 questions from the data set QASPER."
+    }
+  },
+  {
+    "slug": "rank-fusion",
+    "title": "Is reciprocal rank fusion actually useful? I removed it and tried retrieval without it",
+    "date": "2026-12-24",
+    "verdict": "Yes: you cannot know beforehand which single search will do better, and on Wikipedia the wrong one had the answer in its first three passages 11.2 points less often than the merge of both (hybrid search).",
+    "rest": "The merge was never clearly worse there than the better one. It can cost first place: on Wikipedia, 64.8% against 69.4% with word search (BM25) alone.",
+    "figure": null
+  },
+  {
+    "slug": "second-reading",
+    "title": "Should a second model read the best passages again, and how many of them?",
+    "date": "2026-12-24",
+    "verdict": "For a better order, yes, and I would give this model (a reranker) ten of them.",
+    "rest": "That raised the share of questions with a right passage in the first three by 7, 7.2 and 5.3 points on my three sets of texts, and added 120 ms to a search. Twenty took longer and added little. A second reading also pushes some right passages down.",
+    "figure": null
+  },
+  {
+    "slug": "how-many-passages",
+    "title": "How many passages should you hand to the model?",
+    "date": "2026-12-24",
+    "verdict": "Three to five if people ask in the words of the file, and ten if they ask about something they have not read.",
+    "rest": "On Wikipedia articles, three passages (chunks) held the answer to 84.8% of the questions. On research papers they held it for only 37.7%, and ten for 70.1%.",
+    "figure": null
+  },
+  {
+    "slug": "which-index",
+    "title": "Which index should you build?",
+    "date": "2026-12-24",
+    "verdict": "Probably no vector index, if you have fewer than about 18,000 passages.",
+    "rest": "Up to there, my machine compared a question with every one of them within 10 ms. With many more, build a graph over compressed vectors (HNSW-PQ): among 100,000 passages, it found 95% of the true nearest ten 60 times as fast as comparing them all.",
+    "figure": null
+  },
+  {
+    "slug": "how-small",
+    "title": "How small can a vector get before search suffers?",
+    "date": "2026-12-24",
+    "verdict": "To less than a fifth of its size, with its numbers rounded (scalar quantization).",
+    "rest": "Kept in 288 bytes instead of 1,536, my vectors (embeddings) still found 97.6% of the true nearest ten passages. If the best 100 are then checked again against the whole vectors, 32 bytes are enough, and find 99.3%.",
+    "figure": null
+  }
+]

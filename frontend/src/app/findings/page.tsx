@@ -1,4 +1,5 @@
 import { PostList } from "@/components/findings/PostList";
+import { AskForm } from "@/components/newsletter/AskForm";
 import { FindingsPlate } from "@/components/plates/FindingsPlate";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageHeader } from "@/components/ui/Page";
@@ -15,6 +16,7 @@ export default function Page() {
     <>
       <PageHeader title="Findings" description={ABOUT} plate={<FindingsPlate className="h-[13.75rem] w-auto" />} />
       <PostList posts={POSTS} />
+      <AskForm className="mt-12" />
       <JsonLd graph={findingsGraph(POSTS, metadata)} />
     </>
   );
