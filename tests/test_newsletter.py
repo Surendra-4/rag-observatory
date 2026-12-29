@@ -127,6 +127,7 @@ class Outbox:
         self.works = True
         self.refuses: Callable[[int], bool] = lambda n: False  # which issue mails it does not take, counted from 0
         self.deadlines: List[float] = []
+        self.senders: List[Optional[str]] = []  # from whom each batch was to come
         self.takes: Callable[[], None] = lambda: None  # how long the mail server takes, on a test's clock
         self.during: Callable[[str], None] = lambda to: None  # what happens while an issue mail goes out
 
@@ -143,8 +144,9 @@ def outbox(monkeypatch) -> Outbox:
         return box.works
 
     @contextmanager
-    def many(*, deadline_seconds: float) -> Iterator[Callable[..., bool]]:
+    def many(*, deadline_seconds: float, sender: Optional[str] = None) -> Iterator[Callable[..., bool]]:
         assert deadline_seconds == issues.BATCH_SECONDS
+        box.senders.append(sender)
 
         def post(to: str, sent: Any, *, headers: Dict[str, str], what: str) -> bool:
             box.during(to)
@@ -1126,6 +1128,27 @@ def _text_of(raw: str) -> str:
     body = message_from_string(raw, policy=policy.default).get_body(preferencelist=("plain",))
     assert body is not None
     return body.get_content()
+
+
+@pytest.mark.parametrize("own", [None, "Findings of a Site <findings@mail.example.org>"], ids=["no sender of its own", "a sender of its own"])
+def test_an_issue_and_its_test_come_from_the_newsletters_own_sender_where_it_has_one(start, mail, own):  # noqa: F811
+    """A finding is not to arrive from the address of the codes and links."""
+    server = mail()
+    client = start(**{"RAG_AUTH__SMTP_HOST": "localhost"}, **({"RAG_NEWSLETTER__SENDER": own} if own else {}))
+    admin = _account("admin")
+    _subscribe("ann@example.com")
+    _admin(client, admin, "test")
+    _admin(client, admin, "start")
+    assert _admin(client, admin, "next")["sent"] == 1
+
+    assert len(server.messages) == 2  # the test to the admin, and the issue
+    for message in server.messages:
+        said = message_from_string(message["text"])["From"]
+        envelope = message["from"].partition(":")[2]
+        if own:
+            assert said == own and envelope.startswith("<findings@mail.example.org>")
+        else:
+            assert "findings@" not in said and "findings@" not in envelope
 
 
 @pytest.mark.parametrize("name", [None, "X-Once-Key"], ids=["no key asked for", "a key asked for"])

@@ -92,6 +92,7 @@ To see that the host writes over the header, send one of your own from a listed 
 
 - `RAG_AUTH__PUBLIC_BASE_URL` has to be your site's `https` address: a mail program posts its "unsubscribe" there.
 - Keep `RAG_NEWSLETTER__MAILS_A_DAY` (50 unless you set it) well under what your mail service gives you in a day: the codes and links that people wait for come out of the same allowance. What a day does not take goes the next, when you press the button again.
+- Give these mails a sender of their own with `RAG_NEWSLETTER__SENDER`, written as `Name <findings@your-mail-domain>`, on a domain your mail server sends for. Without it a finding arrives from the address of the codes and links (`RAG_AUTH__SMTP_FROM`).
 - A mail service may ask that mail in bulk name an address (`RAG_NEWSLETTER__SENT_FROM` adds the line), and some refuse a second copy of a mail by a header of their own (`RAG_NEWSLETTER__IDEMPOTENCY_HEADER` names it).
 - Make sure that it does not track what is opened or pressed: the site promises no tracking.
 - `RAG_MAIL__SIGNED_BY` is the name under the welcome mail and each finding, and `RAG_MAIL__RUN_FROM` the country in every mail's last line ("The RAG Observatory, run from …"). Unset, the mails are unsigned and name no country.
