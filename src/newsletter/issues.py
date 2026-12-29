@@ -168,7 +168,7 @@ def try_out(slug: str, to: str) -> None:
         raise Refused(DAY_USED_UP, code="day_used_up", status=429, details={"retry_after_s": taken.wait_s})
     token = subscribers.new_token()
     try:
-        with emails.many(deadline_seconds=BATCH_SECONDS) as post:
+        with emails.many(deadline_seconds=BATCH_SECONDS, sender=emails.findings_sender()) as post:
             headers = _headers(slug, token, f"test-{uuid.uuid4()}")
             sent = post(to, _filled(mail, token), headers=headers, what="A test of an issue")
     except emails.NoMailServer:
@@ -282,7 +282,7 @@ def _send(issue: NewsletterIssue, claimed: List[str], counted: List[Any]) -> Non
     started = time.monotonic()
     mail = _stored(issue)
     try:
-        with emails.many(deadline_seconds=BATCH_SECONDS) as post:
+        with emails.many(deadline_seconds=BATCH_SECONDS, sender=emails.findings_sender()) as post:
             for one in claimed:
                 if time.monotonic() - started > BATCH_SECONDS - SPARE_SECONDS:
                     break

@@ -122,6 +122,13 @@ def _sender() -> str:
     return cfg.smtp_from or cfg.smtp_user or "no-reply@ragobservatory.local"
 
 
+def findings_sender() -> Optional[str]:
+    """Who new findings by mail come from, where they have a sender of their own (``RAG_NEWSLETTER__SENDER``): a finding
+    is not to arrive from the address of the codes and links. None: from whom all other mail comes."""
+    newsletter = getattr(get_settings(), "newsletter", None)
+    return (getattr(newsletter, "sender", "") or "").strip() or None
+
+
 def _message(
     sender: str, to: str, subject: str, text: str, *, html: Optional[str] = None, headers: Optional[Mapping[str, str]] = None,
 ) -> EmailMessage:
@@ -204,7 +211,8 @@ def send_welcome(email: str, *, deadline: Optional[float] = None) -> bool:
 def send_newsletter_confirm(email: str, link: str, *, deadline: Optional[float] = None) -> bool:
     """Ask an address to confirm that it wants new findings by mail; ``link`` opens the page with the button."""
     mail = mails.newsletter_confirm(link)
-    if not _send(email, mail.subject, mail.text, what="Confirming mail", deadline=deadline, html=mail.html):
+    sent = _send(email, mail.subject, mail.text, what="Confirming mail", deadline=deadline, html=mail.html, sender=findings_sender())
+    if not sent:
         return False
     logger.info("Sent a confirming mail for new findings")
     return True
@@ -268,17 +276,17 @@ def _hand_over(server: _InTime, msg: EmailMessage, sender: str, to: str) -> None
 
 def _send(
     to: str, subject: str, text: str, *, what: str, deadline: Optional[float],
-    html: Optional[str] = None, headers: Optional[Mapping[str, str]] = None,
+    html: Optional[str] = None, headers: Optional[Mapping[str, str]] = None, sender: Optional[str] = None,
 ) -> bool:
     """Hand one mail to the mail server. False, and a line in the log, if it did not take it.
 
     ``deadline`` is a ``time.monotonic()`` reading: a mail server that has not
-    taken the mail by then is given up on.
+    taken the mail by then is given up on. ``sender``: from whom, where it is not the sender of all mail.
     """
     if not get_settings().auth.smtp_host:
         logger.error("%s could not be sent (no mail server is set up)", what)
         return False
-    sender = _sender()
+    sender = sender or _sender()
     try:
         msg = _message(sender, to, subject, text, html=html, headers=headers)
         server = _connect(deadline)
@@ -299,15 +307,16 @@ class Post:
     next; one that could not be made at all is not tried again, so a server that is away costs one try.
     """
 
-    def __init__(self, deadline: float) -> None:
+    def __init__(self, deadline: float, sender: Optional[str] = None) -> None:
         self.deadline = deadline  # a time.monotonic() reading, for all of them together
+        self.sender = sender  # from whom, where it is not the sender of all mail
         self._server: Optional[_InTime] = None
         self._away = ""  # why no connection could be made
 
     def __call__(self, to: str, mail: Mail, *, headers: Optional[Mapping[str, str]] = None, what: str = "A mail") -> bool:
         """Whether the mail server took it. ``what`` names the kind of mail in the log."""
         try:
-            sender = _sender()
+            sender = self.sender or _sender()
             msg = _message(sender, to, mail.subject, mail.text, html=mail.html, headers=headers)
             _time_left(self.deadline)  # out of time: nothing is begun
             if self._server is not None and not self._there():
@@ -354,17 +363,18 @@ class Post:
 
 
 @contextmanager
-def many(*, deadline_seconds: float) -> Iterator[Post]:
+def many(*, deadline_seconds: float, sender: Optional[str] = None) -> Iterator[Post]:
     """One connection for many mails, with ``deadline_seconds`` for all of them::
 
-        with emails.many(deadline_seconds=20) as post:
+        with emails.many(deadline_seconds=20, sender=emails.findings_sender()) as post:
             took = post(to, mail, headers={...}, what="An issue")
 
-    Raises :class:`NoMailServer` where none is set up. It connects when the first mail is posted.
+    Raises :class:`NoMailServer` where none is set up. It connects when the first mail is posted. ``sender``: from whom
+    they come, where it is not the sender of all mail.
     """
     if not get_settings().auth.smtp_host:
         raise NoMailServer("No mail server is set up.")
-    post = Post(time.monotonic() + deadline_seconds)
+    post = Post(time.monotonic() + deadline_seconds, sender)
     try:
         yield post
     finally:

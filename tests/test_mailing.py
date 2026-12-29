@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 from src.api.app import create_app
 from src.auth import emails, oauth
 from src.auth.oauth import OAuthUser
-from src.config import get_settings, reset_settings_cache
+from src.config import NewsletterSettings, get_settings, reset_settings_cache
 from src.db.session import reset_engine
 from src.mailing import Mail, mails
 from tests import test_reset_mail as smtp
@@ -553,6 +553,44 @@ def test_a_long_address_to_stop_them_goes_out_whole_on_one_line(mail):
     assert "=?" not in "".join(head)
     assert message_from_string(raw).get_content_type() == "multipart/alternative"
     assert stop in part(raw) and f'href="{stop}"' in part(raw, "html")
+
+
+def test_new_findings_by_mail_come_from_a_sender_of_their_own_where_one_is_set(mail, monkeypatch):
+    """The mail that confirms and each issue. The codes and links keep theirs."""
+    own = "Findings of a Site <findings@mail.example.org>"
+    server = mail()
+    monkeypatch.setenv("RAG_NEWSLETTER__SENDER", own)
+    reset_settings_cache()
+    assert emails.findings_sender() == own
+    assert emails.send_newsletter_confirm("new@example.com", CONFIRM) is True
+    with emails.many(deadline_seconds=20, sender=emails.findings_sender()) as post:
+        assert post("r@example.com", mails.newsletter_issue(FINDING, READ), what="An issue") is True
+    assert emails.send_password_reset("new@example.com", TOKEN) is True
+
+    confirming, issue, reset = server.messages
+    for message in (confirming, issue):
+        assert message_from_string(message["text"])["From"] == own
+        assert message["from"].partition(":")[2].startswith("<findings@mail.example.org>")
+    assert "findings@" not in message_from_string(reset["text"])["From"] and "findings@" not in reset["from"]
+
+    # Without one, they come from whom all mail comes.
+    monkeypatch.delenv("RAG_NEWSLETTER__SENDER")
+    reset_settings_cache()
+    assert emails.findings_sender() is None
+    assert emails.send_newsletter_confirm("new@example.com", CONFIRM) is True
+    assert message_from_string(server.messages[-1]["text"])["From"] == message_from_string(reset["text"])["From"]
+
+
+@pytest.mark.parametrize("value", ["findings", "Findings <findings>", "a@b", "Findings <f@mail.example.org>\nBcc: x@example.org", "two words@example.org"])
+def test_a_sender_that_is_none_stops_the_server_from_starting(value):
+    with pytest.raises(ValueError, match="RAG_NEWSLETTER__SENDER"):
+        NewsletterSettings(sender=value)
+
+
+def test_a_sender_is_kept_as_written_but_for_the_space_around_it():
+    assert NewsletterSettings(sender="  Findings <f@mail.example.org> ").sender == "Findings <f@mail.example.org>"
+    assert NewsletterSettings(sender="f@mail.example.org").sender == "f@mail.example.org"
+    assert NewsletterSettings().sender == ""
 
 
 def test_a_mail_without_them_has_no_headers_to_unsubscribe(mail):

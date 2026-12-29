@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import re
+from email.utils import parseaddr
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Literal, NamedTuple, Optional, Tuple, Type, cast
@@ -642,6 +643,9 @@ class NewsletterSettings(BaseModel):
     sent_from: str = ""
     # The name of a header by which a mail service refuses a second copy of the same mail. Blank: not sent.
     idempotency_header: str = ""
+    # Who these mails come from, as "Name <findings@your-mail-domain>": an address the mail server may send for. A finding
+    # is not to arrive from the address of the codes and links. Blank: the sender of all other mail (auth.smtp_from).
+    sender: str = ""
     # How long the record of a sign-up that was stopped is kept.
     proof_days: int = Field(default=1095, ge=1)
     # After how many days a sign-up that was never confirmed is deleted.
@@ -654,6 +658,16 @@ class NewsletterSettings(BaseModel):
         value = value.strip()
         if value and not re.fullmatch(r"[!-9;-~]+", value):  # printable, no space and no colon
             raise ValueError("RAG_NEWSLETTER__IDEMPOTENCY_HEADER is not a name of a header.")
+        return value
+
+    @field_validator("sender")
+    @classmethod
+    def _an_address(cls, value: str) -> str:
+        """As above: a typo stops the server from starting. One line, with an address in it."""
+        value = value.strip()
+        address = parseaddr(value)[1]
+        if value and (not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", address) or "\n" in value or "\r" in value):
+            raise ValueError("RAG_NEWSLETTER__SENDER is not a sender: write it as Name <address>.")
         return value
 
 
