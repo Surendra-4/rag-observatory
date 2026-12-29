@@ -247,19 +247,54 @@ def test_the_subjects_of_the_account_mails_are_those_the_site_had(settings):
 
 
 @pytest.mark.parametrize("name", MAILS)
-def test_the_text_part_says_everything_the_html_part_says(settings, name):
+def test_the_text_part_says_what_the_html_part_says_but_for_its_title(settings, name):
     settings(newsletter={"sent_from": PLACE})
     made = _all()[name]
     said = " ".join(made.text.split())
+    title = WORDS[name][2][0]
     for block in _words(made):
         # The text has no button, so nothing about one that does not work; the code mail's text is the old one, which
-        # names no country.
-        if block.startswith("Button not working?") or (name == "sign-up code" and block == LINE):
+        # names no country. Nor has the text a title: the subject says that (the test below).
+        if block.startswith("Button not working?") or (name == "sign-up code" and block == LINE) or block == title:
             continue
         assert block.removesuffix(" · Privacy") in said
     for href in _Read(made.html).links:
         if href != f"{SITE}/":  # the name in the letterhead
             assert href in made.text
+
+
+# What stands first in each text part. Some mail programs show it beside the subject, whatever the HTML hides for that.
+BEGINS = {
+    "welcome": "I'm Ada. I make the RAG Observatory, a place to learn retrieval-augmented generation (RAG) by running it on your own files.",
+    "sign-up code": "Your code to finish signing up for the RAG Observatory:",
+    "reset link": "You asked to change the password of your account at the RAG Observatory.",
+    "account": "Someone signed up for the RAG Observatory with this address. It has an account already, so nothing was changed.",
+    "confirmation": "Someone asked for new findings from the RAG Observatory at this address. If that was you, press the button.",
+    "issue": "Mostly, if the water is cold.",
+}
+
+
+@pytest.mark.parametrize("name", MAILS)
+def test_the_text_part_begins_with_what_an_inbox_may_show_and_never_with_its_title(settings, name):
+    settings(newsletter={"sent_from": PLACE})
+    made = _all()[name]
+    first = " ".join(made.text.split("\n\n")[0].split())
+    assert first == BEGINS[name]
+    assert first != made.subject
+    title = WORDS[name][2][0]
+    if name != "sign-up code":  # whose text is the one the site always sent
+        assert title not in made.text.splitlines()
+
+
+def test_the_text_of_an_issue_begins_with_the_answer_and_is_dated_under_the_name(settings):
+    settings(newsletter={"sent_from": PLACE})
+    text = mails.newsletter_issue(FINDING, READ).text
+    assert text.startswith("Mostly, if the water is cold.\n\nIn 40 trials, warm water was accepted in 70.0% and cold water in 15.5%.\n\n")
+    assert FINDING["title"] not in text  # it is the subject
+    assert f"Read the finding:\n{READ}\n\n{NAME}\n5 March 2026\n\n" in text
+    # Unsigned, the day stands alone.
+    settings(signed_by="", newsletter={"sent_from": PLACE})
+    assert f"Read the finding:\n{READ}\n\n5 March 2026\n\n" in mails.newsletter_issue(FINDING, READ).text
 
 
 def test_the_text_part_of_the_code_mail_is_the_one_the_site_always_sent(settings):

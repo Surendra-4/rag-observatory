@@ -1,8 +1,11 @@
 """The six mails. Each is a function of its arguments and the settings, and does nothing else: no sending, no database.
 
-The text part says everything the HTML part says. What comes from outside (a link, a finding's words, a name or a place
-in the settings) is made one line here, so that it can break neither a header nor a line of the text, and is escaped for
-HTML in ``frame.py``.
+The text part says what the HTML part says, but for its title: the subject says that already. Some mail programs take
+the line they show beside the subject from the text part and not from the HTML's hidden first line, so a text part
+begins with what is worth showing there: the first sentence of a mail, and of an issue the finding's answer.
+
+What comes from outside (a link, a finding's words, a name or a place in the settings) is made one line here, so that it
+can break neither a header nor a line of the text, and is escaped for HTML in ``frame.py``.
 """
 
 from __future__ import annotations
@@ -41,7 +44,6 @@ def welcome() -> Mail:
     )
     foot, foot_text = _footer(w.once)
     plain = _plain(
-        w.title,
         _wrap(hello),
         w.first,
         *(f"{numeral}. {head}\n{_wrap(said)}" for numeral, head, said in w.steps),
@@ -83,7 +85,7 @@ def password_reset(link: str, minutes: int) -> Mail:
         + frame.small(frame.escape(w.ignore), GROUP)
     )
     foot, foot_text = _footer()
-    plain = _plain(w.title, _wrap(w.asked), f"{w.button}:\n{link}", works, w.ignore, foot_text)
+    plain = _plain(_wrap(w.asked), f"{w.button}:\n{link}", works, w.ignore, foot_text)
     return _mail(w.subject, works, plain, body, foot)
 
 
@@ -98,7 +100,7 @@ def account_exists(login: str) -> Mail:
         + frame.small(frame.escape(w.not_you), GROUP)
     )
     foot, foot_text = _footer()
-    plain = _plain(w.title, _wrap(w.said), _wrap(w.if_you), f"{w.button}:\n{login}", w.not_you, foot_text)
+    plain = _plain(_wrap(w.said), _wrap(w.if_you), f"{w.button}:\n{login}", w.not_you, foot_text)
     return _mail(w.subject, w.preheader, plain, body, foot)
 
 
@@ -115,7 +117,7 @@ def newsletter_confirm(link: str) -> Mail:
         + frame.small(frame.escape(nothing), GROUP)
     )
     foot, foot_text = _footer()
-    plain = _plain(w.title, _wrap(w.someone), f"{w.button}:\n{link}", _wrap(w.how_often), _wrap(nothing), foot_text)
+    plain = _plain(_wrap(w.someone), f"{w.button}:\n{link}", _wrap(w.how_often), _wrap(nothing), foot_text)
     return _mail(w.subject, w.preheader, plain, body, foot)
 
 
@@ -167,14 +169,12 @@ def newsletter_issue(finding: Mapping[str, Any], read: str) -> Mail:
     said.append(f"{words.PRIVACY}: {privacy}")
 
     plain = _plain(
-        title,
-        date,
         _wrap(verdict),
         _wrap(rest),
         figure_text,
         _wrap(source),
         f"{w.button}:\n{read}",
-        name,
+        "\n".join(filter(None, (name, date))),  # as under a letter
         "\n".join(said),
     )
     return _mail(title, verdict, plain, body, frame.footer(lines))
@@ -247,5 +247,6 @@ def _wrap(said: str) -> str:
 
 
 def _plain(*parts: str) -> str:
-    """The text part: the parts that say something, a blank line between them."""
+    """The text part: the parts that say something, a blank line between them. The first is what an inbox may show
+    beside the subject, so it is never the mail's title."""
     return "\n\n".join(part.rstrip("\n") for part in parts if part) + "\n"
