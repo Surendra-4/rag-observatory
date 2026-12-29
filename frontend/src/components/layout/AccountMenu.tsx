@@ -11,7 +11,7 @@ import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { forgetUploads, holdsWork } from "@/lib/uploads/manager";
 import { useBatches, useOptionalUploads } from "@/lib/uploads/UploadsContext";
 import { cn } from "@/lib/utils/cn";
-import { ACCOUNT_PAGES } from "./rooms";
+import { ACCOUNT_PAGES, ADMIN_PAGE } from "./rooms";
 import { StatusBadge } from "./StatusBadge";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -42,7 +42,7 @@ export function AccountMenu() {
         <>
           {user.name && <p className="-mt-1 truncate text-sm text-fg-muted">{user.email}</p>}
           <div className="-mx-3 mt-3 border-t border-border pt-2">
-            {ACCOUNT_PAGES.map(({ href, label }) => (
+            {[...(user.is_admin ? [ADMIN_PAGE] : []), ...ACCOUNT_PAGES].map(({ href, label }) => (
               <Link
                 key={href} href={href} aria-current={pathname === href ? "page" : undefined} onClick={close}
                 className={cn("block rounded px-3 py-2.5 transition-colors hover:bg-surface-raised", pathname === href ? "bg-accent-soft font-semibold text-accent-text" : "font-medium")}

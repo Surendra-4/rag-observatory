@@ -273,8 +273,9 @@ describe("deleting the account", () => {
     window.localStorage.setItem(`rag_uploads_seen:${account}`, '["job_1"]');
     window.localStorage.setItem(`rag_lab_guide_${account}`, '{"done":["first"]}');
     window.localStorage.setItem(`rag_usage_told_${account}`, "yes");
+    window.localStorage.setItem(`rag_admin_told_${account}`, "yes");
   };
-  const left = () => ["rag_uploads_seen:u", "rag_lab_guide_u", "rag_usage_told_u", "rag_uploads_seen:someone-else", "rag_lab_guide_someone-else", "rag_usage_told_someone-else"].map((key) => window.localStorage.getItem(key) !== null);
+  const left = () => ["u", "someone-else"].flatMap((account) => ["rag_uploads_seen:", "rag_lab_guide_", "rag_usage_told_", "rag_admin_told_"].map((key) => window.localStorage.getItem(`${key}${account}`) !== null));
 
   it("deletes with the password, and forgets what this browser still kept for the account", async () => {
     let done!: () => void;
@@ -288,9 +289,9 @@ describe("deleting the account", () => {
     expect(auth.deleteAccount).toHaveBeenCalledWith({ password: mine });
     await waitFor(() => expect(panel().getByRole("button", { name: "Delete my account" })).toHaveAttribute("aria-busy", "true"));
     expect(panel().getByRole("button", { name: "Keep my account" })).toBeDisabled();
-    expect(left()).toEqual([true, true, true, true, true, true]); // not before the server has done it
+    expect(left()).toEqual([true, true, true, true, true, true, true, true]); // not before the server has done it
     done();
-    await waitFor(() => expect(left()).toEqual([false, false, false, true, true, true]));
+    await waitFor(() => expect(left()).toEqual([false, false, false, false, true, true, true, true]));
   });
 
   it("asks an account without a password to type its address instead", async () => {
@@ -320,7 +321,7 @@ describe("deleting the account", () => {
     expect(await panel().findByRole("alert")).toHaveTextContent(said);
     expect(panel().getByRole("button", { name: "Delete my account" })).toBeEnabled();
     expect(panel().getByLabelText("Your password")).toHaveValue(mine);
-    expect(left().slice(0, 3)).toEqual([true, true, true]);
+    expect(left().slice(0, 4)).toEqual([true, true, true, true]);
   });
 
   it("keeps nothing more for the account when a second try finds the session over", async () => {
@@ -330,7 +331,7 @@ describe("deleting the account", () => {
     ask();
     type("Your password", mine);
     ask();
-    await waitFor(() => expect(left().slice(0, 3)).toEqual([false, false, false]));
+    await waitFor(() => expect(left().slice(0, 4)).toEqual([false, false, false, false]));
   });
 
   it("tells the admin why theirs stays, and offers no button", () => {

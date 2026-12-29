@@ -17,11 +17,12 @@ An account can turn this off. Its rows go at that moment, and from then on :func
 writes none. Everything else goes when it is a year old (:func:`forget_old`), or with
 the account.
 
-The admin reads :func:`totals` and nothing else: numbers over all accounts but the
+The Dashboard reads :func:`totals` and nothing else: numbers over all accounts but the
 admin's own, ``None`` in place of any that fewer than :data:`FEWEST` accounts are
 behind, and only of days that are over. A day's numbers are worked out once and kept
 (``usage_days``): were they worked out anew, they would fall by what somebody did when
-that person turns counting off, and so tell it.
+that person turns counting off, and so tell it. The admin's page (:mod:`src.admin_view`)
+reads the same rows and gives exact numbers, today's included, worked out each time.
 
 What is stored here is what the Privacy page says is stored. Change both together;
 ``tests/test_usage.py`` holds the lists, the columns and the rules.

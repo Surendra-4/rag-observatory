@@ -95,9 +95,9 @@ NOT_KNOWN = "Below is where in the code it was raised. The log has more of it, u
 
 #: The pages of the site, as the site names them: what stands in brackets is not told. The last is for any that is not listed.
 SITE_PAGES = (
-    "/", "/about", "/account", "/ask", "/auth/callback", "/build", "/dashboard", "/evaluate", "/files", "/files/[id]", "/findings",
-    "/findings/[slug]", "/indexes", "/learn", "/learn/[slug]", "/learn/glossary", "/login", "/p", "/privacy", "/reset", "/settings",
-    "/signup", "/support", "/terms", "elsewhere",
+    "/", "/about", "/account", "/admin", "/ask", "/auth/callback", "/build", "/dashboard", "/evaluate", "/files", "/files/[id]",
+    "/findings", "/findings/[slug]", "/indexes", "/learn", "/learn/[slug]", "/learn/glossary", "/login", "/p", "/privacy", "/reset",
+    "/settings", "/signup", "/support", "/terms", "elsewhere",
 )
 #: What a page may say of its error. Any other is an "Error". The last is one that was made on the site's own server, which sends
 #: a browser nothing of it.

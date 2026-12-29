@@ -9,6 +9,8 @@ export interface Sent {
   query: URLSearchParams;
   body: unknown;
   authorization: string | undefined;
+  /** What the admin's page looks for among the accounts: it travels in a header, never in the address. */
+  find: string | undefined;
   signal: AbortSignal | undefined;
 }
 
@@ -35,6 +37,7 @@ export function standInForFetch(answer: (sent: Sent) => Answer | Promise<Answer>
       query: url.searchParams,
       body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
       authorization: headers.Authorization,
+      find: headers["X-Find"] === undefined ? undefined : decodeURIComponent(headers["X-Find"]),
       signal: init.signal ?? undefined,
     };
     all.push(sent);

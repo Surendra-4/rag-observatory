@@ -49,7 +49,7 @@ const ROOMS = [["Ask", "/ask"], ["Files", "/files"], ["Indexes", "/indexes"], ["
 const NOT_FOR_MEMBERS = "[[data-signed-in]_&]:hidden";
 const SHEETS = ["/login", "/signup", "/reset", "/auth/callback"];
 const EVERYONE = ["/", ...SHEETS, ...READING];
-const SIGNED_IN = ["/files", "/files/doc_0123456789abcdef", "/ask", "/indexes", "/dashboard", "/account", "/settings"];
+const SIGNED_IN = ["/files", "/files/doc_0123456789abcdef", "/ask", "/indexes", "/dashboard", "/account", "/settings", "/admin"];
 
 describe("a visitor who is not signed in", () => {
   it.each(EVERYONE)("opens %s", async (path) => {
@@ -173,6 +173,7 @@ describe("a page to read", () => {
     expect(signIn()!.parentElement!.previousElementSibling).toHaveClass("hidden", "[[data-signed-in]_&]:flex");
     expect(now.replace).not.toHaveBeenCalled();
     // So the page is served, and a crawler finds the rest of the site at its foot. A member is not shown it.
+    expect(document.querySelector('a[href="/admin"]')).toBeNull();
     expect(linksIn(screen.getByRole("navigation", { name: "Footer" }))).toEqual(expect.arrayContaining([["About", "/about"], ["Privacy", "/privacy"], ["Terms", "/terms"]]));
     expect(screen.getByRole("contentinfo").parentElement).toHaveClass(NOT_FOR_MEMBERS);
     document.body.replaceChildren();

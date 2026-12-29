@@ -430,6 +430,108 @@ export interface SiteErrors {
   errors: SiteError[];
 }
 
+// ---- the admin's page ---------------------------------------- //
+
+/**
+ * A number of GET /api/v1/admin/overview. Null where the server cannot work it out, which the page says as "not known".
+ * The admin's own account is in the numbers of accounts and in no number of what was done.
+ */
+type Known = number | null;
+
+/** How an account signs in. */
+export type SignInWay = "password" | "google" | "github";
+
+/** One day, in UTC. A day without anything has zeros. */
+export interface AdminDay {
+  /** "2026-12-01". */
+  day: string;
+  new_accounts: Known;
+  active_accounts: Known;
+  questions: Known;
+  searches: Known;
+  files_added: Known;
+  page_opens: Known;
+  visitor_reads: Known;
+  chat_calls: Known;
+  chat_tokens: Known;
+  errors: Known;
+}
+
+export interface AdminOverview {
+  request_id: string;
+  as_of: string;
+  days: number;
+  accounts: {
+    total: Known;
+    new: { today: Known; week: Known; month: Known };
+    /** `now` is the last 15 minutes, `week` 7 days and `month` 30, today included. */
+    active: { now: Known; today: Known; week: Known; month: Known };
+    counted: Known;
+    not_counted: Known;
+    confirmed: Known;
+    by_sign_in: Record<SignInWay, Known> | null;
+    with_files: Known;
+    who_asked: Known;
+  };
+  /** Exactly `days` of them, the oldest first, the last one today. */
+  by_day: AdminDay[];
+  /** 24 numbers: hour 0 to 23 in UTC. */
+  by_hour: number[] | null;
+  /** Page opens by signed-in accounts, the most first. */
+  pages: Array<{ page: string; opens: Known; accounts: Known }> | null;
+  /** Reads by people who are not signed in, the most first. */
+  visitor_pages: Array<{ page: string; reads: Known }> | null;
+  /** Everything counted but page opens, the most first. */
+  features: Array<{ name: string; times: Known; accounts: Known }> | null;
+  library: {
+    files: Known;
+    shared_files: Known;
+    passages: Known;
+    conversations: Known;
+    /** These three are null where the server has no pipelines. */
+    pipelines: Known;
+    test_sets: Known;
+    test_runs: Known;
+  };
+  /** Null where calls to the chat model are not counted. */
+  chat: {
+    today: { calls: Known; tokens: Known; /** Null where no budget is set. */ calls_allowed: Known; tokens_allowed: Known };
+    month: { calls: Known; tokens: Known };
+  } | null;
+  errors: { day: Known; week: Known };
+  /** Null unless the database is PostgreSQL. */
+  database: { bytes: Known };
+}
+
+export type AdminSort = "joined" | "last_active" | "name" | "email" | "questions" | "files";
+
+/** One account as the admin sees it. Where counting is off (`counted` false), everything about what it did is null. */
+export interface AdminAccount {
+  id: string;
+  name: string | null;
+  email: string;
+  joined: string | null;
+  sign_in: SignInWay;
+  confirmed: boolean;
+  is_admin: boolean;
+  counted: boolean;
+  last_active: string | null;
+  questions: number | null;
+  searches: number | null;
+  files: number | null;
+}
+
+export interface AdminAccounts {
+  request_id: string;
+  as_of: string;
+  total: number;
+  /** Those that the search leaves. */
+  matching: number;
+  offset: number;
+  limit: number;
+  accounts: AdminAccount[];
+}
+
 export interface RecentTracesResponse {
   /** Oldest first. */
   traces: Array<Record<string, unknown>>;

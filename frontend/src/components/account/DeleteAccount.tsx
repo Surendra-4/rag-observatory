@@ -10,6 +10,7 @@ import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
+import { forgetAdminTold } from "@/lib/adminTold";
 import { forgetAccount } from "@/lib/uploads/manager";
 import { forgetTold } from "@/lib/usageTold";
 
@@ -18,6 +19,7 @@ function forgetHere(account: string) {
   forgetAccount(account);
   forgetProgress(account);
   forgetTold(account);
+  forgetAdminTold(account);
 }
 
 /** The server's own words, except where they are not meant for people. */

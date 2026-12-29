@@ -34,6 +34,13 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+#: What an account that is not the admin's is told, and what the admin is told where the address is not confirmed yet.
+ADMIN_ALONE = "Only the admin account can do this."
+CONFIRM_FIRST = (
+    "The admin page needs a confirmed email address. Signing in with Google or GitHub confirms it, and so does a new "
+    "password by way of the link that is mailed for one."
+)
+
 
 def _state_or_503(request: Request, attr: str, label: str):
     """Read a process-wide singleton off ``app.state``; 503 during cold start."""
@@ -272,7 +279,24 @@ def require_admin_if_enabled(
 ) -> "Optional[User]":
     """Gate actions that change the instance or expose other users' activity."""
     if not can_administer(user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Only the admin account can do this.",
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ADMIN_ALONE)
+    return user
+
+
+def require_site_admin(request: Request, user: "Optional[User]" = Depends(get_optional_user)) -> "User":
+    """Gate the admin's view of the accounts (``routes/admin_view.py``), which gives names and addresses away. It takes
+    all three of these, on every request: the server asks people to sign in, the account is the admin's, and its address
+    is confirmed. Where nobody signs in there are no accounts to show, and "everyone is the admin" must not mean that
+    everyone reads them: the routes are not there.
+
+    Confirmed, because on a server without a mail server anyone can sign up with an address that is not theirs,
+    also with one that ``RAG_AUTH__ADMIN_EMAILS`` names before its owner has."""
+    if not get_settings().auth.required:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    if user is None:
+        raise not_let_in(request)
+    if not is_admin(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ADMIN_ALONE)
+    if not user.email_verified:  # told to the admin alone, who knows that already from /auth/me
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=CONFIRM_FIRST)
     return user

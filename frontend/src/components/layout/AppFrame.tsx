@@ -3,8 +3,9 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { UploadsDock } from "@/components/ingest/UploadsDock";
+import { AdminNotice } from "@/components/layout/AdminNotice";
 import { Header } from "@/components/layout/Header";
-import { fillsWindow, type PageKind } from "@/components/layout/rooms";
+import { ADMIN_PAGE, fillsWindow, type PageKind } from "@/components/layout/rooms";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { StillOpen } from "@/components/layout/StillOpen";
 import { UsageNotice } from "@/components/layout/UsageNotice";
@@ -66,7 +67,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <AskProvider>
           <LibraryFollowsUploads />
           <Frame kind={kind} top={account ? <Header /> : <VisitorHeader reader={reader} />} foot={foot()}>
-            {account && (kind === "account" || kind === "home") && <UsageNotice key={account} user={user!} inRoom={kind === "account"} />}
+            {/* Not on the admin's page: there a member is shown what an address without a page shows, and nothing over it. */}
+            {account && pathname !== ADMIN_PAGE.href && (
+              <>
+                {(kind === "account" || kind === "home") && <UsageNotice key={account} user={user!} inRoom={kind === "account"} />}
+                {kind === "account" && <AdminNotice user={user!} />}
+              </>
+            )}
             {kind === "reading" && why}
             {account || kind !== "account" ? children : <div className="mx-auto w-full max-w-xl px-4 py-16"><Waiting label="Opening your account" />{why}</div>}
           </Frame>
