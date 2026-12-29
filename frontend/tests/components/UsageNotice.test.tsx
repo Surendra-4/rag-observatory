@@ -11,6 +11,8 @@ vi.mock("@/lib/auth/AuthContext", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: () => {}, push: () => {} }) }));
 const usage = vi.hoisted(() => ({ counting: vi.fn(), count: vi.fn() }));
 vi.mock("@/lib/usage", async (original) => ({ ...(await original<typeof import("@/lib/usage")>()), ...usage }));
+// The other note that can stand at the top of a room has tests of its own (AdminNotice.test.tsx), which have both together.
+vi.mock("@/components/layout/AdminNotice", () => ({ AdminNotice: () => null }));
 
 const HOUR = 60 * 60_000;
 const ANN: AuthUser = { id: "ann", email: "ann@example.com", name: "Ann", provider: "local", email_verified: true, is_admin: false, created_at: "2026-11-02T09:00:00+00:00" };

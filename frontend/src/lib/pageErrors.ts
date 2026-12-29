@@ -9,7 +9,7 @@ import { defaultHeaders, resolveBaseUrl } from "@/lib/api/client";
 
 /** The pages of the site. What stands in brackets is not told. */
 export const PAGES: readonly string[] = [
-  "/", "/about", "/account", "/ask", "/auth/callback", "/build", "/dashboard", "/evaluate", "/files", "/files/[id]", "/findings",
+  "/", "/about", "/account", "/admin", "/ask", "/auth/callback", "/build", "/dashboard", "/evaluate", "/files", "/files/[id]", "/findings",
   "/findings/[slug]", "/indexes", "/learn", "/learn/[slug]", "/learn/glossary", "/login", "/p", "/privacy", "/reset", "/settings",
   "/signup", "/support", "/terms",
 ];

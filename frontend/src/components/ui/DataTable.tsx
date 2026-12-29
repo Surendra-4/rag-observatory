@@ -12,6 +12,8 @@ export interface Column {
   label: string;
   /** For numbers: lines them up on the right, and sorts the largest first. */
   right?: boolean;
+  /** For dates: sorts the newest first. */
+  date?: boolean;
   /** People can sort by it, under this name. */
   sort?: string;
   /** Under the label, where the cells have a second line: what that one says. */
@@ -118,11 +120,12 @@ export function DataTable({ head, children, className, compact, minWidth = compa
   const scrolls = before > 0 || after > 0;
   const lastOnAPhone = head.findLastIndex((h) => typeof h === "string" || !h.wideOnly);
   const [said, setSaid] = React.useState("");
-  const press = ({ label, right, sort: by }: Column) => {
+  const press = ({ label, right, date, sort: by }: Column) => {
     if (!by) return;
-    const down = sort?.by === by ? !sort.down : !!right;
+    const down = sort?.by === by ? !sort.down : !!(right || date);
     onSort?.({ by, down });
-    setSaid(`Sorted by ${label}, ${right ? (down ? "largest first" : "smallest first") : down ? "Z to A" : "A to Z"}.`);
+    const order = date ? (down ? "newest first" : "oldest first") : right ? (down ? "largest first" : "smallest first") : down ? "Z to A" : "A to Z";
+    setSaid(`Sorted by ${label}, ${order}.`);
   };
   return (
     <div className={className}>

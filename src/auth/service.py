@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, cast
 
 from pydantic.networks import validate_email
-from sqlalchemy import CursorResult, and_, delete, select, update
+from sqlalchemy import CursorResult, and_, delete, exists, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.exc import StaleDataError
@@ -549,6 +549,23 @@ def record_event(db: Session, user_id: str, **increments: int) -> None:
         if user is not None and user.stats is None:  # an account from before there were counters
             ensure_stats(db, user)
             record_event(db, user_id, **increments)
+
+
+#: How often at most a page's report of what was done on it notes that its account was active.
+NOTE_ACTIVE_EVERY = timedelta(minutes=1)
+
+
+def note_active(db: Session, user_id: str) -> None:
+    """Note that a signed-in page was in use, for "active now" on the admin's page: at most once in
+    :data:`NOTE_ACTIVE_EVERY`, and not for an account that has counting off. One statement, which changes nothing
+    otherwise."""
+    now = datetime.now(timezone.utc)
+    stale = or_(UserStats.last_active_at.is_(None), UserStats.last_active_at < now - NOTE_ACTIVE_EVERY)
+    counted = ~exists().where(UsageOff.user_id == user_id)
+    db.execute(
+        update(UserStats).where(UserStats.user_id == user_id, stale, counted).values(last_active_at=now),
+        execution_options={"synchronize_session": False},
+    )
 
 
 def record_for_user_id(user_id: Optional[str], **increments: int) -> None:

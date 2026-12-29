@@ -48,7 +48,13 @@ from fastapi.responses import JSONResponse
 
 from src import failures, usage, where_offered
 from src.api import ratelimit
-from src.api.dependencies import get_current_user, get_request_id, require_admin_if_enabled, require_user_if_enabled
+from src.api.dependencies import (
+    get_current_user,
+    get_request_id,
+    require_admin_if_enabled,
+    require_site_admin,
+    require_user_if_enabled,
+)
 from src.api.errors import register_error_handlers
 from src.api.middleware import CorrelationIdMiddleware, FailuresMiddleware, StrangersSendLittle, TimingMiddleware, WhereFrom
 from src.api.schemas import ErrorResponse, Spent, SpentCall, SpentCost, SpentStage
@@ -305,6 +311,7 @@ def create_app(
     from src.api.routes import (
         account,
         admin,
+        admin_view,
         ask,
         auth,
         cache,
@@ -359,6 +366,7 @@ def create_app(
         (study.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),
         (admin.router, require_admin_if_enabled),
+        (admin_view.router, require_site_admin),
         (models.router, require_admin_if_enabled),
         (config_routes.router, require_admin_if_enabled),
     ]

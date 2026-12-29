@@ -19,12 +19,12 @@ const ADDRESSES = readdirSync(path.resolve(__dirname, "../../src/app"), { recurs
 
 // The Privacy page names every page that is counted. "About", "Support" and "Terms" are not among them.
 // A chapter of "How it works" and its glossary count as that page.
-it("counts every page but the ways in, About, Support, Terms and those that show the kit, and never says which file, post or chapter", () => {
+it("counts every page but the ways in, About, Support, Terms, the admin’s own and those that show the kit, and never says which file, post or chapter", () => {
   const counted = ADDRESSES.map((address) => [address, countedPage(address)] as const);
   const course = [...CHAPTER_SLUGS.map(chapterPath), GLOSSARY_PATH];
   expect([...course, "/learn/nope"].map(countedPage)).toEqual([...course.map(() => "learn"), null]);
   expect(counted.filter(([, page]) => page === null).map(([address]) => address).filter((address) => !address.startsWith("/kit")).sort())
-    .toEqual(["/about", "/auth/callback", "/login", "/reset", "/signup", "/support", "/terms"]);
+    .toEqual(["/about", "/admin", "/auth/callback", "/login", "/reset", "/signup", "/support", "/terms"]);
   const withPipelines: readonly string[] = PAGES_WITH_PIPELINES; // not all written yet, and counted only where the server has them
   expect(counted.filter(([address]) => !course.includes(address)).flatMap(([, page]) => page ?? []).filter((page) => !withPipelines.includes(page)).sort()).toEqual([...SENT_BY_PAGES.page_read.kinds].sort());
   expect(countedPage("/files/lease.pdf")).toBe("file");

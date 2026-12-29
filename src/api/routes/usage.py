@@ -28,6 +28,7 @@ from src.api.dependencies import (
     get_optional_user,
     require_admin_if_enabled,
 )
+from src.auth.service import note_active
 
 router = APIRouter(tags=["usage"])
 
@@ -133,6 +134,8 @@ def _take(request: Request, events: List[usage.Happened], user) -> None:
                 db, request, "usage", account=user.id, counts_as=len(events),
             ):
                 usage.add(db, user.id, events)
+                # Reading the site is being active on it, for the admin's page. Not for a call that was refused.
+                note_active(db, user.id)
     # A sign-in that has ended, or could not be checked, is not taken for a visitor:
     # whoever that was may have counting off.
     elif bearer_token(request) is None and ratelimit.fits_here(request, "usage_by_visitors", len(events)):

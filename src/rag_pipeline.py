@@ -25,6 +25,7 @@ from typing import (
     Iterator,
     List,
     Literal,
+    NamedTuple,
     Optional,
     Sequence,
     Set,
@@ -277,6 +278,16 @@ def _summarize(records: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
             if doc[key] is None:
                 doc[key] = meta.get(key)
     return documents
+
+
+class Holdings(NamedTuple):
+    """What the library holds in all (:meth:`RAGPipeline.holdings`)."""
+
+    files: int
+    shared_files: int
+    passages: int
+    #: The accounts that own at least one file.
+    owners: FrozenSet[str]
 
 
 class Added(int):
@@ -1378,6 +1389,14 @@ class RAGPipeline:
         shared ones (no owner) and their own."""
         seen = [d for d in self._documents.values() if d["owner_id"] is None or d["owner_id"] == viewer]
         return sorted(reversed(seen), key=lambda d: -(d["added_at"] or 0))
+
+    def holdings(self) -> Optional[Holdings]:
+        """What the library holds in all, over every account: numbers, and whose files there are without which. For the
+        admin's page (``src/admin_view.py``). None where the stored library is not being served."""
+        library = self._library
+        if library.problem:
+            return None
+        return Holdings(len(library.documents), len(library.shared), len(library.corpus), frozenset(library.owned))
 
     def document(self, doc_id: str) -> Optional[Dict[str, Any]]:
         return self._documents.get(doc_id)

@@ -52,7 +52,7 @@ Only you can search and open the files you add, and only you see your questions.
 
 - Every question is sent to the chat model that whoever runs the site has chosen, together with the passages it is answered from. On the hosted site that is a model of an outside provider.
 - Whoever runs a server can read what is stored on it. Private here means private from the other people who use it.
-- The site counts how it is used: which pages and features each account uses, in which hour, how often and how long it took. It never counts what you typed or added, and sends nothing of it to another company. The admin sees totals over all accounts but their own. This is on by default, and a switch on your Account page turns it off and deletes what was counted for you.
+- The site counts how it is used: which pages and features each account uses, in which hour, how often and how long it took. It never counts what you typed or added, and sends nothing of it to another company. The admin sees totals over all accounts but their own and, on an admin page, each account's name, address, when it was last active and how often it asked, searched and added files. This is on by default, and a switch on your Account page turns it off and deletes what was counted for you.
 
 The [Privacy page](https://ragobservatory.com/privacy) says what is stored, for how long, and how to delete it.
 
@@ -123,6 +123,7 @@ The merge is Reciprocal Rank Fusion. It combines ranks and not scores, so the un
 - **Rewording the question** with the chat model before the search (multi-query and HyDE), off by default.
 - **Many languages.** A setting swaps in multilingual models.
 - **Metrics** for the admin: a dashboard with how the server runs and how the site is used, traces of recent searches, and a Prometheus endpoint.
+- **An admin page** (`/admin`): the accounts, who was active, and how the site is used. For the admin alone, signed in and with a confirmed address.
 
 Those FAISS indexes were measured in June 2026 over 100,000 made-up vectors in clusters (384 numbers each, the nearest 10 asked for, on Apple Silicon):
 

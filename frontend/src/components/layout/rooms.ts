@@ -35,11 +35,14 @@ export const ACCOUNT_PAGES = [
   { href: "/terms", label: "Terms" },
 ] as const;
 
+/** The owner's page. First in the account menu of the admin, and named to nobody else: not there and not in a footer. */
+export const ADMIN_PAGE = { href: "/admin", label: "Admin" } as const;
+
 /** One sheet each, to come in by. Google and GitHub lead back to the last. */
 const SIGN_IN = ["/login", "/signup", "/reset", "/auth/callback"];
 
 /** They need an account. A new page of that sort is added here, or everyone may open it. */
-const OWN = ["/files", "/ask", "/indexes", "/build", "/evaluate", "/account", "/dashboard", "/settings"];
+const OWN: readonly string[] = ["/files", "/ask", "/indexes", "/build", "/evaluate", "/account", "/dashboard", "/settings", ADMIN_PAGE.href];
 /** So does the page of a file. */
 const OWN_FILE = /^\/files\/[^/]+$/;
 

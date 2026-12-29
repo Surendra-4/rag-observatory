@@ -16,7 +16,10 @@ import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "27 December 2026";
+const LAST_UPDATED = "29 December 2026";
+
+/** Since when the admin has a page that shows accounts. Before, the admin saw totals only. */
+const ADMIN_SEES_SINCE = "29 December 2026";
 
 /**
  * The parts of the page, in order: all of it in short, then what a person has to know of whoever keeps their data and can ask of
@@ -27,6 +30,7 @@ const PARTS = [
   { id: "who", title: "Who runs this site" },
   { id: "why", title: "Why it keeps this" },
   { id: "services", title: "Who else gets your data" },
+  { id: "admin", title: "What the admin sees" },
   { id: "kept", title: "How long it is kept" },
   { id: "rights", title: "Your rights" },
   { id: "yourself", title: "What you can do yourself" },
@@ -132,6 +136,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             <b>Who else</b>: other companies may host the site, hold its database, send its mail and run its chat model. To answer you, the site sends your question and the passages it found to the chat model{chat && ` of ${chat}`}.
             They can be in another country than you. See <a href="#services" className="link">Who else gets your data</a>.
           </li>
+          <li><b>The admin</b>: sees each account’s name and email address, and how much it is used. Never your questions, your answers or your files. See <a href="#admin" className="link">What the admin sees</a>.</li>
           <li><b>Answers</b>: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.</li>
           <li><b>How long</b>: most of it until you delete it, and what is counted for 12 months. See <a href="#kept" className="link">How long it is kept</a>.</li>
           <li><b>Your rights</b>: you can see what the site has about you, correct it, delete it and take it with you. You can also say no to some of it.{mail && ` If you ask me for any of this, I answer within ${ANSWERED_WITHIN}.`} See <a href="#rights" className="link">Your rights</a>.</li>
@@ -147,7 +152,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             I decide what is kept here and why, and I answer for it.{" "}
             {mail ? <>To reach me, write to {mail}. There is no separate data protection officer.</> : <>No address to write to was given for this copy.</>}
           </p>
-          <p className="mt-4">“The admin” is the account that is named to manage the site in the app, or else the first account created.</p>
+          <p className="mt-4">“The admin” is the account that is named to manage the site in the app, or else the first account created. At {RUN_BY_MAKER} that is my own account.</p>
         </Part>
 
         <Part id="why" intro="Each thing the site keeps is there for one of these reasons." list={false}>
@@ -199,6 +204,18 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             These companies can be in another country than you, and so can their computers. Your data then leaves your country, and the law there may protect it less.
             {place && ` The server and the database of this site are in ${place}.`} If you want to know what protects your data there, <a href="#contact" className="link">write to me</a>.
           </li>
+        </Part>
+
+        <Part id="admin" intro="Where people sign in, the admin has a page that nobody else can open. For every request the server checks that it is the admin’s account, and that its address is confirmed.">
+          <li>Of every account the admin sees there: its name and email address, when it was made, how it signs in, and whether its address is confirmed.</li>
+          <li>The admin also sees when an account was last active, and how many questions, searches and added files are counted for it. These are the numbers of your own Dashboard.</li>
+          <li>The admin never sees there what you asked or searched for, an answer, a conversation, the name or the text of a file, or which pages you opened.</li>
+          <li>If you <a href="#usage" className="link">turn counting off</a>, the admin sees your name, your email address, when your account was made, how you sign in and whether your address is confirmed, and nothing of what you do. You are then one of the accounts. What you keep here is in the totals of what the site holds, and in how many accounts have a file. You are in no number of what accounts did.</li>
+          <li>The page also adds things up: how many accounts there are, how many are new, how they sign in, and how many were active now, today, this week and this month. By day it shows how many questions, searches and added files there were, and which pages were opened. These are exact numbers of what accounts did, and the admin’s own account is not in them.</li>
+          <li>It shows three things for the whole site, every account included: how often the chat model was asked, how much failed, and how many files, passages and conversations the site holds.</li>
+          <li>Nothing new is kept for this page: it shows what the site kept already. One value is noted more often than before. When you were last active is now also noted while you use the site signed in, at most once a minute, and only while counting is on.</li>
+          <li>What the page shows is sent to nobody else, and the server writes none of it to its log. What the admin types to find an account travels outside the address of the request, so that no log of addresses holds it.</li>
+          <li>This is so since {ADMIN_SEES_SINCE}. Before, the admin saw totals only.</li>
         </Part>
 
         <Part id="kept" list={false}>
@@ -309,10 +326,10 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>If the site has a mail server, it first emails a code to that address, and makes the account when you type the code. Until then the server keeps what you typed, with your password and the code only as hashes. If the address has an account already, it emails that instead. A sign-up that is never finished is deleted once it is an hour old, the next time anyone signs up or the server starts.</li>
           <li>It also stores when the account was made and last changed, the last of Google or GitHub you signed in with (if any), whether your address has been confirmed, and whether you have turned off <a href="#usage" className="link">counting how you use the site</a>.</li>
           <li>When you sign in with Google, the site asks Google for your email address and basic profile (name and picture). With GitHub, it asks to read your profile and your email addresses. Either way it keeps one verified email address, your name (on GitHub, your username if you have not given a name) and the web address of your picture. It uses the access Google or GitHub gives it once, to read these, and does not keep it.</li>
-          <li>For your Dashboard, the server counts your searches, your questions and the files and passages you add, and notes when you were last active and when you last cleared the counts.</li>
+          <li>For your Dashboard, the server counts your searches, your questions and the files and passages you add, and notes when you were last active and when you last cleared the counts. The admin sees these counts and that time too, unless you have turned off counting how you use the site: <a href="#admin" className="link">What the admin sees</a>.</li>
           <li>If you ask for a new password, the server stores a hash of a one-time link and, if it has a mail server, emails you the link. The link stops working after an hour, unless whoever runs the site set another time.</li>
           <li>Signing in gives your browser a token. It stops working after a week (unless whoever runs the site set another time), when you sign out, or when your password changes. When you sign out, the server stores a hash of the token so that it cannot be used again. Once the token would have expired anyway, that record is deleted the next time anyone signs out. “Sign out everywhere” stores the time you pressed it, and tokens from before then stop working.</li>
-          <li>In the app, no one else can see your account details, the admin included. Whoever runs the server can read them in its database.</li>
+          <li>In the app, only you and the admin can see your account details. <a href="#admin" className="link">What the admin sees</a> says which. Whoever runs the server can read them in its database.</li>
         </Part>
 
         <Part id="files">
@@ -398,6 +415,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           </dl>
           <ul className={cn(LIST, "mt-6")}>
             <li>The admin sees it on the Dashboard as totals over all accounts but the admin’s own, for days that are over, and never whose they are. Where fewer than 3 accounts are behind a number, the Dashboard says that instead of the number. A day’s totals are worked out once and then stay as they are, also when someone turns counting off or deletes their account: if they fell, they would tell what that person did. The Dashboard also shows how many accounts were made, how many of those have added a file, asked a question or built an index, and how many have turned counting off. An admin who knows what the others behind a small number did can still work out the rest.</li>
+            <li>The <a href="#admin" className="link">admin’s own page</a> adds the same lines up as exact numbers, today included: by day, by hour, by page and by feature, and how many accounts are behind each. It does not show which account a line belongs to. On a day when few accounts were active, the admin can still work that out from when each account was last active. These numbers are worked out afresh each time, so they fall when someone turns counting off or deletes their account.</li>
             <li>Whoever runs the server can read the lines in its database, with the account each belongs to, as they can everything else there.</li>
             <li>It is not sent to an analytics company or any other, and no other company’s code counts anything on these pages. The database itself may be one that a company runs for this site, as under <a href="#services" className="link">Who else gets your data</a>.</li>
             <li>Each line is kept for 12 months. Older ones are deleted once a day, when a server starts or while it runs.</li>
@@ -453,6 +471,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             <Kept what="Your experiments" name="rag_lab_guide_…">Which experiments in How it works you ticked as done, and whether the next one is shown in Ask and Indexes, apart for each account. Stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="Uploads already shown" name="rag_uploads_seen:…">Which uploads that finished in the background you have already been told about, so that they are not shown twice. It holds only reference numbers (none on a server that adds files while you wait), and stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="The note about counting" name="rag_usage_told_…">That you were told that the site counts how it is used, so that the note does not come back, apart for each account. Stays after you sign out, until you delete your account in this browser.</Kept>
+            <Kept what="The note about the admin" name="rag_admin_told_…">That you were told what the admin of the site can see of your account, so that the note does not come back, apart for each account. Stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="Another server’s address" name="rag_api_base_url">Only if the admin points this browser at a different server, under Settings.</Kept>
             <Kept what="A sign-in with Google or GitHub" name="rag_oauth_tab">A random value that shows that the answer came back to the tab that asked for it. Kept for this tab only: deleted when you come back signed in, and gone when you close it.</Kept>
             <Kept what="Where that sign-in leads" name="rag_oauth_next">The page of this site you were on your way to when you left for Google or GitHub, so that you land there. Kept for this tab only: deleted when you come back signed in, and gone when you close it.</Kept>

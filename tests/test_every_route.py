@@ -18,12 +18,12 @@ from typing import Any, Callable, Dict, Iterator, List, Literal, NamedTuple, Set
 import fastapi.routing
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 import src.api.ratelimit as ratelimit
 from src.api.middleware import STRANGER_BYTES
 from src.config import Limit, LimitsSettings, get_settings
-from src.db.models import RateLimit, UploadPart
+from src.db.models import RateLimit, UploadPart, User
 from src.db.session import session_scope
 from tests.test_chat_model_from_environment import (  # noqa: F401
     ANTHROPIC,
@@ -146,6 +146,7 @@ CLASSES: Dict[str, Class] = {
         "DELETE /models/offline/{name:path}", "GET /models/online/{provider}", "PUT /models/online/{provider}/key",
         "DELETE /models/online/{provider}/key", "GET /models/online/{provider}/key", "POST /models/online/{provider}/validate",
         "GET /models/active", "POST /models/select",
+        "GET /admin/overview", "GET /admin/accounts",
         # Only on a machine of one's own.
         "GET /indexes/recipes", "POST /indexes/recipes/validate", "GET /indexes", "GET /indexes/{name}", "POST /indexes",
         "POST /indexes/benchmark", "POST /indexes/{name}/switch", "POST /indexes/activate-default", "DELETE /indexes/{name}",
@@ -153,6 +154,8 @@ CLASSES: Dict[str, Class] = {
         "GET /jobs", "GET /jobs/{job_id}", "GET /jobs/{job_id}/stream", "POST /jobs/{job_id}/cancel",
     )},
 }
+#: Those of the admin's that ask more of the admin than the others do: a confirmed address too.
+NAMES_PEOPLE = {"GET /admin/overview", "GET /admin/accounts"}
 #: What ends the session it is called with: these come last, each with an account of its own.
 ENDS_THE_SESSION = {"POST /auth/logout", "POST /auth/sessions/end-all", "POST /auth/password", "POST /auth/delete"}
 
@@ -217,6 +220,8 @@ def _call(route: str, ids: Ids) -> Dict[str, Any]:
         "POST /ingest/text": lambda: {"json": {"documents": ["Terns fly far."]}, "params": {"replaces": ids["doc"]}},
         "POST /ingest/files": lambda: {**a_file, "params": {"replaces": ids["doc"]}},
         "POST /ingest/paths": lambda: {"json": {"paths": ["x.txt"]}},
+        "GET /admin/overview": lambda: {"params": {"days": 30}},
+        "GET /admin/accounts": lambda: {"params": {"offset": 0, "limit": 5, "sort": "name", "order": "asc"}, "headers": {"X-Find": "ann"}},
         "POST /ingest/uploads": lambda: {"json": {"filename": "more.txt", "size": 10}},
         "PUT /ingest/uploads/{upload_id}/parts/{n}": lambda: {"content": b"0123456789", "headers": {"Content-Type": "application/octet-stream"}},
         "POST /ingest/uploads/{upload_id}/finish": lambda: {"json": {}},
@@ -273,6 +278,14 @@ def _send(c: TestClient, route: str, who: Dict[str, str], ids: Ids) -> Any:
 def _ok(answer: Any) -> Dict[str, Any]:
     assert answer.status_code in (200, 201), answer.text
     return answer.json()
+
+
+def _confirmed(c: TestClient, name: str) -> Dict[str, str]:
+    """The same account with its address confirmed, signed in anew: what ends the token from before."""
+    with session_scope() as db:
+        db.execute(update(User).where(User.email == f"{name}@example.com").values(email_verified=True))
+    token = _ok(c.post(f"{API}/auth/login", json={"email": f"{name}@example.com", "password": MINE}))["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def _belongings(c: TestClient, who: Dict[str, str], name: str) -> Ids:
@@ -347,6 +360,11 @@ def test_each_route_lets_in_whom_its_class_says_and_nobody_else(site, form):
     c, people = site(form)
     theirs = _belongings(c, people.ann, "ann")
     wrong = []
+    for route in sorted(NAMES_PEOPLE):  # with the address unconfirmed not even the admin is told anyone's name
+        answer = _send(c, route, people.admin, theirs)
+        if answer.status_code != 403:
+            wrong.append((route, "the admin, unconfirmed", answer.status_code, 403))
+    people = people._replace(admin=_confirmed(c, "admin"))
     for route in _routes(c):
         its = CLASSES[route]
         for who, headers in {"nobody": {}, "a token that is none": {"Authorization": "Bearer x.y.z"}, "a member": people.ann}.items():
@@ -530,6 +548,7 @@ def _with(body: Any, at: Tuple[Any, ...], value: Any) -> Any:
 def test_no_made_up_input_is_a_failure_of_the_server(site, form, monkeypatch):
     """Whatever the body, the address or what stands behind it: an answer that says so, and never a 500."""
     c, people = site(form)
+    people = people._replace(admin=_confirmed(c, "admin"))  # so that what only a confirmed admin reaches is tried too
     ids = _belongings(c, people.admin, "admin")
     failed: List[Tuple[Any, ...]] = []
     tried = 0

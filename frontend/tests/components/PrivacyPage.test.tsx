@@ -43,7 +43,7 @@ import { COUNTED, COUNTED_WITH_PIPELINES } from "@/lib/usageWords";
 import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 const PARTS = [
-  "In short", "Who runs this site", "Why it keeps this", "Who else gets your data", "How long it is kept", "Your rights", "What you can do yourself",
+  "In short", "Who runs this site", "Why it keeps this", "Who else gets your data", "What the admin sees", "How long it is kept", "Your rights", "What you can do yourself",
   "If you delete your account", "Questions and complaints", "If data is lost or stolen", "People under 18", "When this page changes",
   "Your account", "Your files", "Your indexes", "Your questions", "Your conversations", "Counting how you use the site",
   "The server’s log", "Limits", "In your browser", "Servers without sign-in",
@@ -88,7 +88,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 27 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 29 December 2026.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -96,7 +96,7 @@ describe("the privacy page", () => {
     render(<Privacy />);
     const listed = Array.from(document.querySelectorAll("#browser code"), (name) => name.textContent!.replace("…", ""));
     expect(listed.sort()).toEqual(keptByTheCode());
-    expect(listed).toHaveLength(18);
+    expect(listed).toHaveLength(19);
     expect(screen.getByText(/^Which steps you opened or closed on a page/)).toHaveTextContent(/It holds only the names of the steps, and stays after you sign out/);
   });
 
@@ -474,7 +474,8 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     withAddress();
     render(<Privacy />);
     const short = part("In short");
-    expect(Array.from(short.querySelectorAll("b"), (b) => b.textContent)).toEqual(["Who", "What", "Why", "Who else", "Answers", "How long", "Your rights", "Your age"]);
+    expect(Array.from(short.querySelectorAll("b"), (b) => b.textContent)).toEqual(["Who", "What", "Why", "Who else", "The admin", "Answers", "How long", "Your rights", "Your age"]);
+    expect(short).toHaveTextContent("The admin: sees each account’s name and email address, and how much it is used. Never your questions, your answers or your files. See What the admin sees.");
     expect(short).toHaveTextContent("Who: ragobservatory.com is run by one person, Surendra.");
     expect(short).toHaveTextContent("the site keeps your account, the text of the files you add, what you ask, and the answers. It also counts how you use it, unless you turn that off.");
     expect(short).toHaveTextContent("To answer you, the site sends your question and the passages it found to the chat model. They can be in another country than you.");
@@ -1076,5 +1077,73 @@ describe("getting to it", () => {
     mocks.path = path;
     render(<Page />);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+});
+
+describe("what it says of the admin’s own page", () => {
+  const admin = () => screen.getByRole("region", { name: "What the admin sees" });
+  const points = () => Array.from(admin().querySelectorAll("li"), (li) => li.textContent);
+
+  it("says who can open it, what it shows of an account, and what it never shows", () => {
+    render(<Privacy />);
+    expect(admin()).toHaveTextContent("Where people sign in, the admin has a page that nobody else can open. For every request the server checks that it is the admin’s account, and that its address is confirmed.");
+    expect(points()).toEqual([
+      "Of every account the admin sees there: its name and email address, when it was made, how it signs in, and whether its address is confirmed.",
+      "The admin also sees when an account was last active, and how many questions, searches and added files are counted for it. These are the numbers of your own Dashboard.",
+      "The admin never sees there what you asked or searched for, an answer, a conversation, the name or the text of a file, or which pages you opened.",
+      "If you turn counting off, the admin sees your name, your email address, when your account was made, how you sign in and whether your address is confirmed, and nothing of what you do. You are then one of the accounts. What you keep here is in the totals of what the site holds, and in how many accounts have a file. You are in no number of what accounts did.",
+      "The page also adds things up: how many accounts there are, how many are new, how they sign in, and how many were active now, today, this week and this month. By day it shows how many questions, searches and added files there were, and which pages were opened. These are exact numbers of what accounts did, and the admin’s own account is not in them.",
+      "It shows three things for the whole site, every account included: how often the chat model was asked, how much failed, and how many files, passages and conversations the site holds.",
+      "Nothing new is kept for this page: it shows what the site kept already. One value is noted more often than before. When you were last active is now also noted while you use the site signed in, at most once a minute, and only while counting is on.",
+      "What the page shows is sent to nobody else, and the server writes none of it to its log. What the admin types to find an account travels outside the address of the request, so that no log of addresses holds it.",
+      "This is so since 29 December 2026. Before, the admin saw totals only.",
+    ]);
+    expect(within(admin()).getByRole("link", { name: "turn counting off" })).toHaveAttribute("href", "#usage");
+  });
+
+  it("names what the server gives of an account, and the server gives no more", () => {
+    const server = (file: string) => readFileSync(path.resolve(__dirname, "../../../src", file), "utf8");
+    const routes = server("api/routes/admin_view.py");
+    const one = routes.slice(routes.indexOf("class AdminAccount(BaseModel):"), routes.indexOf("class AdminAccountList(BaseModel):"));
+    expect(Array.from(one.matchAll(/^    (\w+): /gm), (m) => m[1])).toEqual([
+      "id", "name", "email", "joined", "sign_in", "confirmed", "is_admin", "counted", "last_active", "questions", "searches", "files",
+    ]);
+    const view = server("admin_view.py");
+    // An account with counting off is given without what it did.
+    for (const field of ["last_active", "questions", "searches", "files"]) expect(view, field).toMatch(new RegExp(`"${field}": .* if counted else None`));
+    // Neither file reads what the page says is never shown.
+    for (const code of [routes, view]) expect(code).not.toMatch(/password_hash|avatar_url|reset_token|SavedConversation\.(title|turns)|Chunk\.(text|content)|SourceText\.text/);
+    // Of a conversation it asks one thing: whether its words are still there, to count it. It never takes the words.
+    expect(Array.from(view.matchAll(/SavedConversation\.body(\.\w+\([^)]*\))?/g), (m) => m[0])).toEqual(["SavedConversation.body.is_not(None)"]);
+    // The guard is all three of what the page says.
+    const guard = server("api/dependencies.py");
+    const admin = guard.slice(guard.indexOf("def require_site_admin("), guard.indexOf("def ", guard.indexOf("def require_site_admin(") + 10));
+    expect(admin).toMatch(/auth\.required/);
+    expect(admin).toMatch(/is_admin\(user\)/);
+    expect(admin).toMatch(/email_verified/);
+    expect(server("api/app.py")).toMatch(/\(admin_view\.router, require_site_admin\)/);
+    // When an account was last active: noted at most once a minute, and not with counting off.
+    const service = server("auth/service.py");
+    expect(service).toMatch(/NOTE_ACTIVE_EVERY = timedelta\(minutes=1\)/);
+    const note = service.slice(service.indexOf("def note_active("), service.indexOf("\ndef ", service.indexOf("def note_active(")));
+    expect(note).toMatch(/counted = ~exists\(\)\.where\(UsageOff\.user_id == user_id\)/);
+    expect(note).toMatch(/\.where\(UserStats\.user_id == user_id, stale, counted\)/);
+    // What is looked for is refused in the address, and the page does not put it there.
+    expect(routes).toMatch(/if "q" in request\.query_params:[^\n]*\n\s+raise HTTPException\(status_code=422/);
+    const asks = readFileSync(path.resolve(__dirname, "../../src/lib/api/admin.ts"), "utf8");
+    expect(asks).toMatch(/new URLSearchParams\(\{ offset: String\(offset\), limit: String\(limit\), sort, order \}\)/);
+    expect(asks).toMatch(/headers: q \? \{ \[FIND_HEADER\]: encodeURIComponent\(q\) \} : undefined/);
+  });
+
+  it("says the same where it speaks of the account, of the counts and of who the admin is", () => {
+    render(<Privacy />);
+    const account = screen.getByRole("region", { name: "Your account" });
+    expect(account).toHaveTextContent("In the app, only you and the admin can see your account details. What the admin sees says which. Whoever runs the server can read them in its database.");
+    expect(account).toHaveTextContent("notes when you were last active and when you last cleared the counts. The admin sees these counts and that time too, unless you have turned off counting how you use the site: What the admin sees.");
+    expect(account).not.toHaveTextContent(/no one else can see your account details/);
+    expect(screen.getByRole("region", { name: "Who runs this site" })).toHaveTextContent(`“The admin” is the account that is named to manage the site in the app, or else the first account created. At ${RUN_BY_MAKER} that is my own account.`);
+    expect(screen.getByRole("region", { name: "Counting how you use the site" })).toHaveTextContent(
+      "The admin’s own page adds the same lines up as exact numbers, today included: by day, by hour, by page and by feature, and how many accounts are behind each. It does not show which account a line belongs to. On a day when few accounts were active, the admin can still work that out from when each account was last active. These numbers are worked out afresh each time, so they fall when someone turns counting off or deletes their account.",
+    );
   });
 });

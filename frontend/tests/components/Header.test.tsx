@@ -241,11 +241,19 @@ describe("the account menu", () => {
     expect(accountLinks()).toEqual([]);
   });
 
-  it("holds the same pages for the admin", async () => {
+  it("has the admin’s own page first for the admin, and the same pages after it", async () => {
     now.is_admin = true;
     await at("/files");
     fireEvent.click(accountButton());
-    expect(accountLinks().map((link) => link.textContent)).toEqual(["Account", "Dashboard", "Settings", "About", "Privacy", "Terms"]);
+    expect(accountLinks().map((link) => link.textContent)).toEqual(["Admin", "Account", "Dashboard", "Settings", "About", "Privacy", "Terms"]);
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("names the admin’s page to nobody else", async () => {
+    await at("/files");
+    fireEvent.click(accountButton());
+    expect(screen.queryByText(/admin/i)).toBeNull();
+    expect(document.querySelector('a[href="/admin"]')).toBeNull();
   });
 
   it("closes with Escape, and gives the focus back to its button", async () => {

@@ -82,7 +82,7 @@ class Site:
         self.pages["/health"] = 200, JSON, json.dumps({"status": "ok", "preview": False})
         self.pages["/api/v1/auth/providers"] = 200, JSON, json.dumps(
             {"password": True, "auth_required": True, **({"pipelines": True} if pipelines else {}), **other})
-        self.pages["/api/v1/documents"] = closed
+        self.pages["/api/v1/documents"] = self.pages["/api/v1/admin/overview"] = self.pages["/api/v1/admin/accounts"] = closed
         self.pages["/api/v1/pipelines"] = closed if pipelines else (404, JSON, "{}")
         for room in smoke.ROOMS:
             self.pages[room] = self.page() if pipelines else self.pages["else"]
@@ -218,6 +218,9 @@ def shows(path, status=200, kind="text/html; charset=utf-8", body=None, **page):
     failing("the page of the host in place of the API", shows("/health", body="<html>"), "/health: kind: text/html"),
     failing("a server that asks nobody to sign in", lambda site: site.server_says(auth_required=False), "/api/v1/auth/providers: sign-in"),
     failing("files without a sign-in", shows("/api/v1/documents", kind=JSON, body="[]"), "/api/v1/documents: 200"),
+    failing("the admin's numbers without a sign-in", shows("/api/v1/admin/overview", kind=JSON, body="{}"), "/api/v1/admin/overview: 200"),
+    failing("the accounts without a sign-in", shows("/api/v1/admin/accounts", kind=JSON, body='{"accounts": []}'), "/api/v1/admin/accounts: 200"),
+    failing("the accounts not there", shows("/api/v1/admin/accounts", 404, JSON, "{}"), "/api/v1/admin/accounts: 404"),
     failing("a sign-in check that breaks", shows("/api/v1/documents", 500, JSON, "{}"), "/api/v1/documents: 500"),
     failing("the rooms in the site and not in the server", lambda site: site.pages.update({"/build": site.page()}), "/build: 200"),
 ])

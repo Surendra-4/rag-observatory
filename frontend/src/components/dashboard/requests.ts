@@ -42,6 +42,8 @@ const NAMES: Record<string, string> = {
   "/dashboard/usage": "How the site is used",
   "/usage": "What pages count",
   "/dashboard/errors": "What failed on the site",
+  "/admin/overview": "The numbers of the admin page",
+  "/admin/accounts": "The accounts on the admin page",
   "/page-errors": "Pages that stopped working",
   "/study/setup": "How this server is set up",
   "/study/chunk-preview": "Other cuts of a text",

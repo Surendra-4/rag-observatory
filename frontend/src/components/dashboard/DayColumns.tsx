@@ -43,20 +43,34 @@ export const LowMark = ({ className }: { className?: string }) => (
 );
 
 /** A count for each day, the oldest first. A day can be pointed at, pressed, or reached with the arrow keys, and the caption then says it in words. */
-export function DayColumns({ label, days, counts, say }: {
+export function DayColumns({ label, days, counts, say, name = dayName, step = "day", summary: told, top = 0, mark }: {
   /** What is counted, for people who cannot see where the chart stands. */
   label: string;
   days: readonly string[];
   counts: readonly (number | null)[];
   /** A number of them in words: "5 accounts". Null: the server does not give it. */
   say: (count: number | null) => string;
+  /** How a column is named where it is not a day, such as an hour. "short" is for the two ends of the axis. */
+  name?: (item: string, month?: "long" | "short") => string;
+  /** What one column stands for, in the words about the arrow keys and about the most. */
+  step?: string;
+  /** In place of the sentence about the most. */
+  summary?: string;
+  /** The axis reaches at least this far: charts that are to be compared take the same. */
+  top?: number;
+  /** A line across the chart, such as a budget, with its name. The axis reaches it. */
+  mark?: { at: number; name: string };
 }) {
   const last = days.length - 1;
   const most = Math.max(...counts.map((count) => count ?? 0));
-  const axis = linearAxis(0, most, 4);
+  const reach = Math.max(most, top, mark?.at ?? 0);
+  // Fewer steps than four where the numbers are smaller than that: a count has no halves.
+  const axis = linearAxis(0, reach, Math.min(4, Math.max(1, reach)));
   const best = counts.lastIndexOf(most);
-  const words = days.map((day, i) => `${dayName(day)}: ${say(counts[i])}.`);
-  const summary = `The most on one day: ${say(most)}, on ${dayName(days[best])}.`;
+  const words = days.map((day, i) => `${name(day)}: ${say(counts[i])}.`);
+  const summary = told ?? `The most on one ${step}: ${say(most)}, on ${name(days[best])}.`;
+  // The numbers at the side need more room once they have a thousand in them.
+  const beside = formatNumber(axis.to).length > 3 ? "ms-12" : "ms-9";
   const [chosen, press] = useChoice();
   const [pointed, pointing] = usePointed();
   /** Where the Tab key enters the chart. From there the arrow keys go on. */
@@ -74,7 +88,7 @@ export function DayColumns({ label, days, counts, say }: {
   return (
     // On a phone the longest caption takes two lines: with room for both, nothing under it moves.
     <Figure caption={active < 0 ? summary : words[active]} className="max-sm:[&>figcaption]:min-h-[3.25rem]">
-      <div role="group" aria-label={`${label}. The arrow keys go from one day to the next.`} dir="ltr" onKeyDown={move} {...pointing} className="relative ms-9 mt-5 h-44 touch-pan-y">
+      <div role="group" aria-label={`${label}. The arrow keys go from one ${step} to the next.`} dir="ltr" onKeyDown={move} {...pointing} className={cn("relative mt-5 h-44 touch-pan-y", beside)}>
         {axis.ticks.map((tick) => (
           <span key={tick} aria-hidden="true" style={{ bottom: `${along(axis, tick) * 100}%` }} className={cn("absolute inset-x-0 border-t", tick ? "border-border" : "border-border-strong")}>
             <span className="absolute -left-2 -translate-x-full -translate-y-1/2 text-[0.8125rem] tabular-nums text-fg-muted">{formatNumber(tick)}</span>
@@ -90,9 +104,14 @@ export function DayColumns({ label, days, counts, say }: {
             </button>
           ))}
         </div>
+        {mark && (
+          <span aria-hidden="true" style={{ bottom: `${along(axis, mark.at) * 100}%` }} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-fg">
+            <span className="absolute right-0 -translate-y-full text-[0.8125rem] text-fg-muted">{mark.name}</span>
+          </span>
+        )}
       </div>
-      <div aria-hidden="true" dir="ltr" className="ms-9 mt-1.5 flex justify-between text-[0.8125rem] text-fg-muted">
-        <span>{dayName(days[0], "short")}</span><span>{dayName(days[last], "short")}</span>
+      <div aria-hidden="true" dir="ltr" className={cn("mt-1.5 flex justify-between text-[0.8125rem] text-fg-muted", beside)}>
+        <span>{name(days[0], "short")}</span><span>{name(days[last], "short")}</span>
       </div>
     </Figure>
   );

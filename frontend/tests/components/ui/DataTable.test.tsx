@@ -54,6 +54,14 @@ describe("DataTable", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Sorted by Recall, largest first.");
   });
 
+  it("sorts dates from the newest, and says so in those words", () => {
+    const asked = vi.fn();
+    render(<DataTable sort={null} onSort={asked} head={[{ label: "Joined", sort: "joined", date: true }]}><tr><td>1</td></tr></DataTable>);
+    press("Joined");
+    expect(asked).toHaveBeenLastCalledWith({ by: "joined", down: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Sorted by Joined, newest first.");
+  });
+
   it("keeps rows without a value at the end either way", () => {
     render(<Indexes />);
     press("Built");

@@ -329,6 +329,9 @@ class Look:
                       f"password {says.get('password')}, required {says.get('auth_required')}", "password True, required True")
         pipelines = bool(says and says.get("pipelines") is True)
         self.closed("/api/v1/documents")
+        # The admin's view of the accounts, which names people: whoever has not signed in is told so, and given none of it.
+        for path in ("/api/v1/admin/overview", "/api/v1/admin/accounts"):
+            self.closed(path)
         if says is not None:
             if pipelines:
                 self.closed("/api/v1/pipelines")
