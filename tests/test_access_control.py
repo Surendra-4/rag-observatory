@@ -29,7 +29,6 @@ PUBLIC = {
     "/newsletter/events",  # the mail service's notices, where their signing secret is set: its signature lets them in
 }
 ADMIN_ONLY = [
-    ("DELETE", "/index?confirm=true", None),
     ("POST", "/cache/clear", None),
     ("GET", "/traces/recent", None),
     ("GET", "/dashboard/usage", None),

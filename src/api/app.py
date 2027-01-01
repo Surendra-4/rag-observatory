@@ -323,7 +323,6 @@ def create_app(
     # Routes — local imports keep the public package surface minimal.
     from src.api.routes import (
         account,
-        admin,
         admin_view,
         ask,
         auth,
@@ -393,7 +392,6 @@ def create_app(
         (documents.router, require_user_if_enabled),
         (study.router, require_user_if_enabled),
         (observability.router, require_user_if_enabled),
-        (admin.router, require_admin_if_enabled),
         (admin_view.router, require_site_admin),
         (models.router, require_admin_if_enabled),
         (config_routes.router, require_admin_if_enabled),

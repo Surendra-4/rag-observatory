@@ -114,6 +114,7 @@ CLASSES: Dict[str, Class] = {
     "GET /documents": member(why=_FROM_MEMORY),
     "GET /documents/{doc_id}": member(why=_FROM_MEMORY),
     "DELETE /documents/{doc_id}": member(why="Nobody can delete more files than they have added, and adding them is counted."),
+    "DELETE /index": member("wiping"),
     "GET /documents/{doc_id}/passages": member("readings"),
     "GET /lab/vectors": member("readings"),
     "GET /status": member(why=_FROM_MEMORY),
@@ -156,7 +157,7 @@ CLASSES: Dict[str, Class] = {
     "GET /evaluate/compare": member("measuring"),
     # ---- The admin's: what changes the server, or shows what others do ---- #
     **{route: ADMIN for route in (
-        "POST /ingest/paths", "DELETE /index", "GET /cache/stats", "POST /cache/clear", "GET /dashboard/usage", "GET /dashboard/errors", "GET /traces/recent",
+        "POST /ingest/paths", "GET /cache/stats", "POST /cache/clear", "GET /dashboard/usage", "GET /dashboard/errors", "GET /traces/recent",
         "GET /metrics/snapshot", "GET /metrics/requests", "GET /metrics/cache", "GET /metrics/retrieval", "GET /metrics/ingestion",
         "GET /metrics/streams", "GET /metrics/models", "GET /metrics/indexes", "GET /metrics/prometheus",
         "GET /config/runtime", "PATCH /config/runtime/live",
@@ -274,7 +275,7 @@ def _call(route: str, ids: Ids) -> Dict[str, Any]:
         "POST /evaluate/runs": lambda: {"json": {"test_set": ids["set"], "pipeline": ids["pipeline"], "metrics": ["recall"]}},
         "POST /evaluate/runs/check": lambda: {"json": {"test_set": ids["set"], "pipeline": ids["pipeline"], "metrics": ["recall"]}},
         "GET /evaluate/compare": lambda: {"params": {"a": ids["run"], "b": ids["other_run"]}},
-        "DELETE /index": lambda: {"params": {"confirm": "false"}},
+        "DELETE /index": lambda: {"params": {"confirm": "true"}},
         "PATCH /config/runtime/live": lambda: {"json": {"retrieval_rrf_k": 60}},
         "POST /models/offline/install": lambda: {"json": {"name": "tinyllama"}},
         "PUT /models/online/{provider}/key": lambda: {"json": {"api_key": MINE}},

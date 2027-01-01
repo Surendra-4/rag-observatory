@@ -154,6 +154,9 @@ _ACTIONS: Dict[str, _Action] = {
     )),
     "adding": _Action("Too many files added.", (("adding", ("account",)),)),
     "upload_parts": _Action("Too many uploads.", (("upload_parts", ("account",)),)),
+    # Deleting all of one's files. The same count as adding: each changes the library of every server and takes its turn
+    # with the files being added, and one that finds nothing to delete still looks through all that is stored.
+    "wiping": _Action("Too many changes to your files.", (("adding", ("account",)),)),
     # Deleting them is not for the day: someone who has used that up can still be rid of them.
     "conversations_deleted": _Action("Too many changes to your conversations.", (("conversations", ("account",)),)),
     "conversations": _Action("Too many changes to your conversations.", (
@@ -599,6 +602,11 @@ async def adding(request: Request, user: "Optional[User]" = Depends(require_user
     action = {"POST": "adding", "PUT": "upload_parts"}.get(request.method)
     if action is not None:
         await _for_account(request, action, user)
+
+
+async def wiping(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:
+    """Deleting all of one's files. Deleting one is not limited: nobody can delete more than they have added."""
+    await _for_account(request, "wiping", user)
 
 
 async def saving(request: Request, user: "Optional[User]" = Depends(require_user_if_enabled)) -> None:

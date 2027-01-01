@@ -145,19 +145,21 @@ describe("the privacy page", () => {
     render(<Privacy />);
     const controls = namedIn([document.body.textContent!]).filter((name) => !WHOM.includes(name));
     expect(controls.sort()).toEqual([
-      "Clear my activity", "Count how I use the site", "Delete", "Delete file", "Delete my account",
-      "Delete your files first", "Look in", "Passages only", "Sign out everywhere", "Your conversations",
+      "Clear my activity", "Count how I use the site", "Delete", "Delete all files", "Delete file", "Delete my account",
+      "Delete them", "Delete your files first", "Look in", "Passages only", "Sign out everywhere", "Your conversations",
     ]);
     expect(calledNowhere(controls, appCode())).toEqual([]);
   });
 
-  it("says that files are their owner’s alone, that nobody else can delete them in the app, and how to delete one", () => {
+  it("says that files are their owner’s alone, that nobody else can delete them in the app, and how to delete one or all of them", () => {
     render(<Privacy />);
     expect(screen.getByText("Files you add are private: only you can search them or see them in the app, and not even the admin can.")).toBeInTheDocument();
     expect(screen.getByText("Nobody else can delete your files in the app, not even the admin. Whoever runs the server can delete anything in its database.")).toBeInTheDocument();
-    // The one case in which another person's file goes: it cannot be read any more (src/rag_pipeline.py, reset_index).
-    expect(screen.getByText("One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to.")).toBeInTheDocument();
+    // The one case in which another person's file goes: it cannot be read any more. A member's own "Delete all files" takes
+    // none of it that cannot be told to be theirs (src/rag_pipeline.py, _split; tests/test_own_files.py).
+    expect(screen.getByText("One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to. When you delete all your files, any part of them that can no longer be read stays, unless the server can still tell that it is yours and remove it without touching anyone else’s.")).toBeInTheDocument();
     expect(screen.getByText("Delete a file: open it on the Files page and press “Delete”, then “Delete file”.")).toBeInTheDocument();
+    expect(screen.getByText("Delete all your files: on the Files page press “Delete all files”, then “Delete them”.")).toBeInTheDocument();
   });
 
   it("nowhere says that a file can be added for everyone, or that the admin can delete another person’s", () => {
@@ -228,7 +230,7 @@ describe("the privacy page", () => {
   it("says that a text tried in another cut is neither stored nor logged, and that such tries are limited", () => {
     render(<Privacy />);
     expect(screen.getByText(/^When you try another way to cut a text/)).toHaveTextContent("It does not store the text or the passages, and is written not to log them.");
-    expect(screen.getByText(/^To stop abuse, the server can limit how often people/)).toHaveTextContent("search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations.");
+    expect(screen.getByText(/^To stop abuse, the server can limit how often people/)).toHaveTextContent("search, load passages to read or to build an index from, try other ways to cut a text, add files or delete all of them, and save conversations.");
     expect(screen.getByText(/^To stop abuse/)).toHaveTextContent("Questions tried on an index count as searches.");
   });
 
@@ -1038,7 +1040,7 @@ describe("what it says where the server has pipelines", () => {
     ["conversations", /^It keeps your questions/, "not their words. If you asked through a pipeline, it keeps the pipeline’s name and reference number too, also after you delete the pipeline."],
     ["usage", /^Never counted/, "No question, answer, passage, file name, conversation title, name or setting of a pipeline, or search words are part of it"],
     ["usage", /^For someone who is not signed in/, "home, How it works, Findings, a post, this page and the page that opens a link to a pipeline."],
-    ["limits", /^To stop abuse/, "add files and save conversations. The same goes for how often they work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model. Questions tried on an index count as searches."],
+    ["limits", /^To stop abuse/, "add files or delete all of them, and save conversations. The same goes for how often they work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model. Questions tried on an index count as searches."],
     ["limits", /^Some things it counts/, "and the emails about failures. For each day it also counts how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."],
     ["limits", /^Each count is stored/, "whom it counted is never written down. The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."],
     ["services", /^The database holds/, "The database holds the accounts, your conversations, your pipelines with the passages made for them, the text kept from your files, your test questions and measurements, what is counted of how you use the site and, on some setups, the passages of your files."],
