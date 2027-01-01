@@ -484,7 +484,7 @@ class NewsletterProof(Base):
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     stopped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    stopped_by: Mapped[str] = mapped_column(String(16), nullable=False)  # "link", "one-click", "account" or "deleted"
+    stopped_by: Mapped[str] = mapped_column(String(16), nullable=False)  # a constant of src/newsletter/stopping.py
     delete_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
 

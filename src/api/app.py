@@ -358,6 +358,11 @@ def create_app(
 
     # Always there: a mail that was sent has to be able to stop the mails, whatever the settings are by then.
     app.include_router(newsletter_routes.stop_router, prefix="/api/v1")
+    # The mail service's notices, where their signing secret is set and whether or not the feature is on: a sign-up that is
+    # there has to be stoppable. Else the path is none, like any other that is not there.
+    if resolved.newsletter.events_secret:
+        app.add_exception_handler(Refused, refused)
+        app.include_router(newsletter_routes.events_router, prefix="/api/v1")
     if newsletter.is_on(resolved):  # else nothing more of it is there
         from src.api.routes import admin_newsletter
 

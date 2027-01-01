@@ -31,7 +31,8 @@ _AN_ID = re.compile(r"[!-~]{1,200}")
 
 #: What someone who is not signed in may send in one request: many times an address, a password and a name.
 STRANGER_BYTES = 64 * 1024
-_READ_BY_HAND = "/api/v1/usage"
+#: The routes that read their bodies by hand, and stop by themselves (see StrangersSendLittle).
+_READ_BY_HAND = frozenset({"/api/v1/usage", "/api/v1/newsletter/events"})
 
 
 def _route_template(request: Request) -> str:
@@ -74,14 +75,15 @@ class StrangersSendLittle:
     sent it. A serverless host passes on a few megabytes at most. A server of one's own takes what comes, so anyone could
     fill it up without an account. Whoever sends more is told what they would have been told without it: to sign in or, where
     that is what they are doing, that it is too much. ``POST /usage`` reads its body by hand, stops far sooner, and
-    never says anything but 204.
+    never says anything but 204. The mail service's notices are read by hand too and stop as far as this does, answering
+    413: the service signs them and has no token.
     """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] == _READ_BY_HAND or not get_settings().auth.required:
+        if scope["type"] != "http" or scope["path"] in _READ_BY_HAND or not get_settings().auth.required:
             await self.app(scope, receive, send)
             return
         read = 0

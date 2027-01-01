@@ -21,8 +21,9 @@ from src import newsletter
 from src.config import get_settings
 from src.db.models import NewsletterDelivery, NewsletterProof, NewsletterSubscriber
 
-#: How a sign-up was stopped, as its record says.
+#: How a sign-up was stopped, as its record says. The last three are for a notice from the mail service (``events``).
 LINK, ONE_CLICK, ACCOUNT, DELETED = "link", "one-click", "account", "deleted"
+BOUNCED, COMPLAINT, SUPPRESSED = "bounced", "complaint", "suppressed"
 
 
 def address_hash(address: str) -> str:

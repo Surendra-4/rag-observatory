@@ -47,6 +47,7 @@ const NAMES: Record<string, string> = {
   "/newsletter/ask": "Requests for new findings by mail",
   "/newsletter/confirm": "Confirmed requests for mails",
   "/newsletter/stop": "Stopped mails about findings",
+  "/newsletter/events": "Notices from the mail service",
   "/newsletter/mine": "The mail switch of an account",
   "/admin/newsletter": "Mails about findings on the admin page",
   "/admin/newsletter/{slug}/test": "Test mails of a finding",

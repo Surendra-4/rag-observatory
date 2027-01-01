@@ -7,10 +7,12 @@ Counted in the accounts database (a SQLite file here; Postgres too with
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import itertools
 import logging
+import secrets
 import threading
 from contextlib import contextmanager
 from typing import Dict, Iterator, List, NamedTuple
@@ -127,6 +129,8 @@ def _only(rule: str = "", times: int = 3) -> Dict[str, str]:
         env["RAG_PIPELINES__ENABLED"] = "true"
     if rule.startswith("newsletter"):
         env.update(RAG_NEWSLETTER__ENABLED="true", RAG_AUTH__RESET_FLOOR_SECONDS="0.5")
+    if rule.startswith("newsletter_events"):  # there only where its signing secret is set
+        env["RAG_NEWSLETTER__EVENTS_SECRET"] = base64.b64encode(secrets.token_bytes(32)).decode()
     return env
 
 
@@ -223,6 +227,11 @@ def _ask_for_findings(c, address="new@example.com", caller=CALLER):
 def _press(c, caller=CALLER):
     """A press on a link of one of those mails, with a token that nothing has."""
     return c.post(f"{API}/newsletter/stop", json={"token": "0" * 43}, headers=_from(caller))
+
+
+def _notice(c, caller=CALLER):
+    """A notice that says it is the mail service's and carries no signature: it is counted before that is looked at."""
+    return c.post(f"{API}/newsletter/events", content=b"{}", headers=_from(caller))
 
 
 def _refused(r) -> bool:
@@ -357,6 +366,8 @@ CASES = {
     ),
     "newsletter_act_per_caller": (lambda c, p, i: _press(c), lambda c, p: _press(c, OTHER_CALLER)),
     "newsletter_act_per_block": (lambda c, p, i: _press(c, _in_block(1, i)), lambda c, p: _press(c, _in_block(2, 0))),
+    "newsletter_events_per_caller": (lambda c, p, i: _notice(c), lambda c, p: _notice(c, OTHER_CALLER)),
+    "newsletter_events_per_block": (lambda c, p, i: _notice(c, _in_block(1, i)), lambda c, p: _notice(c, _in_block(2, 0))),
     "oauth_start_per_caller": (lambda c, p, i: _github(c), lambda c, p: _github(c, OTHER_CALLER)),
     "oauth_start_per_block": (lambda c, p, i: _github(c, _in_block(1, i)), lambda c, p: _github(c, _in_block(2, 0))),
     "oauth_callback_per_caller": (lambda c, p, i: _back_from_github(c), lambda c, p: _back_from_github(c, OTHER_CALLER)),

@@ -25,6 +25,7 @@ new one is not given (see :data:`OLD_PREFIX`).
 
 from __future__ import annotations
 
+import base64
 import os
 import re
 from email.utils import parseaddr
@@ -579,6 +580,10 @@ class LimitsSettings(BaseModel):
     newsletter_confirm_mails_per_day: Limit = Limit(30, 24 * 60 * 60)
     newsletter_act_per_caller: Limit = Limit(30, 60 * 60)
     newsletter_act_per_block: Limit = Limit(90, 60 * 60)
+    # Notices from the mail service (src/newsletter/events.py), counted before their signature is looked at. A service
+    # sends one for each mail that fails, and again for one that was not taken.
+    newsletter_events_per_caller: Limit = Limit(600, 60 * 60)
+    newsletter_events_per_block: Limit = Limit(1800, 60 * 60)
 
     @model_validator(mode="after")
     def _check_rules(self):
@@ -629,9 +634,23 @@ class MailSettings(BaseModel):
     run_from: str = ""
 
 
+#: What a signing secret of the mail service may begin with, as the service shows it.
+_MARKED = "whsec_"
+
+
+def signing_key(shown: str) -> bytes:
+    """The key of a signing secret as a mail service shows it (src/newsletter/events.py): base64 of 24 to 64 bytes, with
+    or without ``whsec_`` in front. ValueError where it is none."""
+    key = base64.b64decode(shown.removeprefix(_MARKED), validate=True)
+    if not 24 <= len(key) <= 64:
+        raise ValueError("Not 24 to 64 bytes.")
+    return key
+
+
 class NewsletterSettings(BaseModel):
     """New findings by mail (src/newsletter). It is there only where this is on and a mail server is set (``auth.smtp_host``):
-    else no route of it answers, the site shows no form, and nothing of it is written."""
+    else no route of it answers, the site shows no form, and nothing of it is written. Two routes are there without that:
+    the one that stops the mails, and the one for the mail service's notices, where ``events_secret`` is set."""
 
     enabled: bool = False
     # Issue mails, those to try one included, that the whole server sends in a day (UTC). What the mail service allows
@@ -650,6 +669,38 @@ class NewsletterSettings(BaseModel):
     proof_days: int = Field(default=1095, ge=1)
     # After how many days a sign-up that was never confirmed is deleted.
     unconfirmed_days: int = Field(default=7, ge=1)
+    # The secret with which the mail service signs its notices that a mail bounced or was marked as spam, as it shows it.
+    # Blank: the address for those notices is not there.
+    events_secret: Optional[str] = None
+    # What the names of the three headers of such a notice begin with, before -id, -timestamp and -signature: "webhook" in
+    # the published scheme; a service may use its own.
+    events_headers: str = "webhook"
+
+    @field_validator("events_secret")
+    @classmethod
+    def _a_signing_secret(cls, value: Optional[str]) -> Optional[str]:
+        """Checked at start: with a secret that is none, no notice could ever be proven. The value is never quoted."""
+        value = (value or "").strip()
+        if not value:
+            return None
+        try:
+            signing_key(value)
+        except ValueError:
+            raise ValueError(
+                "RAG_NEWSLETTER__EVENTS_SECRET is not a signing secret: write it as the mail service shows it, "
+                "base64 of 24 to 64 bytes, with or without whsec_ in front."
+            ) from None
+        return value
+
+    @field_validator("events_headers")
+    @classmethod
+    def _start_of_a_header(cls, value: str) -> str:
+        value = value.strip()
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", value):
+            raise ValueError(
+                "RAG_NEWSLETTER__EVENTS_HEADERS is not the start of a header's name: 1 to 40 letters, digits and -."
+            )
+        return value
 
     @field_validator("idempotency_header")
     @classmethod

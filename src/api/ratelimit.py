@@ -194,6 +194,11 @@ _ACTIONS: Dict[str, _Action] = {
         ("newsletter_act_per_block", ("block",)),
         ("newsletter_act_per_caller", ("caller",)),
     )),
+    # The mail service's notices (src/newsletter/events.py), counted before any of one is read.
+    "newsletter_events": _Action("Too many notices.", (
+        ("newsletter_events_per_block", ("block",)),
+        ("newsletter_events_per_caller", ("caller",)),
+    )),
 }
 
 # The stage each subject is counted in (see the module's docstring). A rule's

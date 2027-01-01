@@ -8,6 +8,7 @@ everyone, follows what the admin changes, and gives no secret away.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -877,7 +878,10 @@ def test_the_setup_gives_no_secret_and_no_address_away(start, database_url, tmp_
     assert {
         "RAG_AUTH__JWT_SECRET", "RAG_AUTH__SMTP_PASSWORD", "RAG_AUTH__GOOGLE_CLIENT_SECRET", "RAG_AUTH__GITHUB_CLIENT_SECRET",
         "RAG_LLM__BASE_URL", "RAG_CACHE__REDIS_URL", "RAG_DATABASE__URL", "RAG_AUTH__ADMIN_EMAILS",
+        "RAG_NEWSLETTER__EVENTS_SECRET",
     } <= set(words)
+    # A signing secret has to be base64 of some bytes, made up like the rest: it is looked for in the answers too.
+    words["RAG_NEWSLETTER__EVENTS_SECRET"] = base64.b64encode(uuid.uuid4().bytes * 2).decode()
     model_server, provider_key, secret_key = _made_up(), f"{_made_up()}QZXW", _key()
     c = start(**{
         **{name: f"http://{word}.internal:8080" if name.endswith("URL") else word for name, word in words.items()},

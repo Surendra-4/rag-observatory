@@ -9,11 +9,11 @@ vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { is_admin: t
 
 const fetchMock = vi.fn();
 
-/** Every address in the server's code, and the file it is in. */
+/** Every address in the server's code, and the file it is in. A file may have more than one router, under any name. */
 const ROUTES: Record<string, string> = Object.fromEntries(readdirSync(path.resolve(__dirname, "../../../src/api/routes")).filter((file) => file.endsWith(".py")).flatMap((file) => {
   const code = readFileSync(path.resolve(__dirname, "../../../src/api/routes", file), "utf8");
-  const prefix = code.match(/APIRouter\([^)]*?prefix="([^"]*)"/)?.[1] ?? "";
-  return [...code.matchAll(/^@router\.\w+\(\s*"([^"]*)"/gm)].map(([, route]) => [prefix + route, file]);
+  const routers = new Map([...code.matchAll(/^(\w+) = APIRouter\(([^)]*)/gm)].map(([, name, given]) => [name, given.match(/prefix="([^"]*)"/)?.[1] ?? ""]));
+  return [...code.matchAll(/^@(\w+)\.\w+\(\s*"([^"]*)"/gm)].filter(([, name]) => routers.has(name)).map(([, name, route]) => [routers.get(name) + route, file]);
 }));
 
 beforeEach(() => {
@@ -215,6 +215,8 @@ describe("MetricsPanel", () => {
 
     it("have a plain name for every address that the server has", () => {
       expect(Object.keys(ROUTES).length).toBeGreaterThan(50);
+      // On a second router of its file: the reading above has to see those too.
+      expect(Object.keys(ROUTES)).toContain("/newsletter/stop");
       expect(Object.keys(ROUTES).filter((address) => !nameOf(address) && !isCheck(address))).toEqual([]);
     });
   });

@@ -16,7 +16,7 @@ import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "29 December 2026";
+const LAST_UPDATED = "1 January 2027";
 
 /** Since when the admin has a page that shows accounts. Before, the admin saw totals only. */
 const ADMIN_SEES_SINCE = "29 December 2026";
@@ -416,6 +416,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>For each finding that is mailed, the site keeps the mail, and whether it went to you, until you stop.</li>
           <li>The mails load no picture and nothing else from anywhere, and their links lead straight to this site. So the site cannot tell whether you opened one.</li>
           <li>The links to confirm and to stop carry a random code in their address. The log of requests holds it like any address. The code can do nothing but confirm or stop these mails.</li>
+          <li>If a mail to you cannot be delivered, or you mark it as spam, the mail service can tell the site. The site then takes your address off the list, as if you had stopped.</li>
           <li>When you stop, your address is deleted at once. If you had confirmed, the site keeps a record for 3 years: when you asked, confirmed and stopped, how you stopped, which wording you saw, and your address only as a keyed hash. It is there so that I can show the mails were asked for.</li>
           <li>These mails are for people of {NEWSLETTER_FROM_AGE} and over. The site does not ask your age.</li>
           {byCountry && <li>Where accounts are not offered, these mails are not offered either. The feed of the Findings works everywhere.</li>}

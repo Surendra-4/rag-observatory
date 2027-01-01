@@ -99,7 +99,17 @@ To see that the host writes over the header, send one of your own from a listed 
 - Send one to yourself and read its raw source: the two `List-Unsubscribe` headers must stand there as written, and be covered by the DKIM signature.
 - Your Privacy page has to say what is kept, for how long, and that the mail service gets the addresses.
 
-Turned off again, or with the mail server taken away, the links in mails already sent that stop the mails go on working, and the rest of it answers "not found". What was asked stays in the database and is still swept: a sign-up not confirmed after 7 days, the record of a stopped one after 3 years. [The architecture notes](docs/ARCHITECTURE.md#new-findings-by-mail) say what is stored.
+Turned off again, or with the mail server taken away, the links in mails already sent that stop the mails go on working, and so does the address for the mail service's notices (below) where its secret is set; the rest of it answers "not found". What was asked stays in the database and is still swept: a sign-up not confirmed after 7 days, the record of a stopped one after 3 years. [The architecture notes](docs/ARCHITECTURE.md#new-findings-by-mail) say what is stored.
+
+**Notices of bounced mail and spam reports.** A mail service wants an address that bounces, or that marks your mail as spam, taken off your list. It can tell the site, and the site then stops the sign-up of that address for findings, as if its owner had stopped. Only the sign-up goes: an account stays, and the codes and links it asks for are still sent to it. To switch the notices on:
+
+1. At the mail service, add an address for its notices: `https://<your site>/api/v1/newsletter/events`, for the events `email.bounced`, `email.complained` and `email.suppressed`.
+2. The service shows a signing secret for that address. Put it into `RAG_NEWSLETTER__EVENTS_SECRET` at your host.
+3. If the names of the service's three signature headers do not begin with `webhook` (they end in `-id`, `-timestamp` and `-signature`), put what they begin with into `RAG_NEWSLETTER__EVENTS_HEADERS`.
+4. Deploy.
+5. Send a test notice from the service's page and look for 204. A 401 says that the secret or the beginning of the header names is not the service's, or that your server's clock is more than 5 minutes off; a 404, that the secret is not set on the server that answered.
+
+A bounce that the service calls temporary, such as for a full mailbox, changes nothing, and so does every other type of notice. The answer is 204 whether or not the address is on your list. With `RAG_NEWSLETTER__EVENTS_SECRET` blank that address answers "not found", and a mail that bounces or is marked as spam changes nothing on the site: the address stays on your list until its owner stops.
 
 **Google and GitHub sign-in.** Create an OAuth app with the provider and give it these callback addresses, then add its client ID and secret as the variables above and redeploy:
 
