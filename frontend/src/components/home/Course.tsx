@@ -19,7 +19,7 @@ interface Unit {
 
 const UNITS: readonly Unit[] = [
   { name: "Ask a question", about: "Put one to the example’s four files, and read an answer that names its sources.", room: "Ask", href: "#example" },
-  { name: "See how the answer was made", about: "Ten passages by meaning, ten by words, twenty merged, ten read again, three sent on.", room: "How it works", href: "/learn" },
+  { name: "See how the answer was made", about: "Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.", room: "How it works", href: "/learn" },
   { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Load them, ask in the same way, and open the same steps.", room: "Files", href: "/files", own: true },
   { name: "Build and compare indexes", about: "Choose how your files are cut and searched, then set two indexes side by side.", room: "Indexes", href: "/indexes", own: true },
   { name: "Read the experiments", about: "Short write-ups of what was tried and what was found.", room: "Findings", href: "/findings" },
