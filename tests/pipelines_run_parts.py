@@ -78,6 +78,11 @@ def cut_up(segment: Segment, cutting: Cutting, vectorise: Any) -> Cuts:
     return Cuts(pieces)
 
 
+def _pieces(segment: Segment, cutting: Cutting, vectorise: Any) -> List[Piece]:
+    """What one way of cutting gives, which is the pieces alone: ``src.pipelines.cutting:cut_up`` puts them into ``Cuts``."""
+    return cut_up(segment, cutting, vectorise).pieces
+
+
 def in_the_text(text: str) -> Dict[str, Any]:
     years = tuple(int(year) for year in re.findall(r"\b(?:19|20)\d\d\b", text))
     return {"years": years} if years else {}
@@ -129,7 +134,7 @@ class Parts:
             "src.pipelines.searching.merge:by_score": by_place,
             "src.pipelines.choosing:choose": choose,
             "src.pipelines.facts:in_the_text": in_the_text,
-            **{f"src.pipelines.cutting.{way}:cut": cut_up for way in ("length", "sentences", "breaks", "headings", "meaning")},
+            **{f"src.pipelines.cutting.{way}:cut": _pieces for way in ("length", "sentences", "breaks", "headings", "meaning")},
         }
 
 

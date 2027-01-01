@@ -76,7 +76,7 @@ class StatusResponse(BaseModel):
     expansion_strategies: List[str] = Field(default_factory=list)
     cache_backend: str
     # The whole server for the admin; for anyone else only what they can read
-    # (their own documents and the shared ones), and no fingerprint.
+    # (``RAGPipeline.documents``), and no fingerprint.
     documents_ingested: int
     chunks_indexed: int
     corpus_fingerprint: Optional[str]
@@ -118,18 +118,28 @@ class IngestTextRequest(BaseModel):
     )
     reset: bool = Field(
         default=False,
-        description="Delete everything in the library first, everyone's documents included (admin only).",
+        description="Remove files first (admin only): your own and, where people have accounts, those without an owner. "
+                    "Where nobody signs in, everything.",
     )
     share: bool = Field(
         default=False,
-        description="Let everyone search these documents (admin only). Otherwise only the caller can.",
+        description="Where nobody signs in: leave them without an owner. Where people have accounts every file belongs to the "
+                    "account that adds it, and true is refused (403).",
     )
 
 
 class IngestPathsRequest(BaseModel):
     paths: List[str] = Field(..., min_length=1, description="Absolute or working-tree-relative paths.")
-    reset: bool = Field(default=False, description="Delete everything in the library first, everyone's documents included.")
-    share: bool = False
+    reset: bool = Field(
+        default=False,
+        description="Remove files first (admin only): your own and, where people have accounts, those without an owner. "
+                    "Where nobody signs in, everything.",
+    )
+    share: bool = Field(
+        default=False,
+        description="Where nobody signs in: leave them without an owner. Where people have accounts every file belongs to the "
+                    "account that adds it, and true is refused (403).",
+    )
     fail_fast: Optional[bool] = Field(
         default=None,
         description="Override settings.ingestion.fail_fast. If None, uses config default.",
@@ -206,8 +216,16 @@ class UploadPartResponse(BaseModel):
 
 
 class UploadFinishRequest(BaseModel):
-    reset: bool = False
-    share: bool = False
+    reset: bool = Field(
+        default=False,
+        description="Remove files first (admin only): your own and, where people have accounts, those without an owner. "
+                    "Where nobody signs in, everything.",
+    )
+    share: bool = Field(
+        default=False,
+        description="Where nobody signs in: leave them without an owner. Where people have accounts every file belongs to the "
+                    "account that adds it, and true is refused (403).",
+    )
     background: bool = Field(default=False, description="Answer at once with a job that adds the file, where the server runs jobs.")
 
 
@@ -608,7 +626,7 @@ class DocumentSummary(BaseModel):
     document_name: Optional[str] = None
     source_path: Optional[str] = None
     chunk_count: int
-    # True when everyone can search it; otherwise it is the caller's own.
+    # True where nobody signs in and the file has no owner, so that it is everyone's. Never where people have accounts.
     shared: bool = False
     can_delete: bool = False
     added_at: Optional[int] = Field(default=None, description="Unix time it was added, when known.")
@@ -620,7 +638,7 @@ class DocumentSummary(BaseModel):
 
 
 class DocumentListResponse(BaseModel):
-    """The documents the caller may see: their own and the shared ones."""
+    """The documents the caller may see: their own, and for the admin, or where nobody signs in, those without an owner."""
 
     documents: List[DocumentSummary]
     total_documents: int
@@ -639,8 +657,9 @@ class DocumentDeleteResponse(BaseModel):
 
 class IndexResetResponse(BaseModel):
     cleared: bool
-    previous_chunks: int
+    previous_chunks: int = Field(description="How many passages were removed.")
     not_cleaned: int = Field(default=0, description=NOT_CLEANED)
+    kept_of_others: int = Field(default=0, description="Files of other accounts that stayed. 0 where nobody signs in.")
     request_id: str
 
 

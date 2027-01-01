@@ -11,6 +11,7 @@ import { ChevronIcon, CloseIcon, FileIcon, LockIcon, PeopleIcon, TrashIcon } fro
 import { Field, Input, Textarea } from "@/components/ui/Input";
 import { roomFor } from "@/lib/ask/question";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { peopleSignIn } from "@/lib/auth/peopleSignIn";
 import { useUploads } from "@/lib/uploads/UploadsContext";
 import { asError } from "@/lib/utils/asError";
 import { cn } from "@/lib/utils/cn";
@@ -29,7 +30,8 @@ const TO: Record<Way, string> = { files: "Choose files instead", text: "Paste te
 const pathsIn = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
 /**
- * Add files or pasted text. They are private to whoever adds them, unless the admin shares them with everyone.
+ * Add files or pasted text. They are private to whoever adds them. Only where nobody signs in can one be shared with
+ * everyone: where people do, every file belongs to the account that adds it, and the server refuses a shared one.
  * Chosen files are handed to the app's uploads, which go on with them wherever the person goes, so the
  * form is free again at once (`onQueued`). Pasted text is added while the form waits.
  * `onAdded`: everything chosen was added. `onPartlyAdded`: some files were added, and the rest wait in
@@ -37,7 +39,11 @@ const pathsIn = (text: string) => text.split("\n").map((line) => line.trim()).fi
  */
 export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void; wide?: boolean }) {
   const uploads = useUploads();
-  const isAdmin = useAuth().user?.is_admin ?? false;
+  const user = useAuth().user;
+  const isAdmin = user?.is_admin ?? false;
+  /** Where people sign in, the admin empties only their own files and shares nothing. */
+  const ownOnly = peopleSignIn(user);
+  const mayShare = isAdmin && !ownOnly;
   const [way, setWay] = React.useState<Way>("files");
   const [files, setFiles] = React.useState<File[]>([]);
   const [title, setTitle] = React.useState("");
@@ -107,7 +113,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
     setError(null);
     setResult(null);
     const add = { files: addFiles, text: addText, paths: addPaths }[way];
-    void add(isAdmin && replace, isAdmin && share);
+    void add(isAdmin && replace, mayShare && share);
   };
 
   const ways: Way[] = isAdmin && !hosted ? ["files", "text", "paths"] : ["files", "text"];
@@ -169,10 +175,10 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
 
       {hasSomething && isAdmin && (
         <div className="space-y-3">
-          <Checkbox checked={share} onChange={setShare} disabled={busy} label="Share with everyone on this server" />
+          {mayShare && <Checkbox checked={share} onChange={setShare} disabled={busy} label="Share with everyone on this server" />}
           <details>
             <summary className="min-h-8 font-semibold text-fg-muted hover:text-fg">More options<ChevronIcon /></summary>
-            <Checkbox checked={replace} onChange={setReplace} disabled={busy} label="Delete every file on this server first, other people’s too" className="mt-2" />
+            <Checkbox checked={replace} onChange={setReplace} disabled={busy} label={ownOnly ? "Delete your files first" : "Delete every file on this server first, other people’s too"} className="mt-2" />
           </details>
         </div>
       )}
@@ -182,13 +188,13 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
       {hasSomething && (
         <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className={wide ? "max-sm:w-full" : "w-full"}>
           {isAdmin && replace && <TrashIcon />}
-          {busy ? "Adding" : isAdmin && replace ? "Delete everything and add" : "Add to the library"}
+          {busy ? "Adding" : isAdmin && replace ? (ownOnly ? "Delete your files and add" : "Delete everything and add") : "Add to the library"}
         </Button>
       )}
 
       <div className="space-y-2 text-fg-muted">
         <p className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {isAdmin && share
+          {mayShare && share
             ? <span className="inline-flex items-center gap-2"><PeopleIcon />Everyone with an account will be able to search these.</span>
             : <span className="inline-flex items-center gap-2"><LockIcon />Only you can search what you add.</span>}
           {ways.filter((other) => other !== way).map((other) => (

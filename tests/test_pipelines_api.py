@@ -214,7 +214,8 @@ def test_off_a_question_goes_the_way_it_did_and_no_new_table_is_touched(start, m
     assert not {"narrowed", "chosen", "rounds"} & set(found["steps"])
     asked = len(seen)
     client.post(f"{API}/search", headers=who, json={"query": QUESTION})
-    assert not [sql for sql in seen[asked:] if "ORDER BY users.created_at" in sql]  # who the admin is, only for the times of steps
+    # Whose the files without an owner are: asked once of a request that reads the library, whether there is such a file or not.
+    assert len([sql for sql in seen[asked:] if "ORDER BY users.created_at" in sql]) == 1
     answer = client.post(f"{API}/ask", headers=who, json={"query": QUESTION, "pipeline": "p1"}).json()
     assert set(answer) == {"question", "search_query", "answer", "cut_short", "sources", "metrics", "request_id"}
     streamed = _events(client.post(f"{API}/ask", headers=who, json={"query": QUESTION, "stream": True}).text)

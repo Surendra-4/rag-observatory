@@ -276,7 +276,7 @@ export const chapter: WrittenChapter = {
           type: "sum",
           costs: "A right for every passage, and tests that try to get around it.",
           without: "If everybody may read every file, nothing has to be filtered.",
-          here: "A passage belongs to whoever added its file, or is shared with everyone. Every search is kept to what the person who asks may read. The program does that, and not the database. There are no groups and no roles beside the admin.",
+          here: "A passage belongs to whoever added its file. Every search is kept to what the person who asks may read. The program does that, and not the database. There are no groups and no roles beside the admin.",
         },
       ],
     },

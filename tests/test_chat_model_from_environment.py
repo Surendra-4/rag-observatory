@@ -666,7 +666,8 @@ def test_the_key_is_in_no_answer_no_log_line_and_no_table(start, give, provider,
     give(key, **ANTHROPIC)
     c = start()
     people = _people(c)
-    doc_id = _add(c, people.admin, "Penguins.txt", _sentences(3), share=True)
+    doc_id = _add(c, people.admin, "Penguins.txt", _sentences(3))
+    _add(c, people.ann, "Ann's penguins.txt", _sentences(4))  # else a member has nothing to ask the chat model about
     places = {"{provider}": "anthropic", "{doc_id}": doc_id}
 
     def last(route: Tuple[str, str]) -> Tuple[bool, bool, str]:

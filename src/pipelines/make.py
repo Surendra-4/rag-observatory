@@ -103,7 +103,8 @@ def refuse_other_files(library: Any, user_id: Optional[str], pipeline: Pipeline)
 
 def _readable(library: Any, user_id: Optional[str]) -> Set[str]:
     live = library._library
-    return set(live.shared | live.owned.get(user_id, frozenset()))
+    readable = live.readable(user_id)
+    return set(live.documents if readable is None else readable)
 
 
 class Counted(NamedTuple):
@@ -460,9 +461,14 @@ class _Slice:
         """A deleted file takes its rows along, but for unchanged parts of one that a newer version took the place of. Those
         are kept for an hour, to be taken over (``sources.replace``): once the set is ready nobody needs them any more. Not
         while another server knows of more files than this one, and may be at work on a new one."""
+        # What is made of files without an owner is pruned by those alone who read them: to anyone else every one would
+        # look gone, and the admin's passages would go with a member's slice.
+        # Asked first, whether there is such a file or not: see ``Library.readable``. Without one, whoever looks prunes.
+        all_theirs = self.live.reads_unowned(self.user_id) or not self.live.shared
+        theirs = (self.user_id, SHARED) if all_theirs else (self.user_id,)
         with session_scope() as db:
             _begin_writing(db)
-            for owner in (self.user_id, SHARED):
+            for owner in theirs:
                 known = {file.document for file in self.files if file.owner == owner}
                 rows = (PassagePart.user_id == owner) & (PassagePart.set_key == self.key) & (PassagePart.document != "")
                 if not ready:

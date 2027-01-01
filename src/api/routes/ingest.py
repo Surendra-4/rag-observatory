@@ -43,7 +43,6 @@ from src.api.schemas import (
 from src.api.upload_names import safe_filename
 from src.auth import service as auth_service
 from src.config import Settings, get_settings
-from src.identity import compute_doc_id
 from src.jobs import Job, JobContext, JobFailed, JobRegistry
 from src.loaders.base import LoaderError
 from src.logging_setup import get_logger
@@ -130,9 +129,14 @@ def _files_stored(pipeline, owner: Optional[str], before: Dict[str, Any], paths:
     return [path for path in paths if proper_text(path) in new]
 
 
-def _count_added(count: usage.Count, user, stored: Collection[str], sent: int, passages: int, elapsed_ms: float) -> None:
+def _count_added(
+    count: usage.Count, user, stored: Collection[str], sent: int, passages: int, elapsed_ms: float, removed: int = 0,
+) -> None:
     """Count what a request added: ``stored`` are the names of the files that something
-    was stored of, out of ``sent``. Of a name nothing is taken but the type."""
+    was stored of, out of ``sent``. Of a name nothing is taken but the type. ``removed``
+    files went first (``reset``): each counts as one that was deleted."""
+    if removed:
+        count(viewer_id(user), "file_deleted", times=removed)
     # What several files took and gave together says nothing of any one of them.
     alone = {"n": passages, "ms": round(elapsed_ms)} if sent == 1 else {}
     count(
@@ -150,7 +154,7 @@ def remove_uploaded(folder: Path) -> None:
 
 
 def check_may_replace(reset: bool, user) -> None:
-    """Replacing wipes everyone's documents, so only the admin may do it."""
+    """Replacing wipes files first (the caller's own, and everything where nobody signs in), so only the admin may do it."""
     if reset and not can_administer(user):
         raise HTTPException(
             status_code=403,
@@ -159,13 +163,14 @@ def check_may_replace(reset: bool, user) -> None:
 
 
 def owner_for(user, share: bool) -> Optional[str]:
-    """Who the new documents belong to: the caller, or no one when shared.
+    """Who the new documents belong to: the caller.
 
-    Sharing puts text in front of every account, so only the admin may. Without
-    a login (an open local instance) there is no one to own them.
+    Where people have accounts every file belongs to the account that adds it, and none
+    can be added for everyone, by the admin neither. Where nobody signs in there are no
+    accounts to own them, and ``share`` says so also for someone who is signed in.
     """
-    if share and not can_administer(user):
-        raise HTTPException(status_code=403, detail="Only the admin account can share documents with everyone.")
+    if share and get_settings().auth.required:
+        raise HTTPException(status_code=403, detail="Files belong to the account that adds them.")
     return None if share else viewer_id(user)
 
 
@@ -177,16 +182,16 @@ async def replacing(request: Request) -> Optional[str]:
 
 
 def check_may_take_the_place(pipeline, user, owner: Optional[str], doc_id: Optional[str], sent: int) -> None:
-    """Whether what is added for ``owner`` may replace the document: whoever may delete it may do that. Someone else's
-    private one answers 404, like an id that never existed."""
+    """Whether what is added for ``owner`` may replace the document: whoever may delete it may do that. Any other
+    answers 404, like an id that never existed."""
     if doc_id is None:
         return
-    doc = pipeline.document(doc_id)
-    if doc is None or doc["owner_id"] not in (None, viewer_id(user)):
+    doc = pipeline.readable_document(viewer_id(user), doc_id)
+    if doc is None:
         raise HTTPException(status_code=404, detail="No such document.")
-    if doc["owner_id"] is None and not can_administer(user):
-        raise HTTPException(status_code=403, detail="Only the admin account can replace a document that is shared with everyone.")
-    if doc["owner_id"] != owner:
+    # Where nobody signs in the two can still differ in whose they are. With accounts the new file is the caller's, who
+    # may read the old one.
+    if doc["owner_id"] != owner and not get_settings().auth.required:
         raise HTTPException(
             status_code=409,
             detail="One of the two would be shared with everyone and the other not. Add the new file for the same people "
@@ -276,7 +281,7 @@ def ingest_text(
         )
         now = _when_stored(pipeline, owner)
         blank = {i for i, text in enumerate(body.documents) if not text.strip()}  # nothing of these was stored
-        ids = [compute_doc_id(text, owner=owner) for text in body.documents]
+        ids = [pipeline.id_of(text, owner, reset=body.reset) for text in body.documents]
         last = {doc_id: i for i, doc_id in enumerate(ids) if doc_id in added.documents}  # of the same twice, it is stored
         already_here = [
             AlreadyHere(path=f"text:{i}", **pipeline.known_as(doc_id))
@@ -287,7 +292,9 @@ def ingest_text(
     _record_ingest_metrics("text", elapsed_ms, added, 0)
     # The same text sent twice is one document.
     stored = [doc_id for doc_id in set(ids) if doc_id in now and (doc_id not in before or now[doc_id] != before[doc_id])]
-    _count_added(count, user, ["pasted.txt"] * len(stored), len(body.documents), int(added), elapsed_ms)
+    _count_added(
+        count, user, ["pasted.txt"] * len(stored), len(body.documents), int(added), elapsed_ms, added.files_removed,
+    )
     return IngestionResponse(
         successes=[f"text:{i}" for i in range(len(body.documents)) if i not in blank],
         failures=[IngestionFailure(path=f"text:{i}", reason="It holds no text.") for i in sorted(blank)],
@@ -322,7 +329,7 @@ def ingest_paths(
         stored = _files_stored(pipeline, owner, before, result["successes"])
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("paths", elapsed_ms, result["chunks"], len(result["failures"]))
-    _count_added(count, user, stored, len(body.paths), result["chunks"], elapsed_ms)
+    _count_added(count, user, stored, len(body.paths), result["chunks"], elapsed_ms, result.get("files_removed", 0))
     return IngestionResponse(
         **_outcome(result, user),
         chunks=result["chunks"],
@@ -372,7 +379,7 @@ def ingest_saved_files(
         replaced = _replaced(pipeline, user, replaces, result.get("by"), result.get("kept", 0))
     elapsed_ms = (time.perf_counter() - t0) * 1000
     _record_ingest_metrics("files", elapsed_ms, result["chunks"], len(result["failures"]))
-    _count_added(count, user, stored, len(paths), result["chunks"], elapsed_ms)
+    _count_added(count, user, stored, len(paths), result["chunks"], elapsed_ms, result.get("files_removed", 0))
     return IngestionResponse(
         **_outcome(result, user, uploaded=True),
         chunks=result["chunks"],
@@ -475,7 +482,11 @@ def _state(job: Job) -> IngestJobState:
 @router.post("/files", response_model=IngestionResponse, responses=STARTED)
 def ingest_files(
     files: List[UploadFile] = File(..., description="Files to ingest."),
-    reset: bool = Form(False, description="Delete everything in the library first, everyone's documents included (admin only)."),
+    reset: bool = Form(
+        False,
+        description="Remove files first (admin only): your own and, where people have accounts, those without an owner. "
+                    "Where nobody signs in, everything.",
+    ),
     share: bool = Form(False),
     background: bool = Form(False, description="Answer at once with a job that adds them, where the server runs jobs."),
     pipeline=Depends(get_pipeline),

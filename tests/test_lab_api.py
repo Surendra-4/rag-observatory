@@ -138,6 +138,11 @@ def _add(client: TestClient, who: Headers, name: str, text: str, share: bool = F
     return next(d["doc_id"] for d in documents if d["document_name"] == name)
 
 
+def _add_without_an_owner(client: TestClient, name: str, text: str) -> None:
+    """A file as it was stored before files had owners."""
+    client.app.state.pipeline.ingest_documents([text], metadatas=[{"document_name": name}])  # type: ignore[attr-defined]
+
+
 def _unpacked(body: Dict[str, Any], rows: int) -> np.ndarray:
     data = base64.b64decode(body["vectors_b64"], validate=True)
     assert len(data) == rows * body["dimension"] * 4  # exactly, or every number after a gap is another passage's
@@ -185,12 +190,12 @@ def test_a_person_gets_the_passages_they_can_search_and_nobody_elses(start, stor
     admin, ann, bob = (_join(client, name) for name in ("admin", "ann", "bob"))
     anns = _add(client, ann, "Ann's penguins", PENGUINS)
     bobs = _add(client, bob, "Bob's camels", CAMELS)
-    _add(client, admin, "Everyone's otters", OTTERS, share=True)
+    _add_without_an_owner(client, "Old otters", OTTERS)
 
     for who, names in (
-        (ann, ["Ann's penguins", "Everyone's otters"]),
-        (bob, ["Bob's camels", "Everyone's otters"]),
-        (admin, ["Everyone's otters"]),  # running the server opens nobody's files
+        (ann, ["Ann's penguins"]),
+        (bob, ["Bob's camels"]),
+        (admin, ["Old otters"]),  # a file without an owner is the admin's; running the server opens nobody else's
     ):
         body, vectors = _read(client, who)
         assert sorted(_names(body)) == names and body["total"] == len(vectors) == len(names)
@@ -203,7 +208,7 @@ def test_a_person_gets_the_passages_they_can_search_and_nobody_elses(start, stor
     assert _names(_read(client, ann, document_ids=f"{bobs}, {anns}, ,no-such-document")[0]) == ["Ann's penguins"]
     theirs, nobodys = (_read(client, ann, document_ids=doc_id)[0] for doc_id in (bobs, "no-such-document"))
     assert theirs == nobodys and (theirs["total"], theirs["passages"], theirs["vectors_b64"]) == (0, [], "")
-    assert len(_names(_read(client, ann, document_ids="")[0])) == 2  # none chosen: all, as in a search
+    assert len(_names(_read(client, ann, document_ids="")[0])) == 1  # none chosen: all of hers, as in a search
 
 
 def test_nobody_gets_vectors_without_signing_in_where_that_is_required(start):
@@ -242,14 +247,14 @@ def test_other_peoples_passages_are_not_even_looked_at(start):
     admin, ann, bob = (_join(client, name) for name in ("admin", "ann", "bob"))
     _add(client, bob, "Bob's camels", _long("camel", 40))
     penguins = _add(client, ann, "Ann's penguins", _long("penguin", 40))
-    _add(client, admin, "Everyone's otters", OTTERS, share=True)
+    _add_without_an_owner(client, "Old otters", OTTERS)
     library = client.app.state.pipeline._library
     rows: Dict[str, Set[int]] = {}
     for row, record in enumerate(library.records):
         rows.setdefault(record["metadata"]["document_name"], set()).add(row)
     object.__setattr__(library, "records", Watched(library.records))
     _read(client, ann)
-    assert library.records.read == rows["Ann's penguins"] | rows["Everyone's otters"]
+    assert library.records.read == rows["Ann's penguins"]
 
     # Nor when a file is opened, the first time after the library changed or later.
     for path in (f"{API}/documents/{penguins}", f"{API}/documents/{penguins}/passages"):
@@ -323,7 +328,7 @@ def test_the_nearest_vectors_to_a_question_are_what_a_search_finds(start, store)
         "Bees": "Bees dance to tell the others where the flowers are.",
     }.items():
         _add(client, ann, name, text)
-    _add(client, admin, "Otters", OTTERS, share=True)
+    _add(client, ann, "Otters", OTTERS)
     _add(client, bob, "Bob's", QUESTION)  # nearer to the question than anything of Ann's
     body, vectors = _read(client, ann)
 

@@ -30,6 +30,7 @@ from src.chunker import TextChunker
 from src.config import ENGLISH_RERANKER_MODEL, PROJECT_ROOT, Settings, reset_settings_cache
 from src.db.models import Base, Chunk
 from src.db.session import get_engine, reset_engine, session_scope
+from src.identity import compute_doc_id
 from src.loaders import default_registry
 from src.providers import reset_secret_store
 from src.providers.openai_compat import GroqProvider
@@ -135,6 +136,12 @@ def _sentences(count: int, about: str = "penguins") -> str:
 
 def _listed(c, who) -> Dict[str, dict]:
     return {d["doc_id"]: d for d in c.get(f"{API}/documents", headers=who).json()["documents"]}
+
+
+def _stored_without_an_owner(c, name: str, text: str) -> str:
+    """A file as it was stored before files had owners: its id."""
+    c.app.state.pipeline.ingest_documents([text], metadatas=[{"document_name": name}])
+    return compute_doc_id(text)
 
 
 def _add(c, who, name: str, content, share: bool = False) -> str:
@@ -280,14 +287,14 @@ def test_a_file_opens_for_whoever_finds_it_in_their_list_and_for_nobody_else(sta
     people = _people(c)
     anns = _add(c, people.ann, "Diary.txt", _sentences(3))
     bobs = _add(c, people.bob, "Notes.txt", _sentences(3, "camels"))
-    shared = _add(c, people.admin, "Handbook.txt", _sentences(3, "otters"), share=True)
+    old = _stored_without_an_owner(c, "Handbook.txt", _sentences(3, "otters"))  # the admin's
 
-    for who, theirs in ((people.admin, {shared}), (people.ann, {anns, shared}), (people.bob, {bobs, shared})):
+    for who, theirs in ((people.admin, {old}), (people.ann, {anns}), (people.bob, {bobs})):
         assert set(_listed(c, who)) == theirs
-        assert {doc_id for doc_id in (anns, bobs, shared) if _open(c, who, doc_id, path)[0] == 200} == theirs
+        assert {doc_id for doc_id in (anns, bobs, old) if _open(c, who, doc_id, path)[0] == 200} == theirs
         # Someone else's answers as one that never existed does.
-        assert all(_open(c, who, other, path) == NOT_FOUND for other in {anns, bobs, "doc_0123456789abcdef"} - theirs)
-    assert _open(c, {}, shared, path)[0] == 401
+        assert all(_open(c, who, other, path) == NOT_FOUND for other in {anns, bobs, old, "doc_0123456789abcdef"} - theirs)
+    assert _open(c, {}, old, path)[0] == 401
 
     c.delete(f"{API}/documents/{anns}", headers=people.ann)
     assert _open(c, people.ann, anns, path) == NOT_FOUND
@@ -354,16 +361,16 @@ def test_a_file_says_what_read_it(start, tmp_path):
     admin = _people(c).admin
     opened = {}
     for name in read_by:
-        doc_id = _add(c, admin, name, (tmp_path / name).read_bytes(), share=True)
+        doc_id = _add(c, admin, name, (tmp_path / name).read_bytes())
         opened[name] = _open(c, admin, doc_id)[1]
     assert {name: body["format"] for name, body in opened.items()} == read_by
     assert {name: body["pages"] for name, body in opened.items() if body["pages"]} == {"a.pdf": 1, "a.xlsx": 2, "a.db": 1}
-    assert {body["visibility"] for body in opened.values()} == {"shared"}
+    assert {body["visibility"] for body in opened.values()} == {"private"}
 
     # No loader read a text that was sent as text, whatever comes with it.
     claims = {"document_name": "typed.pdf", "loader": "PDFLoader", "mime_type": "application/pdf", "tag": "mine"}
     c.post(f"{API}/ingest/text", headers=admin, json={"documents": ["Typed by hand."], "metadatas": [claims], "reset": False})
-    typed = next(d for d in _listed(c, admin).values() if not d["shared"])
+    typed = next(d for d in _listed(c, admin).values() if d["document_name"] == "typed.pdf")
     body = _open(c, admin, typed["doc_id"])[1]
     assert (body["format"], body["pages"], body["passages"]) == (None, None, 1)
     [stored] = [r["metadata"] for r in c.app.state.pipeline.chunk_records if r["metadata"]["document_id"] == typed["doc_id"]]
@@ -495,13 +502,19 @@ def test_reading_passages_has_a_limit_of_its_own_that_lets_a_person_go_through_a
     monkeypatch.setattr(ratelimit, "_next_sweep", 0)
     c = start()
     people = _people(c)
-    doc_id = _add(c, people.admin, "penguins.txt", _sentences(20), share=True)
+    # Each reads a file of their own.
+    anns, bobs, admins = (
+        _add(c, who, "penguins.txt", _sentences(20, animal))
+        for who, animal in ((people.ann, "penguins"), (people.bob, "camels"), (people.admin, "otters"))
+    )
+    doc_id = bobs
 
-    def read(who, path: str = f"/documents/{doc_id}/passages"):
+    def read(who, path: str = f"/documents/{bobs}/passages"):
         return c.get(f"{API}{path}", headers=who)
 
-    one_vector = f"/lab/vectors?document_ids={doc_id}&limit=1"
-    assert {read(people.ann, one_vector).status_code for _ in range(100)} == {200}  # as fast as "next" can be pressed
+    one_vector = f"/lab/vectors?document_ids={bobs}&limit=1"
+    theirs = f"/lab/vectors?document_ids={anns}&limit=1"
+    assert {read(people.ann, theirs).status_code for _ in range(100)} == {200}  # as fast as "next" can be pressed
 
     c = start(RAG_LIMITS__READINGS="[2, 60]", RAG_LIMITS__SEARCHES="[1, 60]")
     assert [read(people.bob).status_code, read(people.bob, one_vector).status_code] == [200, 200]
@@ -511,7 +524,7 @@ def test_reading_passages_has_a_limit_of_its_own_that_lets_a_person_go_through_a
         )
     assert _open(c, people.bob, doc_id)[0] == 200  # its numbers are not its passages
     assert c.post(f"{API}/search", headers=people.bob, json={"query": "penguins"}).status_code == 200
-    assert {read(people.admin).status_code for _ in range(5)} == {200}
+    assert {read(people.admin, f"/documents/{admins}/passages").status_code for _ in range(5)} == {200}
 
 
 # --------------------------------------------------------------------------- #
@@ -845,7 +858,7 @@ def test_the_setup_is_the_same_for_everyone_and_says_nothing_about_what_is_store
     people = _people(c)
     empty = _setup(c, people.ann)
     _add(c, people.bob, "Camels.txt", _sentences(60, "camels"))
-    _add(c, people.admin, "Handbook.txt", _sentences(30, "otters"), share=True)
+    _add(c, people.admin, "Handbook.txt", _sentences(30, "otters"))
     assert [_setup(c, who) for who in people] == [empty] * 3
 
 

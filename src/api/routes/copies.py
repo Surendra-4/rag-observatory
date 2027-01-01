@@ -30,7 +30,7 @@ def read_copies(
     request_id: str = Depends(get_request_id),
 ) -> CopiesResponse:
     """Each passage that says the same as an earlier one, with that one. Looked for in the files this account may read:
-    its own, and those that are shared with everyone. ``left_out`` says how many pairs did not fit in the answer."""
+    its own, and for the admin, or where nobody signs in, those without an owner. ``left_out`` says how many pairs did not fit in the answer."""
     if getattr(pipeline, "_library", None) is None:
         raise NotThereYet("Looking for copies")
     found = copies.in_the_files(pipeline, viewer_id(user), alike)

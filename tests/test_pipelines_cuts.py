@@ -775,10 +775,12 @@ def test_someone_elses_file_answers_as_a_missing_one_does(start, monkeypatch):
 
     put_in_place(monkeypatch, registry.SEGMENTS_OF.path, segments_of)
     ids = {}
-    for name, who, share in (("anns", ann, False), ("bobs", bob, False), ("shared", admin, True)):
-        r = client.post(f"{API}/ingest/text", headers=who, json={"documents": [f"The diary, {name}."], "share": share})
+    for name, who in (("anns", ann), ("bobs", bob)):
+        r = client.post(f"{API}/ingest/text", headers=who, json={"documents": [f"The diary, {name}."]})
         assert r.status_code == 200, r.text
         [ids[name]] = {d["doc_id"] for d in client.get(f"{API}/documents", headers=who).json()["documents"]} - set(ids.values())
+    client.app.state.pipeline.ingest_documents(["The diary, from before files had owners."])  # type: ignore[attr-defined]
+    [ids["old"]] = {d["doc_id"] for d in client.get(f"{API}/documents", headers=admin).json()["documents"]}
 
     missing = _try(client, ann, doc_id="doc_0123456789abcdef")
     assert missing == (404, {"code": "not_found", "message": "No such document.", "details": None})
@@ -788,10 +790,11 @@ def test_someone_elses_file_answers_as_a_missing_one_does(start, monkeypatch):
     assert asked == []  # it was not even looked at
     assert client.post(f"{API}/pipelines/cut", json={"doc_id": ids["anns"]}).status_code == 401
 
-    for who, name in ((ann, "anns"), (bob, "bobs"), (ann, "shared"), (bob, "shared")):
+    assert _try(client, ann, doc_id=ids["old"]) == _try(client, bob, doc_id=ids["old"]) == missing  # it is the admin's
+    for who, name in ((ann, "anns"), (bob, "bobs"), (admin, "old")):
         status, body = _try(client, who, doc_id=ids[name])
         assert (status, body["passages"][0]["text"], body["text"]) == (200, "What stands in it.", "read")
-    assert asked == [ids["anns"], ids["bobs"], ids["shared"], ids["shared"]]
+    assert asked == [ids["anns"], ids["bobs"], ids["old"]]
 
     put_in_place(monkeypatch, registry.SEGMENTS_OF.path, lambda *_, viewer: None)  # deleted in this moment
     assert _try(client, ann, doc_id=ids["anns"]) == missing

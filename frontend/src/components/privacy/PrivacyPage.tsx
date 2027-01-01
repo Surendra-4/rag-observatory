@@ -16,7 +16,7 @@ import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "1 January 2027";
+const LAST_UPDATED = "2 January 2027";
 
 /** Since when the admin has a page that shows accounts. Before, the admin saw totals only. */
 const ADMIN_SEES_SINCE = "29 December 2026";
@@ -270,7 +270,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>You are asked for your password first, or for your email address if you only sign in with Google or GitHub. It can’t be undone.</li>
           <li>The server deletes your account, your conversations, your private files, {pipelines && "the text kept from them, your pipelines with the passages made for them, your test questions and measurements, "}any file still on its way in, your activity counts, what was counted of how you use the site, and the records of your sign-ins. It also drops your recent searches and what it had cached for you.</li>
           <li>New findings by mail to the account’s address stop, if that address is confirmed or you asked for them on the Account page. Otherwise use the link in one of the mails.</li>
-          <li>Files shared with everyone stay. If you sign up again with the same address, you start with nothing.</li>
+          <li>If you sign up again with the same address, you start with nothing.</li>
           <li>It does not reach the server’s log, or backups made by whoever runs the site or its database host. If the site runs on several servers at once, the others keep your recent searches and cached results in memory until newer ones replace them, they expire, or that server stops. A cache that can’t be reached at that moment keeps its entries until they expire. No one can read any of this in the app.</li>
           <li>This browser forgets its copy of your conversations at once. Another browser where you are still signed in forgets its own the next time you open the site in it. One where your sign-in has run out keeps it until you clear this site’s data there.</li>
           <li>Google or GitHub goes on listing this site among the apps you have approved, until you remove it there.</li>
@@ -347,8 +347,8 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>A server that adds files in the background remembers the latest of these jobs in memory, with the names of the files and how it went, so that the app can tell you. Only you are shown them, and they are gone when the server restarts or you delete your account.</li>
           <li>Passages are kept in the server’s database or on its disk, depending on how the site is set up.</li>
           <li>Files you add are private: only you can search them or see them in the app, and not even the admin can.</li>
-          <li>The admin can instead add a file for everyone with an account to search. The page of a file says which kind it is: “Only you can search it” or “Everyone on this server can search it”.</li>
-          <li>The admin can delete every file on the server at once, yours included.</li>
+          <li>Nobody else can delete your files in the app, not even the admin. Whoever runs the server can delete anything in its database.</li>
+          <li>One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to.</li>
           <li>Whoever runs the server and its database can read everything stored there, your files included.</li>
           <li>Whoever runs the site can choose to encrypt the passages in its database. That keeps a copy of the database, such as a backup, from being read. It does not hide them from whoever runs the site, who holds the key.</li>
           <li>Deleting a file removes its passages from the server’s library{pipelines && ", the text kept from it and the passages made of it for pipelines"}. What answers say of it stays in your conversations {pipelines && "and measurements, and words you marked in it stay in your test questions and in what was measured with them, "}until you delete those. It also does not reach copies kept elsewhere: passages your browser keeps with a conversation, the server’s cache if it has one (until its entries expire), or backups made by whoever runs the site or its database host.</li>
@@ -357,7 +357,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="indexes">
-          <li>To build an index, or to draw your passages on a map, your browser needs the passages themselves: yours and the shared ones. The server sends it the numbers made from each passage, the name of its file, its page and place in the file, how long it is, and up to 160 characters of its start.</li>
+          <li>To build an index, or to draw your passages on a map, your browser needs the passages themselves. The server sends it the numbers made from each passage, the name of its file, its page and place in the file, how long it is, and up to 160 characters of its start.</li>
           <li>Your browser builds, searches and measures the indexes itself, in the open tab. They are not sent to the server or stored on it. That you built, measured or tried one is <a href="#usage" className="link">counted</a>.</li>
           <li>A question you try on an index goes to the server, which sends it back as numbers. So do your past questions when you benchmark with them. Passages used as questions do not: their numbers are in your browser already.</li>
           <li>The server does not store those questions, send them to the chat model, keep them with the recent searches or count them on your Dashboard. If it has a cache, their numbers stay in it for a while.</li>
@@ -365,7 +365,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         </Part>
 
         <Part id="questions">
-          <li>To answer a question, the server first searches your files and the shared ones for passages that match. This search runs on the server itself{pipelines && ", unless a pipeline of yours has the chat model help with it"}.</li>
+          <li>To answer a question, the server first searches your files for passages that match. This search runs on the server itself{pipelines && ", unless a pipeline of yours has the chat model help with it"}.</li>
           <li>It then sends your question and those passages to the chat model that whoever runs this site has chosen. That may be a company’s service or a model on their own machine: once you are signed in, Settings says which. A follow-up also sends up to four earlier questions and answers from the same conversation.{pipelines && <> What a pipeline of yours sends is under <a href="#pipelines" className="link">Your pipelines and test questions</a>.</>}</li>
           <li>Your name and email address are not sent with them. If the chat model is a company’s service, what it keeps is up to that company.</li>
           <li>“Passages only” shows passages without an answer, and sends nothing to the chat model, unless rewording of searches has been turned on in the server’s settings{pipelines && " or you search through a pipeline that has the chat model help"}. Then your search words are sent too{pipelines && ", and by some pipelines also passages that were found"}.</li>
@@ -392,7 +392,6 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             <li>So that a pipeline can cut a file another way, the server keeps the text it read from each file or pasted text you add, page by page, with its headings, and the title, author and date that a Word file gives itself (of a PDF, the title and author). The file itself is still deleted.</li>
             <li>For a pipeline that cuts files in its own way, the server also keeps the passages made for it, each with its place in the file, its headings and the numbers made from it, and what it knows of the file: its name, title, author, date and kind, when it was added, and labels if it has any. They go when you delete the file, or when no pipeline of yours needs them any more because you deleted it or had it cut another way.</li>
             <li>A hosted server also deletes such passages once nobody has searched them for 30 days, unless whoever runs the site set another time. It looks for them when somebody opens Ask, Build or Evaluate, once an hour at most. They can be made again.</li>
-            <li>Passages that a pipeline makes of a file shared with everyone are kept once, for everyone whose pipelines cut it the same way, and go when nobody has such a pipeline any more.</li>
             <li>If a changed file takes the place of an earlier one, the text of the earlier one goes, and so do the passages made of it, but for those whose words are all still in the new one.</li>
             <li>If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognizes are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.</li>
             <li>Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses and the instructions you added. If you chose so, each passage comes with the name of its file, its page, its headings and its date.</li>

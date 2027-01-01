@@ -18,6 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from src import failures, where_offered
 from src.api.dependencies import bearer_token, unauthorized
 from src.auth.security import read_token
+from src.auth.service import asking_once
 from src.config import get_settings
 from src.logging_setup import get_logger
 from src.observability import get_metrics
@@ -104,6 +105,21 @@ class StrangersSendLittle:
     def _is_strange(request: Request) -> bool:
         token = bearer_token(request)
         return token is None or read_token(token) is None
+
+
+class AsksOnce:
+    """Whether an account is the admin is looked up once a request at most (``src.auth.service.asking_once``): everything
+    that reads the library asks, whatever is stored."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        with asking_once():
+            await self.app(scope, receive, send)
 
 
 class WhereFrom:

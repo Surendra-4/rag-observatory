@@ -461,24 +461,27 @@ def test_nobody_is_shown_a_passage_they_may_not_read(start):
     c = start(pipeline=True)
     ann, bob = _sign_up(c, "ann"), _sign_up(c, "bob")
 
-    def add(who: Headers, text: str, **more: Any) -> str:
-        assert c.post(f"{API}/ingest/text", headers=who, json={"documents": [text], "reset": False, **more}).status_code == 200
+    def add(who: Headers, text: str) -> str:
+        assert c.post(f"{API}/ingest/text", headers=who, json={"documents": [text], "reset": False}).status_code == 200
         [hit] = c.post(f"{API}/search", headers=who, json={"query": text, "k": 1}).json()["results"]
         assert hit["text"] == text
         return hit["chunk_id"]
 
-    everyones = add(ann, "The office opens at nine.", share=True)
+    # Stored before files had owners: the admin's, who Ann is here, and nobody else's.
+    pipeline = c.app.state.pipeline
+    pipeline.ingest_documents(["The office opens at nine."])
+    old = pipeline.chunk_records[0]["chunk_id"]
     hers, his = add(ann, "Ann sold forty jars of quince."), add(bob, "Bob keeps two camels.")
-    sources = [_passage(everyones), _passage(hers), _passage(his), _passage("made-up")]
+    sources = [_passage(old), _passage(hers), _passage(his), _passage("made-up")]
     for who, seen in ((ann, ["The office opens at nine.", "Ann sold forty jars of quince.", "", ""]),
-                      (bob, ["The office opens at nine.", "", "Bob keeps two camels.", ""])):
+                      (bob, ["", "", "Bob keeps two camels.", ""])):
         _sync(c, who, _talk("c1", _turn("t1", sources=sources)))
         [talk] = _sync(c, who)["conversations"]
         assert [p["text"] for p in talk["turns"][0]["sources"]] == seen
 
     [mine] = [d["doc_id"] for d in c.get(f"{API}/documents", headers=bob).json()["documents"] if not d["shared"]]
     assert c.delete(f"{API}/documents/{mine}", headers=bob).status_code == 200
-    assert [p["text"] for p in _sync(c, bob)["conversations"][0]["turns"][0]["sources"]] == ["The office opens at nine.", "", "", ""]
+    assert [p["text"] for p in _sync(c, bob)["conversations"][0]["turns"][0]["sources"]] == ["", "", "", ""]
 
 
 # --------------------------------------------------------------------------- #

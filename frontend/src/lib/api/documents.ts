@@ -14,6 +14,7 @@ export function deleteDocument(
   return apiFetch(`/api/v1/documents/${encodeURIComponent(docId)}`, { method: "DELETE" });
 }
 
-export function resetIndex(): Promise<Cleaned & { cleared: boolean; request_id: string }> {
+/** `kept_of_others`: how many files of other accounts stayed; 0 where nobody signs in. */
+export function resetIndex(): Promise<Cleaned & { cleared: boolean; kept_of_others: number; request_id: string }> {
   return apiFetch("/api/v1/index?confirm=true", { method: "DELETE" });
 }

@@ -214,7 +214,7 @@ export interface IngestTextRequest {
   documents: string[];
   metadatas?: Array<Record<string, unknown>> | null;
   reset?: boolean;
-  /** Let everyone search these (admin only). Otherwise only the person adding them can. */
+  /** Let everyone search these. Only where nobody signs in: a server with accounts refuses it (403). */
   share?: boolean;
 }
 
@@ -328,7 +328,7 @@ export interface DocumentSummary {
   document_name?: string | null;
   source_path?: string | null;
   chunk_count: number;
-  /** Everyone can search it. Otherwise it is the reader's own. */
+  /** Everyone can search it: only where nobody signs in. Where people do, every file is one account's, and this is false. */
   shared?: boolean;
   can_delete?: boolean;
   /** Unix seconds, when known. */
@@ -485,7 +485,6 @@ export interface AdminOverview {
   features: Array<{ name: string; times: Known; accounts: Known }> | null;
   library: {
     files: Known;
-    shared_files: Known;
     passages: Known;
     conversations: Known;
     /** These three are null where the server has no pipelines. */

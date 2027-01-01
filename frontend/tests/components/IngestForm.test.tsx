@@ -5,7 +5,7 @@ import { statusApi, type StatusResponse } from "@/lib/api";
 import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 import { standInForFetch, type Sent } from "../unit/studyServer";
 
-const who = vi.hoisted(() => ({ is_admin: true }));
+const who = vi.hoisted(() => ({ is_admin: true, can_delete: undefined as boolean | undefined }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { id: "u", email: "u@example.com", ...who } }) }));
 
 const FROM_SERVER = "Add files that are on the server";
@@ -13,6 +13,7 @@ let sent: Sent[];
 
 beforeEach(() => {
   who.is_admin = true;
+  who.can_delete = undefined;
   sent = standInForFetch(() => ({
     successes: ["/data/Lease.pdf"], failures: [{ path: "/data/Gas bill.pdf", reason: "There is no such file." }], chunks: 40, documents_ingested: 1, request_id: "r",
   }));
@@ -83,4 +84,26 @@ it.each([["on the hosted site, which has no such files", true, true], ["to anyon
   await open(hosted);
   expect(screen.queryByRole("button", { name: FROM_SERVER })).toBeNull();
   expect(screen.getByRole("button", { name: "Paste text instead" })).toBeInTheDocument();
+});
+
+it("offers the admin no way to share a file where people sign in, and empties only their own files first", async () => {
+  who.can_delete = false;
+  await open(true);
+  fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+  fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Guests may stay for three weeks." } });
+  expect(screen.queryByLabelText(/^Share with everyone/)).toBeNull();
+  expect(screen.getByText("Only you can search what you add.")).toBeInTheDocument();
+  expect(screen.queryByText(/Everyone with an account will be able to search/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Delete your files first"));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete your files and add" })); });
+  expect(sent.filter((s) => s.path === "/api/v1/ingest/text").map((s) => s.body)).toEqual([expect.objectContaining({ reset: true, share: false })]);
+});
+
+it("keeps the choice to share, and empties the whole server first, where nobody signs in", async () => {
+  who.can_delete = true;
+  await open(true);
+  fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
+  fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Guests may stay for three weeks." } });
+  expect(screen.getByLabelText("Share with everyone on this server")).toBeInTheDocument();
+  expect(screen.getByLabelText("Delete every file on this server first, other people’s too")).toBeInTheDocument();
 });

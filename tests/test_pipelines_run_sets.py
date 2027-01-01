@@ -35,6 +35,8 @@ from tests.pipelines.standins import ListDesk, WordVectors, put_in_place
 from tests.pipelines_run_parts import LONGER, PAGES, SHORT, Parts, library_alone, put_all_in_place, segments_of, words
 
 ANN, BOB = "a" * 32, "b" * 32
+#: Both are admins where a test needs a set with a file without an owner: nobody else may read one.
+BOTH_ADMINS = "ann@example.com,bob@example.com"
 _ENDS_A_PART = make._ends_a_part
 REAL = {path: registry.load(path) for path in (registry.CUT_UP.path, "src.pipelines.cutting.sentences:cut")}
 #: So many words of ``words`` are one passage of ``SHORT``.
@@ -529,11 +531,12 @@ def _all_at_once(servers: Sequence[Any], asks: Sequence[Dict[str, Any]]) -> List
 
 
 @pytest.mark.parametrize("pipeline", [SHORT, BY_MEANING], ids=["length", "meaning"])
-def test_two_servers_that_make_a_set_at_once_make_every_part_once(serve, another, pipeline):
+def test_two_servers_that_make_a_set_at_once_make_every_part_once(serve, another, pipeline, monkeypatch):
+    monkeypatch.setenv("RAG_AUTH__ADMIN_EMAILS", BOTH_ADMINS)
     library = serve(SLICE_PASSAGES=16)
     for n in range(5):
         _add(library, *_pages(3, first=10 * n, passages=8), name=f"{n}.txt")
-    _add(library, *_pages(3, first=90, passages=8), who=None, name="shared.txt")
+    _add(library, *_pages(3, first=90, passages=8), who=None, name="old.txt")
     id_ = _save(pipeline)
     told = _all_at_once([another(), another()], [{"do": "make", "each": [{"user": ANN, "id_": id_}]}] * 2)
     assert [one["answers"] for one in told] == [["ready"], ["ready"]]
@@ -603,10 +606,11 @@ def test_of_two_tabs_that_change_a_pipeline_at_once_one_is_told(serve, another):
 # --------------------------------------------------------------------------- #
 
 
-def test_deleting_a_pipeline_takes_a_set_that_no_other_one_uses(serve):
+def test_deleting_a_pipeline_takes_a_set_that_no_other_one_uses(serve, monkeypatch):
+    monkeypatch.setenv("RAG_AUTH__ADMIN_EMAILS", BOTH_ADMINS)
     library = serve()
     _add(library, *_pages(2))
-    _add(library, *_pages(2, first=50), who=None, name="shared.txt")
+    _add(library, *_pages(2, first=50), who=None, name="old.txt")
     first, second, bobs = _save(SHORT), _save({**SHORT, "sent": {"count": 9}}), _save(SHORT, BOB)
     _until_it_ends(library, first)
     _until_it_ends(library, bobs, BOB)
@@ -618,7 +622,7 @@ def test_deleting_a_pipeline_takes_a_set_that_no_other_one_uses(serve):
     remove(first)
     assert _until_it_ends(library, second) == [make.Made("ready", 4, 4)]  # it searches the same ones
     remove(second)
-    assert [_count(PassagePart.user_id == who) for who in (ANN, sets.SHARED, BOB)] == [0, 3, 1]  # the shared file is in his set
+    assert [_count(PassagePart.user_id == who) for who in (ANN, sets.SHARED, BOB)] == [0, 3, 1]  # the file without an owner is in his
     remove(bobs, BOB)
     assert _count() == 0
 

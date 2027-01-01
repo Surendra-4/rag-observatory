@@ -78,7 +78,6 @@ export function Holds({ overview: { library, database } }: { overview: AdminOver
       <div className="grid gap-x-10 sm:grid-cols-2">
         <Facts className="border-b border-t border-border border-t-accent" rows={[
           ["Files", known(library.files)],
-          ["Files shared with everyone", known(library.shared_files)],
           ["Passages", known(library.passages)],
           ["Conversations", known(library.conversations)],
         ]} />

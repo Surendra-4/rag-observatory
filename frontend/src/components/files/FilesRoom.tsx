@@ -18,6 +18,7 @@ import { WaitingWords } from "@/components/ui/WaitingWords";
 import { documentsApi, type DocumentSummary } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { peopleSignIn } from "@/lib/auth/peopleSignIn";
 import { FILE_STEPS, STEPS } from "@/lib/learn/steps";
 import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
@@ -44,11 +45,12 @@ const describe = (files: DocumentSummary[]) =>
 
 /** Every file this person can search, and the ways to add one. `plate`: the engraving beside its title, drawn by the server. */
 export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
-  const isAdmin = useAuth().user?.is_admin ?? false;
+  const user = useAuth().user;
+  const isAdmin = user?.is_admin ?? false;
   const { library: files, libraryError: error, refreshLibrary } = useAsk();
   const [adding, setAdding] = React.useState(false);
   const { status, error: unchecked, retry: check } = useStatus(files);
-  /** Every file on the server, other people's included: what "delete all" removes. Only the admin's count covers them; anyone else's is their own. */
+  /** Every file on the server, other people's included: what "delete all" removes where nobody signs in. Only the admin's count covers them; anyone else's is their own. */
   const onServer = isAdmin && !unchecked && status ? status.documents_ingested : null;
 
   // Another device may have added some since the app asked for them.
@@ -81,7 +83,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
         // Files on their way show in the uploads dock, so once one has arrived the list takes the form's place.
         : empty ? <FirstFile onAdded={refreshLibrary} />
         : <Library files={files} markWordsOnly={!!status && !status.active_index_name} refresh={refreshLibrary} />}
-      {!!files?.length && isAdmin && <DeleteEverything files={files} onServer={onServer} />}
+      {!!files?.length && isAdmin && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, cut into passages and turned into vectors. Then you can ask about them.">
         {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
@@ -253,12 +255,25 @@ function WhoCan({ shared }: { shared: boolean | undefined }) {
     : <span className="flex items-center gap-1.5"><LockIcon />Only you</span>;
 }
 
-/** The admin's way to wipe the server. */
-function DeleteEverything({ files, onServer }: { files: DocumentSummary[]; onServer: number | null }) {
+/** What the admin's panel says where nobody signs in: everything on the server goes. */
+const ALL_OF_IT = {
+  title: "Delete every file", description: "Removes every file on this server, other people’s too. This can’t be undone.",
+  confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file was deleted from the library.",
+};
+
+/** And where people sign in: only the admin's own files go, which is all the list holds. */
+const OWN_FILES = {
+  title: "Delete all files", description: "Removes every file of yours. Other people’s files stay. This can’t be undone.",
+  confirm: "Delete them", gone: "Your files were deleted", goneInPart: "Your files were deleted.",
+};
+
+/** The admin's way to empty the library: the whole server's, or where people sign in (`ownOnly`) the admin's own part of it. */
+function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary[]; onServer: number | null; ownOnly: boolean }) {
   const toast = useToast();
   const { refreshLibrary, setLookIn } = useAsk();
   const [confirming, setConfirming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const words = ownOnly ? OWN_FILES : ALL_OF_IT;
   const others = onServer != null ? Math.max(0, onServer - files.length) : 0;
 
   const deleteAll = async () => {
@@ -267,8 +282,8 @@ function DeleteEverything({ files, onServer }: { files: DocumentSummary[]; onSer
       const { not_cleaned: left } = await documentsApi.resetIndex();
       setLookIn(null);
       await refreshLibrary();
-      if (left > 0) toast(`Every file was deleted from the library. ${notCleaned(left, "their")}`, "problem");
-      else toast("Every file was deleted");
+      if (left > 0) toast(`${words.goneInPart} ${notCleaned(left, "their")}`, "problem");
+      else toast(words.gone);
     } catch (e) {
       toast(e instanceof Error ? e.message : "The files could not be deleted", "problem");
     } finally {
@@ -279,16 +294,18 @@ function DeleteEverything({ files, onServer }: { files: DocumentSummary[]; onSer
 
   return (
     <Panel
-      id="delete-all" className="mt-16" title="Delete every file" description="Removes every file on this server, other people’s too. This can’t be undone."
+      id="delete-all" className="mt-16" title={words.title} description={words.description}
       actions={!confirming && <Button variant="warn" size="sm" onClick={() => setConfirming(true)}>Delete all files</Button>}
     >
       {confirming && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="w-full font-semibold">
-            Delete {onServer != null ? `all ${plural(onServer, "file")} on this server` : "every file on this server"}?
-            {others > 0 && <span className="font-normal text-fg-muted"> {plural(others, "file")} of those {others === 1 ? "belongs" : "belong"} to other people.</span>}
-          </p>
-          <Button variant="danger" onClick={deleteAll} loading={deleting}><TrashIcon />Delete everything</Button>
+          {ownOnly ? <p className="w-full font-semibold">Delete your {plural(files.length, "file")}?</p> : (
+            <p className="w-full font-semibold">
+              Delete {onServer != null ? `all ${plural(onServer, "file")} on this server` : "every file on this server"}?
+              {others > 0 && <span className="font-normal text-fg-muted"> {plural(others, "file")} of those {others === 1 ? "belongs" : "belong"} to other people.</span>}
+            </p>
+          )}
+          <Button variant="danger" onClick={deleteAll} loading={deleting}><TrashIcon />{words.confirm}</Button>
           <Button variant="secondary" onClick={() => setConfirming(false)} disabled={deleting}>Keep them</Button>
         </div>
       )}

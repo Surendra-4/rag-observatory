@@ -94,7 +94,7 @@ def read_vectors(
     user=Depends(require_user_if_enabled),
 ) -> LabVectorsResponse:
     """The passages a search would look through for the caller, with the vectors
-    it compares a question to: their own and the shared ones, oldest document
+    it compares a question to: those of the files they may read, oldest document
     first, each in the order of its text."""
     wanted = [doc_id.strip() for doc_id in document_ids.split(",") if doc_id.strip()]
     most = max(MOST_NUMBERS // pipeline.embedder.dimension, 1)

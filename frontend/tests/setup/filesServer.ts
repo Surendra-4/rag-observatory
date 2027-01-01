@@ -121,7 +121,7 @@ export class FilesServer {
     if (path === "/ingest/text") return this.paste(s.body as IngestTextRequest);
     if (path === "/index" && s.method === "DELETE") {
       this.files = [];
-      return { cleared: true, not_cleaned: this.notCleaned };
+      return { cleared: true, kept_of_others: 0, not_cleaned: this.notCleaned };
     }
     if (room !== "documents") return refused(404, "No such address.");
     const file = this.files.find((f) => f.id === decodeURIComponent(id));

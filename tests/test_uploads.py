@@ -188,7 +188,7 @@ def test_an_upload_is_its_senders_alone(client, people):
     assert client.post(f"{UP}/{upload_id}/finish", headers=ann, json={}).status_code == 404
 
 
-def test_sharing_and_replacing_stay_with_the_admin(client, people):
+def test_nobody_shares_an_upload_and_replacing_stays_with_the_admin_who_takes_their_own(client, people):
     admin, ann, _ = people
 
     def upload(who, name, **finish):
@@ -202,10 +202,12 @@ def test_sharing_and_replacing_stay_with_the_admin(client, people):
     assert upload(ann, "Only this.txt", reset=True).status_code == 403
     assert set(_library(client, ann)) == {"Mine.txt"}
 
-    assert upload(admin, "Handbook.txt", share=True).status_code == 200
-    assert _library(client, ann)["Handbook.txt"]["shared"] is True
+    refused = upload(admin, "For all.txt", share=True)
+    assert (refused.status_code, refused.json()["message"]) == (403, "Files belong to the account that adds them.")
+    assert upload(admin, "Handbook.txt").status_code == 200
+    assert "Handbook.txt" not in _library(client, ann)
     assert upload(admin, "Fresh start.txt", reset=True).status_code == 200
-    assert set(_library(client, admin)) == {"Fresh start.txt"} and _library(client, ann) == {}
+    assert set(_library(client, admin)) == {"Fresh start.txt"} and set(_library(client, ann)) == {"Mine.txt"}
 
 
 def test_abandoned_uploads_are_swept_and_one_person_cannot_hoard(client, people, monkeypatch):

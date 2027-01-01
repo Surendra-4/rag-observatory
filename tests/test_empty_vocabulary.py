@@ -199,11 +199,13 @@ def test_a_server_that_such_a_file_took_down_starts_again_by_itself(start, store
     client = start(store)
     _the_smile_is_a_file_like_any_other(client, people["ann"], people["bob"])
     assert client.delete(f"{API}/index?confirm=true", headers=people["admin"]).status_code == 200
+    assert list(_files(client, people["ann"])) == ["Smile"]  # hers: the admin's wipe does not take it
+    _delete(client, people["ann"], "Smile")
     assert _files(client, people["ann"]) == {}
 
 
 def _everything_replaced(client: TestClient, people: Dict[str, Headers]) -> str:
-    _add(client, people["ann"], "Penguins", PENGUINS)
+    _add(client, people["admin"], "Penguins", PENGUINS)
     _add(client, people["admin"], "Smile", SMILE, reset=True)
     return "admin"
 

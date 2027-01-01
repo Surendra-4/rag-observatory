@@ -360,25 +360,32 @@ def test_parallel_searches_read_each_scope_once_and_agree_with_brute_force(corpu
 
 
 def test_an_account_is_always_given_a_scope_when_sign_in_is_required():
+    # As a server with accounts makes it: the files without an owner are the admin's alone.
+    accounts = {"reads_unowned": lambda viewer: viewer == "admin"}
     lib = Library(store=None, documents={  # type: ignore[arg-type]
-        "shared": {"owner_id": None}, "anns": {"owner_id": "ann"}, "admins": {"owner_id": "admin"},
-    })
-    alone = Library(store=None, documents={"shared": {"owner_id": None}, "anns": {"owner_id": "ann"}})  # type: ignore[arg-type]
-    everything = frozenset({"shared", "anns"})
+        "old": {"owner_id": None}, "anns": {"owner_id": "ann"}, "admins": {"owner_id": "admin"},
+    }, **accounts)
+    alone = Library(store=None, documents={"anns": {"owner_id": "ann"}}, **accounts)  # type: ignore[arg-type]
 
     # Ann, who can read every document there is, is searched within them all the same.
-    assert alone.readable("ann", sign_in_required=True) == everything
+    assert alone.readable("ann", sign_in_required=True) == {"anns"}
     assert alone.readable("ann", ["anns"], sign_in_required=True) == {"anns"}
-    # A member, and the admin, who is an account like any other.
-    assert lib.readable("ann", sign_in_required=True) == {"shared", "anns"}
-    assert lib.readable("admin", sign_in_required=True) == {"shared", "admins"}
-    # No account, and NO_FILTER (index lab, benchmarks): no filter when there is nothing to leave out.
-    shared_only = Library(store=None, documents={"shared": {"owner_id": None}})  # type: ignore[arg-type]
-    assert shared_only.readable(None, sign_in_required=True) is None
+    # A member reads their own; the admin also what has no owner.
+    assert lib.readable("ann", sign_in_required=True) == {"anns"}
+    assert lib.readable("admin", sign_in_required=True) == {"old", "admins"}
+    # No account reads nothing, and NO_FILTER (index lab, benchmarks) everything.
+    assert lib.readable(None, sign_in_required=True) == frozenset()
     assert lib.readable(NO_FILTER, sign_in_required=True) is None
-    # An open server has one trusted user: as before.
-    assert alone.readable("ann") is None and lib.readable("ann") == {"shared", "anns"}
-    assert lib.readable(NO_FILTER) is None and shared_only.readable(None) is None
+
+    # An open server, where files without an owner are everyone's and there is one trusted user: no filter when there is
+    # nothing to leave out.
+    everyones = {"reads_unowned": lambda viewer: True}
+    open_ = Library(store=None, documents={"shared": {"owner_id": None}, "anns": {"owner_id": "ann"}}, **everyones)  # type: ignore[arg-type]
+    assert open_.readable("ann") is None and open_.readable(None) == {"shared"}
+    assert open_.readable(NO_FILTER) is None
+    assert Library(store=None, documents={"shared": {"owner_id": None}}, **everyones).readable(None) is None  # type: ignore[arg-type]
+    # A library that does not say whose such a file is gives it to nobody.
+    assert Library(store=None, documents={"shared": {"owner_id": None}}).readable("ann") == frozenset()  # type: ignore[arg-type]
 
 
 @pytest.fixture

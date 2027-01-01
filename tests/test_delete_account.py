@@ -185,7 +185,8 @@ def test_the_account_goes_with_everything_kept_for_it(start, storage, caplog):
     admin, ann, bob = _people(client)
     assert _add(client, ann, QUINCE).status_code == 200
     assert _add(client, bob, CAMELS).status_code == 200
-    assert _add(client, admin, OPENING, share=True).status_code == 200
+    # Stored without an owner, before files had any: the admin's, and it goes with nobody's account.
+    client.app.state.pipeline.ingest_documents([OPENING])  # type: ignore[attr-defined]
     ann = _leave_something_in_every_table(client, ann, "ann")
     elsewhere = _login(client, "ann")
     ann_id = _id(client, ann)
@@ -207,16 +208,18 @@ def test_the_account_goes_with_everything_kept_for_it(start, storage, caplog):
     assert client.post(f"{API}/auth/login", json={"email": "ann@example.com", "password": MINE}).status_code == 401
 
     # Everyone else keeps theirs.
-    assert _found(client, bob, "camels")[0] == CAMELS and OPENING in _found(client, bob, "office opens")
+    assert _found(client, bob, "camels") == [CAMELS] and _found(client, admin, "office opens") == [OPENING]
     assert _me(client, admin).json()["user"]["is_admin"] is True
 
     # The address can sign up again, as somebody new with nothing.
     again = _signup(client, "ann")
     assert _id(client, again) != ann_id
-    assert _found(client, again, "quince marmalade") == [OPENING]
+    assert _found(client, again, "quince marmalade") == []
+    assert _add(client, again, ZEPPELIN).status_code == 200  # and the search does find: all that is theirs now, and that alone
+    assert _found(client, again, "quince marmalade") == [ZEPPELIN]
 
     if storage == "local":  # nor does a restart bring it back
-        assert _stored(start(storage)) == sorted([CAMELS, OPENING])
+        assert _stored(start(storage)) == sorted([CAMELS, OPENING, ZEPPELIN])
 
 
 def test_what_the_server_remembers_of_them_goes_too(start):
