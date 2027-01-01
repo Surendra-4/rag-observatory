@@ -64,7 +64,8 @@ function chooseAndAdd(where: HTMLElement) {
   fireEvent.click(within(where).getByRole("button", { name: "Add to the library" }));
 }
 
-const dock = () => within(screen.getByRole("region"));
+/** The uploads dock, by its title: once there are files, "Delete all files" is a region of the page too. */
+const dock = () => within(document.querySelector<HTMLElement>('[aria-labelledby="uploads-dock-title"]')!);
 
 describe("files added from the sheet", () => {
   it("go on after it closes, and each shows in the gallery as it arrives", async () => {

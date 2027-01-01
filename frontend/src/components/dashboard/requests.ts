@@ -10,7 +10,7 @@ const NAMES: Record<string, string> = {
   "/documents": "The list of files",
   "/documents/{doc_id}": "One file",
   "/documents/{doc_id}/passages": "The passages of a file",
-  "/index": "Every file at once",
+  "/index": "All files of a person",
   "/ingest/files": "Files to add",
   "/ingest/text": "Pasted text to add",
   "/ingest/paths": "Files to add from the server’s disk",

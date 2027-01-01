@@ -538,7 +538,7 @@ class LimitsSettings(BaseModel):
     # 2.4 MB: at 240 a minute, the 10 GB a month of Vercel's free plan would last 18 minutes.
     readings: Limit = Limit(240, 60)
     readings_per_day: Limit = Limit(1000, 24 * 60 * 60)
-    adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload
+    adding: Limit = Limit(30, 10 * 60)  # adding text or files, starting or finishing an upload, deleting all of one's files
     upload_parts: Limit = Limit(400, 10 * 60)
     conversations: Limit = Limit(60, 60)  # bringing a browser's conversations up to date, or deleting them
     # Bringing them up to date alone: an answer holds up to 3 MB of them. Deleting them is never over for the day.

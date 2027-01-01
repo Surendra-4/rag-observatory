@@ -83,7 +83,8 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
         // Files on their way show in the uploads dock, so once one has arrived the list takes the form's place.
         : empty ? <FirstFile onAdded={refreshLibrary} />
         : <Library files={files} markWordsOnly={!!status && !status.active_index_name} refresh={refreshLibrary} />}
-      {!!files?.length && isAdmin && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
+      {/* Everyone who signs in deletes their own. Where nobody signs in, whoever does is the admin, and all of it goes. */}
+      {!!files?.length && !!user && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, cut into passages and turned into vectors. Then you can ask about them.">
         {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
@@ -261,13 +262,13 @@ const ALL_OF_IT = {
   confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file was deleted from the library.",
 };
 
-/** And where people sign in: only the admin's own files go, which is all the list holds. */
+/** And where people sign in: only their own files go, which is all the list holds, the admin's as anyone else's. */
 const OWN_FILES = {
   title: "Delete all files", description: "Removes every file of yours. Other people’s files stay. This can’t be undone.",
   confirm: "Delete them", gone: "Your files were deleted", goneInPart: "Your files were deleted.",
 };
 
-/** The admin's way to empty the library: the whole server's, or where people sign in (`ownOnly`) the admin's own part of it. */
+/** The way to delete all of one's files: where nobody signs in the whole server's, or where people sign in (`ownOnly`) their own part of it. */
 function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary[]; onServer: number | null; ownOnly: boolean }) {
   const toast = useToast();
   const { refreshLibrary, setLookIn } = useAsk();

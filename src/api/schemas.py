@@ -659,7 +659,10 @@ class IndexResetResponse(BaseModel):
     cleared: bool
     previous_chunks: int = Field(description="How many passages were removed.")
     not_cleaned: int = Field(default=0, description=NOT_CLEANED)
-    kept_of_others: int = Field(default=0, description="Files of other accounts that stayed. 0 where nobody signs in.")
+    kept_of_others: int = Field(
+        default=0,
+        description="Files of other accounts that stayed, told to the admin alone: 0 for anyone else, and where nobody signs in.",
+    )
     request_id: str
 
 

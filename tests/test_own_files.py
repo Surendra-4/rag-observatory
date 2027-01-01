@@ -20,9 +20,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event as on
 from sqlalchemy import select, update
 
+import src.api.ratelimit as ratelimit
 import src.rag_pipeline as rag_pipeline
 from src.api.app import create_app
 from src.api.routes.export import _names
+from src.cache.keys import CacheKeys
 from src.config import reset_settings_cache
 from src.database_store import SEALED
 from src.db.models import Chunk, PassagePart, SourceText, UsageEvent, UsageOff
@@ -271,16 +273,78 @@ def test_a_wipe_with_nothing_of_anyone_elses_empties_the_library(start):
     assert _stored(client) == [NEW]
 
 
-def test_a_member_can_neither_wipe_nor_replace_the_library(start, tmp_path):
+def test_a_member_cannot_replace_the_library(start, tmp_path):
     client = start()
     _, ann, _ = _library_of_four(client)
-    r = _wipe(client, ann)
-    assert (r.status_code, r.json()["code"]) == (403, "forbidden")
     for route in ("text", "files", "parts"):
         refused = _send(client, ann, route, NEW, tmp_path, reset=True)
         assert refused.status_code == 403 and refused.json()["message"].startswith("Only the admin account can replace")
     assert _send(client, ann, "paths", NEW, tmp_path, reset=True).status_code == 403
     assert _stored(client) == sorted([OLD, MINE, ANNS, BOBS]) and _deleted(_id(client, ann)) == 0
+
+
+@pytest.mark.parametrize("storage", ["database", "local"])
+def test_a_members_wipe_removes_their_own_files_alone_and_says_nothing_of_anyone_elses(start, storage, caplog):
+    """Not another member's, not the admin's, not one without an owner (the admin's too). The answer tells a member no
+    number of other people's files: 0, as where nobody signs in, whatever there is."""
+    client = start(storage)
+    admin, ann, bob = _library_of_four(client)
+    _added(client, ann, NEW)
+    ids = {name: _id(client, who) for name, who in (("admin", admin), ("ann", ann), ("bob", bob))}
+    assert _kept_texts() == {None: 1, ids["admin"]: 1, ids["ann"]: 2, ids["bob"]: 1}
+
+    with caplog.at_level(logging.DEBUG):
+        r = _wipe(client, ann)
+    assert r.status_code == 200, r.text
+    assert (r.json()["previous_chunks"], r.json()["not_cleaned"], r.json()["kept_of_others"]) == (2, 0, 0)
+    assert _stored(client) == sorted([OLD, MINE, BOBS]) and _list(client, ann) == {}
+    assert _found(client, ann, "zeppelin over the quarry") == [] and _found(client, ann, "otters mussels") == []
+    assert set(_list(client, admin)) == {_named(OLD), _named(MINE)} and set(_list(client, bob)) == {_named(BOBS)}
+    assert OLD in _found(client, admin, "harbour office ledger") and _found(client, bob, "camels behind the bakery") == [BOBS]
+    assert _kept_texts() == {None: 1, ids["admin"]: 1, ids["bob"]: 1}
+    assert (_deleted(ids["admin"]), _deleted(ids["ann"]), _deleted(ids["bob"])) == (0, 2, 0)
+    said = [r.getMessage() for r in caplog.records]
+    assert "Index reset: 2 files (2 passages) removed, 3 files of other accounts stayed" in said  # the log, not the answer
+    for text in (OLD, MINE, ANNS, NEW, BOBS):
+        assert not [line for line in said if _named(text) in line or text in line]
+
+    again = _wipe(client, ann)
+    assert (again.status_code, again.json()["previous_chunks"], again.json()["kept_of_others"]) == (200, 0, 0)
+    assert _stored(client) == sorted([OLD, MINE, BOBS]) and _deleted(ids["ann"]) == 2
+    assert _wipe(client, admin).json()["kept_of_others"] == 1  # the admin is told: bob's file stayed
+
+
+def test_a_members_wipe_clears_what_was_cached_for_them_and_nothing_cached_for_anyone_else(start):
+    client = start("local", RAG_CACHE__BACKEND="memory")
+    admin, ann, bob = _library_of_four(client)
+    for who, query in ((admin, "lighthouse railing"), (ann, "zeppelin quarry"), (bob, "camels bakery")):
+        assert _found(client, who, query)
+    cached = _pipeline(client).cache._backend._store
+
+    def of(who: Headers) -> List[str]:
+        return sorted(key for key in cached if key.startswith(CacheKeys.of_account(_id(client, who))))
+
+    admins, bobs = of(admin), of(bob)
+    assert admins and bobs and of(ann) and any(ANNS in str(value) for _, value in cached.values())
+
+    r = _wipe(client, ann)
+    assert (r.status_code, r.json()["not_cleaned"]) == (200, 0), r.text
+    assert of(ann) == [] and not [1 for _, value in cached.values() if ANNS in str(value)]
+    assert (of(admin), of(bob)) == (admins, bobs)
+
+
+def test_a_members_wipe_counts_where_adding_does_and_the_admin_is_never_refused(start, monkeypatch):
+    """Deleting all one's files again and again is no way around the limit on adding, nor one to keep the server busy."""
+    monkeypatch.setattr(ratelimit, "_now", lambda: 1_800_000_000)  # so that no window ends between two requests
+    client = start(RAG_LIMITS__ADDING="[2, 600]")
+    admin, ann, _ = _people(client)
+    _added(client, ann, ANNS)
+    assert _wipe(client, ann).status_code == 200
+    over = [_wipe(client, ann), _add(client, ann, NEW)]
+    assert [r.status_code for r in over] == [429, 429]
+    assert over[0].json()["message"].startswith("Too many changes to your files.")
+    assert over[1].json()["message"].startswith("Too many files added.")
+    assert _stored(client) == [] and all(_wipe(client, admin).status_code == 200 for _ in range(3))
 
 
 @pytest.mark.parametrize("route, storage", [
@@ -331,12 +395,12 @@ def test_nothing_is_counted_for_an_admin_with_counting_off(start):
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("how", ["wipe", "reset"])
+@pytest.mark.parametrize("how", ["wipe", "reset", "a member's wipe"])
 @pytest.mark.parametrize("when", ["before the request", "after what is stored was looked at"])
 def test_a_file_that_a_member_adds_on_another_server_meanwhile_stays(start, monkeypatch, how, when):
     one, two = start(), start()
-    admin, ann, _ = _people(one)
-    _added(one, admin, MINE)
+    admin, ann, bob = _people(one)
+    _added(one, bob if how == "a member's wipe" else admin, MINE)
     added: List[int] = []
 
     def ann_adds() -> None:
@@ -356,10 +420,10 @@ def test_a_file_that_a_member_adds_on_another_server_meanwhile_stays(start, monk
 
         monkeypatch.setattr(pipeline, "_split", split)
 
-    r = _wipe(one, admin) if how == "wipe" else _add(one, admin, NEW, reset=True)
+    r = _add(one, admin, NEW, reset=True) if how == "reset" else _wipe(one, bob if how == "a member's wipe" else admin)
     assert r.status_code == 200, r.text
     assert added == [200]
-    left = [ANNS] if how == "wipe" else sorted([ANNS, NEW])
+    left = sorted([ANNS, NEW]) if how == "reset" else [ANNS]
     assert _stored(one) == left and _stored(two) == left
     assert _found(two, ann, "zeppelin") == [ANNS] and set(_list(one, ann)) == {_named(ANNS)}
 
@@ -523,6 +587,107 @@ def test_a_members_passages_that_are_not_sealed_stay_when_the_sealed_ones_cannot
     assert _kept_texts() == {}
 
 
+def _row_of(text: str, client: TestClient) -> str:
+    """The id the passage ``text`` is stored under in the database."""
+    store = _pipeline(client).vector_store
+    return store._stored_ids([next(cid for cid, said in zip(store.ids, store.documents) if said == text)])[-1]
+
+
+def _rows() -> set:
+    """The ids of every row of passages in the database, whether or not it opens."""
+    with session_scope() as db:
+        return set(db.scalars(select(Chunk.chunk_id)))
+
+
+@pytest.mark.parametrize("column", ["embedding", "text", "details"])
+def test_a_members_wipe_takes_nothing_that_cannot_be_read_unless_it_still_says_it_is_theirs(start, column):
+    """A row that does not open may be anyone's. Of hers it takes one whose own record of whose it is still opens; another
+    account's, and one without an owner, stay as they are, and so does the library's problem. That is the admin's way out."""
+    client = _sealed(start)
+    admin, ann, bob = _people(client)
+    _without_owner(client, OLD)
+    for who, text in ((admin, MINE), (ann, ANNS), (ann, NEW), (bob, BOBS)):
+        _added(client, who, text)
+    rows = {text: _row_of(text, client) for text in (OLD, MINE, ANNS, NEW, BOBS)}
+    assert _rows() == set(rows.values())
+    for text in (OLD, NEW, BOBS):  # one without an owner, one of hers, and bob's
+        _damage(text, client, column)
+    after = _sealed(start)
+    ann = _login(after, "ann")
+    assert _pipeline(after).library_problem
+
+    r = _wipe(after, ann)
+    assert (r.status_code, r.json()["kept_of_others"], r.json()["not_cleaned"]) == (200, 0, 0), r.text
+    told = column != "details"  # where the row's record of what it is still opens
+    assert _rows() == {rows[OLD], rows[MINE], rows[BOBS], *(() if told else (rows[NEW],))}
+    assert _deleted(_id(after, ann)) == (2 if told else 1)
+    assert _pipeline(after).library_problem
+    kept = _kept_texts()
+    assert None in kept and _id(after, _login(after, "bob")) in kept and (_id(after, ann) in kept) == (not told)
+
+
+@pytest.mark.parametrize("key", ["another", "none"])
+def test_without_the_key_the_files_were_sealed_with_a_members_wipe_takes_nothing(start, key):
+    client = _sealed(start)
+    _library_of_four(client)
+    if key == "another":
+        other = _sealed(start, RAG_SECRET_KEY=Fernet.generate_key().decode())
+    else:
+        other = start(RAG_SECRET_KEY="", RAG_DATABASE__ENCRYPT_PASSAGES="false")
+    ann = _login(other, "ann")
+    assert ("different key" if key == "another" else "no key") in _pipeline(other).library_problem
+    before, kept = _rows(), _kept_texts()
+    assert len(before) == 4 and len(kept) == 4
+
+    r = _wipe(other, ann)
+    assert (r.status_code, r.json()["previous_chunks"], r.json()["kept_of_others"]) == (200, 0, 0), r.text
+    assert _rows() == before and _kept_texts() == kept and _deleted(_id(other, ann)) == 0
+    assert _pipeline(other).library_problem
+
+
+@pytest.mark.parametrize("fault", ["saved index files", "vectors"])
+def test_a_members_wipe_takes_nothing_of_a_library_on_disk_that_cannot_be_read(start, monkeypatch, tmp_path, fault):
+    env = {"RAG_VECTOR_STORE__BACKEND": "faiss"}
+    client = start("local", **env)
+    _library_of_four(client)
+    [saved] = (tmp_path / "data").rglob("*.faiss")
+    if fault == "saved index files":
+        saved.write_bytes(b"not an index")
+    else:
+        monkeypatch.setattr(FAISSVectorStore, "get_embeddings", lambda store, ids: None)
+    after = start("local", **env)
+    ann = _login(after, "ann")
+    assert _pipeline(after).library_problem
+    kept = _kept_texts()
+    assert len(kept) == 4
+
+    r = _wipe(after, ann)
+    assert (r.status_code, r.json()["previous_chunks"], r.json()["kept_of_others"]) == (200, 0, 0), r.text
+    if fault == "saved index files":
+        assert saved.read_bytes() == b"not an index"
+    else:
+        assert _stored(after) == sorted([OLD, MINE, ANNS, BOBS])
+    assert _kept_texts() == kept and _deleted(_id(after, ann)) == 0
+    # The admin's is still the way out.
+    assert _wipe(after, _login(after, "admin")).status_code == 200
+    assert _pipeline(after).library_problem is None and _stored(after) == []
+
+
+@pytest.mark.parametrize("storage, backend", [("database", ""), ("local", "chromadb"), ("local", "faiss")])
+def test_in_a_library_of_another_embedding_model_a_members_wipe_takes_their_own_files(start, storage, backend):
+    env = {"RAG_VECTOR_STORE__BACKEND": backend} if backend else {}
+    client = start(storage, **env)
+    _library_of_four(client)
+    other = start(storage, embedder=Shorter, **env)
+    ann = _login(other, "ann")
+    assert "different embedding model" in _pipeline(other).library_problem
+
+    r = _wipe(other, ann)
+    assert (r.status_code, r.json()["previous_chunks"], r.json()["kept_of_others"]) == (200, 1, 0), r.text
+    assert _stored(other) == sorted([OLD, MINE, BOBS]) and "different embedding model" in _pipeline(other).library_problem
+    assert _deleted(_id(other, ann)) == 1
+
+
 def test_a_library_on_disk_whose_vectors_cannot_be_read_back_goes_whole(start, monkeypatch):
     env = {"RAG_VECTOR_STORE__BACKEND": "faiss"}
     client = start("local", **env)
@@ -615,8 +780,9 @@ def test_saved_index_files_that_do_not_load_take_everything_with_them(start, tmp
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.parametrize("who", ["nobody", "someone signed in"])
 @pytest.mark.parametrize("storage", ["database", "local"])
-def test_where_nobody_signs_in_every_file_is_everyones_and_the_wipe_takes_all(start, storage):
+def test_where_nobody_signs_in_every_file_is_everyones_and_the_wipe_takes_all(start, storage, who):
     client = start(storage, RAG_AUTH__REQUIRED="false")
     ann = _join(client, "ann")  # someone who signs in all the same, and keeps a file to themselves
     _added(client, ann, ANNS)
@@ -624,7 +790,7 @@ def test_where_nobody_signs_in_every_file_is_everyones_and_the_wipe_takes_all(st
     assert _added(client, ann, OLD, share=True)["chunks"] == 1
     assert {name: doc["shared"] for name, doc in _list(client, {}).items()} == {_named(MINE): True, _named(OLD): True}
     assert client.get(f"{API}/documents/{compute_doc_id(OLD)}").json()["visibility"] == "shared"
-    r = _wipe(client, {})
+    r = _wipe(client, {} if who == "nobody" else ann)
     assert (r.status_code, r.json()["previous_chunks"], r.json()["kept_of_others"]) == (200, 3, 0), r.text
     assert _stored(client) == []
 

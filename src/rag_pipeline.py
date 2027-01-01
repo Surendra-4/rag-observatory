@@ -348,6 +348,7 @@ class _Share(NamedTuple):
     others: Set[str]  # the files that stay
     width: Optional[int] = None  # the numbers in a vector of a passage that stays
     unplaced: int = 0  # rows that do not open and say of no file that they are of it
+    mine: bool = False  # a member's: what goes is theirs alone, and so is the cache that is cleared
 
 
 #: Rows that do not open (``DatabaseVectorStore.opened``): the key of each, and its metadata where that still opens.
@@ -356,6 +357,7 @@ Shut = Sequence[Tuple[str, Optional[Dict[str, Any]]]]
 
 def _share_of(
     records: List[Dict[str, Any]], going: Set[str], *, everything: bool, width: Optional[int] = None, shut: Shut = (),
+    mine: bool = False,
 ) -> _Share:
     gone = [r for r in records if r["chunk_id"] in going]
     said = [meta for _, meta in shut if meta and meta.get("document_id")]
@@ -364,7 +366,7 @@ def _share_of(
         everything, records, going | {key for key, _ in shut}, files,
         {_owner_of(r) for r in gone} | {meta.get("owner_id") for meta in said},
         set() if everything else set(_summarize([r for r in records if r["chunk_id"] not in going])) - files, width,
-        sum(1 for _, meta in shut if not (meta and meta.get("document_id"))),
+        sum(1 for _, meta in shut if not (meta and meta.get("document_id"))), mine,
     )
 
 
@@ -1508,6 +1510,10 @@ class RAGPipeline:
         """Drop what was cached for ``account``, and its recent searches. False if some
         of what was cached may still be there."""
         get_metrics().recent_traces.discard(lambda search: getattr(search, "owner", None) == account)
+        return self._forget_cached(account)
+
+    def _forget_cached(self, account: str) -> bool:
+        """Drop what was cached for ``account``. False if some of it may still be there."""
         return all([self.cache.delete_prefix(prefix) for prefix in CacheKeys.of_account(account)])  # each is tried
 
     @contextmanager
@@ -1726,15 +1732,16 @@ class RAGPipeline:
         return scope is None or any(doc_id in library.documents for doc_id in scope)
 
     def reset_index(self, by: Optional[str] = None) -> Removed:
-        """The admin's wipe, by the account ``by``. Returns the chunks removed (see
+        """Deleting all of one's files, by the account ``by``. Returns the chunks removed (see
         :class:`Removed`), how many files went and how many of other accounts stayed.
 
         Where people have accounts it removes the files of ``by`` and, for an admin,
         those without an owner, with all that was made of them: their passages, the
-        text kept from them, the named indexes that hold any of it and cached results.
-        Other accounts' files stay. Where nobody signs in everything goes.
+        text kept from them, the named indexes that hold any of it and cached results
+        (a member's alone, of the cache). Other accounts' files stay. Where nobody signs
+        in everything goes.
 
-        Also the way out of a stored library that could not be served: see :meth:`_split`.
+        For the admin also the way out of a stored library that could not be served: see :meth:`_split`.
 
         The caller counts each file in ``files`` as one that was deleted. Where stored rows
         no longer say of which file they are (no key for any of them, say, or saved index
@@ -1754,7 +1761,8 @@ class RAGPipeline:
             # Never the whole store at once: another instance may just have added someone's file.
             left = self._remove(share.files, share.records, share.going)
             if left is not None:
-                not_cleaned = left.not_cleaned + (not self.cache.clear())
+                # A member's passages were never cached for anyone else (``cache_partition``).
+                not_cleaned = left.not_cleaned + (not (self._forget_cached(by) if share.mine and by else self.cache.clear()))
                 if share.unplaced:
                     not_cleaned += self._forget_texts_but(share, began)
                 removed = Removed(left, not_cleaned)
@@ -1802,36 +1810,44 @@ class RAGPipeline:
         stored row opens (no key, or another one) and where the vectors cannot be read
         back. A row that does not open goes whoever's it was, and the file that loses a
         passage to one goes whole (:func:`_with_a_passage_lost`).
+
+        All of that is the admin's. A member's wipe takes what can be read to be theirs
+        and nothing else, since what cannot be read may be anyone's: their passages that
+        open, and of the rows that do not, those whose own record still opens and says
+        that they are theirs. Where that cannot be told, nothing of it goes.
         """
         library = self._library
         records, shut, width = library.records, [], None
+        member = by is not None and not self._reads_unowned(by, there=True)  # where people have accounts: not the admin
         if library.problem:
             try:
                 records = library.store.records()
             except Exception:
                 opened = getattr(library.store, "opened", None)  # the database store reads row by row
                 if opened is None:
-                    return _all_of([])
+                    return _share_of([], set(), everything=False, mine=True) if member else _all_of([])
                 records, shut, width = opened()
         if not self.settings.auth.required:
             return _all_of(records, shut)
         # A library that is not served holds nothing to go by: what is stored says whether there is a file to ask about.
         unowned = self._reads_unowned(by, there=any(_owner_of(r) is None for r in records))
         going = {r["chunk_id"] for r in records if _goes(_owner_of(r), by, unowned)}
-        if shut:
+        if member:  # a row without a file to count it by stays too: what is kept of the files could not be told apart by it
+            shut = [(key, meta) for key, meta in shut if meta and meta.get("owner_id") == by and meta.get("document_id")]
+        elif shut:
             lost = _with_a_passage_lost(records, shut)
             going |= {r["chunk_id"] for r in records if (r["metadata"] or {}).get("document_id") in lost}
         staying = [r["chunk_id"] for r in records if r["chunk_id"] not in going]
-        if library.problem and not staying:
+        if library.problem and not staying and not member:
             return _all_of(records, shut)
         if staying and width is None:
             store = library.default_store or library.store
             vectors = store.get_embeddings(staying if library.problem else staying[:1])
             if vectors is not None:
                 width = int(vectors.shape[1])
-            elif library.problem:
-                return _all_of(records, shut)
-        return _share_of(records, going, everything=False, width=width, shut=shut)
+            elif library.problem:  # and a store on disk can drop nothing without the vectors of what stays
+                return _share_of([], set(), everything=False, mine=True) if member else _all_of(records, shut)
+        return _share_of(records, going, everything=False, width=width, shut=shut, mine=member)
 
     # ------------------------------------------------------------------ #
     # Named-index activation

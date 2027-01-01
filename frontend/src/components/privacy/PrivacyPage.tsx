@@ -256,6 +256,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
 
         <Part id="yourself">
           <li>Delete a file: open it on the Files page and press “Delete”, then “Delete file”.</li>
+          <li>Delete all your files: on the Files page press “Delete all files”, then “Delete them”.</li>
           <li>Delete a conversation, or all of them, on every device: under “Your conversations” on the Ask page.</li>
           {pipelines && <li>Delete a pipeline: under “Your pipelines” in Build, press “Delete”, then “Delete pipeline”.</li>}
           {pipelines && <li>Delete a set of test questions, or a measurement: in Evaluate, press “Delete”, then “Delete set” or “Delete run”.</li>}
@@ -348,7 +349,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>Passages are kept in the server’s database or on its disk, depending on how the site is set up.</li>
           <li>Files you add are private: only you can search them or see them in the app, and not even the admin can.</li>
           <li>Nobody else can delete your files in the app, not even the admin. Whoever runs the server can delete anything in its database.</li>
-          <li>One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to.</li>
+          <li>One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to. When you delete all your files, any part of them that can no longer be read stays, unless the server can still tell that it is yours and remove it without touching anyone else’s.</li>
           <li>Whoever runs the server and its database can read everything stored there, your files included.</li>
           <li>Whoever runs the site can choose to encrypt the passages in its database. That keeps a copy of the database, such as a backup, from being read. It does not hide them from whoever runs the site, who holds the key.</li>
           <li>Deleting a file removes its passages from the server’s library{pipelines && ", the text kept from it and the passages made of it for pipelines"}. What answers say of it stays in your conversations {pipelines && "and measurements, and words you marked in it stay in your test questions and in what was measured with them, "}until you delete those. It also does not reach copies kept elsewhere: passages your browser keeps with a conversation, the server’s cache if it has one (until its entries expire), or backups made by whoever runs the site or its database host.</li>
@@ -464,7 +465,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="limits">
           <li>
             To stop abuse, the server can limit how often people sign in, sign up, ask for a new password, change a password or try to delete an account.
-            It can also limit how often they ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files and save conversations.
+            It can also limit how often they ask questions, search, load passages to read or to build an index from, try other ways to cut a text, add files or delete all of them, and save conversations.
             {pipelines && " The same goes for how often they work with pipelines and test questions, make passages for a pipeline, measure, and ask the chat model."}
             {" "}Questions tried on an index count as searches. It can limit how often pages send what they count, and how often they say that they stopped working.
           </li>

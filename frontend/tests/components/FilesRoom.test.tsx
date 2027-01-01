@@ -331,19 +331,25 @@ describe("a status that did not come", () => {
 });
 
 describe("deleting every file", () => {
-  it("is for the admin alone", async () => {
+  it("is not there for someone who is not signed in", async () => {
+    who.user = null as unknown as Who;
     await open();
+    expect(opened()).toHaveLength(3);
     expect(screen.queryByRole("button", { name: "Delete all files" })).toBeNull();
   });
 
   const panel = () => screen.getByRole("region", { name: /^Delete (all|every) files?$/ });
 
-  describe("by the admin of a server people sign in to", () => {
+  // The same panel, in the same words, for a member and for the admin: only their own files go, and other people's stay.
+  describe.each<[string, { is_admin: boolean; can_delete?: boolean }]>([
+    ["a member", { is_admin: false }],
+    ["the admin", { is_admin: true, can_delete: false }],
+  ])("by %s of a server people sign in to", (_, role) => {
     const [MINE, AS_IT_IS] = [[MEMORY, NOTES], "Removes every file of yours. Other people’s files stay. This can’t be undone."];
 
     beforeEach(() => {
-      who.user = { ...who.user, is_admin: true, can_delete: false };
-      server.isAdmin = true;
+      who.user = { ...who.user, ...role };
+      server.isAdmin = role.is_admin;
       server.others = 5;
       server.files = [...MINE];
     });

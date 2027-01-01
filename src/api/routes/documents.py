@@ -1,11 +1,12 @@
-"""The caller's library: the documents they may see, and removing one."""
+"""The caller's library: the documents they may see, and removing one or all of them."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Optional, Sequence
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.api import ratelimit
 from src.api.dependencies import (
     can_administer,
     count_later,
@@ -15,7 +16,7 @@ from src.api.dependencies import (
     require_user_if_enabled,
     viewer_id,
 )
-from src.api.schemas import DocumentDeleteResponse, DocumentListResponse, DocumentSummary
+from src.api.schemas import DocumentDeleteResponse, DocumentListResponse, DocumentSummary, IndexResetResponse
 from src.api.upload_names import NAME_BYTES
 from src.config import get_settings
 from src.retrieval_trace import short_name, size_of
@@ -105,4 +106,41 @@ def delete_document(
     count(viewer_id(user), "file_deleted")
     return DocumentDeleteResponse(
         deleted=True, doc_id=doc_id, chunks_removed=removed, not_cleaned=removed.not_cleaned, request_id=request_id,
+    )
+
+
+@router.delete("/index", response_model=IndexResetResponse, dependencies=[Depends(ratelimit.wiping)])
+def reset_index(
+    confirm: bool = Query(False, description="Must be true to actually wipe."),
+    pipeline=Depends(get_pipeline),
+    lock=Depends(get_ingest_lock),
+    user=Depends(require_user_if_enabled),
+    count: Count = Depends(count_later),
+    request_id: str = Depends(get_request_id),
+) -> IndexResetResponse:
+    """Remove all of your documents, with all that was made of them.
+
+    Everyone removes their own, and the admin also those without an owner. Other
+    accounts' stay. A stored file that can no longer be read goes only with the admin's:
+    a member's takes of it what can still be told to be theirs. Where nobody signs in,
+    everything goes.
+    """
+    if not confirm:
+        raise HTTPException(
+            status_code=400,
+            detail="Pass ?confirm=true to actually reset the index.",
+        )
+
+    with lock:
+        removed = pipeline.reset_index(viewer_id(user))
+    # Each file that went counts as one that the caller deleted, as with DELETE /documents/{doc_id}.
+    count(viewer_id(user), "file_deleted", times=removed.files)
+
+    return IndexResetResponse(
+        cleared=True,
+        previous_chunks=removed,
+        not_cleaned=removed.not_cleaned,
+        # A member is told nothing of other accounts: not even whether there are any.
+        kept_of_others=removed.kept_of_others if can_administer(user) else 0,
+        request_id=request_id,
     )
