@@ -50,6 +50,12 @@ const send = async (title: string, n: string) => {
   await press(row(title).getByRole("button", { name: `Yes, send it to ${n}` }));
 };
 const stat = (label: string) => screen.getByText(label).nextElementSibling!.textContent;
+const HINT = "Leave empty to use your account’s address. Nothing is kept of another one.";
+const OTHER = "sam.reader@example.com";
+const field = () => screen.getByLabelText("Send tests to") as HTMLInputElement;
+const write = (address: string) => act(() => { fireEvent.change(field(), { target: { value: address } }); });
+const testButtons = () => within(table()).getAllByRole("button", { name: /^Send a test/ }).map((button) => button.textContent);
+const requests = () => sent.filter(({ method }) => method === "POST").map(({ query, body }) => [query.toString(), body]);
 
 describe("the part of the admin page about the mails", () => {
   it("shows the numbers and every finding with its state, and no address", async () => {
@@ -235,6 +241,102 @@ describe("the part of the admin page about the mails", () => {
     await open();
     await pass(10 * 60_000);
     expect(sent).toHaveLength(1);
+  });
+
+  it("has one empty field for another address, above the list, said in the words agreed", async () => {
+    await open();
+    expect(screen.getAllByRole("textbox")).toEqual([field()]);
+    expect(field()).toHaveAttribute("type", "email");
+    expect(field()).toHaveAttribute("placeholder", "my own address");
+    expect(field()).toHaveAttribute("autocomplete", "off");
+    expect(field()).toHaveValue("");
+    expect(field()).toHaveAccessibleDescription(HINT);
+    expect(field().compareDocumentPosition(table()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("words the button of every finding by the field: to myself while it is empty, there while it holds something", async () => {
+    await open();
+    const empty = ["Send a test to myself", "Send a test to myself", "Send a test to myself"];
+    expect(testButtons()).toEqual(empty);
+    await write("s");
+    expect(testButtons()).toEqual(["Send a test there", "Send a test there", "Send a test there"]);
+    await write("   ");
+    expect(testButtons()).toEqual(empty);
+    await write("");
+    expect(testButtons()).toEqual(empty);
+  });
+
+  it("sends another address in the body alone, and says that the test was sent without saying where", async () => {
+    await open();
+    await press(row(TITLE).getByRole("button", { name: "Send a test to myself" }));
+    await write(`  ${OTHER} `);
+    await press(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    expect(requests()).toEqual([["", undefined], ["", { email: OTHER }]]);
+    expect(sent.every(({ path }) => !path.includes("@"))).toBe(true);
+    expect(screen.getByText("The test was sent")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(OTHER);
+    expect(field()).toHaveValue(OTHER); // it stays for the next finding
+    expect(screen.getByText("Sent today: 6 of 50")).toBeInTheDocument();
+  });
+
+  it.each([
+    [422, "validation_error", "That is not a valid email address."],
+    [429, "test_cap", "Too many tests to other addresses today. Try again tomorrow."],
+    [503, "mail_server", "The mail server did not take the mail. Try again in a few minutes."],
+  ])("says a refusal (%i) of a test to another address at the field, until the address is changed", async (status, code, message) => {
+    server.breaks = { what: "test", status, code, message };
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    await open();
+    await write(OTHER);
+    await press(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(field()).toHaveAttribute("aria-invalid", "true");
+    expect(field()).toHaveAccessibleDescription(`${message} ${HINT}`);
+    expect(within(table()).queryByText(message)).toBeNull(); // not under the finding as well
+    expect(seen).toHaveBeenCalledWith({ block: "nearest" }); // a finding far below must not hide it
+    await write(`${OTHER}m`);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field()).not.toHaveAttribute("aria-invalid");
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("takes the refusal from the field when a test is pressed again, and says it under the finding for one’s own address", async () => {
+    await open();
+    await write(OTHER);
+    server.breaks = { what: "test", status: 503, code: "mail_server", message: "The mail server refused it." };
+    await press(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The mail server refused it.");
+    await press(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await write("");
+    server.breaks = { what: "test", status: 503, code: "mail_server", message: "The mail server refused it." };
+    await press(row(TITLE).getByRole("button", { name: "Send a test to myself" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(row(TITLE).getByText("The mail server refused it.")).toBeInTheDocument();
+  });
+
+  it("keeps the address nowhere: the field is empty when the page is loaded again", async () => {
+    const view = await open();
+    await write(OTHER);
+    await press(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    view.unmount();
+    await open();
+    expect(field()).toHaveValue("");
+    const stored = [window.localStorage, window.sessionStorage].flatMap((store) => Object.keys(store).map((key) => `${key}=${store.getItem(key)}`));
+    expect([...stored, document.cookie, window.location.href].filter((one) => one.includes("sam.reader"))).toEqual([]);
+  });
+
+  it("breaks none of the rules of accessibility that a program can tell, with a refusal at the field", async () => {
+    vi.useRealTimers();
+    server.breaks = { what: "test", status: 422, code: "validation_error", message: "That is not a valid email address." };
+    render(<ToastProvider><NewFindings /></ToastProvider>);
+    await screen.findByRole("table", { name: "The findings and their mails" });
+    await expectAccessible();
+    fireEvent.change(field(), { target: { value: OTHER } });
+    fireEvent.click(row(TITLE).getByRole("button", { name: "Send a test there" }));
+    await screen.findByRole("alert");
+    await expectAccessible();
   });
 
   it("breaks none of the rules of accessibility that a program can tell", async () => {

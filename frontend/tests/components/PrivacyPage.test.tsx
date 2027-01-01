@@ -332,10 +332,10 @@ describe("the privacy page", () => {
   it("says all that is counted for the whole site at once", () => {
     render(<Privacy />);
     expect(screen.getByText(/^Some things it counts for the whole site at once/)).toHaveTextContent(
-      "Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail and the mails of findings, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
+      "Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail, the mails of findings, the admin’s tests of those to another address, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.",
     );
     const forTheSite = Array.from(codeIn("../src").matchAll(/\("(\w+)", \("server",\)\)/g), ([, rule]) => rule);
-    expect(forTheSite.sort()).toEqual(["newsletter_confirm_mails_per_day", "page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors", "welcome_mails_per_day"]);
+    expect(forTheSite.sort()).toEqual(["newsletter_confirm_mails_per_day", "newsletter_test_elsewhere_per_day", "page_errors", "reset_mails_per_day", "sign_up_codes_per_day", "usage_by_visitors", "welcome_mails_per_day"]);
     expect(codeIn("../src")).toMatch(/ratelimit\.take\("failure_mails", /);
     // The mails of findings are counted for the day under one name, whoever they go to.
     expect(read("src/newsletter/issues.py")).toMatch(/^DAY_COUNT = "newsletter_mails"$/m);
@@ -362,6 +362,16 @@ describe("the privacy page", () => {
     const notices = read("src/newsletter/events.py");
     expect(notices).toMatch(/^_STOPS = \{BOUNCED: stopping\.BOUNCED, COMPLAINED: stopping\.COMPLAINT, SUPPRESSED: stopping\.SUPPRESSED\}$/m);
     expect(notices).toMatch(/subscribers\.stop_address\(address, notice\.by\)/);
+  });
+
+  it("says of the admin’s test to another address that the site keeps nothing of it, after the mails loading no picture", () => {
+    render(<Privacy />);
+    const points = within(screen.getByRole("region", { name: "New findings by mail" })).getAllByRole("listitem").map((item) => item.textContent);
+    const at = points.indexOf("The admin can send a test of such a mail to another address of their own. The site keeps nothing of that address.");
+    expect(points[at - 1]).toMatch(/^The mails load no picture and nothing else from anywhere/);
+    // The address comes in the body alone, and what stores anything of the route is the day's counts.
+    expect(read("src/api/routes/admin_newsletter.py")).toMatch(/\{"email", "to"\} & set\(request\.query_params\)/);
+    expect(read("src/api/ratelimit.py")).toMatch(/\("newsletter_test_elsewhere_per_day", \("server",\)\)/);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {

@@ -584,6 +584,9 @@ class LimitsSettings(BaseModel):
     # sends one for each mail that fails, and again for one that was not taken.
     newsletter_events_per_caller: Limit = Limit(600, 60 * 60)
     newsletter_events_per_block: Limit = Limit(1800, 60 * 60)
+    # Tests of a finding's mail to another address than the admin's own, for the whole server: so that a stolen session
+    # of the admin cannot use the site to write to strangers at will. Tests to the admin's own address are not held by it.
+    newsletter_test_elsewhere_per_day: Limit = Limit(10, 24 * 60 * 60)
 
     @model_validator(mode="after")
     def _check_rules(self):

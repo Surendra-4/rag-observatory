@@ -415,7 +415,9 @@ def test_every_rule_has_a_case_here():
     # Nobody is told that the site has sent its reset mails of the day: see tests/test_reset_mail.py.
     # Nor that it has sent its welcome mails of the day: see tests/test_mailing.py.
     # The day's confirming mails for new findings are refused with a code and words of their own: see below.
+    # So are the admin's tests of a finding's mail to another address: see tests/test_newsletter.py.
     untold = {"reset_mails_per_day", "welcome_mails_per_day", "newsletter_confirm_mails_per_day"}
+    untold.add("newsletter_test_elsewhere_per_day")
     told = {rule for rule in RULES if not rule.startswith(("usage", "page_errors"))} - untold
     assert set(CASES) == told - {"password_change"}
 

@@ -166,15 +166,18 @@ def try_out(slug: str, to: str) -> None:
     taken = ratelimit.take(DAY_COUNT, _day())
     if taken.wait_s:
         raise Refused(DAY_USED_UP, code="day_used_up", status=429, details={"retry_after_s": taken.wait_s})
-    token = subscribers.new_token()
+    sent = False
     try:
+        token = subscribers.new_token()
         with emails.many(deadline_seconds=BATCH_SECONDS, sender=emails.findings_sender()) as post:
             headers = _headers(slug, token, f"test-{uuid.uuid4()}")
             sent = post(to, _filled(mail, token), headers=headers, what="A test of an issue")
     except emails.NoMailServer:
-        sent = False
+        pass
+    finally:
+        if not sent:
+            ratelimit.give_back(taken.counted)  # no mail went, whatever stood in its way
     if not sent:
-        ratelimit.give_back(taken.counted)
         raise Refused(NOT_TAKEN, code="mail_server", status=503)
 
 
