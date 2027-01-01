@@ -19,6 +19,8 @@ from src.api import ratelimit
 from src.api.dependencies import get_current_user, get_pipeline, get_request_id
 from src.api.pipeline_schemas import ExportResponse, RunResponse, SavePipelineRequest, TypedSetting, _Answer, _Sent
 from src.api.routes.evaluate import read_run
+from src.auth.service import is_admin_account
+from src.config import get_settings
 from src.db.session import session_scope
 from src.evaluation.contracts import MadeUpId
 from src.pipelines import store
@@ -67,11 +69,16 @@ def export_pipeline(
 
 
 def _names(library: Any, user_id: str, doc_ids: Any) -> Dict[str, str]:
-    """The names of those of the files that this account may read. Any other is left out, as one that is gone."""
+    """The names of those of the files that this account may read: its own and, for the admin or where nobody signs in,
+    those without an owner (``Library.readable``). Any other is left out, as one that is gone."""
+    # Asked before anything is looked up: see ``Library.may_read``.
+    unowned = not get_settings().auth.required or is_admin_account(user_id)
     names = {}
     for doc_id in doc_ids:
         document = library.document(doc_id)
-        if document is not None and document["owner_id"] in (None, user_id) and document["document_name"]:
+        if document is None or not document["document_name"]:
+            continue
+        if (unowned if document["owner_id"] is None else document["owner_id"] == user_id):
             names[doc_id] = document["document_name"]
     return names
 

@@ -137,7 +137,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "query",
     words: ["vector-search", "bm25"],
     what: "Takes in your question and settles which files are searched.",
-    how: "Only files you may read are searched: your own and the shared ones. “Look in” narrows that to one file. The question goes on as you typed it, unless one of the next two steps changes it.",
+    how: "Only your own files are searched. “Look in” narrows that to one file. The question goes on as you typed it, unless one of the next two steps changes it.",
     setting: "“Look in”, in Ask: at the foot of the left column, or under the question box on a small screen. You choose it yourself, before the first question of a conversation.",
     inShort: "“Look in”, which you choose before you ask.",
     look: "What you typed and what was searched for. They differ when a step changed the wording.",

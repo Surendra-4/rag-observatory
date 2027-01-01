@@ -99,7 +99,6 @@ class AdminFeature(BaseModel):
 
 class AdminLibrary(BaseModel):
     files: Optional[int]
-    shared_files: Optional[int]
     passages: Optional[int]
     conversations: int
     pipelines: Optional[int] = Field(description="Null, as the two below, where the server has no pipelines.")

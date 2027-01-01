@@ -48,7 +48,7 @@ The scripts behind them are in [`scripts/findings/`](scripts/findings/README.md)
 
 ## Who can see what you add
 
-Only you can search and open the files you add, and only you see your questions. The app shows them to nobody else, the admin of the site included. The admin can share files of their own with everyone, and can empty the whole library at once. Three things you should know all the same:
+Only you can search and open the files you add, and only you see your questions. The app shows them to nobody else, the admin of the site included, and nobody else can delete them in the app. Every file belongs to the account that added it: nobody can add one for everyone. Three things you should know all the same:
 
 - Every question is sent to the chat model that whoever runs the site has chosen, together with the passages it is answered from. On the hosted site that is a model of an outside provider.
 - Whoever runs a server can read what is stored on it. Private here means private from the other people who use it.
@@ -92,7 +92,7 @@ curl -X POST localhost:8000/api/v1/search -H 'Content-Type: application/json' \
   -d '{"query": "What is the RAG Observatory?", "k": 3, "return_steps": true}'
 ```
 
-The text joins what is in the library. With `"reset": true` beside it, it replaces everything there.
+The text joins what is in the library. With `"reset": true` beside it, it replaces everything there, on a server without sign-in as this one; with sign-in, your own files alone.
 
 **With Docker**, the server only:
 

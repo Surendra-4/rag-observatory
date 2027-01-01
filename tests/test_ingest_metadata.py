@@ -353,8 +353,8 @@ def test_an_owner_that_is_no_account_hides_the_file_and_stops_nothing(start, sto
 
 @needs_the_model
 @on_every_store
-def test_a_file_whose_name_is_not_text_is_shared_without_breaking_anything(start, store, tmp_path):
-    """On Linux a file's name is any bytes. One such file, shared, broke everyone's list and searches."""
+def test_a_file_whose_name_is_not_text_is_added_without_breaking_anything(start, store, tmp_path):
+    """On Linux a file's name is any bytes. One such file broke the list and the searches of whoever had it."""
     def linked(name: bytes, content: str) -> str:
         """A file with this name, by way of a link whose own name can be sent."""
         path = os.path.join(os.fsencode(tmp_path), name)
@@ -370,12 +370,13 @@ def test_a_file_whose_name_is_not_text_is_shared_without_breaking_anything(start
     client = start(store, RAG_INGESTION__MAX_FILE_SIZE_BYTES="100")
     admin, ann = _join(client, "admin"), _join(client, "ann")
     paths = [linked(b"caf\xe9.txt", "Penguins eat fish."), linked(b"na\xefve.txt", "Penguins. " * 20)]
-    added = _read(client.post(f"{API}/ingest/paths", headers=admin, json={"paths": paths, "reset": False, "share": True}))
+    added = _read(client.post(f"{API}/ingest/paths", headers=admin, json={"paths": paths, "reset": False}))
     assert added["successes"] == [str(tmp_path / "caf?.txt")]
     assert [failure["reason"].split(" is ")[0] for failure in added["failures"]] == ["na?ve.txt"]  # too large
     for _ in range(2):
-        [file] = _shown(client, ann).values()
+        [file] = _shown(client, admin).values()
         assert (file["document_name"], file["source_path"]) == ("caf?.txt", str(tmp_path / "caf?.txt"))
+        assert _get(client, ann, "documents")["documents"] == [] == _search(client, ann)
         client = start(store)
 
 

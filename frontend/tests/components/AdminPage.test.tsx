@@ -237,7 +237,7 @@ describe("every part of the page, from an answer with some life in it", () => {
     const holds = region("What the site holds");
     const facts = Object.fromEntries(holds.getAllByRole("term").map((term) => [term.textContent, term.nextElementSibling!.textContent]));
     expect(facts).toEqual({
-      Files: "20", "Files shared with everyone": "1", Passages: "900", Conversations: "14", Pipelines: "3", "Test sets": "1", "Test runs": "2", "Size of the database": "33 MB",
+      Files: "20", Passages: "900", Conversations: "14", Pipelines: "3", "Test sets": "1", "Test runs": "2", "Size of the database": "33 MB",
     });
   });
 

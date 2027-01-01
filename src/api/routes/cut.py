@@ -26,6 +26,7 @@ from src.db.session import session_scope
 from src.pipelines import registry
 from src.pipelines.contracts import (
     SEGMENT_CHARS,
+    Cuts,
     NotNow,
     NotThereYet,
     Piece,
@@ -35,12 +36,11 @@ from src.pipelines.contracts import (
     Vectorise,
     in_place,
 )
-from src.pipelines.cutting import cut_up
 from src.pipelines.cutting.headings import any_in
 from src.pipelines.cutting.meaning import as_passages
 from src.pipelines.cutting.text import sizes
 from src.pipelines.segments import of_a_text
-from src.pipelines.spec import Pipeline, Vectors
+from src.pipelines.spec import Cutting, Pipeline, Vectors
 from src.usage import Count
 
 router = APIRouter(tags=["pipelines"])
@@ -208,6 +208,12 @@ def _take(n: int, most: Optional[int] = None) -> bool:
 # --------------------------------------------------------------------------- #
 # The answer
 # --------------------------------------------------------------------------- #
+
+
+def cut_up(segment: Segment, cutting: Cutting, vectorise: Vectorise) -> Cuts:
+    """``src.pipelines.cutting:cut_up``, looked up as it is needed (``src/pipelines/registry.py``). Imported by name, the
+    route would keep whatever stood there when it was first loaded, which in the tests is a stand-in or not by their order."""
+    return registry.CUT_UP()(segment, cutting, vectorise)
 
 
 def _cut(segments: Sequence[Segment], req: CutRequest, vectorise: Any) -> Dict[str, Any]:

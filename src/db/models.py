@@ -347,7 +347,7 @@ class SourceText(Base):
 
     # The keyed stand-in for the document's id (the id itself where the server has no key).
     document: Mapped[str] = mapped_column(String(80), primary_key=True)
-    # Whose file it is. Null: one that is shared with everyone.
+    # Whose file it is. Null: it has no owner (``RAGPipeline._reads_unowned``).
     user_id: Mapped[Optional[str]] = mapped_column(
         String(32), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )

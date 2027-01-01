@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
+    Callable,
     Collection,
     Dict,
     FrozenSet,
@@ -48,7 +49,7 @@ from src.config import DEFAULT_COLLECTION, EARLIER_COLLECTION, Settings, data_pa
 from src.embedder import Embedder
 from src.hybrid_retriever import HybridRetriever, build_result
 from src.identity import compute_doc_id, parts_of
-from src.interfaces import RerankerProtocol, StoreChanged, VectorStoreProtocol
+from src.interfaces import RerankerProtocol, StoreChanged, VectorStoreProtocol, another_model_made
 from src.logging_setup import configure_from_settings, get_logger, why_not
 from src.metadata import EMBEDDED_BY, UNKNOWN_MODEL, readable_metadata
 from src.observability import get_metrics
@@ -118,8 +119,10 @@ class _Unfiltered(enum.Enum):
 #: The default viewer of a search: everything may be read. For direct library
 #: use, where there are no accounts.
 NO_FILTER = _Unfiltered.NO_FILTER
-#: Who is searching: an account id, ``None`` for someone not logged in (shared
-#: documents only), or :data:`NO_FILTER`.
+#: Who is searching: an account id, ``None`` for someone not logged in, or :data:`NO_FILTER`.
+#: Where people have accounts an account reads its own files, and an admin those without an
+#: owner as well; ``None`` reads nothing. Where nobody signs in those without an owner are
+#: everyone's. ``RAGPipeline._reads_unowned`` says which of the two it is.
 Viewer = Union[str, None, _Unfiltered]
 
 
@@ -213,7 +216,7 @@ def _stamped(meta: Optional[Dict[str, Any]], owner_id: Optional[str], added_at: 
 
     A client can send any metadata it likes, so whatever it says about the
     owner is dropped: a document is private to ``owner_id`` or, without one,
-    shared with everyone.
+    has no owner (see ``RAGPipeline._reads_unowned``).
     """
     out = {k: v for k, v in (meta or {}).items() if k not in ("owner_id", "added_at")}
     if owner_id:
@@ -284,10 +287,11 @@ class Holdings(NamedTuple):
     """What the library holds in all (:meth:`RAGPipeline.holdings`)."""
 
     files: int
-    shared_files: int
     passages: int
     #: The accounts that own at least one file.
     owners: FrozenSet[str]
+    #: Files without an owner. Where people have accounts they are the admin's.
+    unowned: int = 0
 
 
 class Added(int):
@@ -300,6 +304,7 @@ class Added(int):
     not_cleaned: int
     documents: FrozenSet[str]
     kept: int = 0  # of a file that took the place of another: how many passages are the same, so that no vector was made for them
+    files_removed: int = 0  # with ``reset``: how many files went before these came
 
     def __new__(cls, stored: int, replaced: int = 0, not_cleaned: int = 0, documents: Collection[str] = ()) -> Added:
         added = super().__new__(cls, stored)
@@ -314,11 +319,72 @@ class Removed(int):
     No search finds it there, and the log says which they are."""
 
     not_cleaned: int
+    files: int = 0  # of a wipe: how many files went
+    kept_of_others: int = 0  # of a wipe: how many files of other accounts stayed
 
     def __new__(cls, chunks: int, not_cleaned: int = 0) -> Removed:
         removed = super().__new__(cls, chunks)
         removed.not_cleaned = not_cleaned
         return removed
+
+
+def _goes(owner: Any, by: Optional[str], unowned: bool) -> bool:
+    """Whether what belongs to ``owner`` is ``by``'s to remove. ``unowned``: whether those without an owner are theirs."""
+    return unowned if owner is None else owner == by
+
+
+def _owner_of(record: Dict[str, Any]) -> Any:
+    return (record.get("metadata") or {}).get("owner_id")
+
+
+class _Share(NamedTuple):
+    """The stored library as a wipe or a replacement by one account finds it (``RAGPipeline._split``)."""
+
+    everything: bool  # all of it goes, also what nothing says the owner of
+    records: List[Dict[str, Any]]  # the passages that can be read
+    going: Set[str]  # the ids of those that go, and the keys of those that cannot be read
+    files: Set[str]  # the files that go
+    owners: Set[Any]  # whose they are: None for those without an owner
+    others: Set[str]  # the files that stay
+    width: Optional[int] = None  # the numbers in a vector of a passage that stays
+    unplaced: int = 0  # rows that do not open and say of no file that they are of it
+
+
+#: Rows that do not open (``DatabaseVectorStore.opened``): the key of each, and its metadata where that still opens.
+Shut = Sequence[Tuple[str, Optional[Dict[str, Any]]]]
+
+
+def _share_of(
+    records: List[Dict[str, Any]], going: Set[str], *, everything: bool, width: Optional[int] = None, shut: Shut = (),
+) -> _Share:
+    gone = [r for r in records if r["chunk_id"] in going]
+    said = [meta for _, meta in shut if meta and meta.get("document_id")]
+    files = set(_summarize(gone)) | {meta["document_id"] for meta in said}
+    return _Share(
+        everything, records, going | {key for key, _ in shut}, files,
+        {_owner_of(r) for r in gone} | {meta.get("owner_id") for meta in said},
+        set() if everything else set(_summarize([r for r in records if r["chunk_id"] not in going])) - files, width,
+        sum(1 for _, meta in shut if not (meta and meta.get("document_id"))),
+    )
+
+
+def _all_of(records: List[Dict[str, Any]], shut: Shut = ()) -> _Share:
+    return _share_of(records, {r["chunk_id"] for r in records}, everything=True, shut=shut)
+
+
+def _with_a_passage_lost(records: List[Dict[str, Any]], shut: Shut) -> Set[str]:
+    """The files that lose a passage to a row that does not open: those that such a row still says it is of, and those
+    whose passages are not numbered from 0 on without a gap. Such a file goes whole: with a passage missing it would
+    be searched and answered from as if it were all there, and nothing would show it. Not told: the loss of the last
+    passages of a file, by rows that no longer say whose they are."""
+    lost = {meta["document_id"] for _, meta in shut if meta and meta.get("document_id")}
+    places: Dict[str, Set[int]] = {}
+    for record in records:
+        meta = record.get("metadata") or {}
+        doc_id, place = meta.get("document_id"), meta.get("chunk_index")
+        if doc_id and isinstance(place, int):
+            places.setdefault(doc_id, set()).add(place)
+    return lost | {doc_id for doc_id, found in places.items() if len(found) <= max(found)}
 
 
 def _to_exchange(
@@ -364,6 +430,9 @@ class Library:
     index_name: Optional[str] = None  # None: the default store is live
     index_use: Optional[str] = None  # new each time a named index goes live: another may have had its name
     problem: Optional[str] = None  # why the stored library is not being served
+    # Whether the files without an owner are a viewer's to read (``RAGPipeline._reads_unowned``).
+    # Where that is not said they are nobody's: a library made without it shows too little, not too much.
+    reads_unowned: Callable[[Optional[str]], bool] = field(default=lambda viewer: False, repr=False, compare=False)
     # Who may read which documents, from ``documents``.
     shared: FrozenSet[str] = field(init=False)
     owned: Dict[str, FrozenSet[str]] = field(init=False)
@@ -403,7 +472,8 @@ class Library:
     ) -> Optional[FrozenSet[str]]:
         """The documents a search for ``viewer`` may read, within ``document_ids``
         when given: those can narrow it, never widen it. ``None`` means every
-        document, so the search needs no filter.
+        document, so the search needs no filter. Everything that shows a file, or
+        says that it is there, asks here.
 
         With ``sign_in_required`` an account gets its documents even when they
         are every one: a search without a filter takes another path, and how
@@ -412,13 +482,25 @@ class Library:
         """
         visible: Optional[FrozenSet[str]] = None
         if viewer is not NO_FILTER:
-            mine = self.shared if viewer is None else self.shared | self.owned.get(viewer, frozenset())
+            mine = frozenset() if viewer is None else self.owned.get(viewer, frozenset())
+            # Asked whether there is a file without an owner or not: how long a read takes must not tell.
+            if self.reads_unowned(viewer):
+                mine |= self.shared
             if (sign_in_required and viewer is not None) or len(mine) < len(self.documents):
                 visible = mine
         if document_ids is None:
             return visible
         wanted = frozenset(document_ids)
         return wanted if visible is None else wanted & visible
+
+    def may_read(self, viewer: Viewer, doc_id: str) -> bool:
+        """Whether ``doc_id`` is among the documents ``readable`` gives ``viewer``, looked up for that one alone."""
+        doc = self.documents.get(doc_id)
+        if viewer is NO_FILTER:
+            return doc is not None
+        # Asked first, whatever is there: a document without an owner must take no longer to refuse than one that never was.
+        unowned = self.reads_unowned(viewer)
+        return doc is not None and (unowned if doc["owner_id"] is None else doc["owner_id"] == viewer)
 
     def passages_of(self, doc_id: str) -> List[Dict[str, Any]]:
         """The passages of a document, in the order of its text. One that an earlier
@@ -697,26 +779,52 @@ class RAGPipeline:
     ) -> Added:
         """Chunk raw text and add it to the library. One that is there already is not
         stored twice (see :meth:`_index_chunks`). With ``reset`` the documents take the
-        place of everything that is stored, whoever added it.
+        place of what :meth:`reset_index` by ``owner_id`` would remove: everything where
+        nobody signs in, and where people have accounts the owner's own files.
 
         ``owner_id`` makes the documents private to that account; without it
-        they are shared with everyone. ``owner_cap`` bounds how many chunks the
-        owner may hold in total. ``instead_of`` is a document of the same owner that the
+        they have no owner, as every file where nobody signs in. ``owner_cap`` bounds
+        how many chunks the owner may hold in total. ``instead_of`` is a document of the same owner that the
         only one given takes the place of, in one step.
         """
         logger.info("Ingesting %d documents (reset=%s)", len(documents), reset)
         added_at = int(time.time())
         cuts: Dict[str, List[Dict[str, Any]]] = {}
+        ids: List[str] = []
         for i, doc in enumerate(documents):
             meta = {k: v for k, v in (metadatas[i] if metadatas else {}).items() if k not in _FROM_THE_FILE}
             meta.setdefault("document_name", f"document_{i}")
-            doc_id = compute_doc_id(doc, owner=owner_id)
-            cuts[doc_id] = self.chunker.chunk_text(doc, metadata=_stamped(meta, owner_id, added_at), doc_id=doc_id)
+            doc_id, holder = self._id_and_owner(doc, owner_id, reset)
+            ids.append(doc_id)
+            cuts[doc_id] = self.chunker.chunk_text(doc, metadata=_stamped(meta, holder, added_at), doc_id=doc_id)
         added = self._index_chunks(cuts, reset=reset, owner_id=owner_id, owner_cap=owner_cap, instead_of=instead_of)
         texts = self._texts()
         if texts is not None:
-            texts.keep_texts(self, documents, metadatas, owner_id, added, instead_of)
+            texts.keep_texts(self, documents, metadatas, owner_id, added, instead_of, ids=ids)
         return added
+
+    def id_of(self, text: str, owner_id: Optional[str], *, reset: bool = False) -> str:
+        """The id of the document that ``text`` is when it is added for ``owner_id``."""
+        return self._id_and_owner(text, owner_id, reset)[0]
+
+    def _id_and_owner(self, text: str, owner_id: Optional[str], reset: bool) -> Tuple[str, Optional[str]]:
+        """The document that ``text`` is when added for ``owner_id``, and whose it then is.
+
+        Where people have accounts a file without an owner is the admin's own. Added again by
+        an admin it is that file, not a second one with the same words. With ``reset`` it
+        goes first, so there is none to be.
+        """
+        own = compute_doc_id(text, owner=owner_id)
+        if reset or owner_id is None or not self.settings.auth.required:
+            return own, owner_id
+        library = self._library
+        # Asked before anything is looked up: how long adding a text takes must not say that the admin has it.
+        reads = library.reads_unowned(owner_id)
+        unowned = compute_doc_id(text)
+        there = library.documents.get(unowned)
+        if not reads or own in library.documents or there is None or there["owner_id"] is not None:
+            return own, owner_id
+        return unowned, None
 
     def ingest_files(
         self,
@@ -771,8 +879,8 @@ class RAGPipeline:
                 loader = registry.find(resolved)
                 logger.info("Loading file %d of %d (%d bytes) with %s", number, len(paths), size, loader.name)
                 document = loader.load(resolved)
-                doc_id = compute_doc_id(document.total_text, owner=owner_id)
-                chunks = self._chunks_from_loaded_document(document, doc_id, owner_id, added_at)
+                doc_id, holder = self._id_and_owner(document.total_text, owner_id, reset)
+                chunks = self._chunks_from_loaded_document(document, doc_id, holder, added_at)
                 if not chunks:  # else it would pass for one that was added, or was there already
                     raise LoaderError(document.problem or NO_TEXT)
                 cuts[doc_id] = chunks
@@ -817,6 +925,7 @@ class RAGPipeline:
             "successes": [resolved for _, resolved, _ in read], "failures": failures, "incomplete": incomplete,
             "already_here": already_here,
             "chunks": int(added), "replaced": added.replaced, "not_cleaned": added.not_cleaned,
+            **({"files_removed": added.files_removed} if added.files_removed else {}),
             **({} if instead_of is None else {"kept": added.kept, "by": read[0][2] if read else None}),
         }
 
@@ -837,6 +946,19 @@ class RAGPipeline:
         from src.pipelines import sources
 
         return sources.forget(self, doc_ids, owners)
+
+    def _forget_texts_but(self, share: _Share, began: int) -> int:
+        """Where rows that did not open went with nothing to say of which file they were: take away what is kept of every
+        file that does not stay. As :meth:`_forget_texts` returns."""
+        logger.warning(
+            "%d passages that did not open could not be told to be of a file. They are gone, and a file may have lost its "
+            "last passages with them", share.unplaced,
+        )
+        if not self._has_texts:
+            return 0
+        from src.pipelines import sources
+
+        return sources.forget_all_but(self, share.others, began)
 
     def known_as(self, doc_id: str) -> Dict[str, Any]:
         """A stored document by its id and its name, for whoever adds the same text again."""
@@ -869,7 +991,33 @@ class RAGPipeline:
         ):
             self._collection = EARLIER_COLLECTION
             store = self._open_default_store()
-        self._library = Library(store=store)
+        self._library = self._empty_library(store)
+
+    def _empty_library(self, store: VectorStoreProtocol, problem: Optional[str] = None) -> Library:
+        """A library that serves nothing: none is stored, or ``problem`` says why what is stored is not served."""
+        return Library(store=store, problem=problem, reads_unowned=self._reads_unowned)
+
+    def _reads_unowned(self, viewer: Optional[str], there: Optional[bool] = None) -> bool:
+        """Whether the files without an owner are ``viewer``'s to read, and so to remove.
+
+        Where nobody signs in they are everyone's. Where people have accounts they are from before files had
+        owners, and the admin's own: to anyone else they are as if they were not there. The rule is applied
+        when reading; nothing stored is rewritten for it.
+
+        In a request the accounts are asked whatever is stored, so that how long it takes does not tell whether
+        there is such a file. Outside one nothing times it, and the library can be in use where no accounts
+        database is set up: there they are asked only where there is a file to ask about (``there``, and unless
+        said, what the library holds).
+        """
+        if not self.settings.auth.required:
+            return True
+        if viewer is None:
+            return False
+        from src.auth import service
+
+        if not service.in_a_request() and not (self._library.shared if there is None else there):
+            return False
+        return service.is_admin_account(viewer)
 
     def _has_an_earlier_name(self) -> bool:
         return self._collection != self.settings.vector_store.collection_name
@@ -894,6 +1042,10 @@ class RAGPipeline:
         """Embed and store documents, each given by its id as the chunks it is cut
         into now, then rebuild BM25.
 
+        With ``reset`` what goes first is what :meth:`reset_index` by ``owner_id``
+        would take, whose new files these are, and what would stay there stays here.
+        The vectors must still fit those that stay, or nothing is stored.
+
         Where there is no room for all of them, none is stored and the reason is raised.
         Given ``no_room``, those that do fit are stored, and it holds the others by their
         ids, each with its reason.
@@ -914,23 +1066,27 @@ class RAGPipeline:
 
         vectors: Dict[str, Any] = {}  # by chunk id: starting over does not embed again
         kept = 0
+        began = int(time.time())
         while True:
             if self._changed_elsewhere():
                 self.reload_corpus()
                 self._check_may_add(reset)
-            stored = self._library.records
-            replaced = set() if instead_of is None or instead_of in cuts else {
-                r["chunk_id"] for r in stored
-                if r["metadata"].get("document_id") == instead_of and r["metadata"].get("owner_id") == owner_id
-            }
+            share = self._split(owner_id) if reset else None
+            stored = self._library.records if share is None else share.records
+            replaced = set() if instead_of is None or instead_of in cuts else self._passages_of_mine(instead_of, owner_id, stored)
             if replaced:
                 stored = [r for r in stored if r["chunk_id"] not in replaced]
             embed_again = set() if reset else self._embedded_otherwise(cuts)
             fitting = cuts
             if no_room is not None:
                 no_room.clear()
-                fitting = self._that_fit(cuts, [] if reset else stored, embed_again, owner_id, owner_cap, no_room)
+                beside = stored if share is None else [r for r in stored if r["chunk_id"] not in share.going]
+                if share is not None and share.everything:
+                    beside = []
+                fitting = self._that_fit(cuts, beside, embed_again, owner_id, owner_cap, no_room)
             coming, gone = _to_exchange(fitting, stored, reset, embed_again)
+            if share is not None and not share.everything:
+                gone = set(share.going)
             if replaced and fitting:  # if it does not fit, the old one stays
                 gone |= replaced
             elif not coming:
@@ -942,6 +1098,8 @@ class RAGPipeline:
             at_hand = {} if reset else self._vectors_at_hand(to_embed, embed_again, instead_of if replaced else None)
             kept += len(at_hand)
             vectors.update(self._embed(to_embed, owner_id, at_hand))
+            if share is not None and share.width is not None and len(vectors[coming[0]["chunk_id"]]) != share.width:
+                raise ValueError(another_model_made(share.width, len(vectors[coming[0]["chunk_id"]])))
 
             store = self._open_default_store()
             library = None
@@ -951,7 +1109,7 @@ class RAGPipeline:
                 library = self._library_of(store, stays + new)
             try:
                 store.exchange(
-                    None if reset else gone,
+                    None if share is not None and share.everything else gone,
                     texts=[c["text"] for c in coming],
                     embeddings=[vectors[c["chunk_id"]] for c in coming],
                     metadatas=[c["metadata"] for c in coming],
@@ -965,10 +1123,20 @@ class RAGPipeline:
             else:
                 self._library = library
             not_cleaned = 0
-            if reset:  # the text of the library just replaced is not to stay on the disk
+            if share is not None:  # the text of what was just replaced is not to stay on the disk
                 if self.index_manager is not None:
-                    not_cleaned = self.index_manager.forget_all().not_cleaned
-                not_cleaned += (not store.settle()) + self._forget_texts(None)
+                    forgotten = (
+                        self.index_manager.forget_all() if share.everything else self.index_manager.forget_documents(share.files)
+                    )
+                    not_cleaned = forgotten.not_cleaned
+                not_cleaned += (not store.settle()) + (not self.cache.clear())
+                not_cleaned += self._forget_texts(None) if share.everything else self._forget_texts(share.files, share.owners)
+                if share.unplaced and not share.everything:
+                    not_cleaned += self._forget_texts_but(share, began)
+                logger.info(
+                    "The library was replaced: %d files (%d passages) removed, %d files of other accounts stayed",
+                    len(share.files), len(gone), len(share.others),
+                )
             elif replaced:  # nor that of the file whose place was taken
                 if self.index_manager is not None:
                     not_cleaned = self.index_manager.forget_documents({instead_of}).not_cleaned
@@ -980,7 +1148,18 @@ class RAGPipeline:
             added = Added(len(coming), replaced=len(gone), not_cleaned=not_cleaned, documents=_documents_of(coming))
             if replaced:
                 added.kept = kept
+            if share is not None:
+                added.files_removed = len(share.files)
             return added
+
+    def _passages_of_mine(self, doc_id: str, owner_id: Optional[str], stored: List[Dict[str, Any]]) -> Set[str]:
+        """The ids of the passages of ``doc_id``, if it is ``owner_id``'s to give its place to another file: their own, or
+        for an admin one without an owner."""
+        unowned = owner_id is None or (self.settings.auth.required and self._library.reads_unowned(owner_id))
+        return {
+            r["chunk_id"] for r in stored
+            if r["metadata"].get("document_id") == doc_id and _goes(r["metadata"].get("owner_id"), owner_id, unowned)
+        }
 
     def _that_fit(
         self, cuts: Dict[str, List[Dict[str, Any]]], stored: List[Dict[str, Any]], embed_again: Collection[str],
@@ -1111,6 +1290,7 @@ class RAGPipeline:
             documents=documents,
             # Cache entries keyed on the old fingerprint become unreachable.
             fingerprint=CacheKeys.corpus_fingerprint(r["chunk_id"] for r in records),
+            reads_unowned=self._reads_unowned,
         )
 
     def _made_otherwise(
@@ -1215,9 +1395,15 @@ class RAGPipeline:
             )
         stored, current = int(sample.shape[1]), int(self.embedder.dimension)
         if stored != current:
+            way_out = "Switch back, or delete all files and add them again."
+            if self.settings.auth.required:  # the admin deletes their own alone
+                way_out = (
+                    "Switch back, or delete your files and add them again. While other accounts have files here, "
+                    "only switching back helps."
+                )
             return (
                 f"The stored library was made with a different embedding model ({stored} numbers per passage; "
-                f"the current one makes {current}). Switch back, or delete all files and add them again."
+                f"the current one makes {current}). {way_out}"
             )
         return None
 
@@ -1230,11 +1416,11 @@ class RAGPipeline:
         problem = problem or self._vector_problem(store, records)
         if problem:
             logger.error("Not serving the stored library: %s", problem)
-            self._library = Library(store=store, problem=problem)
+            self._library = self._empty_library(store, problem)
         elif records:
             self._serve(store, records)
         else:
-            self._library = Library(store=store)
+            self._library = self._empty_library(store)
         self.corpus_version = store.version
 
     def _restore(self) -> None:
@@ -1254,14 +1440,14 @@ class RAGPipeline:
         except Exception as exc:  # the server must still start, and say why nothing is there
             # The admin is told in full. The log is not: the text of an error can quote what is stored.
             logger.error("Not serving the stored library in %s, which could not be read", self.index_dir, exc_info=True)
-            self._library = Library(store=store, problem=(
+            self._library = self._empty_library(store, (
                 f"The stored library could not be read ({_first_line(exc)}). "
                 "Restart once that is fixed, or delete all files and add them again."
             ))
             return
         if problem:
             logger.error("Not serving the stored library: %s", problem)
-            self._library = Library(store=store, problem=problem)
+            self._library = self._empty_library(store, problem)
         elif records:
             self._serve(store, records)
             logger.info("Restored %d chunks of %d documents from %s", len(records), self.document_count, self.index_dir)
@@ -1284,7 +1470,7 @@ class RAGPipeline:
 
     def delete_documents_of(self, account: str) -> Removed:
         """Remove the private documents of ``account``. Returns the chunks
-        removed; shared documents stay.
+        removed; documents without an owner stay.
 
         Goes by what is stored now, not by what this process last read: another
         instance may have added a file since (database storage), and a library
@@ -1343,13 +1529,21 @@ class RAGPipeline:
 
         return versions().get(CORPUS, 0) != self.corpus_version
 
-    def _remove(self, wanted: Set[str], records: List[Dict[str, Any]]) -> Optional[Removed]:
+    def _remove(
+        self, wanted: Set[str], records: List[Dict[str, Any]], going: Optional[Set[str]] = None,
+    ) -> Optional[Removed]:
         """Remove the documents ``wanted`` from the store, which holds ``records``,
         and serve what is left. Returns the chunks removed, or ``None`` if another
         instance has changed the store since they were read: then nothing is removed.
         One that added a document again may have cut it anew, and only some of its
-        passages would go."""
-        gone = [r["chunk_id"] for r in records if (r["metadata"] or {}).get("document_id") in wanted]
+        passages would go.
+
+        A wipe says in ``going`` which passages go, ``wanted`` being their documents:
+        not all that go have one that can be told."""
+        if going is None:
+            going = {r["chunk_id"] for r in records if (r["metadata"] or {}).get("document_id") in wanted}
+        gone = [r["chunk_id"] for r in records if r["chunk_id"] in going]
+        gone += sorted(going - set(gone))  # the keys of rows that do not open
         if not gone:
             return Removed(0)
         store = self._open_default_store()
@@ -1365,17 +1559,17 @@ class RAGPipeline:
         if self.corpus_version is not None:
             self._adopt(store)
         elif self._library.problem:
-            self._library = Library(store=store)
+            self._library = self._empty_library(store)
             self._restore()  # what was wrong may still be, or may have gone with them
         else:
-            kept = [r for r in records if (r["metadata"] or {}).get("document_id") not in wanted]
+            kept = [r for r in records if r["chunk_id"] not in going]
             if kept:
                 self._serve(store, kept)
             else:
-                self._library = Library(store=store)
+                self._library = self._empty_library(store)
         # What the first round could not remove, this one tries again: only what it leaves is left.
         not_cleaned = 0 if self.index_manager is None else self.index_manager.forget_documents(wanted).not_cleaned
-        owners = {r["metadata"].get("owner_id") for r in records if (r["metadata"] or {}).get("document_id") in wanted}
+        owners = {_owner_of(r) for r in records if r["chunk_id"] in going}
         not_cleaned += self._forget_texts(wanted, owners)
         logger.info("Deleted %d documents (%d chunks); %d chunks remain", len(wanted), len(gone), len(self.corpus))
         return Removed(len(gone), not_cleaned + (not cleaned))
@@ -1385,9 +1579,11 @@ class RAGPipeline:
     # ------------------------------------------------------------------ #
 
     def documents(self, viewer: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Summaries of the documents ``viewer`` may see, newest first: the
-        shared ones (no owner) and their own."""
-        seen = [d for d in self._documents.values() if d["owner_id"] is None or d["owner_id"] == viewer]
+        """Summaries of the documents ``viewer`` may see, newest first: their own, and
+        those without an owner where those are theirs to read (:meth:`_reads_unowned`)."""
+        library = self._library
+        readable = library.readable(viewer)
+        seen = [d for d in library.documents.values() if readable is None or d["doc_id"] in readable]
         return sorted(reversed(seen), key=lambda d: -(d["added_at"] or 0))
 
     def holdings(self) -> Optional[Holdings]:
@@ -1396,10 +1592,17 @@ class RAGPipeline:
         library = self._library
         if library.problem:
             return None
-        return Holdings(len(library.documents), len(library.shared), len(library.corpus), frozenset(library.owned))
+        return Holdings(len(library.documents), len(library.corpus), frozenset(library.owned), len(library.shared))
 
     def document(self, doc_id: str) -> Optional[Dict[str, Any]]:
+        """A stored document, whoever's it is. Whether somebody may see it is :meth:`readable_document`'s to say."""
         return self._documents.get(doc_id)
+
+    def readable_document(self, viewer: Viewer, doc_id: str) -> Optional[Dict[str, Any]]:
+        """The document as :meth:`documents` sums it up. ``None`` when ``viewer`` may not
+        read it, as when there is no such document."""
+        library = self._library
+        return library.documents[doc_id] if library.may_read(viewer, doc_id) else None
 
     def visible_document_ids(self, viewer: Optional[str] = None) -> Optional[FrozenSet[str]]:
         """Ids of the documents ``viewer`` may see right now, or ``None`` when
@@ -1449,11 +1652,9 @@ class RAGPipeline:
         order of its text. ``None`` when ``viewer`` may not read it, as when there
         is no such document."""
         library = self._library
-        readable = library.readable(viewer)
-        doc = library.documents.get(doc_id)
-        if doc is None or (readable is not None and doc_id not in readable):
+        if not library.may_read(viewer, doc_id):
             return None
-        return doc, library.passages_of(doc_id)
+        return library.documents[doc_id], library.passages_of(doc_id)
 
     def vector_page(
         self, viewer: Viewer, document_ids: Optional[Collection[str]], offset: int, limit: int,
@@ -1524,17 +1725,59 @@ class RAGPipeline:
         scope = library.readable(viewer, document_ids)
         return scope is None or any(doc_id in library.documents for doc_id in scope)
 
-    def reset_index(self) -> Removed:
-        """Wipe the corpus, and the named indexes built from it, which hold its
-        text too. Returns the chunks removed (see :class:`Removed`).
+    def reset_index(self, by: Optional[str] = None) -> Removed:
+        """The admin's wipe, by the account ``by``. Returns the chunks removed (see
+        :class:`Removed`), how many files went and how many of other accounts stayed.
 
-        Also the way out of a stored library that could not be served.
+        Where people have accounts it removes the files of ``by`` and, for an admin,
+        those without an owner, with all that was made of them: their passages, the
+        text kept from them, the named indexes that hold any of it and cached results.
+        Other accounts' files stay. Where nobody signs in everything goes.
+
+        Also the way out of a stored library that could not be served: see :meth:`_split`.
+
+        The caller counts each file in ``files`` as one that was deleted. Where stored rows
+        no longer say of which file they are (no key for any of them, say, or saved index
+        files that do not load) there is nothing to count them by, and they are not counted.
         """
+        began = int(time.time())
+        while True:
+            if self._changed_elsewhere():
+                self.reload_corpus()
+            share = self._split(by)
+            if share.everything:
+                try:
+                    removed = self._wipe(self.corpus_version if self.settings.auth.required else None)
+                except StoreChanged:  # another instance added a file, which may be someone else's
+                    continue
+                break
+            # Never the whole store at once: another instance may just have added someone's file.
+            left = self._remove(share.files, share.records, share.going)
+            if left is not None:
+                not_cleaned = left.not_cleaned + (not self.cache.clear())
+                if share.unplaced:
+                    not_cleaned += self._forget_texts_but(share, began)
+                removed = Removed(left, not_cleaned)
+                break
+        removed.files, removed.kept_of_others = len(share.files), len(share.others)
+        logger.info(
+            "Index reset: %d files (%d passages) removed, %d files of other accounts stayed",
+            removed.files, int(removed), removed.kept_of_others,
+        )
+        return removed
+
+    def _wipe(self, version: Optional[int] = None) -> Removed:
+        """Delete the stored library whole, whoever's it is, and everything made from it. With ``version`` only
+        while the stored passages are still at it, and :class:`StoreChanged` is raised otherwise."""
         removed = len(self.corpus)
         # The indexes first and once more at the end, for the reasons in ``_remove``.
         if self.index_manager is not None:
             self.index_manager.forget_all()
-        cleaned = self._open_default_store().delete_collection()
+        if version is None:
+            cleaned = self._open_default_store().delete_collection()
+        else:
+            self._open_default_store().exchange(None, [], [], [], [], version)
+            cleaned = True
         self._open_library()
         if self._has_an_earlier_name():  # it was there as well, and has come to light now
             cleaned = self._open_default_store().delete_collection()
@@ -1543,8 +1786,52 @@ class RAGPipeline:
             self._adopt(self.vector_store)  # which holds what another instance has added since
         not_cleaned = 0 if self.index_manager is None else self.index_manager.forget_all().not_cleaned
         not_cleaned += (not (cleaned or self.vector_store.settle())) + (not self.cache.clear()) + self._forget_texts(None)
-        logger.info("Index reset: %d chunks removed", removed)
         return Removed(removed, not_cleaned)
+
+    def _split(self, by: Optional[str]) -> _Share:
+        """What of the stored library goes when ``by`` wipes it or replaces it, and what stays.
+
+        Where nobody signs in every file is everyone's, and all of it goes. Where people
+        have accounts the files of ``by`` go, and for an admin those without an owner;
+        another account's stay.
+
+        A library that is not being served goes by the same, as far as its passages can
+        be read: whose each is, its words and its vector. What cannot be read so is of
+        use to nobody, and goes. Where nothing of anyone else's can be read that way,
+        everything goes. So it is where the saved index files do not load, where no
+        stored row opens (no key, or another one) and where the vectors cannot be read
+        back. A row that does not open goes whoever's it was, and the file that loses a
+        passage to one goes whole (:func:`_with_a_passage_lost`).
+        """
+        library = self._library
+        records, shut, width = library.records, [], None
+        if library.problem:
+            try:
+                records = library.store.records()
+            except Exception:
+                opened = getattr(library.store, "opened", None)  # the database store reads row by row
+                if opened is None:
+                    return _all_of([])
+                records, shut, width = opened()
+        if not self.settings.auth.required:
+            return _all_of(records, shut)
+        # A library that is not served holds nothing to go by: what is stored says whether there is a file to ask about.
+        unowned = self._reads_unowned(by, there=any(_owner_of(r) is None for r in records))
+        going = {r["chunk_id"] for r in records if _goes(_owner_of(r), by, unowned)}
+        if shut:
+            lost = _with_a_passage_lost(records, shut)
+            going |= {r["chunk_id"] for r in records if (r["metadata"] or {}).get("document_id") in lost}
+        staying = [r["chunk_id"] for r in records if r["chunk_id"] not in going]
+        if library.problem and not staying:
+            return _all_of(records, shut)
+        if staying and width is None:
+            store = library.default_store or library.store
+            vectors = store.get_embeddings(staying if library.problem else staying[:1])
+            if vectors is not None:
+                width = int(vectors.shape[1])
+            elif library.problem:
+                return _all_of(records, shut)
+        return _share_of(records, going, everything=False, width=width, shut=shut)
 
     # ------------------------------------------------------------------ #
     # Named-index activation
@@ -1755,8 +2042,8 @@ class RAGPipeline:
         ``return_trace=True`` returns ``(results, RetrievalTrace)``.
 
         ``viewer`` is who is searching: an account id, ``None`` for someone not
-        logged in (shared documents only), or by default :data:`NO_FILTER`, which
-        reads everything. What they may read is judged from the library this
+        logged in, or by default :data:`NO_FILTER`, which reads everything
+        (see :data:`Viewer`). What they may read is judged from the library this
         search reads, at the moment it reads it; with nothing to read the result
         is empty. ``document_ids`` narrows the search to those documents (it
         never widens what ``viewer`` may read): nothing else is looked at, and

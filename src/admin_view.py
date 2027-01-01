@@ -185,7 +185,8 @@ def _accounts(db: Session, now: datetime, admins: Sequence[str], holdings: Optio
         "not_counted": off,
         "confirmed": sum(int(row[2]) for row in by_provider),
         "by_sign_in": sign_ins,
-        "with_files": None if holdings is None else _how_many_of(db, holdings.owners),
+        # Files without an owner are the admin's own.
+        "with_files": None if holdings is None else _how_many_of(db, holdings.owners | set(admins if holdings.unowned else ())),
         "who_asked": int(active[4]),
     }
 
@@ -351,7 +352,6 @@ def _library(db: Session, holdings: Optional[Holdings]) -> Dict[str, Any]:
     numbers = db.execute(select(*tables)).one()
     return {
         "files": None if holdings is None else holdings.files,
-        "shared_files": None if holdings is None else holdings.shared_files,
         "passages": None if holdings is None else holdings.passages,
         "conversations": numbers[0],
         "pipelines": numbers[1] if with_pipelines else None,

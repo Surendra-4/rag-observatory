@@ -88,7 +88,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 1 January 2027.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 2 January 2027.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -145,18 +145,26 @@ describe("the privacy page", () => {
     render(<Privacy />);
     const controls = namedIn([document.body.textContent!]).filter((name) => !WHOM.includes(name));
     expect(controls.sort()).toEqual([
-      "Clear my activity", "Count how I use the site", "Delete", "Delete file", "Delete my account", "Everyone on this server can search it", "Look in", "Only you can search it",
-      "Passages only", "Sign out everywhere", "Your conversations",
+      "Clear my activity", "Count how I use the site", "Delete", "Delete file", "Delete my account",
+      "Delete your files first", "Look in", "Passages only", "Sign out everywhere", "Your conversations",
     ]);
     expect(calledNowhere(controls, appCode())).toEqual([]);
   });
 
-  it("says how a file is marked as private or shared, and how to delete one", () => {
+  it("says that files are their owner’s alone, that nobody else can delete them in the app, and how to delete one", () => {
     render(<Privacy />);
-    expect(screen.getByText(/^The admin can instead add a file for everyone/)).toHaveTextContent(
-      "The page of a file says which kind it is: “Only you can search it” or “Everyone on this server can search it”.",
-    );
+    expect(screen.getByText("Files you add are private: only you can search them or see them in the app, and not even the admin can.")).toBeInTheDocument();
+    expect(screen.getByText("Nobody else can delete your files in the app, not even the admin. Whoever runs the server can delete anything in its database.")).toBeInTheDocument();
+    // The one case in which another person's file goes: it cannot be read any more (src/rag_pipeline.py, reset_index).
+    expect(screen.getByText("One case is different. A stored file that can no longer be read, because the key it was encrypted with is lost or the stored data is damaged, goes when the admin deletes all files or adds files with “Delete your files first”, whoever it belongs to.")).toBeInTheDocument();
     expect(screen.getByText("Delete a file: open it on the Files page and press “Delete”, then “Delete file”.")).toBeInTheDocument();
+  });
+
+  it("nowhere says that a file can be added for everyone, or that the admin can delete another person’s", () => {
+    render(<Privacy />);
+    const page = document.body.textContent!;
+    expect(page).not.toMatch(/for everyone with an account to search|shared with everyone|the shared ones|Everyone on this server can search/i);
+    expect(page).not.toMatch(/The admin can (instead add|delete)/);
   });
 
   it("says what is kept of the passages behind an answer: of each, and not only of the last", () => {
@@ -927,7 +935,6 @@ describe("what it says where the server has pipelines", () => {
     "So that a pipeline can cut a file another way, the server keeps the text it read from each file or pasted text you add, page by page, with its headings, and the title, author and date that a Word file gives itself (of a PDF, the title and author). The file itself is still deleted.",
     "For a pipeline that cuts files in its own way, the server also keeps the passages made for it, each with its place in the file, its headings and the numbers made from it, and what it knows of the file: its name, title, author, date and kind, when it was added, and labels if it has any. They go when you delete the file, or when no pipeline of yours needs them any more because you deleted it or had it cut another way.",
     "A hosted server also deletes such passages once nobody has searched them for 30 days, unless whoever runs the site set another time. It looks for them when somebody opens Ask, Build or Evaluate, once an hour at most. They can be made again.",
-    "Passages that a pipeline makes of a file shared with everyone are kept once, for everyone whose pipelines cut it the same way, and go when nobody has such a pipeline any more.",
     "If a changed file takes the place of an earlier one, the text of the earlier one goes, and so do the passages made of it, but for those whose words are all still in the new one.",
     "If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognizes are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.",
     "Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses and the instructions you added. If you chose so, each passage comes with the name of its file, its page, its headings and its date.",

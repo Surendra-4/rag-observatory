@@ -1,7 +1,7 @@
 """A library people can rely on.
 
 It survives a restart, a single file can be removed, and what someone adds
-stays theirs unless the admin shares it with everyone.
+stays theirs: nobody else reads or removes it.
 """
 
 from __future__ import annotations
@@ -405,16 +405,16 @@ def test_what_someone_adds_is_theirs_alone(client, people):
     admin, ann, bob = people
     assert _add(client, ann, PENGUINS, "Ann's penguins").json()["documents_ingested"] == 1
     assert _add(client, bob, CAMELS, "Bob's camels").status_code == 200
-    assert _add(client, admin, OTTERS, "Handbook", share=True).status_code == 200
+    assert _add(client, admin, OTTERS, "Handbook").status_code == 200
 
-    assert set(_library(client, ann)) == {"Ann's penguins", "Handbook"}
-    assert set(_library(client, bob)) == {"Bob's camels", "Handbook"}
-    assert set(_library(client, admin)) == {"Handbook"}  # the admin cannot read private files either
-    assert client.get(f"{API}/documents", headers=ann).json()["total_chunks"] == 2
+    assert set(_library(client, ann)) == {"Ann's penguins"}
+    assert set(_library(client, bob)) == {"Bob's camels"}
+    assert set(_library(client, admin)) == {"Handbook"}  # the admin cannot read members' files either
+    assert client.get(f"{API}/documents", headers=ann).json()["total_chunks"] == 1
 
     # Search and answers only ever read what the asker may see.
-    assert set(_names(_search(client, ann, "which animal stores fat in humps"))) == {"Ann's penguins", "Handbook"}
-    assert set(_names(_search(client, bob, "penguins Antarctica fish"))) == {"Bob's camels", "Handbook"}
+    assert set(_names(_search(client, ann, "which animal stores fat in humps"))) == {"Ann's penguins"}
+    assert set(_names(_search(client, bob, "penguins Antarctica fish"))) == {"Bob's camels"}
     streamed = client.post(f"{API}/ask", headers=bob, json={"query": "penguins", "stream": True, "k_docs": 5}).text
     assert "Bob's camels" in streamed and "Ann's penguins" not in streamed and "Antarctica" not in streamed
 
@@ -425,16 +425,18 @@ def test_what_someone_adds_is_theirs_alone(client, people):
     assert _names(_search(client, ann, "penguins", document_ids=[anns])) == ["Ann's penguins"]
 
 
-def test_only_the_admin_shares_with_everyone(client, people):
+def test_nobody_adds_a_file_for_everyone(client, people):
     admin, ann, _ = people
-    refused = _add(client, ann, PENGUINS, "For everyone", share=True)
-    assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
-    upload = client.post(
-        f"{API}/ingest/files", headers=ann, files={"files": ("a.txt", PENGUINS.encode())},
-        data={"reset": "false", "share": "true"},
-    )
-    assert upload.status_code == 403
-    assert _library(client, admin) == {}
+    for who in (ann, admin):
+        refused = _add(client, who, PENGUINS, "For everyone", share=True)
+        assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
+        assert refused.json()["message"] == "Files belong to the account that adds them."
+        upload = client.post(
+            f"{API}/ingest/files", headers=who, files={"files": ("a.txt", PENGUINS.encode())},
+            data={"reset": "false", "share": "true"},
+        )
+        assert upload.status_code == 403
+    assert _library(client, admin) == {} and _library(client, ann) == {}
 
     # Claiming to be someone else in the metadata changes nothing.
     body = {"documents": [CAMELS], "metadatas": [{"document_name": "Sneaky", "owner_id": None}], "reset": False}
@@ -455,29 +457,30 @@ def test_the_same_file_from_two_people_is_two_files(client, people):
     assert "Notes.txt" not in _library(client, ann)
 
 
-def test_people_delete_their_own_files_and_the_admin_the_shared_ones(client, people):
+def test_people_delete_their_own_files_and_the_admin_also_those_without_an_owner(client, people):
     admin, ann, bob = people
     _add(client, ann, PENGUINS, "Ann's penguins")
-    _add(client, admin, OTTERS, "Handbook", share=True)
-    anns, shared = (_library(client, ann)[name] for name in ("Ann's penguins", "Handbook"))
-    assert (anns["shared"], anns["can_delete"], shared["shared"], shared["can_delete"]) == (False, True, True, False)
-    assert _library(client, admin)["Handbook"]["can_delete"] is True
+    # stored before files had owners: the admin's own now
+    client.app.state.pipeline.ingest_documents([OTTERS], metadatas=[{"document_name": "Handbook"}])
+    anns, old = _library(client, ann)["Ann's penguins"], _library(client, admin)["Handbook"]
+    assert (anns["shared"], anns["can_delete"], old["shared"], old["can_delete"]) == (False, True, False, True)
+    assert "Handbook" not in _library(client, ann)
 
     def delete(who, doc):
         return client.delete(f"{API}/documents/{doc['doc_id']}", headers=who)
 
     assert delete(bob, anns).status_code == 404  # cannot even tell that it exists
     assert delete(admin, anns).status_code == 404
-    assert delete(ann, shared).status_code == 403
+    assert delete(ann, old).status_code == 404
     assert client.delete(f"{API}/documents/doc_0000000000000000", headers=ann).status_code == 404
-    assert set(_library(client, ann)) == {"Ann's penguins", "Handbook"}
+    assert set(_library(client, ann)) == {"Ann's penguins"} and set(_library(client, admin)) == {"Handbook"}
 
     first = delete(ann, anns)
     assert (first.status_code, first.json()["deleted"], first.json()["chunks_removed"]) == (200, True, 1)
     assert delete(ann, anns).status_code == 404  # already gone
-    assert set(_library(client, ann)) == {"Handbook"}
-    assert delete(admin, shared).json()["chunks_removed"] == 1
-    assert _library(client, ann) == {} and _search(client, ann, "otters") == []
+    assert _library(client, ann) == {}
+    assert delete(admin, old).json()["chunks_removed"] == 1
+    assert _library(client, admin) == {} and _search(client, admin, "otters") == []
 
 
 def test_members_have_an_allowance_and_the_admin_does_not(client, people):
@@ -523,19 +526,20 @@ def test_the_admin_is_told_why_the_library_is_not_there(client, people, temp_dir
     refused = _add(client, bob, CAMELS, "Bob's camels")
     assert (refused.status_code, refused.json()["message"]) == (400, notice)
 
-    # The admin replaces the library, and it works again for everyone.
-    assert _add(client, admin, OTTERS, "Handbook", share=True, reset=True).status_code == 200
+    # The admin replaces what is theirs, and the library works again, for everyone and with what members had.
+    assert _add(client, admin, OTTERS, "Handbook", reset=True).status_code == 200
     assert client.get(f"{API}/status", headers=admin).json()["library_problem"] is None
     assert _add(client, bob, CAMELS, "Bob's camels").status_code == 200
-    assert set(_library(client, bob)) == {"Handbook", "Bob's camels"}
+    assert set(_library(client, bob)) == {"Bob's camels"} and set(_library(client, ann)) == {"Ann's penguins"}
 
 
-def test_replacing_the_library_stays_with_the_admin_and_clears_everything(client, people):
+def test_replacing_stays_with_the_admin_and_takes_their_own_files_alone(client, people):
     admin, ann, _ = people
     _add(client, ann, PENGUINS, "Ann's penguins")
+    _add(client, admin, CAMELS, "Old")
     assert _add(client, ann, CAMELS, "Mine", reset=True).status_code == 403
     assert _add(client, admin, OTTERS, "Fresh start", reset=True).status_code == 200
-    assert _library(client, ann) == {} and set(_library(client, admin)) == {"Fresh start"}
+    assert set(_library(client, ann)) == {"Ann's penguins"} and set(_library(client, admin)) == {"Fresh start"}
 
 
 # --------------------------------------------------------------------------- #
@@ -613,17 +617,17 @@ def test_hosted_files_stay_private_across_instances_and_restarts(hosted):
     admin, ann, bob = _signup(one, "admin@example.com"), _signup(one, "ann@example.com"), _signup(one, "bob@example.com")
     _add(one, ann, PENGUINS, "Ann's penguins")
     _add(one, bob, CAMELS, "Bob's camels")
-    _add(one, admin, OTTERS, "Handbook", share=True)
+    _add(one, admin, OTTERS, "Handbook")
 
     two = hosted()  # another instance, or the same one after a cold start
-    assert set(_library(two, ann)) == {"Ann's penguins", "Handbook"}
-    assert set(_names(_search(two, bob, "penguins Antarctica"))) == {"Bob's camels", "Handbook"}
+    assert set(_library(two, ann)) == {"Ann's penguins"}
+    assert set(_names(_search(two, bob, "penguins Antarctica"))) == {"Bob's camels"}
 
     anns = _library(two, ann)["Ann's penguins"]["doc_id"]
     gone = two.delete(f"{API}/documents/{anns}", headers=ann)
     assert gone.json()["chunks_removed"] == 1
-    assert set(_library(one, ann)) == {"Handbook"}  # the first instance notices
-    assert set(_names(_search(one, ann, "penguins"))) == {"Handbook"}
+    assert _library(one, ann) == {}  # the first instance notices
+    assert _search(one, ann, "penguins") == []
     assert one.get(f"{API}/status", headers=admin).json()["documents_ingested"] == 2
 
 
@@ -681,7 +685,7 @@ def test_hosted_steps_are_the_same_and_say_that_there_is_no_chat_model(hosted, m
     admin, ann, bob = (_signup(server, f"{name}@example.com") for name in ("admin", "ann", "bob"))
     _add(server, ann, PENGUINS, "Ann's penguins")
     _add(server, bob, CAMELS, "Bob's camels")
-    _add(server, admin, OTTERS, "Handbook", share=True)
+    _add(server, admin, OTTERS, "Handbook")
 
     asked = {"query": "And what do they eat?", "k_docs": 1, "stream": True, "return_steps": True,
              "history": [{"question": "Where do penguins live?", "answer": "In Antarctica [1]."}]}
@@ -689,7 +693,7 @@ def test_hosted_steps_are_the_same_and_say_that_there_is_no_chat_model(hosted, m
     assert [event.split("\n")[0] for event in events] == [f"event: {n}" for n in ("sources", "steps", "error", "steps", "done")]
     search, answer = (json.loads(events[i].split("data: ")[1])["steps"] for i in (1, 3))
 
-    assert {p["document_name"]: p["text"] for p in search["passages"].values()} == {"Ann's penguins": PENGUINS, "Handbook": OTTERS}
+    assert {p["document_name"]: p["text"] for p in search["passages"].values()} == {"Ann's penguins": PENGUINS}
     with session_scope() as db:
         rows = "".join(repr(tuple(row)) for row in db.execute(select(Chunk.__table__)))
     assert PENGUINS not in rows and "Handbook" not in rows  # the steps came from what is sealed

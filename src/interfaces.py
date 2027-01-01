@@ -14,6 +14,14 @@ class StoreChanged(Exception):
     """Another instance changed what is stored since the caller read it, so nothing was written."""
 
 
+def another_model_made(stored: int, new: int) -> str:
+    """The words for new vectors that do not fit those that stay stored beside them."""
+    return (
+        f"The vectors stored here have {stored} numbers each, and the new ones {new}: "
+        "another embedding model made them. Nothing was stored."
+    )
+
+
 @runtime_checkable
 class VectorStoreProtocol(Protocol):
     """Implemented by ``VectorStore`` (ChromaDB), ``FAISSVectorStore`` and

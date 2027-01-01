@@ -119,7 +119,7 @@ def delete_account(
     request_id: str = Depends(get_request_id),
 ) -> AccountDeletedResponse:
     """Delete the caller's account, their private files and everything else kept
-    for them. Files shared with everyone stay.
+    for them. Files without an owner stay: they are the admin's.
 
     The files go first, so that a failure leaves an account to try again with,
     not files that belong to nobody. Before that the rest is tried and taken back:

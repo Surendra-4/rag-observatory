@@ -222,9 +222,9 @@ def test_members_see_totals_of_only_what_they_can_read(client, people):
     assert client.get(f"{API}/documents", headers=bob).json()["corpus_fingerprint"] is None
 
     _add(client, bob, TEA, "Bob's tea")
-    _add(client, admin, PENGUINS, "Handbook", share=True)
+    _add(client, admin, PENGUINS, "Handbook")
     seen = _status(client, bob)
-    assert (seen["documents_ingested"], seen["chunks_indexed"], seen["corpus_fingerprint"]) == (2, 2, None)
+    assert (seen["documents_ingested"], seen["chunks_indexed"], seen["corpus_fingerprint"]) == (1, 1, None)
     assert seen["library_problem"] is None
 
     # The admin pages show the whole server.

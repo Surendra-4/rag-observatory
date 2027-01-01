@@ -263,7 +263,7 @@ def public_account(user: "User") -> UserPublic:
 
 
 def viewer_id(user: "Optional[User]") -> Optional[str]:
-    """Who a search is for: the account, or ``None`` (shared documents only).
+    """Who a search is for: the account, or ``None`` for someone not signed in (``src.rag_pipeline.Viewer``).
 
     Routes pass this to ``RAGPipeline.search`` / ``ask`` as ``viewer`` and
     never work out what it may read themselves: the search does that, from the

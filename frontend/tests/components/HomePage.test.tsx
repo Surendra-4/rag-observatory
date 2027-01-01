@@ -107,6 +107,16 @@ describe("the title page", () => {
     expect(screen.getByRole("region", { name: "The built-in example" })).toHaveAttribute("id", "example");
   });
 
+  it("gives someone who is not signed in the whole example: it is built into the site and asks no server for any file", () => {
+    render(<HomePage />);
+    expect(mocks.status).toBe("anonymous");
+    const region = within(screen.getByRole("region", { name: "The built-in example" }));
+    expect(region.getByRole("heading", { name: food.question })).toBeInTheDocument();
+    expect(region.getAllByRole("button", { name: /^Passage \d, / })).toHaveLength(3);
+    expect(references()).toHaveLength(3);
+    expect(requests.filter((address) => /\/(documents|files|ask|search)\b/.test(address))).toEqual([]);
+  });
+
   it("has a question already asked, its answer with numbers, and its sources as references", () => {
     render(<HomePage />);
     const region = within(screen.getByRole("region", { name: "The built-in example" }));

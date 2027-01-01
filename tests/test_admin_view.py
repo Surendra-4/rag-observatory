@@ -238,7 +238,7 @@ def test_the_two_answers_have_these_fields_and_no_others(start, told_the_time):
     assert set(accounts) == {"total", "new", "active", "counted", "not_counted", "confirmed", "by_sign_in", "with_files", "who_asked"}
     assert set(accounts["new"]) == {"today", "week", "month"} and set(accounts["active"]) == {"now", "today", "week", "month"}
     assert set(accounts["by_sign_in"]) == {"password", "google", "github"}
-    assert set(seen["library"]) == {"files", "shared_files", "passages", "conversations", "pipelines", "test_sets", "test_runs"}
+    assert set(seen["library"]) == {"files", "passages", "conversations", "pipelines", "test_sets", "test_runs"}
     assert set(seen["errors"]) == {"day", "week"} and set(seen["database"]) == {"bytes"}
     assert len(seen["by_hour"]) == 24 and all(set(one) == DAY_FIELDS for one in seen["by_day"])
     listed = _listed(client, admin)
@@ -468,7 +468,7 @@ def test_the_library_is_counted_over_every_account(start):
     admin, ann, bob = _admin(client), _join(client, "ann"), _join(client, "bob")
     seen = _overview(client, admin)
     assert (seen["library"]["files"], seen["library"]["passages"], seen["accounts"]["with_files"]) == (0, 0, 0)
-    _add(client, admin, "shared.txt", "The tide turns at noon.", share=True)
+    _add(client, admin, "tides.txt", "The tide turns at noon.")
     _add(client, ann, "one.txt", "Herons stand still.")
     _add(client, ann, "two.txt", "Otters do not.")
     for n in (1, 2):
@@ -479,13 +479,13 @@ def test_the_library_is_counted_over_every_account(start):
 
     seen = _overview(client, admin)
     assert seen["library"] == {
-        "files": 3, "shared_files": 1, "passages": 3, "conversations": 1, "pipelines": None, "test_sets": None, "test_runs": None,
+        "files": 3, "passages": 3, "conversations": 1, "pipelines": None, "test_sets": None, "test_runs": None,
     }
-    assert seen["accounts"]["with_files"] == 1  # a shared file is nobody's
+    assert seen["accounts"]["with_files"] == 2  # the admin and ann
     listed = {one["name"]: one["files"] for one in _listed(client, admin)["accounts"]}
     assert listed == {"admin": 1, "ann": 2, "bob": 0}
     said = client.get(f"{API}{OVERVIEW}", headers=admin).text + client.get(f"{API}{ACCOUNTS}", headers=admin).text
-    for never in ("shared.txt", "one.txt", "Herons", "tide", "Fish?"):
+    for never in ("tides.txt", "one.txt", "Herons", "tide turns", "Fish?"):
         assert never not in said
 
 

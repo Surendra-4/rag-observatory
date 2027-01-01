@@ -26,6 +26,7 @@ from src.api.routes.ingest import passages_per_account
 from src.api.routes.uploads import upload_limit
 from src.api.schemas import AskRequest
 from src.chunker import TextChunker
+from src.config import get_settings
 from src.loaders import LoaderError, default_registry
 from src.metadata import METADATA_BYTES
 from src.providers import ProviderError
@@ -75,7 +76,7 @@ class CutSizesNow(CutSizes):
 class DocumentResponse(BaseModel):
     doc_id: str
     document_name: Optional[str]
-    visibility: Literal["private", "shared"]
+    visibility: Literal["private", "shared"]  # "shared" only where nobody signs in: no file of an account is everyone's
     added_at: Optional[int] = Field(description="Unix time, when known.")
     format: Optional[str] = Field(
         description="The loader that read the file, such as pdf. Null for text that was typed or pasted in.",
@@ -226,7 +227,7 @@ def read_document(
     return DocumentResponse(
         doc_id=doc["doc_id"],
         document_name=_name_of(doc),
-        visibility="shared" if doc["owner_id"] is None else "private",
+        visibility="shared" if doc["owner_id"] is None and not get_settings().auth.required else "private",
         added_at=doc["added_at"],
         format=_format_of(passages[0]["metadata"]),
         pages=len(pages) or None,

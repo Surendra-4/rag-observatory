@@ -101,8 +101,7 @@ def of_a_text(text: str, metadata: Mapping[str, Any]) -> Read:
 def segments_of(library: RAGPipeline, doc_id: str, cleaning: Cleaning, *, viewer: Viewer) -> Optional[SourceFile]:
     """``contracts.SegmentsOf``: what there is to cut of a file, cleaned as the pipeline says, for ``viewer``.
 
-    That is who asks, as in ``RAGPipeline.search``: the id of an account, or None for somebody who is not signed in and may
-    read the shared files. It has no default, so that nobody forgets it. For a file that they may not read the answer is
+    That is who asks, as in ``RAGPipeline.search``: the id of an account, or None for somebody who is not signed in. It has no default, so that nobody forgets it. For a file that they may not read the answer is
     None, exactly as for one that is not there, and nothing is looked up."""
     found = library.document_passages(viewer, doc_id)
     if found is None:
@@ -153,12 +152,12 @@ def _names(doc_ids: Iterable[str]) -> Set[str]:
 
 def keep_texts(
     library: RAGPipeline, texts: Sequence[str], metadatas: Optional[Sequence[Mapping[str, Any]]], owner: Optional[str], added: Any,
-    instead_of: Optional[str] = None,
+    instead_of: Optional[str] = None, *, ids: Optional[Sequence[str]] = None,
 ) -> None:
-    """:func:`keep` for texts that were sent as texts, as ``RAGPipeline.ingest_documents`` got them."""
-    read = {
-        compute_doc_id(text, owner=owner): of_a_text(text, metadatas[n] if metadatas else {}) for n, text in enumerate(texts)
-    }
+    """:func:`keep` for texts that were sent as texts, as ``RAGPipeline.ingest_documents`` got them. ``ids``: the documents
+    they are, where that is not what their words and ``owner`` make (a file without an owner that the admin adds again)."""
+    each = [compute_doc_id(text, owner=owner) for text in texts] if ids is None else ids
+    read = {doc_id: of_a_text(text, metadatas[n] if metadatas else {}) for n, (doc_id, text) in enumerate(zip(each, texts))}
     keep(library, read, owner, added, instead_of)
 
 
@@ -181,7 +180,8 @@ def keep(
             there = _there(db, here)
             for doc_id in sorted(here):  # in one order everywhere, so that no two transactions wait for each other
                 if doc_id in added.documents or not there & _names([doc_id]):
-                    _put(db, doc_id, read[doc_id], owner)
+                    # Whose the stored file is, which is ``owner`` but for one without an owner that the admin added again.
+                    _put(db, doc_id, read[doc_id], (library.document(doc_id) or {}).get("owner_id"))
     except Exception as exc:  # the files are stored all the same
         if isinstance(exc, AuthError):
             logger.info("The text of %d documents was not kept: their account is gone", len(here))
@@ -322,6 +322,30 @@ def forget(library: RAGPipeline, doc_ids: Optional[Collection[str]], owners: Col
         return 1
 
 
+def forget_all_but(library: RAGPipeline, doc_ids: Collection[str], until: int) -> int:
+    """Take away what is kept of every file but these, of texts those stored by ``until`` (Unix seconds). For a wipe in
+    which rows that did not open went and nothing says of which file they were: what was kept of such a file has to go with
+    them, and only what is kept of the files that stay can be told. That also takes what another key sealed under another
+    name, which :func:`sweep` leaves. Returns what :func:`forget` does."""
+    try:
+        with session_scope() as db:
+            stay = _names(doc_ids)
+            for table in (SourceText, PassagePart):
+                named = set(db.scalars(select(table.document).distinct())) - stay - {""}  # "": a row about a whole set
+                for names in _in_turns(named):
+                    gone = delete(table).where(table.document.in_(names))
+                    db.execute(gone.where(SourceText.at <= until) if table is SourceText else gone)
+        return 0
+    except Exception as exc:
+        if _never_kept_any(exc):
+            return 0
+        logger.error(
+            "What was kept of files that are gone could not be taken out of the database (%s). The next start with "
+            "pipelines on takes what this server's key can read", type(exc).__name__,
+        )
+        return 1
+
+
 def _never_kept_any(exc: Exception) -> bool:
     """Whether the database has no table for texts, which every server makes as it starts: then nothing was ever kept in it."""
     said = getattr(exc, "orig", None)
@@ -381,7 +405,7 @@ def _forget_what_belongs_to_nothing(
 
 
 def _of(table: Any, owners: Collection[Optional[str]]) -> Any:
-    """The rows of these accounts. That of a shared file is null in the one table and empty in the other."""
+    """The rows of these accounts. That of a file without an owner is null in the one table and empty in the other."""
     accounts = [owner or "" for owner in owners]
     return func.coalesce(table.user_id, "").in_(accounts)
 

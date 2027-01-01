@@ -766,8 +766,9 @@ def _as_text(client: TestClient, who: Headers, text: str, **more: Any) -> Answer
     return _answer(client.post(f"{API}/ingest/text", headers=who, json={"documents": [text], "reset": False, **more}))
 
 
-def _shared(client: TestClient, who: Headers, text: str) -> Answer:
-    return _as_text(client, who, text, share=True)
+def _again_without_an_owner(client: TestClient, who: Headers, text: str) -> Answer:
+    """Pasted again by the admin, of a file stored before files had owners: it is that file, not a second one."""
+    return _as_text(client, who, text)
 
 
 def _pasted_in_parts(client: TestClient, who: Headers, text: str) -> Answer:
@@ -805,9 +806,9 @@ def test_every_way_of_adding_replaces_the_old_passages_and_says_how_many(serve, 
         path.write_text(text, encoding="utf-8")
         return _answer(client.post(f"{API}/ingest/paths", headers=who, json={"paths": [str(path)], "reset": False}))
 
-    for add in (_as_text, _shared, _pasted_in_parts, _as_a_file, _in_the_background, _in_parts, from_the_server):
-        who = admin if add in (_shared, from_the_server) else ann
-        owner = None if add is _shared else _id(client, who)
+    for add in (_as_text, _again_without_an_owner, _pasted_in_parts, _as_a_file, _in_the_background, _in_parts, from_the_server):
+        who = admin if add in (_again_without_an_owner, from_the_server) else ann
+        owner = None if add is _again_without_an_owner else _id(client, who)
         book = _book(add.__name__.strip("_"))
         documents = book.split("\n\n") if add is _pasted_in_parts else [book]
         _add_as_before(_library(client), *documents, owner_id=owner)
@@ -834,13 +835,14 @@ def test_sent_from_two_tabs_at_once_one_replaces_and_the_other_finds_it_done(ser
 
 
 @pytest.mark.parametrize("storage", ["database", "local"])
-def test_the_admin_who_replaces_everything_is_told_how_much_went(serve, storage):
+def test_the_admin_who_replaces_their_files_is_told_how_much_went_and_a_members_stay(serve, storage):
     client = serve(storage)
     admin, ann = _signup(client, "admin"), _signup(client, "ann")
-    was = _add_as_before(_library(client), BOOK, owner_id=_id(client, admin)) + _as_text(client, ann, CAMELS)["chunks"]
+    was = _add_as_before(_library(client), BOOK, owner_id=_id(client, admin))
+    _as_text(client, ann, CAMELS)
     answer = _as_text(client, admin, BOOK, reset=True)
     assert (answer["chunks"], answer["chunks_replaced"]) == (len(_cut(BOOK)), was)
-    assert _everything(_library(client)) == dict(_cut(BOOK, _id(client, admin)))
+    assert _everything(_library(client)) == {**dict(_cut(BOOK, _id(client, admin))), **dict(_cut(CAMELS, _id(client, ann)))}
 
 
 @pytest.mark.parametrize("storage", ["database", "local"])

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import hmac
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, Iterator, List, Optional, Tuple, cast
 
 from pydantic.networks import validate_email
 from sqlalchemy import CursorResult, and_, delete, exists, or_, select, update
@@ -106,10 +108,7 @@ def is_admin(user: User) -> bool:
     named = admin_addresses()
     if named:
         return user.email in named
-    from src.db.session import session_scope
-
-    with session_scope() as db:
-        return user.id in admin_ids(db)
+    return is_admin_account(user.id)
 
 
 def admin_ids(db: Session) -> List[str]:
@@ -117,6 +116,40 @@ def admin_ids(db: Session) -> List[str]:
     named, ids = admin_addresses(), select(User.id)
     whose = ids.where(User.email.in_(named)) if named else ids.order_by(User.created_at, User.id).limit(1)
     return list(db.scalars(whose))
+
+
+# Who has been looked up for the request that is being answered (:func:`asking_once`). None outside one.
+_asked: ContextVar[Optional[Dict[str, bool]]] = ContextVar("asked_who_the_admin_is", default=None)
+
+
+@contextmanager
+def asking_once() -> Iterator[None]:
+    """While this lasts, :func:`is_admin_account` asks the database once for each account. Everything that reads the
+    library asks, at every step and whatever is stored, so that the time a request takes tells nothing of it."""
+    token = _asked.set({})
+    try:
+        yield
+    finally:
+        _asked.reset(token)
+
+
+def in_a_request() -> bool:
+    """Whether a request is being answered (:func:`asking_once`)."""
+    return _asked.get() is not None
+
+
+def is_admin_account(user_id: str) -> bool:
+    """:func:`is_admin` of the account with this id, for whoever has no more than that."""
+    known = _asked.get()
+    if known is not None and user_id in known:
+        return known[user_id]
+    from src.db.session import session_scope
+
+    with session_scope() as db:
+        answer = user_id in admin_ids(db)
+    if known is not None:
+        known[user_id] = answer
+    return answer
 
 
 def account_exists(user_id: str) -> bool:

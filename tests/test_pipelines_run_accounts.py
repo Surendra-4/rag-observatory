@@ -70,8 +70,8 @@ def _join(client: TestClient, name: str) -> Headers:
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _add(client: TestClient, who: Headers, text: str, name: str = "a.txt", share: bool = False) -> str:
-    r = client.post(f"{API}/ingest/text", headers=who, json={"documents": [text], "metadatas": [{"document_name": name}], "share": share})
+def _add(client: TestClient, who: Headers, text: str, name: str = "a.txt") -> str:
+    r = client.post(f"{API}/ingest/text", headers=who, json={"documents": [text], "metadatas": [{"document_name": name}]})
     assert r.status_code == 200, r.text
     return next(d["doc_id"] for d in client.get(f"{API}/documents", headers=who).json()["documents"] if d["document_name"] == name)
 
@@ -196,25 +196,30 @@ def test_nothing_of_another_account_is_found_counted_or_named(start, cut):
         assert f"{SECRET}.txt" not in text and "w0000001 w0000002" not in text
 
 
-def test_the_shared_files_are_in_everyones_set_and_a_private_one_in_its_owners(start):
+def _stored_without_an_owner(client: TestClient, text: str, name: str) -> None:
+    """A file as it was stored before files had owners."""
+    client.app.state.pipeline.ingest_documents([text], metadatas=[{"document_name": name}])  # type: ignore[attr-defined]
+
+
+def test_a_file_without_an_owner_is_in_the_admins_set_alone_and_a_private_one_in_its_owners(start):
     client = start(RAG_AUTH__ADMIN_EMAILS="ada@example.com")
     ada, bob = _join(client, "ada"), _join(client, "bob")
-    _add(client, ada, words(60), name="shared.txt", share=True)
+    _stored_without_an_owner(client, words(60), "old.txt")
     _add(client, ada, words(60, first=500), name="hers.txt")
     _add(client, bob, words(60, first=1000), name="his.txt")
-    for who, names in ((ada, {"shared.txt", "hers.txt"}), (bob, {"shared.txt", "his.txt"})):
+    for who, names in ((ada, {"old.txt", "hers.txt"}), (bob, {"his.txt"})):
         id_ = _save(client, who, SHORT)["id"]
         _make(client, who, id_)
         r = client.post(f"{API}/search", headers=who, json={"query": "w0000001 w0000501 w0001001", "pipeline": id_, "k": 20})
         assert {result["document_name"] for result in r.json()["results"]} == names
 
 
-def test_that_a_shared_file_was_cut_for_someone_else_already_is_not_told(start, parts):
-    """The passages of a shared file are there for everyone once they are made. Whoever has not asked for them is not told:
-    it would say that somebody else cuts files in just this way."""
-    client = start(RAG_AUTH__ADMIN_EMAILS="ada@example.com")
+def test_that_a_file_without_an_owner_was_cut_for_another_admin_already_is_not_told(start, parts):
+    """The passages of a file without an owner are there for every admin once they are made. Whoever has not asked for them
+    is not told: it would say that somebody else cuts files in just this way."""
+    client = start(RAG_AUTH__ADMIN_EMAILS="ada@example.com,bob@example.com")
     ada, bob = _join(client, "ada"), _join(client, "bob")
-    _add(client, ada, words(60), name="shared.txt", share=True)
+    _stored_without_an_owner(client, words(60), "old.txt")
     checked = client.post(f"{API}/pipelines/check", headers=bob, json={"pipeline": SHORT}).json()
     _make(client, ada, _save(client, ada, SHORT)["id"])
     saved = _save(client, bob, SHORT)

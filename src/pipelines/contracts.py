@@ -222,7 +222,7 @@ class Follow(Protocol):
 
     def __call__(self, library: Any, user_id: str, old: str, new: str) -> None:
         """The account has put the document ``new`` in the place of ``old``, whose id was another since its words were. Called
-        once the text of ``new`` is stored. What other accounts keep about a shared file goes on naming the old one."""
+        once the text of ``new`` is stored. What other accounts keep about a file without an owner goes on naming the old one."""
         ...
 
 

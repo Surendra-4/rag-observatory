@@ -2,7 +2,8 @@
 The sets of passages that pipelines search: how they lie in the table ``passage_parts``, and as they are read from it.
 
 A set is what one side of the files (``Pipeline.set_key``) makes of all files that an account may read. Its rows go by
-whose file they are made from, so the passages of a shared file are there once for everyone. ``n`` says what a row is:
+whose file they are made from, so the passages of a file without an owner are there once for all who read it. ``n`` says
+what a row is:
 
 * :data:`WHOLE` with no ``document``: that this account has the set. It counts for the bound on sets, and everything that
   is written for the set is written only while it is there.
@@ -66,7 +67,7 @@ WHOLE = -1
 #: How many passages one part holds at most. As many as the model takes at once: what is done between two looks at the
 #: clock, and what is lost by a stop in the middle.
 PART = 8
-#: In ``user_id``: a file that is shared with everyone.
+#: In ``user_id``: a file without an owner. Everyone's where nobody signs in, the admin's where people have accounts.
 SHARED = ""
 
 DAY_S = 24 * 60 * 60
@@ -103,10 +104,11 @@ def stand_ins(names: Iterable[str]) -> Dict[str, str]:
 
 
 def files_of(library: Library, user_id: str) -> List[File]:
-    """The files that the account may read, its own and the shared ones, in the order in which they were added. No other
-    is looked at."""
+    """The files that the account may read (``Library.readable``): its own and, for the admin or where nobody signs in,
+    those without an owner, in the order in which they were added. No other is looked at."""
     mine = library.owned.get(user_id, frozenset())
-    ids = sorted(mine | library.shared, key=lambda doc_id: library._rows[doc_id][0])
+    readable = library.readable(user_id)
+    ids = sorted(library.documents if readable is None else readable, key=lambda doc_id: library._rows[doc_id][0])
     names = stand_ins(ids)
     return [File(doc_id, user_id if doc_id in mine else SHARED, names[doc_id]) for doc_id in ids]
 

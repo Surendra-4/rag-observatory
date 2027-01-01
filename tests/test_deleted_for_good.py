@@ -468,8 +468,12 @@ def test_nothing_of_an_account_is_left_once_it_is_deleted(client, tmp_path):
     assert _left(tmp_path) == []
 
 
-def test_nothing_is_left_once_the_admin_deletes_every_file(client, tmp_path):
+def test_nothing_is_left_once_the_admin_deletes_their_files(client, tmp_path):
     admin, ann = _signup(client, "admin"), _signup(client, "ann")
-    _as_text(client, ann, DIARY)
+    _as_text(client, admin, DIARY)
+    _as_text(client, ann, OTTERS)
+    hers = _everything(client.app.state.pipeline)
+    assert _left(tmp_path) != []
     assert _answer(client.delete(f"{API}/index", headers=admin, params={"confirm": "true"}))["cleared"]
-    assert _left(tmp_path) == [] and _everything(client.app.state.pipeline) == {}
+    left = _everything(client.app.state.pipeline)
+    assert _left(tmp_path) == [] and list(left.values()) == [OTTERS] and left.items() <= hers.items()  # a member's stays

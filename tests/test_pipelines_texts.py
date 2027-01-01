@@ -122,9 +122,16 @@ def _a_set(owner: str) -> None:
         ))
 
 
-def _traces() -> List[bytes]:
-    """Pieces of every body that is stored now, to be looked for on the disk later."""
-    bodies = [bytes(row.body) for table in (SourceText, PassagePart) for row in _rows(table)]
+def _without_an_owner(client: TestClient, text: str) -> None:
+    """A file as it was stored before files had owners, with its text kept."""
+    _library(client).ingest_documents([text])
+
+
+def _traces(kept: Optional[str] = None) -> List[bytes]:
+    """Pieces of every body that is stored now, to be looked for on the disk later. Of the account ``kept`` none: its stay."""
+    bodies = [
+        bytes(row.body) for table in (SourceText, PassagePart) for row in _rows(table) if kept is None or row.user_id != kept
+    ]
     return [body[at:at + 40] for body in bodies for at in range(0, max(len(body) - 40, 1), 700)]
 
 
@@ -182,7 +189,7 @@ def test_of_two_texts_that_are_kept_of_a_file_the_one_under_its_name_of_now_is_r
 def test_a_deleted_account_takes_its_texts_along_and_nobody_elses(server, storage, tmp_path):
     client = server(storage)
     admin, ann, bob = (_signup(client, name) for name in ("admin", "ann", "bob"))
-    _as_text(client, admin, CAMELS, share=True)
+    _as_text(client, admin, CAMELS)
     _as_text(client, bob, DIARY)
     stays = sorted(row.document for row in _rows())
     owner = _id(client, ann)
@@ -200,18 +207,21 @@ def test_a_deleted_account_takes_its_texts_along_and_nobody_elses(server, storag
     lambda client, admin: _as_text(client, admin, CAMELS, reset=True),
     lambda client, admin: _as_a_file(client, admin, CAMELS, reset="true"),
 ], ids=["wiped", "replaced-by-a-text", "replaced-by-a-file"])
-def test_a_reset_leaves_no_text(server, storage, wipe, tmp_path):
+def test_a_reset_leaves_no_text_of_what_it_took_and_keeps_a_members(server, storage, wipe, tmp_path):
     client = server(storage)
     admin, ann = _signup(client, "admin"), _signup(client, "ann")
     _as_text(client, ann, DIARY)
-    _as_text(client, admin, OTTERS, share=True)
-    _parts(client, compute_doc_id(DIARY, owner=_id(client, ann)), _id(client, ann))
-    _parts(client, compute_doc_id(OTTERS), None)
-    traces = _traces()
+    _as_text(client, admin, OTTERS)
+    owner = _id(client, ann)
+    hers = compute_doc_id(DIARY, owner=owner)
+    _parts(client, hers, owner)
+    _parts(client, compute_doc_id(OTTERS, owner=_id(client, admin)), _id(client, admin))
+    traces = _traces(kept=owner)
     wipe(client, admin)
     there = {row["doc_id"] for row in client.get(f"{API}/documents", headers=admin).json()["documents"]}
-    assert {row.document for row in _rows()} == set(map(keeping.stand_in, there)) and _rows(PassagePart) == []
-    assert len(there) in (0, 1) and all(_text(client, doc_id) == CAMELS for doc_id in there)
+    assert {row.document for row in _rows()} == set(map(keeping.stand_in, there | {hers}))
+    assert {row.user_id for row in _rows(PassagePart)} == {owner}
+    assert len(there) in (0, 1) and all(_text(client, doc_id) == CAMELS for doc_id in there) and _text(client, hers)
     assert os.environ.get("RAG_TEST_DATABASE_URL") or _left(tmp_path, traces) == []
 
 
@@ -246,9 +256,8 @@ def test_a_text_that_was_stored_before_the_server_had_a_key_is_found_and_goes_to
 # --------------------------------------------------------------------------- #
 
 
-#: What goes out for a file that is deleted, and for everything, also while pipelines are off: what it does, and to which table.
+#: What goes out for a file that goes, also while pipelines are off: what it does, and to which table.
 FOR_A_FILE = [("DELETE", "source_texts"), ("DELETE", "passage_parts"), ("SELECT", "source_texts"), ("SELECT", "passage_parts")]
-FOR_EVERYTHING = FOR_A_FILE[:2]
 
 
 @pytest.mark.parametrize("storage", ["database", "local"])
@@ -264,8 +273,9 @@ def test_off_only_a_delete_sends_more_than_before_and_adding_does_not_even_load_
         _as_a_file(client, who, DIARY + " Changed.")
         for text in (DIARY, DIARY + " Changed."):
             _answer(client.delete(f"{API}/documents/{compute_doc_id(text, owner=_id(client, who))}", headers=who))
-        _as_text(client, who, CAMELS, reset=True)
-        _answer(client.delete(f"{API}/index", headers=who, params={"confirm": "true"}))
+        _as_text(client, who, OTTERS)
+        _as_text(client, who, CAMELS, reset=True)  # takes the one file, which is the admin's own
+        _answer(client.delete(f"{API}/index", headers=who, params={"confirm": "true"}))  # and this the next
         return list(seen)
 
     on.listen(get_engine(), "before_cursor_execute", lambda conn, cursor, sql, parameters, context, many: seen.append((sql, many)))
@@ -277,37 +287,39 @@ def test_off_only_a_delete_sends_more_than_before_and_adding_does_not_even_load_
         without = scenario(admin)
     of_ours = [re.match(r"(\w+) .*?\b(source_texts|passage_parts)\b", sql, re.DOTALL) for sql, _ in as_it_is]
     assert [one for one, ours in zip(as_it_is, of_ours) if ours is None] == without and len(without) > 40
-    assert [ours.groups() for ours in of_ours if ours] == [*FOR_A_FILE, *FOR_A_FILE, *FOR_EVERYTHING, *FOR_EVERYTHING]
+    assert [ours.groups() for ours in of_ours if ours] == FOR_A_FILE * 4
     assert _rows() == [] == _rows(PassagePart)
 
 
 @pytest.mark.parametrize("key", [True, False], ids=["with-a-key", "without"])
 @pytest.mark.parametrize("storage", ["database", "local"])
-@pytest.mark.parametrize("take_away", [
-    lambda client, admin, ann, doc_id: _answer(client.delete(f"{API}/documents/{doc_id}", headers=ann)),
-    lambda client, admin, ann, doc_id: _answer(client.post(f"{API}/auth/delete", headers=ann, json={"password": MINE})),
-    lambda client, admin, ann, doc_id: _answer(client.delete(f"{API}/index", headers=admin, params={"confirm": "true"})),
-    lambda client, admin, ann, doc_id: _as_text(client, admin, OTTERS, reset=True),
+@pytest.mark.parametrize("take_away, whose", [
+    (lambda client, who, doc_id: _answer(client.delete(f"{API}/documents/{doc_id}", headers=who)), "ann"),
+    (lambda client, who, doc_id: _answer(client.post(f"{API}/auth/delete", headers=who, json={"password": MINE})), "ann"),
+    # The admin's wipe and reset take the admin's own files, so these are the admin's.
+    (lambda client, who, doc_id: _answer(client.delete(f"{API}/index", headers=who, params={"confirm": "true"})), "admin"),
+    (lambda client, who, doc_id: _as_text(client, who, OTTERS, reset=True), "admin"),
 ], ids=["a-file", "an-account", "a-wipe", "a-reset"])
-def test_a_file_that_goes_while_pipelines_are_off_takes_its_text_along(server, storage, take_away, key, tmp_path):
+def test_a_file_that_goes_while_pipelines_are_off_takes_its_text_along(server, storage, take_away, whose, key, tmp_path):
     client = server(storage, key)
-    admin, ann = _signup(client, "admin"), _signup(client, "ann")
-    owner = _id(client, ann)
-    _as_text(client, ann, _book("Storms"))
+    people = {name: _signup(client, name) for name in ("admin", "ann")}
+    who = people[whose]
+    owner = _id(client, who)
+    _as_text(client, who, _book("Storms"))
     old, doc_id = (compute_doc_id(text, owner=owner) for text in (_book("Storms"), DIARY))
     _parts(client, old, owner, (0, 100))
-    _as_text(client, ann, DIARY)
+    _as_text(client, who, DIARY)
     _parts(client, doc_id, owner, (0, 100))
     with session_scope() as db:  # as after it took the place of another, whose parts wait to be taken over
         db.execute(update(PassagePart).where(PassagePart.document == keeping.stand_in(old)).values(document=keeping.stand_in("doc_gone")))
-    _answer(client.delete(f"{API}/documents/{old}", headers=ann))
+    _answer(client.delete(f"{API}/documents/{old}", headers=who))
     _parts(client, "doc_gone_too", owner)
     traces = _traces()
     assert len(_rows()) == 1 and len(_rows(PassagePart)) > 3 < len(traces)
 
     client = server(storage, key, pipelines=False)
     assert len(_rows()) == 1  # turning it off takes nothing away
-    assert take_away(client, admin, ann, doc_id).get("not_cleaned", 0) == 0
+    assert take_away(client, who, doc_id).get("not_cleaned", 0) == 0
     assert _rows() == [] == _rows(PassagePart)
     assert os.environ.get("RAG_TEST_DATABASE_URL") or _left(tmp_path, traces) == []
     client = server(storage, key)
@@ -386,17 +398,19 @@ def test_someone_elses_file_gives_exactly_what_a_missing_one_gives(client, caplo
 def test_nobody_reads_the_text_of_another(client):
     admin, ann, bob = _again(client, "admin"), _signup(client, "ann"), _signup(client, "bob")
     _as_text(client, ann, DIARY)
-    _as_text(client, admin, CAMELS, share=True)
+    _without_an_owner(client, CAMELS)
     a, b = _id(client, ann), _id(client, bob)
     hers, shared = compute_doc_id(DIARY, owner=a), compute_doc_id(CAMELS)
     assert _segments(client, hers, a) is not None
     for viewer in (b, None, _id(client, admin), "", "no such account"):
         for doc_id in (hers, keeping.stand_in(hers), hers.upper(), f" {hers}", f"{hers}:0", "", "%", "doc_", DIARY):
             assert _segments(client, doc_id, viewer) is None, (viewer, doc_id)
-    for viewer in (a, b, None, NO_FILTER):  # shared with everyone, also with who is not signed in
+    for viewer in (a, b, None):  # a file without an owner is the admin's: to nobody else it is there
+        assert _segments(client, shared, viewer) is None
+    for viewer in (_id(client, admin), NO_FILTER):
         assert _segments(client, shared, viewer) is not None
     _answer(client.delete(f"{API}/documents/{shared}", headers=admin))
-    assert _segments(client, shared, b) is None
+    assert _segments(client, shared) is None
 
 
 def _again(client: TestClient, name: str) -> Headers:
@@ -704,13 +718,13 @@ def test_test_questions_go_along_and_the_answer_says_which_document_it_is_now(se
     assert answer["replaced"] == {"doc_id": was, "by": now} and 0 < kept < answer["chunks"]
 
 
-def test_a_shared_file_takes_the_questions_of_whoever_replaced_it_along(client, monkeypatch):
+def test_a_file_without_an_owner_takes_the_questions_of_the_admin_who_replaced_it_along(client, monkeypatch):
     admin = _again(client, "admin")
-    _as_text(client, admin, OTTERS, share=True)
+    _without_an_owner(client, OTTERS)
     told: List[Tuple[Any, ...]] = []
     put_in_place(monkeypatch, FOLLOW, lambda library, *how: told.append(how))
-    _changed(client, admin, compute_doc_id(OTTERS), CAMELS, share=True)
-    assert told == [(_id(client, admin), compute_doc_id(OTTERS), compute_doc_id(CAMELS))]
+    _changed(client, admin, compute_doc_id(OTTERS), CAMELS)
+    assert told == [(_id(client, admin), compute_doc_id(OTTERS), compute_doc_id(CAMELS, owner=_id(client, admin)))]
 
 
 def test_a_file_is_replaced_also_where_nothing_moves_the_questions_or_that_fails(client, monkeypatch, caplog):
@@ -742,7 +756,7 @@ def test_what_did_not_take_a_place_does_not_say_so_and_moves_no_question(client,
 def test_who_may_replace_what(client):
     admin, ann, bob = _again(client, "admin"), _signup(client, "ann"), _signup(client, "bob")
     _as_text(client, ann, DIARY)
-    _as_text(client, admin, OTTERS, share=True)
+    _without_an_owner(client, OTTERS)
     hers, shared = compute_doc_id(DIARY, owner=_id(client, ann)), compute_doc_id(OTTERS)
     before = {r["chunk_id"] for r in _library(client).chunk_records}
 
@@ -752,15 +766,16 @@ def test_who_may_replace_what(client):
 
     none_such = refused(bob, "doc_0000000000000000")
     assert none_such == (404, "No such document.")
-    assert refused(bob, hers) == refused(admin, hers) == refused(admin, hers, share=True) == none_such
-    assert refused(bob, shared)[0] == 403 and refused(admin, shared)[0] == 409
+    assert refused(bob, hers) == refused(admin, hers) == refused(bob, shared) == none_such
+    assert refused(admin, shared, share=True) == (403, "Files belong to the account that adds them.")
     assert refused(ann, hers, documents=[CAMELS, "Two."])[0] == 422
     files = [("files", (f"{n}.txt", b"Text.", "text/plain")) for n in range(2)]
     assert client.post(f"{API}/ingest/files", headers=ann, params={"replaces": hers}, files=files).status_code == 422
     assert client.post(f"{API}/ingest/files", headers=bob, params={"replaces": hers}, files=files[:1]).json()["message"] == none_such[1]
     assert {r["chunk_id"] for r in _library(client).chunk_records} == before and len(_rows()) == 2
-    assert _changed(client, admin, shared, CAMELS, share=True)["chunks_replaced"] == 1
-    assert _segments(client, compute_doc_id(CAMELS), viewer=None) is not None and _segments(client, shared) is None
+    assert _changed(client, admin, shared, CAMELS)["chunks_replaced"] == 1
+    new = compute_doc_id(CAMELS, owner=_id(client, admin))
+    assert _segments(client, new, viewer=_id(client, admin)) is not None and _segments(client, shared) is None
 
 
 def test_what_nobody_checked_before_does_not_go_either(client):
@@ -867,9 +882,9 @@ def test_copies_are_found_in_what_one_may_read_and_never_across_accounts(client)
 
     assert found(ann, 80) == found(bob, 80) == []
     _as_text(client, ann, rent + " Yes.")
-    _as_text(client, admin, rent, share=True)
-    assert found(ann, 80) == [(rent, rent), (rent, rent + " Yes.")] and found(ann, 100) == [(rent, rent)]
-    assert found(bob, 100) == [] and all("Bob" in "".join(pair) for pair in found(bob, 80))
+    _as_text(client, admin, rent)  # the admin's own, to compare with nobody else's
+    assert found(ann, 80) == [(rent, rent + " Yes.")] and found(ann, 100) == []
+    assert found(bob, 80) == found(admin, 80) == []
     assert client.get(f"{API}/documents/copies", headers=ann, params={"alike": 70}).status_code == 422
     assert client.get(f"{API}/documents/copies").status_code == 401
 
@@ -890,17 +905,19 @@ def test_copies_go_by_the_place_of_their_files_also_where_all_were_added_in_one_
     said which came first: a file added later could stand for the others, and two that say just the same were no pair then."""
     monkeypatch.setattr(rag_pipeline, "time", _OneSecond())
     client = server(storage)
-    admin, ann = _signup(client, "admin"), _signup(client, "ann")
+    admin = _signup(client, "admin")  # who reads their own files and those without an owner
     rent = "The rent is due on the first day of each month, for as long as the lease runs."
     heat = "The heating is on from October to April, and the tenant pays for what it takes."
-    hers, shared = (lambda text: compute_doc_id(text, owner=_id(client, ann))), compute_doc_id
+    hers, shared = (lambda text: compute_doc_id(text, owner=_id(client, admin))), compute_doc_id
     words = (f"{rent} {''.join('abcdefghij'[int(digit)] for digit in str(n))}." for n in count())
     longer = next(text for text in words if hers(text) < min(hers(rent), shared(rent)))  # added later, with an id before theirs
-    for who, text, share in ((ann, rent, False), (ann, longer, False), (ann, heat, False), (admin, heat, True), (admin, rent, True)):
-        _as_text(client, who, text, share=share)
+    for text in (rent, longer, heat):
+        _as_text(client, admin, text)
+    for text in (heat, rent):
+        _without_an_owner(client, text)
 
     def found(client: TestClient) -> List[Tuple[str, str]]:
-        answer = _answer(client.get(f"{API}/documents/copies", headers=ann, params={"alike": 80}))
+        answer = _answer(client.get(f"{API}/documents/copies", headers=admin, params={"alike": 80}))
         assert answer["alike"][:2] == [1, 1] and 0.8 < answer["alike"][2] < 1
         return [(first["doc_id"], other["doc_id"]) for first, other in answer["pairs"]]
 

@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from src.config import get_settings
 from src.db.models import AppState, Chunk
 from src.db.session import qualified_name, session_scope
-from src.interfaces import Embeddings, StoreChanged
+from src.interfaces import Embeddings, StoreChanged, another_model_made
 from src.logging_setup import get_logger
 from src.metadata import EMBEDDED_BY
 from src.ranking import best_first, products
@@ -263,6 +263,37 @@ class DatabaseVectorStore:
             for text, cid, meta in zip(self.documents, self.ids, self.metadatas)
         ]
 
+    def opened(self) -> Tuple[List[Dict[str, Any]], List[Tuple[str, Optional[Dict[str, Any]]]], Optional[int]]:
+        """The table row by row, for a wipe while rows do not open (:attr:`load_error`), which has to know whose each is.
+        The chunks of the rows that open; of each that does not, its key and, where the row's own record of what it is a
+        passage of still opens, that metadata; and how many numbers a vector of a row that does open has."""
+        with session_scope() as db:
+            rows = db.execute(
+                select(Chunk.chunk_id, Chunk.text, Chunk.details, Chunk.embedding).order_by(Chunk.position)
+            ).all()
+        records: List[Dict[str, Any]] = []
+        shut: List[Tuple[str, Optional[Dict[str, Any]]]] = []
+        width: Optional[int] = None
+        for row in rows:
+            try:
+                chunk_id, text, meta, vector = self._open(*row)
+            except _Unreadable:
+                shut.append((row[0], self._said(row[0], row[2])))
+            else:
+                records.append({"text": text, "chunk_id": chunk_id, "metadata": meta})
+                width = len(vector) // np.dtype(np.float32).itemsize
+        return records, shut, width
+
+    def _said(self, row: str, details: Any) -> Optional[Dict[str, Any]]:
+        """The metadata of a sealed row of which the words or the vector do not open, where its record of that does."""
+        if self._sealer is None or not _is_sealed(details):
+            return None
+        try:
+            meta = json.loads(self._sealer.open(b64decode(details[SEALED], validate=True), row, "details"))["metadata"]
+        except (Unsealable, ValueError, TypeError, KeyError):
+            return None
+        return meta if isinstance(meta, dict) else None
+
     def note_model(self, model: str, others: Collection[str]) -> None:
         """Keep that ``model`` made the vectors of all passages stored so far that do not
         say which one did: :meth:`records` says it for them from the next start on. To find
@@ -295,10 +326,7 @@ class DatabaseVectorStore:
         if not len(texts) == len(vectors) == len(metas) == len(keys):
             raise ValueError("texts, embeddings, metadatas and ids must have the same length")
         if beside and len(vectors) and vectors.shape[-1] != self._matrix.shape[1]:
-            raise ValueError(
-                f"The vectors stored here have {self._matrix.shape[1]} numbers each, and the new ones {vectors.shape[-1]}: "
-                "another embedding model made them. Nothing was stored."
-            )
+            raise ValueError(another_model_made(self._matrix.shape[1], vectors.shape[-1]))
         return [
             self._row(key, text, _from_caller(meta), vector.tobytes())
             for key, text, meta, vector in zip(keys, texts, metas, vectors)

@@ -235,10 +235,10 @@ def counting() -> bool:
 
 def record(
     user_id: Optional[str], name: str, *, kinds: Optional[Sequence[str]] = None, own: Optional[Mapping[str, int]] = None,
-    **facts: Any,
+    times: int = 1, **facts: Any,
 ) -> None:
-    """Write down that an account did something, after it was done: once or, with
-    ``kinds``, once for each of them. Without an account nothing is written.
+    """Write down that an account did something, after it was done: once, ``times``
+    over or, with ``kinds``, once for each of them. Without an account nothing is written.
 
     ``own`` is added to the counts this person sees of their own use (``user_stats``),
     in the same transaction. Those are kept for every account and on every server,
@@ -248,7 +248,7 @@ def record(
         return
 
     def work() -> None:
-        each = [facts] if kinds is None else [{**facts, "kind": kind} for kind in kinds]
+        each = [facts] * times if kinds is None else [{**facts, "kind": kind} for kind in kinds]
         happened = [_checked(name, one) for one in each] if counting() else []
         if happened or own is not None:
             with writing() as db:

@@ -8,7 +8,8 @@ import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 import { FilesServer, plainPassages, type StoredFile } from "../setup/filesServer";
 import { expectAccessible } from "../setup/accessible";
 
-const who = vi.hoisted(() => ({ user: { id: "sam", email: "sam@example.com", is_admin: false } }));
+type Who = { id: string; email: string; is_admin: boolean; can_delete?: boolean };
+const who = vi.hoisted(() => ({ user: { id: "sam", email: "sam@example.com", is_admin: false } as Who }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => who }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/files" }));
@@ -26,7 +27,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  who.user = { ...who.user, is_admin: false };
+  who.user = { id: "sam", email: "sam@example.com", is_admin: false };
   router.push.mockClear();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/files");
@@ -335,15 +336,66 @@ describe("deleting every file", () => {
     expect(screen.queryByRole("button", { name: "Delete all files" })).toBeNull();
   });
 
-  describe("by the admin", () => {
+  const panel = () => screen.getByRole("region", { name: /^Delete (all|every) files?$/ });
+
+  describe("by the admin of a server people sign in to", () => {
+    const [MINE, AS_IT_IS] = [[MEMORY, NOTES], "Removes every file of yours. Other people’s files stay. This can’t be undone."];
+
     beforeEach(() => {
-      who.user = { ...who.user, is_admin: true };
+      who.user = { ...who.user, is_admin: true, can_delete: false };
+      server.isAdmin = true;
+      server.others = 5;
+      server.files = [...MINE];
+    });
+
+    it("speaks of their own files only, says how many go, and takes a second press", async () => {
+      await open();
+      expect(panel()).toHaveAccessibleName("Delete all files");
+      expect(panel()).toHaveTextContent(AS_IT_IS);
+      press("Delete all files");
+      expect(screen.getByText("Delete your 2 files?")).toBeInTheDocument();
+      expect(panel().textContent).not.toMatch(/on this server|belongs? to other people|shared/);
+      press("Keep them");
+      expect(screen.queryByRole("button", { name: "Delete them" })).toBeNull();
+      expect(server.requests("DELETE", "/index")).toHaveLength(0);
+
+      press("Ask about How memory works");
+      press("Delete all files");
+      await act(async () => press("Delete them"));
+      expect(server.requests("DELETE", "/index").map((s) => s.query.get("confirm"))).toEqual(["true"]);
+      expect(screen.getByText("Your files were deleted")).toBeInTheDocument();
+      expect(screen.getByTestId("app")).toHaveTextContent("Looks in all of 0");
+      expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+    });
+
+    it("says one file as one", async () => {
+      server.files = [MEMORY];
+      await open();
+      press("Delete all files");
+      expect(screen.getByText("Delete your 1 file?")).toBeInTheDocument();
+    });
+
+    it("says so when stored indexes may still hold their text", async () => {
+      server.notCleaned = 2;
+      await open();
+      press("Delete all files");
+      await act(async () => press("Delete them"));
+      expect(screen.getByText("Your files were deleted. 2 places on the server could not be cleaned and may still hold their text. The server’s log says which.")).toBeInTheDocument();
+      expect(screen.queryByText("Your files were deleted")).toBeNull();
+    });
+  });
+
+  describe("by the admin where nobody signs in", () => {
+    beforeEach(() => {
+      who.user = { ...who.user, is_admin: true, can_delete: true };
       server.isAdmin = true;
       server.others = 5;
     });
 
-    it("says how many files go and whose they are, and takes a second press", async () => {
+    it("says that everything on the server goes, how many files and whose they are, and takes a second press", async () => {
       await open();
+      expect(panel()).toHaveAccessibleName("Delete every file");
+      expect(panel()).toHaveTextContent("Removes every file on this server, other people’s too. This can’t be undone.");
       press("Delete all files");
       expect(screen.getByText(/^Delete all 8 files on this server\?/)).toHaveTextContent("5 files of those belong to other people.");
       press("Keep them");
