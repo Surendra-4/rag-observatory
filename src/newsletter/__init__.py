@@ -3,18 +3,21 @@ New findings by mail.
 
 Whoever wants them **asks** with an email address and **confirms** by the button in a mail; nobody is ever signed up by
 the site. A **subscriber** can **stop** with a link in every mail, with one press in a mail program, with the switch on
-the Account page or by deleting the account. A mail about one finding is an **issue**; it has one **delivery** for each
+the Account page or by deleting the account. A sign-up is also stopped when the mail service says that its address does
+not take mail or that a mail was marked as spam. A mail about one finding is an **issue**; it has one **delivery** for each
 subscriber, sent in batches that the admin asks for.
 
 * ``subscribers``  asking, confirming, the Account page's switch (``stopping`` takes off the list)
+* ``events``       the mail service's notices: who sent one, and what it makes the site do
 * ``issues``       what the admin sends, and how it goes out
 * ``findings``     the findings, from a file that the site's own code writes (``findings.json``)
 * ``sweeps``       deletes what is old
 * ``links``        the addresses that stand in the mails
 
 The routes are in ``src/api/routes/newsletter.py`` and ``admin_newsletter.py``. They are there only where :func:`is_on`
-(``src/api/app.py``), but for the one that stops the mails: a mail that was sent has to be able to stop them, whatever
-the server's settings are by then.
+(``src/api/app.py``), but for two: the one that stops the mails (a mail that was sent has to be able to stop them,
+whatever the server's settings are by then), and the one for the mail service's notices, which is there wherever the
+signing secret for them is set.
 
 An account whose address was never confirmed has not shown that the address is its own. It sees and stops only a
 sign-up that its own switch made.

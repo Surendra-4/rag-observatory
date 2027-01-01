@@ -13,8 +13,10 @@ Postgres with ``RAG_TEST_DATABASE_URL``.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
+import secrets
 from typing import Any, Callable, Dict, Iterator, List, Literal, NamedTuple, Set, Tuple
 
 import fastapi.routing
@@ -87,6 +89,8 @@ CLASSES: Dict[str, Class] = {
                                    also=("newsletter_ask_today",)),
     "POST /newsletter/confirm": anyone("newsletter_act", "The token in the confirming mail is what lets them in."),
     "POST /newsletter/stop": anyone("newsletter_act", "The token in the mail is what lets them in: a mail program has no other way."),
+    # There where its signing secret is set, whether or not the feature is on.
+    "POST /newsletter/events": anyone("newsletter_events", "The mail service's signature on a notice is what lets it in."),
     "GET /newsletter/mine": member(why=_OF_ONE_ROW),
     "PUT /newsletter/mine": member("newsletter_ask", also=("newsletter_ask_today",)),
     # ---- One's own account ---- #
@@ -368,6 +372,7 @@ def site(start, give, provider, mails_by) -> Iterator[Callable[..., Tuple[TestCl
         c = start(
             **FORMS[form], RAG_LIMITS__ENABLED=str(limits).lower(), RAG_AUTH__GOOGLE_CLIENT_ID=_made_up(),
             RAG_AUTH__GOOGLE_CLIENT_SECRET=_made_up(), RAG_NEWSLETTER__ENABLED="true", RAG_AUTH__RESET_FLOOR_SECONDS="0.5",
+            RAG_NEWSLETTER__EVENTS_SECRET=base64.b64encode(secrets.token_bytes(32)).decode(),
         )
         return c, _people(c) if people else People({}, {}, {})
 
@@ -412,8 +417,9 @@ def test_each_route_lets_in_whom_its_class_says_and_nobody_else(site, form):
             turned_away = (answer.status_code, answer.json()["code"]) if answer.status_code in (401, 403) else None
             expected = {"anyone": None, "signed in": None if who == "a member" else (401, "unauthorized"),
                         "admin": (403, "forbidden") if who == "a member" else (401, "unauthorized")}[its.may]
-            if route in ("POST /auth/login", "POST /auth/signup/confirm", "POST /auth/reset/confirm") and turned_away:
-                assert turned_away[1] != "unauthorized"  # what was typed is wrong, and not who sends it
+            by_what_is_sent = ("POST /auth/login", "POST /auth/signup/confirm", "POST /auth/reset/confirm", "POST /newsletter/events")
+            if route in by_what_is_sent and turned_away:
+                assert turned_away[1] != "unauthorized"  # what was typed or signed is wrong, and not who sends it
                 turned_away = None
             if turned_away != expected:
                 wrong.append((route, who, answer.status_code, expected))
@@ -656,6 +662,7 @@ def _sends_without_end(c: TestClient, method: str, path: str, token: bytes) -> T
 
 @pytest.mark.parametrize("path, code", [
     ("/auth/login", 413), ("/auth/signup", 413), ("/ask", 401), ("/ingest/text", 401), ("/evaluate/test-sets/x/import", 401), ("/account/usage", 401),
+    ("/newsletter/events", 413),  # the mail service has no token: it is read as far as a notice goes
 ])
 def test_a_request_of_nobody_is_read_only_so_far(site, path, code):
     """FastAPI reads the whole body before it asks who sent it. Without an account nobody can make the server hold more."""

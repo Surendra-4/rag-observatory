@@ -88,7 +88,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 29 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 1 January 2027.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -340,6 +340,28 @@ describe("the privacy page", () => {
     // The mails of findings are counted for the day under one name, whoever they go to.
     expect(read("src/newsletter/issues.py")).toMatch(/^DAY_COUNT = "newsletter_mails"$/m);
     expect(read("src/newsletter/issues.py")).toMatch(/ratelimit\.take\(DAY_COUNT, /);
+  });
+
+  it("says that a mail which bounces or is marked as spam takes the address off the list, just before what stopping does", () => {
+    render(<Privacy />);
+    const points = within(screen.getByRole("region", { name: "New findings by mail" })).getAllByRole("listitem").map((item) => item.textContent);
+    const notice = points.indexOf(
+      "If a mail to you cannot be delivered, or you mark it as spam, the mail service can tell the site. The site then takes your address off the list, as if you had stopped.",
+    );
+    expect(notice).toBeGreaterThan(-1);
+    expect(points[notice + 1]).toMatch(/^When you stop, your address is deleted at once\./);
+  });
+
+  it("says that a notice from the mail service takes an address off the list, and is right that the server takes one", () => {
+    render(<Privacy />);
+    expect(screen.getByText(/^If a mail to you cannot be delivered/)).toHaveTextContent(
+      "If a mail to you cannot be delivered, or you mark it as spam, the mail service can tell the site. The site then takes your address off the list, as if you had stopped.",
+    );
+    expect(read("src/api/routes/newsletter.py")).toMatch(/^@events_router\.post\("\/events",/m);
+    expect(read("src/api/app.py")).toMatch(/app\.include_router\(newsletter_routes\.events_router, /);
+    const notices = read("src/newsletter/events.py");
+    expect(notices).toMatch(/^_STOPS = \{BOUNCED: stopping\.BOUNCED, COMPLAINED: stopping\.COMPLAINT, SUPPRESSED: stopping\.SUPPRESSED\}$/m);
+    expect(notices).toMatch(/subscribers\.stop_address\(address, notice\.by\)/);
   });
 
   it("says that conversations are saved on the server, who can read them, and what deleting one leaves", () => {
