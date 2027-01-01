@@ -34,12 +34,15 @@ export interface Mails {
   testing: string | null;
   /** What came of the last thing done to a finding, said under it. */
   note: { slug: string; text: string } | null;
+  /** Why the latest test to another address was not sent, said at the field of that address, and for which address. */
+  refused: { to: string; words: string } | null;
   reload: () => void;
   /** Starts the mail about a finding if it was not started, and sends one batch after another. */
   send: (issue: AdminIssue) => void;
   /** Puts the failed ones back among the waiting, and sends them. */
   retry: (issue: AdminIssue) => void;
-  test: (slug: string) => void;
+  /** Mails a finding to `to`, or to the admin's own address where that is empty. */
+  test: (slug: string, to: string) => void;
 }
 
 /**
@@ -55,6 +58,7 @@ export function useNewsletter(admin: string): Mails {
   const [sending, setSending] = React.useState<string | null>(null);
   const [testing, setTesting] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<Mails["note"]>(null);
+  const [refused, setRefused] = React.useState<Mails["refused"]>(null);
   const alive = React.useRef(true);
   /** Which question was asked last: an answer to an earlier one is dropped. */
   const asked = React.useRef(0);
@@ -142,16 +146,19 @@ export function useNewsletter(admin: string): Mails {
   }, [rounds]);
   const retry = React.useCallback((issue: AdminIssue) => { void rounds(issue, () => newsletterApi.again(issue.slug)); }, [rounds]);
 
-  const test = React.useCallback(async (slug: string) => {
+  const test = React.useCallback(async (slug: string, to: string) => {
     if (trying.current) return;
     trying.current = true;
     setTesting(slug);
     setNote(null);
+    setRefused(null);
     try {
-      await newsletterApi.sendTest(slug);
-      toast(`Test sent to ${admin}`);
+      await newsletterApi.sendTest(slug, to);
+      toast(to ? "The test was sent" : `Test sent to ${admin}`); // another address is not said back
     } catch (e) {
-      setNote({ slug, text: whyNot(e, "The test was not sent. Please try again.") });
+      const words = whyNot(e, "The test was not sent. Please try again.");
+      if (to) setRefused({ to, words });
+      else setNote({ slug, text: words });
     } finally {
       trying.current = false;
       if (alive.current) {
@@ -161,5 +168,5 @@ export function useNewsletter(admin: string): Mails {
     }
   }, [admin, load, toast]);
 
-  return { data, problem, off, sending, testing, note, reload: () => void load(), send, retry, test: (slug) => void test(slug) };
+  return { data, problem, off, sending, testing, note, refused, reload: () => void load(), send, retry, test: (slug, to) => void test(slug, to) };
 }

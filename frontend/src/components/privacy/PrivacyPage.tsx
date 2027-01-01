@@ -415,6 +415,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>I use the address for these mails and for nothing else. You agreed to them, and you can take that back at any time: with the link in any of them, with the switch on the Account page, or by <a href="#contact" className="link">writing to me</a>. It works at once.</li>
           <li>For each finding that is mailed, the site keeps the mail, and whether it went to you, until you stop.</li>
           <li>The mails load no picture and nothing else from anywhere, and their links lead straight to this site. So the site cannot tell whether you opened one.</li>
+          <li>The admin can send a test of such a mail to another address of their own. The site keeps nothing of that address.</li>
           <li>The links to confirm and to stop carry a random code in their address. The log of requests holds it like any address. The code can do nothing but confirm or stop these mails.</li>
           <li>If a mail to you cannot be delivered, or you mark it as spam, the mail service can tell the site. The site then takes your address off the list, as if you had stopped.</li>
           <li>When you stop, your address is deleted at once. If you had confirmed, the site keeps a record for 3 years: when you asked, confirmed and stopped, how you stopped, which wording you saw, and your address only as a keyed hash. It is there so that I can show the mails were asked for.</li>
@@ -470,7 +471,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           </li>
           <li>It counts per network address, per email address typed, or per account.</li>
           <li>
-            Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail and the mails of findings, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.
+            Some things it counts for the whole site at once: the sign-up codes, the links for a new password and the mails about how to start sent in a day, the mails that ask to confirm new findings by mail, the mails of findings, the admin’s tests of those to another address, the pages opened by people who are not signed in, the pages that stopped working and the emails about failures.
             {pipelines && " For each day it also counts how often the chat model was asked, how much it read and wrote, and how many passages were made for pipelines."}
           </li>
           <li>Each count is stored under a keyed hash of who it is for, never the address itself, and is deleted after its time window ends. For pages opened by people who are not signed in, and for pages that stopped working, that is in the server’s memory only: whom it counted is never written down.{pipelines && " The numbers for each day about the chat model and the passages stay: each is one number for everyone together and names nobody. Everyone with an account can see how much is left for today."}</li>

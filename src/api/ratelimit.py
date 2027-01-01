@@ -29,7 +29,9 @@ change most:
    would go to;
 4. the server as a whole, for the sign-up codes it sends in a day, for the
    reset mails, and for the mails that confirm a sign-up for new findings: its
-   mail account has a limit of its own.
+   mail account has a limit of its own. Also for the admin's tests of a
+   finding's mail to another address: a session of the admin's in other hands
+   must not write to whom it likes.
 
 All the rules of one request are counted in one transaction, a stage at a time.
 A stage that refuses ends the counting, so whatever a refused caller sends next,
@@ -189,6 +191,10 @@ _ACTIONS: Dict[str, _Action] = {
     # The route answers this one with a code and words of its own: see src.api.routes.newsletter.
     "newsletter_ask_today": _Action("Too many sign-ups today.", (
         ("newsletter_confirm_mails_per_day", ("server",)),
+    )),
+    # A test of a finding's mail to another address than the admin's. Also answered in words of the route's own.
+    "newsletter_test_elsewhere": _Action("Too many tests to other addresses today.", (
+        ("newsletter_test_elsewhere_per_day", ("server",)),
     )),
     "newsletter_act": _Action("Too many presses on the links in these mails.", (
         ("newsletter_act_per_block", ("block",)),

@@ -35,9 +35,12 @@ export function getAdmin(signal?: AbortSignal): Promise<AdminNewsletter> {
 
 const issue = (slug: string, what: string) => `/api/v1/admin/newsletter/${encodeURIComponent(slug)}/${what}`;
 
-/** Mails the finding to the admin's own address, counted against the day. */
-export function sendTest(slug: string): Promise<{ sent: boolean }> {
-  return apiFetch(issue(slug, "test"), { method: "POST" });
+/**
+ * Mails the finding to the admin's own address or, where `to` names one, to another of theirs, counted against the day. An
+ * address goes in the body only: a log of requests holds the URL.
+ */
+export function sendTest(slug: string, to = ""): Promise<{ sent: boolean }> {
+  return apiFetch(issue(slug, "test"), { method: "POST", body: to ? { email: to } : undefined });
 }
 
 /** Keeps the mail as it will be sent and makes one waiting mail for each confirmed person. A second call changes nothing. */

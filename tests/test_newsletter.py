@@ -29,13 +29,16 @@ import src.api.routes.newsletter as public
 from src import newsletter
 from src.api import ratelimit
 from src.api.app import create_app
+from src.api.routes import admin_newsletter
 from src.auth import emails, service
 from src.config import Limit, get_settings, reset_settings_cache
 from src.db.models import (
+    Base,
     NewsletterDelivery,
     NewsletterIssue,
     NewsletterProof,
     NewsletterSubscriber,
+    RateLimit,
     SiteError,
     User,
 )
@@ -1091,6 +1094,199 @@ def test_a_test_goes_to_the_admins_own_address_is_counted_and_changes_nothing(st
     r = client.post(f"{API}/admin/newsletter/otters/test", headers=admin)
     assert (r.status_code, r.json()["code"]) == (503, "mail_server")
     assert _admin_get(client, admin)["today"]["sent"] == 2  # the one that did not go is given back
+
+
+# --------------------------------------------------------------------------- #
+# A test to another address of the admin's
+# --------------------------------------------------------------------------- #
+
+
+def _try(client: TestClient, admin: Headers, to: Any = None, slug: str = "otters"):
+    """The test mail of a finding: to the admin, or ``to`` the address given."""
+    return client.post(f"{API}/admin/newsletter/{slug}/test", headers=admin, json=None if to is None else {"email": to})
+
+
+def _counted() -> Dict[str, int]:
+    """How often each rule or running total has been counted, under its name."""
+    return {row["key"].split(":")[0]: row["count"] for row in _rows(RateLimit)}
+
+
+def test_a_test_with_an_address_gets_the_same_mail_there_and_the_admins_own_address_gets_none(start, outbox):
+    client = start()
+    admin = _account("admin")
+    _subscribe("ann@example.com")
+    assert _try(client, admin).status_code == 200
+    r = _try(client, admin, "  Sam.Reader@EXAMPLE.com \t")
+    assert (r.status_code, r.json()) == (200, {"sent": True})
+
+    mine, there = outbox.issues
+    assert (mine.to, there.to) == ("admin@example.com", "sam.reader@example.com")  # stored as the site stores any
+    tokens = [_token(one.headers["List-Unsubscribe"].strip("<>")) for one in outbox.issues]
+    blank = [
+        (one.what, one.mail.subject, one.mail.text.replace(token, ""), one.mail.html.replace(token, ""), sorted(one.headers))
+        for one, token in zip(outbox.issues, tokens)
+    ]
+    assert blank[0] == blank[1] and len(set(tokens)) == 2
+    assert _stop(client, tokens[1]).status_code == 200 and _count(NewsletterSubscriber) == 1  # its links stop nobody
+    assert _admin_get(client, admin)["today"]["sent"] == 2
+    assert _count(NewsletterIssue) == 0 and _count(NewsletterDelivery) == 0
+
+
+@pytest.mark.parametrize("sent", [
+    {},
+    {"content": b""},
+    {"content": b"", "headers": {"Content-Type": "application/json"}},
+    {"json": {}},
+    {"json": {"email": None}},
+    {"content": b"null", "headers": {"Content-Type": "application/json"}},
+], ids=["no body", "an empty body", "an empty body said to be JSON", "an empty object", "email is null", "null"])
+def test_without_an_address_the_test_goes_to_the_admin_as_before(start, outbox, sent):
+    client = start(RAG_LIMITS__ENABLED="true")
+    headers = {**_account("admin"), **sent.get("headers", {})}
+    r = client.post(f"{API}/admin/newsletter/otters/test", **{**sent, "headers": headers})
+    assert (r.status_code, [one.to for one in outbox.issues]) == (200, ["admin@example.com"])
+    assert _counted() == {"newsletter_mails": 1}  # not counted among the tests to other addresses
+
+
+@pytest.mark.parametrize("sent", [
+    "", "   ", "sam", "sam@", "@example.com", "sam@example", "sam@@example.com", "sam\x00@example.com",
+    "a@example.com,b@example.com", "a@example.com b@example.com", "a@example.com\r\nBcc: b@example.com",
+    "A <a@example.com>, B <b@example.com>", "x" * 330 + "@example.com", "x" * 5000, 5, True, ["a@example.com"], {"to": "a"},
+])
+def test_what_is_no_address_or_too_long_is_refused_and_nothing_is_sent_or_counted(start, outbox, sent):
+    client = start(RAG_LIMITS__ENABLED="true")
+    r = _try(client, _account("admin"), sent)
+    assert (r.status_code, r.json()["code"]) == (422, "validation_error"), r.text
+    assert outbox.issues == [] and _rows(RateLimit) == []
+    if isinstance(sent, str) and "@" in sent:
+        assert sent not in r.text and "example.com" not in r.text  # what was typed is not said back
+
+
+@pytest.mark.parametrize("query", ["email=sam@example.com", "to=sam@example.com", "email=", "to"])
+@pytest.mark.parametrize("body", [None, {"email": "sam@example.com"}], ids=["alone", "with a body"])
+def test_an_address_in_the_url_is_refused_and_nothing_is_sent_or_counted(start, outbox, query, body):
+    client = start(RAG_LIMITS__ENABLED="true")
+    r = client.post(f"{API}/admin/newsletter/otters/test?{query}", headers=_account("admin"), json=body)
+    assert (r.status_code, r.json()["code"]) == (422, "validation_error")
+    assert r.json()["message"] == "Send the email address in the body of the request, not in its URL."
+    assert outbox.issues == [] and _rows(RateLimit) == []
+
+
+def test_the_eleventh_test_to_another_address_in_a_day_is_refused_and_those_to_the_admin_are_not_held(
+    start, outbox, monkeypatch,
+):
+    monkeypatch.setattr(ratelimit, "_now", lambda: NOON)
+    client = start(RAG_LIMITS__ENABLED="true")
+    admin = _account("admin")
+    for n in range(10):
+        assert _try(client, admin, f"reader{n}@example.com").status_code == 200, n
+    r = _try(client, admin, "reader10@example.com")
+    assert (r.status_code, r.json()["code"], r.json()["message"]) == (
+        429, "test_cap", "Too many tests to other addresses today. Try again tomorrow.",
+    )
+    assert int(r.headers["Retry-After"]) == 86400 - NOON % 86400
+    assert len(outbox.issues) == 10 and _count(SiteError) == 0  # a limit that was reached is no failure of the site
+    assert _counted() == {"newsletter_mails": 10, "newsletter_test_elsewhere_per_day": 10}  # the refused one uses up nothing
+
+    assert _try(client, admin).status_code == 200
+    assert _try(client, admin, " ADMIN@example.com ").status_code == 200  # their own, however it is typed
+    assert _counted() == {"newsletter_mails": 12, "newsletter_test_elsewhere_per_day": 10}
+    monkeypatch.setattr(ratelimit, "_now", lambda: NOON + 86400)
+    assert _try(client, admin, "reader10@example.com").status_code == 200
+
+
+def test_a_test_to_another_address_that_the_mail_server_does_not_take_gives_both_counts_back(start, outbox, monkeypatch):
+    monkeypatch.setattr(ratelimit, "_now", lambda: NOON)
+    client = start(RAG_LIMITS__ENABLED="true", RAG_LIMITS__NEWSLETTER_TEST_ELSEWHERE_PER_DAY="[1, 86400]")
+    admin = _account("admin")
+    outbox.works = False
+    for _ in range(3):  # each would be the only one of the day, had the one before kept its count
+        assert _try(client, admin, "sam@example.com").status_code == 503
+    assert _counted() == {"newsletter_mails": 0, "newsletter_test_elsewhere_per_day": 0}
+    outbox.works = True
+    assert _try(client, admin, "sam@example.com").status_code == 200
+    assert _try(client, admin, "sam@example.com").json()["code"] == "test_cap"
+    assert _counted() == {"newsletter_mails": 1, "newsletter_test_elsewhere_per_day": 1}
+
+
+def test_a_test_that_the_days_mails_do_not_allow_uses_up_none_of_those_to_other_addresses(start, outbox, monkeypatch):
+    monkeypatch.setattr(ratelimit, "_now", lambda: NOON)
+    client = start(RAG_LIMITS__ENABLED="true", RAG_NEWSLETTER__MAILS_A_DAY="1")
+    admin = _account("admin")
+    assert _try(client, admin).status_code == 200
+    r = _try(client, admin, "sam@example.com")
+    assert (r.status_code, r.json()["code"]) == (429, "day_used_up")
+    assert _counted() == {"newsletter_mails": 1, "newsletter_test_elsewhere_per_day": 0}
+
+
+def test_another_address_is_in_no_log_record_no_row_and_no_answer_also_when_the_mail_server_or_the_route_fails(
+    start, mail, caplog, capfd, monkeypatch,  # noqa: F811
+):
+    server = mail(refuses=("refused.zebrafinch@example.com",))  # what it says of it, Python quotes in the error
+    client = start(RAG_AUTH__SMTP_HOST="localhost", RAG_LIMITS__ENABLED="true")
+    admin = _account("admin")
+    caplog.set_level(logging.DEBUG)
+    caplog.clear()
+    answers: List[Any] = []
+
+    def status(to: Any, query: str = "") -> int:
+        url = f"{API}/admin/newsletter/otters/test{query}"
+        answers.append(client.post(url, headers=admin, json=None if to is None else {"email": to}))
+        return answers[-1].status_code
+
+    assert status("zebrafinch@example.com") == 200
+    assert "<zebrafinch@example.com>" in server.messages[-1]["to"][0]  # it did go there
+    assert status("refused.zebrafinch@example.com") == 503
+    assert status("zebrafinch@") == 422
+    assert status(["zebrafinch@example.com"]) == 422
+    assert status(None, "?email=zebrafinch@example.com") == 422
+    get_settings().limits.newsletter_test_elsewhere_per_day = Limit(1, 86400)
+    assert status("zebrafinch@example.com") == 429
+    get_settings().limits.newsletter_test_elsewhere_per_day = Limit(100, 86400)
+    server.close()  # from here on the mail server is away
+    assert status("zebrafinch@example.com") == 503
+
+    said = "could not send to zebrafinch@example.com"  # not in the line that raises
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError(said)
+
+    for module, function in (
+        (admin_newsletter, "normalize_email"), (ratelimit, "enforce"), (subscribers, "new_token"), (issues, "_headers"),
+        (emails, "many"),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(module, function, broken)
+            assert status("zebrafinch@example.com") == 500, function
+    # Only the one that went stays counted, of the day's mails and of those to other addresses.
+    assert _counted() == {"newsletter_mails": 1, "newsletter_test_elsewhere_per_day": 1}
+
+    logged = [  # httpx is the test's own side of the call, not the server's
+        f"{record.getMessage()} {record.exc_text or ''} {record.args!r}"
+        for record in caplog.records if not record.name.startswith("httpx")
+    ]
+    assert any("A test of an issue was sent" in line for line in logged) and any("RuntimeError" in line for line in logged)
+    assert any("could not be sent (SMTPRecipientsRefused)" in line for line in logged)
+    assert [line for line in logged if "zebrafinch" in line.lower()] == []
+    printed = capfd.readouterr()
+    assert "zebrafinch" not in (printed.out + printed.err).lower()
+    with session_scope() as db:
+        rows = str([tuple(row) for table in Base.metadata.sorted_tables for row in db.execute(select(table))])
+    assert "mail_server" in rows and "RuntimeError" in rows  # the failures were kept for the admin
+    assert "zebrafinch" not in rows.lower()
+    assert [r.text for r in answers if "zebrafinch" in f"{r.text} {r.headers}".lower()] == []
+
+
+def test_a_member_and_a_stranger_are_turned_away_with_an_address_as_without_one(start, outbox):
+    client = start()
+    _account("admin")
+    ann = _account("ann")
+    for who, status, code in (({}, 401, "unauthorized"), (ann, 403, "forbidden")):
+        for query in ("", "?email=sam@example.com"):
+            for body in (None, {"email": "sam@example.com"}, {"email": "no address"}, {"email": 5}):
+                r = client.post(f"{API}/admin/newsletter/otters/test{query}", headers=who, json=body)
+                assert (r.status_code, r.json()["code"]) == (status, code), (query, body)
+    assert outbox.issues == []
 
 
 def test_a_finding_that_left_the_file_is_still_sent_as_it_was_kept(start, outbox):

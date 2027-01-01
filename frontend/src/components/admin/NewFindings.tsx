@@ -5,6 +5,7 @@ import { Part } from "@/components/dashboard/Part";
 import { Button } from "@/components/ui/Button";
 import { DataTable, RowTitle, type Column } from "@/components/ui/DataTable";
 import { WarningIcon } from "@/components/ui/icons";
+import { Field, Input } from "@/components/ui/Input";
 import { Note } from "@/components/ui/Note";
 import { Stat } from "@/components/ui/Page";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -32,7 +33,15 @@ const people = (n: number): string => plural(n, "person", "people");
 export function NewFindings() {
   const { user } = useAuth();
   const mails = useNewsletter(user?.email ?? "you");
-  const { data, problem, off } = mails;
+  const { data, problem, off, refused } = mails;
+  /** Another address for the tests (a field of type email gives it without spaces around it). Held here until the page goes. */
+  const [to, setTo] = React.useState("");
+  const fieldId = React.useId();
+  const field = React.useRef<HTMLDivElement>(null);
+  // The button that was pressed may be far below the field, which has to be seen to say why.
+  React.useEffect(() => {
+    if (refused) field.current?.scrollIntoView?.({ block: "nearest" });
+  }, [refused]);
   if (off) return null;
   return (
     <Part title="New findings by mail" description="Who asked for them, and the mail about each finding.">
@@ -50,8 +59,19 @@ export function NewFindings() {
               These numbers did not renew. <button type="button" onClick={mails.reload} className="link">Try again</button>
             </p>
           )}
+          <div ref={field} className="mt-5 max-w-[24rem]">
+            <Field
+              label="Send tests to" htmlFor={fieldId} hint="Leave empty to use your account’s address. Nothing is kept of another one."
+              error={refused?.to === to ? refused.words : undefined}
+            >
+              <Input
+                id={fieldId} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="my own address"
+                autoComplete="off" autoCapitalize="none" spellCheck={false}
+              />
+            </Field>
+          </div>
           <DataTable caption="The findings and their mails" head={HEAD} compact className="mt-4">
-            {data.issues.map((issue) => <Row key={issue.slug} issue={issue} confirmed={data.people.confirmed} mails={mails} />)}
+            {data.issues.map((issue) => <Row key={issue.slug} issue={issue} confirmed={data.people.confirmed} mails={mails} to={to} />)}
           </DataTable>
           {data.issues.some(({ not_known }) => not_known > 0) && (
             <p className="mt-3 max-w-[62ch] text-sm text-fg-muted">
@@ -70,7 +90,7 @@ export function NewFindings() {
 /** What has not been started has no numbers yet. */
 const none = <span className="sr-only">none yet</span>;
 
-function Row({ issue, confirmed, mails }: { issue: AdminIssue; confirmed: number; mails: Mails }) {
+function Row({ issue, confirmed, mails, to }: { issue: AdminIssue; confirmed: number; mails: Mails; to: string }) {
   const { slug, title, date, state, total, sent, failed, not_known } = issue;
   const titleId = React.useId();
   const started = state !== "not_sent";
@@ -83,7 +103,7 @@ function Row({ issue, confirmed, mails }: { issue: AdminIssue; confirmed: number
         <span className="block text-fg-muted sm:hidden">
           {day}{failed > 0 && `, ${formatNumber(failed)} failed`}{not_known > 0 && `, ${formatNumber(not_known)} not known`}
         </span>
-        <Actions issue={issue} confirmed={confirmed} mails={mails} about={titleId} />
+        <Actions issue={issue} confirmed={confirmed} mails={mails} about={titleId} to={to} />
       </td>
       <td className="whitespace-nowrap align-top max-sm:hidden">{day}</td>
       <td className="whitespace-nowrap align-top">{how}</td>
@@ -95,7 +115,7 @@ function Row({ issue, confirmed, mails }: { issue: AdminIssue; confirmed: number
 }
 
 /** What can be done with a finding's mail. Sending takes two presses, and a double click is one. */
-function Actions({ issue, confirmed, mails, about }: { issue: AdminIssue; confirmed: number; mails: Mails; about: string }) {
+function Actions({ issue, confirmed, mails, about, to }: { issue: AdminIssue; confirmed: number; mails: Mails; about: string; to: string }) {
   const { slug, title, state, total, waiting, sent, failed, not_known } = issue;
   const [armed, setArmed] = React.useState(false);
   const ask = React.useRef<HTMLButtonElement>(null);
@@ -129,9 +149,9 @@ function Actions({ issue, confirmed, mails, about }: { issue: AdminIssue; confir
         <div className="flex flex-wrap items-center gap-2" onKeyDown={(e) => { if (e.key === "Escape" && armed) { e.preventDefault(); setArmed(false); } }}>
           <Button
             size="sm" variant="secondary" aria-describedby={about} loading={mails.testing === slug}
-            disabled={busy || (mails.testing !== null && mails.testing !== slug)} onClick={() => mails.test(slug)}
+            disabled={busy || (mails.testing !== null && mails.testing !== slug)} onClick={() => mails.test(slug, to)}
           >
-            Send a test to myself
+            {to ? "Send a test there" : "Send a test to myself"}
           </Button>
           {state !== "sent" && left > 0 && (armed ? (
             <>

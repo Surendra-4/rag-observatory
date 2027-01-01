@@ -241,6 +241,7 @@ def _call(route: str, ids: Ids) -> Dict[str, Any]:
         "POST /page-errors": lambda: {"json": {"page": "/ask", "kind": "TypeError"}},
         "PUT /account/usage": lambda: {"json": {"counted": True}},
         "POST /newsletter/ask": lambda: {"json": {"email": "reader@example.com"}},
+        "POST /admin/newsletter/{slug}/test": lambda: {"json": {"email": "reader@example.com"}},
         "POST /newsletter/confirm": lambda: {"json": {"token": "0" * 43}},
         "POST /newsletter/stop": lambda: {"json": {"token": "0" * 43}},
         "PUT /newsletter/mine": lambda: {"json": {"on": True}},
