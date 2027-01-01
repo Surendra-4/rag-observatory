@@ -124,9 +124,14 @@ describe("the title page", () => {
     expect(libraryFile.documents).toHaveLength(4);
     expect(example().getByText(`From the built-in example: four files, ${libraryFile.count} passages.`)).toBeInTheDocument();
     expect(screen.getByText(/with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches\./)).toBeInTheDocument();
-    expect(screen.getByText("Ten passages by meaning, ten by words, twenty merged, ten read again, three sent on.")).toBeInTheDocument();
-    const { meaning_search, word_search, merge, second_reading, sent_on } = food.steps;
-    expect([meaning_search.lists[0], word_search.lists[0], merge, second_reading, sent_on].map(({ passages }) => passages.length)).toEqual([10, 10, 20, 10, 3]);
+    expect(screen.getByText("Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.")).toBeInTheDocument();
+    // Of every question, not of the first alone: the two lists share passages, so the merge holds twenty for one question and fewer for the others.
+    const merged: number[] = [];
+    for (const { steps: { meaning_search, word_search, merge, second_reading, sent_on } } of questions) {
+      expect([meaning_search.lists[0], word_search.lists[0], second_reading, sent_on].map(({ passages }) => passages.length)).toEqual([10, 10, 10, 3]);
+      merged.push(merge.passages.length);
+    }
+    expect(merged).toEqual([20, 17, 18, 18, 17]);
   });
 
   it("explains the word in its name in the words of the glossary, and leads there", () => {
