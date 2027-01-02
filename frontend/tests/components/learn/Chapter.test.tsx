@@ -106,6 +106,13 @@ describe.each(COURSE.map((chapter) => [chapter.slug, chapter] as const))("the ch
     expect(ways[0]).toHaveTextContent(COURSE[COURSE.indexOf(chapter) + 1] ? "Next: " : "All chapters");
   });
 
+  it("puts the sign of the folded experiments beside their words, not at the far end of the line", () => {
+    for (const fold of served().querySelectorAll(`#${TRY_IT.id} details > summary`)) {
+      expect(fold.className).not.toContain("justify-between");
+      expect(fold.querySelector("svg")).not.toBeNull(); // the served page is not on the screen
+    }
+  });
+
   it("says at a section’s end what there is to say of cost and of this site, in sentences under no labels", () => {
     const page = served();
     const said = spaced(page.textContent!);
@@ -233,7 +240,8 @@ it("has the two lines on a site that does not know its server, and on no other",
 it("the list of the chapters leads to each, in their order, and says what is in it", () => {
   render(<ChapterList />);
   const list = within(at("chapters"));
-  expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([...COURSE.map(({ slug }) => chapterPath(slug)), GLOSSARY_PATH]);
+  // Beside the ways to the chapters there are the new words, each of which leads to what it means.
+  expect(list.getAllByRole("link").filter((link) => !link.hasAttribute("data-word")).map((link) => link.getAttribute("href"))).toEqual([...COURSE.map(({ slug }) => chapterPath(slug)), GLOSSARY_PATH]);
   COURSE.forEach(({ sections }, i) => { for (const { title } of sections) expect(list.getAllByRole("listitem")[i]).toHaveTextContent(title); });
   expect(screen.queryByText(/coming soon/i)).toBeNull();
   expect(LAB_GUIDE.length).toBeGreaterThan(0);

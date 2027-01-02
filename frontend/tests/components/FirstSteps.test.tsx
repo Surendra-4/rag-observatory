@@ -97,12 +97,12 @@ describe("the example, once someone sets out to read it", () => {
     expect(buttons.map((b) => b.textContent)).toEqual(questions.map(({ question }) => question));
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
     expect(card().getByText("Press a question. These five work without an account:")).toBeInTheDocument();
-    expect(nextItems(whatNext())).toEqual(["See how it was made", "Try another question", "Ask your own file"]);
+    expect(nextItems(whatNext())).toEqual(["How this answer was made", "Try another question", "Ask your own file"]);
     expect(within(whatNext()).getByRole("link", { name: "Ask your own file" })).toHaveAttribute("href", "/signup?next=%2Ffiles");
     expect(card().getByText("To ask a question of your own, add a file. That needs an account, which costs nothing.")).toBeInTheDocument();
     // One of each, not one beside the card and one on it.
     expect(card().getAllByRole("group", { name: "Questions to try" })).toHaveLength(1);
-    expect(card().queryByRole("button", { name: "How this answer was made" })).toBeNull();
+    expect(card().getAllByRole("button", { name: "How this answer was made" })).toHaveLength(1);
   });
 
   it("grows as well when the address comes to name it while the page is up", () => {
@@ -125,7 +125,7 @@ describe("the example, once someone sets out to read it", () => {
 
   it("opens the steps from the first of the three, and they end with what to do next", async () => {
     arrive();
-    const see = () => within(card().getAllByRole("list", { name: "What to do next" })[0]).getByRole("button", { name: "See how it was made" });
+    const see = () => within(card().getAllByRole("list", { name: "What to do next" })[0]).getByRole("button", { name: "How this answer was made" });
     expect(see()).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(see());
     await waitFor(() => expect(card().getByRole("button", { name: STEPS.merge.name })).toBeInTheDocument(), { timeout: 20_000 });

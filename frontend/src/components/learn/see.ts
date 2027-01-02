@@ -8,7 +8,7 @@ const EXAMPLE: Way = { href: "/#example", text: "See it in an example" };
 
 const PASSAGES = { own: { href: "/files", text: "See your passages" }, visitor: signUpFor("/files", "Sign up to see your own passages") };
 const VECTORS = { own: { href: "/indexes", text: "See your vectors" }, visitor: signUpFor("/indexes", "Sign up to see your own vectors") };
-const ANSWERS: Ways = { own: { href: "/ask", text: "Ask and open the steps" }, visitor: EXAMPLE };
+const ANSWERS: Ways = { own: { href: "/ask", text: "Ask and open “How this answer was made”" }, visitor: EXAMPLE };
 
 /** Where a step can be seen at work. Those of an answer are all opened on Ask. */
 const SEE: Partial<Record<StepId, Ways>> = {

@@ -16,7 +16,7 @@ import { SignInStatus } from "./SignInStatus";
 import { UsageStatus } from "./UsageStatus";
 
 /** Change it whenever what the page says changes. */
-const LAST_UPDATED = "2 January 2027";
+const LAST_UPDATED = "3 January 2027";
 
 /** Since when the admin has a page that shows accounts. Before, the admin saw totals only. */
 const ADMIN_SEES_SINCE = "29 December 2026";

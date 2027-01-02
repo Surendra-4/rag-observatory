@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
+import { Held } from "./Arrow";
 import { Button } from "./Button";
 import { CheckIcon, ChevronIcon, MinusIcon, ProblemIcon } from "./icons";
 import { Numeral } from "./Numeral";
@@ -114,8 +115,8 @@ export function Thread({ title, titleHidden, labelledBy, large, description, eac
           // Beside a title it has its room before there are two steps that can open, or the steps would move when it comes.
           // Without one that room would be an empty line.
           <Button
-            variant="ghost" size="sm" onClick={() => steps.forEach((step) => step.set(!allOpen))}
-            className={cn("order-last -me-4 ms-auto [@container(min-width:26rem)]:order-none", steps.size < 2 && "invisible")}
+            variant="secondary" size="sm" onClick={() => steps.forEach((step) => step.set(!allOpen))}
+            className={cn("order-last mb-2 ms-auto [@container(min-width:26rem)]:order-none", steps.size < 2 && "invisible")}
           >
             <Swap end show={allOpen ? "close" : "open"} labels={{ open: `Open every ${each}`, close: `Close every ${each}` }} />
           </Button>
@@ -215,6 +216,8 @@ export function ThreadStep({ id, anchor, n, name, term, explanation, result, sta
                 {opens ? (
                   <button type="button" aria-expanded={open} aria-controls={panelId} aria-describedby={line || standing ? resultId : undefined} onClick={() => set(!open)} className="thread-toggle">
                     {name}
+                    {/* Next to the words, where the eye is: it says that the line opens. */}
+                    <Held><ChevronIcon className={cn("ms-1.5 inline-block align-[-0.2em] text-accent-text transition-transform duration-200", open && "rotate-180")} /></Held>
                   </button>
                 ) : name}
               </Name>
@@ -230,11 +233,6 @@ export function ThreadStep({ id, anchor, n, name, term, explanation, result, sta
               </p>
             )}
           </div>
-          {opens && (
-            <span aria-hidden="true" className="thread-chevron grid h-6 place-items-center text-fg-muted">
-              <ChevronIcon className={cn("transition-transform duration-200", open && "rotate-180")} />
-            </span>
-          )}
           {fixed && children && <div className="thread-fixed">{children}</div>}
         </div>
         {opens && (

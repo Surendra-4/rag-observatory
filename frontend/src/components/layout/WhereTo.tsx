@@ -16,7 +16,7 @@ export function WhereTo() {
     // They have their room before it is known whose places they are.
     <nav aria-label="Places to go" className={cn("max-w-[34rem] border-t border-accent", !ready && "invisible")}>
       {places.map(({ href, label }) => (
-        <Link key={href} href={href} className="group flex min-h-14 items-center justify-between gap-6 border-b border-border py-2 font-display text-[1.375rem] leading-snug">
+        <Link key={href} href={href} className="group flex min-h-14 items-center gap-3 border-b border-border py-2 font-display text-[1.375rem] leading-snug">
           <span className="group-hover:underline">{label}</span>
           <ArrowRightIcon className="text-base text-accent transition-transform duration-300 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
         </Link>

@@ -34,6 +34,7 @@ import { LibraryProblem } from "./LibraryProblem";
 import { LINE } from "./Sides";
 import { useAskAbout } from "./useAskAbout";
 import { useInAddress } from "./useInAddress";
+import { Helped, Passages } from "@/components/learn/words";
 
 /** Who else can search the files on this page, in one sentence. */
 function privacy(files: DocumentSummary[]): string {
@@ -44,7 +45,7 @@ function privacy(files: DocumentSummary[]): string {
 }
 
 const describe = (files: DocumentSummary[]) =>
-  `${plural(files.length, "file")}, ${plural(files.reduce((n, d) => n + d.chunk_count, 0), "passage")}. ${privacy(files)}`;
+  <>{plural(files.length, "file")}, <Passages n={files.reduce((n, d) => n + d.chunk_count, 0)} />. {privacy(files)}</>;
 
 /** Every file this person can search, and the ways to add one. `plate`: the engraving beside its title, drawn by the server. */
 export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
@@ -64,7 +65,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
     <>
       <PageHeader
         title="Files" plate={plate}
-        description={empty ? "Add a file. You can then watch it being read, cut into passages and turned into vectors." : files && describe(files)}
+        description={empty ? <Helped text="Add a file. You can then watch it being read, cut into passages and turned into vectors." words={["chunk"]} /> : files && describe(files)}
         // With files there, what comes next is to ask about them: that is the main button, and adding more stands beside it.
         actions={!!files?.length && <><AskThem files={files} /><Button variant="secondary" onClick={() => setAdding(true)}><PlusIcon />Add files</Button></>}
       />
@@ -90,7 +91,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       {/* Everyone who signs in deletes their own. Where nobody signs in, whoever does is the admin, and all of it goes. */}
       {!!files?.length && !!user && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
 
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, cut into passages and turned into vectors. Then you can ask about them.">
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description={<Helped text="They are read, cut into passages and turned into vectors. Then you can ask about them." words={["chunk"]} />}>
         {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
         <IngestForm onAdded={refreshLibrary} onPartlyAdded={refreshLibrary} onQueued={() => setAdding(false)} />
       </Sheet>
@@ -220,7 +221,7 @@ function List({ files, markWordsOnly, refresh, type, sort: start, showAs }: {
         )}
         <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:ms-auto">
           {files.length > 1 && <div className={cn(UNDER, "min-w-0")}><Select aria-label="Order of the files" options={IN_WORDS} value={order} onChange={(e) => putInOrder(orderOf(e.target.value))} className="!w-auto max-w-full truncate !py-2" /></div>}
-          <Button variant="ghost" size="sm" onClick={update} loading={refreshing} className="-me-4 max-sm:ms-auto"><RefreshIcon />Refresh</Button>
+          <Button variant="ghost" size="sm" onClick={update} loading={refreshing} className="max-sm:ms-auto"><RefreshIcon />Refresh</Button>
         </div>
       </div>
       <DataTable

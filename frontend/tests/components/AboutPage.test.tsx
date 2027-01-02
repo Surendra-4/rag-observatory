@@ -59,7 +59,8 @@ describe("the page about the site and who makes it", () => {
 
 it.each(POSTS.map((post) => [post.slug, post] as const))("%s says who wrote it, with the way to the page about them", (_, post) => {
   const { container } = render(<PostPage post={post} />);
-  const link = container.querySelector("header a")!;
+  // Not a new word in the short answer, which is a link to what it means.
+  const link = container.querySelector("header a:not([data-word])")!;
   expect(link).toHaveTextContent(MAKER.name);
   expect(link).toHaveAttribute("href", MAKER.page);
   expect(link.parentElement).toHaveTextContent(new RegExp(`^${render(<Byline />).container.textContent}, \\d+ \\w+ \\d{4}\\. About `));

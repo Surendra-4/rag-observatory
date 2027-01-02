@@ -203,7 +203,7 @@ export const chapter: WrittenChapter = {
   ],
   tryIt: either(
     {
-      text: "Do it by hand. In Ask, choose “Passages only”, ask the same thing in two ways, and compare which passages come up. Then ask a question and a short follow-up, such as “And how much is it?”, press “Show the steps”, and see which words were added.",
+      text: "Do it by hand. In Ask, choose “Passages only”, ask the same thing in two ways, and compare which passages come up. Then ask a question and a short follow-up, such as “And how much is it?”, press “How this answer was made”, and see which words were added.",
       href: "/ask",
       label: "Go to Ask",
     },

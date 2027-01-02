@@ -49,7 +49,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     steps: [
       "Ask something you know the file answers. If this server has no chat model, choose “Passages only” and read what comes up.",
       "Press a number in the answer and read the passage it leads to.",
-      "Press “Show the steps” under the answer, open “Answer” and read “The prompt”.",
+      "Press “How this answer was made” under the answer, open “Answer” and read “The prompt”.",
     ],
     notice: "The model saw only the passages in the prompt. If the right one is not there, the answer cannot have come from your files.",
   },
@@ -61,7 +61,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     steps: [
       "Pick one fact in your file. Ask about it with the words the file uses, such as a name or a number.",
       "Ask about the same fact again, in words the file does not use.",
-      "Both times, press “Show the steps” and look for the passage under “Word search” and under “Meaning search”.",
+      "Both times, press “How this answer was made” and look for the passage under “Word search” and under “Meaning search”.",
     ],
     notice: "With the file’s own words, word search should have the passage near the top. With yours it can miss it while meaning search still has it. Then see where the merge puts it.",
   },

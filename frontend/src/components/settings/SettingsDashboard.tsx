@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Helped } from "@/components/learn/words";
 import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
@@ -35,7 +36,7 @@ function ForYourOwn() {
   const pipelines = useHasPipelines();
   return (
     <Note title="To try other settings on your own files" className="mb-8 max-w-[44rem]">
-      <p>For another passage size, open a file in <Link href="/files" className="link">Files</Link> and press “Cut it another way”.</p>
+      <p><Helped text="For another passage size, open a file in" words={["chunk"]} /> <Link href="/files" className="link">Files</Link> and press “Cut it another way”.</p>
       {pipelines && <p>For the search and the answer, make a pipeline of your own in <Link href="/build" className="link">Build</Link>.</p>}
     </Note>
   );

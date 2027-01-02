@@ -49,9 +49,9 @@ export function Closing({ chapter }: { chapter: Chapter }) {
           {"text" in tryIt && <div className="reading"><TryIt href={tryIt.href} label={tryIt.label} quiet={!first} inText={!!first}><Say text={tryIt.text} /></TryIt></div>}
           {others.length > 0 && (
             <details className="group max-w-[var(--measure)] border-b border-t border-border">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-accent-text underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-accent-text underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
                 {others.length === 1 ? "One more experiment" : `${others.length} more experiments`}
-                <ChevronIcon className="shrink-0 text-fg-muted transition-transform duration-200 group-open:rotate-180" />
+                <ChevronIcon className="shrink-0 text-accent-text transition-transform duration-200 group-open:rotate-180" />
               </summary>
               <div className="space-y-9 pb-6 pt-3">{others.map((experiment) => <ToDo key={experiment.id} experiment={experiment} />)}</div>
             </details>

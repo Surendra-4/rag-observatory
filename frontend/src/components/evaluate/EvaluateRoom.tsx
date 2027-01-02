@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { SampleFile } from "@/components/ingest/SampleFile";
 import { Contents } from "@/components/learn/Contents";
+import { Helped } from "@/components/learn/words";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
@@ -61,7 +62,7 @@ function FirstVisit() {
   if (!library || sets.answer === null || (open.id !== null && open.answer === null) || open.answer?.questions.length) return null;
   return (
     <Note title={library.length ? "Start with one test question" : "Start by adding a file"} className="max-w-[44rem]">
-      <p>{library.length ? "Write a question and mark its answer in a file." : "A test question is one whose answer is in your files."} Run it, and you see whether that passage was found, and how high.</p>
+      <p>{library.length ? "Write a question and mark its answer in a file." : "A test question is one whose answer is in your files."} <Helped text="Run it, and you see whether that passage was found, and how high." words={["chunk"]} /></p>
       {!library.length && <SampleFile className="mt-3" />}
     </Note>
   );

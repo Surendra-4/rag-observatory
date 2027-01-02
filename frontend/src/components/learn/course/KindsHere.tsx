@@ -80,12 +80,11 @@ function Kind({ kind }: { kind: IndexKind }) {
       <KindDrawing kind={kind} className={cn(styles.side, styles.after)} />
       <Part title="How a search goes" className={styles.after}><InOrder steps={search} /></Part>
       <details className={cn(styles.after, "group border-t border-border")}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 pt-3 [&::-webkit-details-marker]:hidden">
-          <span>
-            <span className="block font-semibold text-accent-text underline-offset-4 hover:underline">More about {kind === "custom" ? "your own" : name}</span>
+        <summary className="!flex min-h-11 cursor-pointer list-none pt-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 font-semibold text-accent-text underline-offset-4 hover:underline">More about {kind === "custom" ? "your own" : name}<ChevronIcon className="shrink-0 transition-transform duration-200 group-open:rotate-180" /></span>
             <span className="block text-pretty text-sm text-fg-muted">{`${has.slice(0, -1).join(", ")}, and ${has.at(-1)}`}</span>
           </span>
-          <ChevronIcon className="shrink-0 text-fg-muted transition-transform duration-200 group-open:rotate-180" />
         </summary>
         <div className="space-y-6 pt-4">
           <Part title="What it gives and what it costs"><Aspects of={(aspect) => trade[aspect]} /></Part>

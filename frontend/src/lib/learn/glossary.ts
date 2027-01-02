@@ -1334,7 +1334,7 @@ const entries = {
     group: "running",
     name: "Following one question",
     term: "tracing",
-    definition: "Seeing all that was done for a question: what was searched for, found and sent, and what the chat model wrote. Under an answer here, “Show the steps” does this.",
+    definition: "Seeing all that was done for a question: what was searched for, found and sent, and what the chat model wrote. Under an answer here, “How this answer was made” does this.",
     told: "production-rag/watching",
   },
   monitoring: {

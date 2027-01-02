@@ -48,7 +48,8 @@ describe("the first screen", () => {
     serve();
     await openRoom();
     expect(await screen.findByText("Start with one test question")).toBeInTheDocument();
-    expect(screen.getByText(/Run it, and you see whether that passage was found/)).toBeInTheDocument();
+    // "passage" explains itself when pressed, so the sentence is read off its paragraph.
+    expect(screen.getByText(/Run it, and you see whether that/).closest("p")).toHaveTextContent("Run it, and you see whether that passage was found, and how high.");
     cleanup();
     serve([]);
     await openRoom();

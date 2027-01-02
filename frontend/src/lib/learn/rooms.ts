@@ -42,4 +42,3 @@ export const partHref = (part: string): string => `/evaluate#${part}`;
 
 /** Whether an address is one of a room that not every server has. */
 export const isOfRooms = (href: string): boolean => /^\/(?:build|evaluate|p)(?:[?#/]|$)/.test(href);
-

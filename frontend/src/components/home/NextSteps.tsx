@@ -16,7 +16,7 @@ export interface SeeHow {
 }
 
 /**
- * What to do once an answer is on the card, in order: see how it was made, try another question, ask a file of your own.
+ * What to do once an answer is on the card, in order: see how this answer was made, try another question, ask a file of your own.
  * Without `made` it stands at the end of the steps, which have then been seen.
  */
 export function NextSteps({ made, onAnother, className }: { made?: SeeHow; onAnother: () => void; className?: string }) {
@@ -27,7 +27,7 @@ export function NextSteps({ made, onAnother, className }: { made?: SeeHow; onAno
         {made && (
           <li>
             <Button id={made.id} aria-expanded={made.open} aria-controls={made.controls} onClick={made.onPress} onPointerEnter={made.onReach} onFocus={made.onReach}>
-              See how it was made
+              How this answer was made
               <ChevronIcon className={cn("transition-transform duration-200", made.open && "rotate-180")} />
             </Button>
           </li>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ChapterPage } from "@/components/learn/course/ChapterPage";
+import { withWords } from "@/components/learn/course/withWords";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { COURSE } from "@/content/course";
 import { chapterPath } from "@/lib/learn/addresses";
@@ -26,5 +27,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function Page(props: Props) {
   const chapter = await chapterAt(props);
-  return <><ChapterPage chapter={chapter} /><JsonLd graph={chapterGraph(chapter, chapter.head)} /></>;
+  // As it is shown, with the first place of each new word explaining itself. Search engines are told of the chapter as it is written.
+  return <><ChapterPage chapter={withWords(chapter)} /><JsonLd graph={chapterGraph(chapter, chapter.head)} /></>;
 }

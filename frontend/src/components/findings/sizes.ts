@@ -6,7 +6,7 @@ export const TITLE = "font-display text-[1.625rem] leading-[1.15] tracking-[-0.0
 /** The titles of what comes after the paper itself. */
 export const SMALL_TITLE = "font-display text-[1.375rem] leading-tight tracking-[-0.005em]";
 /** The question of a post where it is listed. The whole of its place leads to the post. */
-export const LISTED = "decoration-accent decoration-1 underline-offset-[6px] before:absolute before:inset-0 before:rounded hover:underline focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:outline-accent";
+export const LISTED = "group decoration-accent decoration-1 underline-offset-[6px] before:absolute before:inset-0 before:rounded hover:underline focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:outline-accent";
 /** What an author sets in italics stands upright in it. */
 export const CAPTION = "max-w-[var(--measure)] font-display text-[1.0625rem] italic leading-normal text-fg-muted [&_em]:not-italic";
 

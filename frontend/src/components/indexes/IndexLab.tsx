@@ -15,7 +15,6 @@ import { ApiError, indexesApi, statusApi } from "@/lib/api";
 import type { CompatibilityReport, IndexListResponse, IndexProfile, StatusResponse } from "@/lib/api/types";
 import { termOf } from "@/lib/learn/terms";
 import { asError } from "@/lib/utils/asError";
-import { cn } from "@/lib/utils/cn";
 import { formatNumber, formatShare, formatWhen, plural } from "@/lib/utils/format";
 import { CompareRecipes } from "./CompareRecipes";
 import { RoomSection } from "./lab/RoomSection";
@@ -236,7 +235,7 @@ function Row({ index, recipes, inUse, report, busy, onUse, onCheck, onDelete }: 
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!inUse && <Button size="sm" variant="secondary" disabled={busy !== null} loading={at("use")} onClick={onUse}>Use<span className="sr-only"> {name}</span></Button>}
-        <Button size="sm" variant="ghost" className={cn(inUse && "-ms-4")} aria-label={`Check if it still fits: ${name}`} onClick={onCheck}>Check if it still fits</Button>
+        <Button size="sm" variant="ghost" aria-label={`Check if it still fits: ${name}`} onClick={onCheck}>Check if it still fits</Button>
         <span className="ms-auto"><ConfirmButton disabled={busy !== null} loading={at("delete")} confirm="Delete index" about={name} onConfirm={onDelete}>Delete</ConfirmButton></span>
       </div>
     </li>

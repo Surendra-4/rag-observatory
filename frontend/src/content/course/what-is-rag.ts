@@ -138,7 +138,7 @@ export const chapter: WrittenChapter = {
       id: "fails",
       title: "Seven places where it goes wrong",
       blocks: [
-        { type: "p", text: "Any step can make an answer wrong. [A 2024 paper by Barnett and others](https://arxiv.org/html/2401.05856) lists seven failures. For each, here is where to look under *Show the steps*." },
+        { type: "p", text: "Any step can make an answer wrong. [A 2024 paper by Barnett and others](https://arxiv.org/html/2401.05856) lists seven failures. For each, here is where to look under *How this answer was made*." },
         {
           type: "ways",
           numbered: true,

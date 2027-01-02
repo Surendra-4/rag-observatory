@@ -151,7 +151,7 @@ export const post: Post = {
       blocks: [
         {
           type: "try",
-          text: "Ask about one fact twice, in the file’s words and in your own. Each time, press *Show the steps* under the answer and open *Merge*. See how far a passage fell that only one search found. If you run your own copy of this site, lower the *Merging constant* in Settings and ask again.",
+          text: "Ask about one fact twice, in the file’s words and in your own. Each time, press *How this answer was made* under the answer and open *Merge*. See how far a passage fell that only one search found. If you run your own copy of this site, lower the *Merging constant* in Settings and ask again.",
           href: "/ask",
           label: "Open the Ask room",
         },

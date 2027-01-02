@@ -2,7 +2,9 @@ import * as React from "react";
 import Link from "next/link";
 import type { Piece } from "@/lib/findings/text";
 import { FACTS, readSaid, say, type Said, type Text } from "@/lib/learn/course";
+import type { GlossaryId } from "@/lib/learn/glossary";
 import { isOfRooms } from "@/lib/learn/rooms";
+import { GlossaryWord } from "../words";
 
 function show(piece: Said | Piece, i: number): React.ReactNode {
   switch (piece.type) {
@@ -13,6 +15,8 @@ function show(piece: Said | Piece, i: number): React.ReactNode {
     case "code": return <code key={i} className="rounded bg-sunken px-1.5 py-0.5 font-mono text-[0.88em] [overflow-wrap:anywhere]">{piece.pieces.map(show)}</code>;
     case "link": {
       const inside = piece.pieces.map(show);
+      // The first place of a new word on the page, marked by `withWords`.
+      if (piece.href.startsWith("help:")) return <GlossaryWord key={i} of={piece.href.slice("help:".length) as GlossaryId}>{inside}</GlossaryWord>;
       // A chapter leads to a room from many places, each time by another address. Nothing of the rooms is fetched before somebody goes there.
       return piece.href.startsWith("/") ? <Link key={i} href={piece.href} prefetch={isOfRooms(piece.href) ? false : undefined} className="link">{inside}</Link> : <a key={i} href={piece.href} className="link">{inside}</a>;
     }

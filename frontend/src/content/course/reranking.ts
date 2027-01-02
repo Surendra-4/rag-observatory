@@ -198,12 +198,12 @@ export const chapter: WrittenChapter = {
   ],
   tryIt: either(
     {
-      text: "In Ask, press “Show the steps” under an answer, open “Merge” and rank the first passages yourself. If the admin has turned on the second reading, its step shows which passages moved, and how far. Did anything drop that should not have?",
+      text: "In Ask, press “How this answer was made” under an answer, open “Merge” and rank the first passages yourself. If the admin has turned on the second reading, its step shows which passages moved, and how far. Did anything drop that should not have?",
       href: "/ask",
       label: "Go to Ask",
     },
     {
-      text: "In [Ask](/ask), press “Show the steps”, open “Merge” and rank the first passages yourself. Then in Build choose “A second reader” under “Second reading”, ask the same question and press “Compare”. Did anything drop that should not have?",
+      text: "In [Ask](/ask), press “How this answer was made”, open “Merge” and rank the first passages yourself. Then in Build choose “A second reader” under “Second reading”, ask the same question and press “Compare”. Did anything drop that should not have?",
       href: stageHref("second_reading"),
       label: "Go to Build",
     },

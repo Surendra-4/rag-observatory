@@ -17,6 +17,7 @@ import { formatNumber, plural } from "@/lib/utils/format";
 import { ASK_ROOM } from "@/lib/utils/paths";
 import { HOLDS_FOCUS } from "./useFocusStays";
 import { useRoom, useWork } from "./useRoom";
+import { Helped } from "@/components/learn/words";
 
 /** What Ask goes through now, in one line of plain words. */
 export function InUse() {
@@ -27,7 +28,7 @@ export function InUse() {
     <div {...HOLDS_FOCUS} className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 border-t border-border pt-4">
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold">In use in Ask:</span><cite className="min-w-0 break-words font-display text-[1.1875rem] italic leading-snug"><bdi>{used?.name ?? "As the site does it"}</bdi></cite></p>
-        <p className="mt-0.5 max-w-[68ch] text-pretty text-fg-muted">{inWords(used?.pipeline ?? site, site, server)}.{used && ["to_make", "making"].includes(used.set.state) && " Its passages are not all made yet."}</p>
+        <p className="mt-0.5 max-w-[68ch] text-pretty text-fg-muted"><Helped text={inWords(used?.pipeline ?? site, site, server)} words={["chunk"]} />.{used && ["to_make", "making"].includes(used.set.state) && " Its passages are not all made yet."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {used && <Button size="sm" variant="secondary" onClick={() => void room.use(used.id, false)}>Ask as the site does it</Button>}

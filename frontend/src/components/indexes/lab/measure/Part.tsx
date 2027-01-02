@@ -12,7 +12,7 @@ export function Part({ title, description, aside, folded, children }: {
   const what = description && <p className="max-w-[50ch] text-sm text-fg-muted">{description}</p>;
   if (folded) {
     return (
-      <Fold title={title} className="min-w-0 [container-type:inline-size] [&>summary]:w-full [&>summary]:justify-between">
+      <Fold title={title} className="min-w-0 [container-type:inline-size] [&>summary]:w-full">
         <div className="pb-6">
           {what}
           <div className="mt-2">{children}</div>

@@ -533,7 +533,7 @@ describe("the lab guide", () => {
 
   it("calls everything to press or to look for by the name it has in the app", () => {
     const named = namedIn(LAB_GUIDE.flatMap(({ steps, notice }) => [...steps, notice]));
-    expect(named).toEqual(expect.arrayContaining(["Try another cut", "Passages only", "Show the steps", "Try a question", "Benchmark", "Start the stress test"]));
+    expect(named).toEqual(expect.arrayContaining(["Try another cut", "Passages only", "How this answer was made", "Try a question", "Benchmark", "Start the stress test"]));
     // The names of steps, indexes, settings and measures reach the pages from these texts.
     const ours: string[] = [
       ...[STEPS, INDEXES].flatMap((texts) => Object.values(texts).map(({ name }) => name)),

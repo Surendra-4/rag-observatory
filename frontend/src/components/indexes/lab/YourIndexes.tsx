@@ -102,8 +102,8 @@ function IndexLine({ index, newest }: { index: RoomIndex; newest: boolean }) {
       </div>
 
       <div className="relative mt-1.5 ps-[1.625rem]">
-        {/* Where they begin a line, their words stand in line with what is above them. A phone has room for all three on one. */}
-        <div className="-ms-2 flex flex-wrap items-center gap-x-1 gap-y-1 sm:-ms-3 [@container(min-width:58rem)]:absolute [@container(min-width:58rem)]:end-[10rem] [@container(min-width:58rem)]:top-0">
+        {/* A phone has room for all three on one line. Where they are laid over the line of "What the build did", they stand above it, or a press would not reach them. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 [@container(min-width:58rem)]:absolute [@container(min-width:58rem)]:end-[10rem] [@container(min-width:58rem)]:top-0 [@container(min-width:58rem)]:z-[1]">
           {hasInside(index) && (
             <Button
               size="sm" variant="ghost" className={cn(PLAIN, onMap && "!bg-accent-soft !text-accent-text")} aria-pressed={onMap} aria-describedby={nameId}

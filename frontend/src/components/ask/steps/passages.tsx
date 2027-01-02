@@ -3,8 +3,9 @@
 import * as React from "react";
 import { ScoreBar, type Value } from "@/components/charts/ScoreBar";
 import { FileName } from "@/components/files/FileName";
+import { Held } from "@/components/ui/Arrow";
 import { Button } from "@/components/ui/Button";
-import { ArrowUpIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, ChevronIcon } from "@/components/ui/icons";
 import { RefMark } from "@/components/ui/Reference";
 import type { SearchSteps } from "@/lib/api/steps";
 import { cn } from "@/lib/utils/cn";
@@ -79,6 +80,8 @@ function Row({ row: { id, place, mark, climb }, dropped, ...shown }: Shown & { r
   const { title, detail } = nameOf(passage);
   const name = open ? title : shortName(title);
   const cited = citedAs(id, shown.steps);
+  // A row opens to the whole passage: the sign of it stands with the last word of where the passage is from.
+  const opens = <Held><ChevronIcon className={cn("ms-1.5 inline-block align-[-0.2em] text-accent-text transition-transform duration-200", open && "rotate-180")} /></Held>;
   return (
     <li>
       <button
@@ -90,7 +93,7 @@ function Row({ row: { id, place, mark, climb }, dropped, ...shown }: Shown & { r
           {/* Where it is from is what it is called, so that comes first for whoever hears it. A name goes on in the next line rather than lose its end. */}
           <span className="break-words text-fg-muted">
             <FileName name={name === title ? passage.document_name : name} className="font-display text-[0.90625rem] italic" />
-            {detail && <>{" "}<span className="inline-block max-w-full">{detail}</span></>}
+            {detail ? <>{" "}<span className="inline-block max-w-full">{detail}{opens}</span></> : opens}
             {cited && <Cited n={cited} />}
             {!!climb && (
               <>

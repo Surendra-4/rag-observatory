@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
+import { Arrow } from "./Arrow";
 import { Floating, type Align } from "./Floating";
 import { moveTo } from "./keys";
 import type { Trigger } from "./Popover";
@@ -91,12 +92,25 @@ export function Menu({ label, trigger, children, align = "start", className }: {
 
 const ITEM = "flex min-h-11 items-center rounded px-3 py-2 font-medium outline-none transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent active:bg-sunken";
 
-/** One place to go. `current`: it is the one on screen. */
-export function MenuItem({ href, current, children }: { href: string; current?: boolean; children: React.ReactNode }) {
+/**
+ * One place to go. `current`: it is the one on screen. `about` is one line on what is there, under its name and with an arrow
+ * beside it: for a menu whose names alone do not say. It describes the entry, which is still called by its name.
+ */
+export function MenuItem({ href, current, about, children }: { href: string; current?: boolean; about?: string; children: React.ReactNode }) {
   const close = React.useContext(MenuContext);
+  const id = React.useId();
   return (
-    <Link href={href} role="menuitem" tabIndex={-1} aria-current={current ? "page" : undefined} onClick={close} className={cn(ITEM, current && "bg-accent-soft font-semibold text-accent-text")}>
-      {children}
+    <Link
+      href={href} role="menuitem" tabIndex={-1} aria-current={current ? "page" : undefined} onClick={close}
+      aria-labelledby={about ? `${id}-name` : undefined} aria-describedby={about ? `${id}-about` : undefined}
+      className={cn(ITEM, about && "flex-col !items-start justify-center group", current && "bg-accent-soft font-semibold text-accent-text")}
+    >
+      {about ? (
+        <>
+          <span id={`${id}-name`}>{children}<Arrow /></span>
+          <span id={`${id}-about`} className="text-sm font-normal leading-5 text-fg-muted">{about}</span>
+        </>
+      ) : children}
     </Link>
   );
 }

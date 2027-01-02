@@ -6,6 +6,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import type { Way } from "@/lib/evaluate/room";
 import { cn } from "@/lib/utils/cn";
 import { plural } from "@/lib/utils/format";
+import { Helped } from "@/components/learn/words";
 
 interface Offer {
   way: Way;
@@ -39,7 +40,7 @@ export function Ways({ onChoose, asked, files, small }: { onChoose: (way: Way) =
           <li key={way} className="flex min-w-0 flex-col items-start gap-3 max-lg:py-5 lg:border-s lg:border-border lg:px-6 lg:first:border-s-0 lg:first:ps-0 lg:last:pe-0">
             <div className="min-w-0 lg:flex-1">
               <h3 className="font-display text-[1.3125rem] font-normal leading-tight">{name}</h3>
-              <p className="mt-1.5 max-w-[50ch] text-pretty text-[0.9375rem] leading-relaxed text-fg-muted">{what}</p>
+              <p className="mt-1.5 max-w-[50ch] text-pretty text-[0.9375rem] leading-relaxed text-fg-muted"><Helped text={what} words={["chunk"]} /></p>
               {way === "asked_before" && <p className="mt-1.5 text-[0.9375rem]">{asked ? `You have asked ${plural(asked, "question")}.` : "You have not asked any yet."}</p>}
             </div>
             {files === 0 ? <Link href="/files" className={buttonClass({ variant: "secondary", size: "sm" })}>Add a file first</Link>

@@ -41,7 +41,7 @@ export function useMaking(): { title: string; making: Making; kept: boolean; sea
   // The counts are for work that got somewhere. Where it did not, the sentence says why.
   const wentWell = !!steps?.merge.ran && !failed && (searchOnly || !steps.prompt || steps.prompt.ran);
   return {
-    title: searchOnly ? "The steps of this search" : busy || written ? "The steps of this answer" : "The steps of this question",
+    title: searchOnly ? "How this search was made" : busy || written ? "How this answer was made" : "How this question was handled",
     making, kept, searchOnly, wentWell,
     line: (cited) => (!kept ? "Its steps were not kept." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
   };

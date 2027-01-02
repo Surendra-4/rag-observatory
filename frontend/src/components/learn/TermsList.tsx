@@ -24,7 +24,7 @@ export function TermsList() {
                   return (
                     <li key={id} id={id} className="inline">
                       {i > 0 && <span aria-hidden="true" className="text-fg-muted">{" · "}</span>}
-                      <Link href={learnHref(id)} className="py-1 underline-offset-4 hover:underline">{name}{!saysTheSame(id) && <>{" "}<span className="text-sm text-fg-muted">{short ?? term}</span></>}</Link>
+                      <Link href={learnHref(id)} className="py-1 underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{name}{!saysTheSame(id) && <>{" "}<span className="text-sm text-fg-muted">{short ?? term}</span></>}</Link>
                     </li>
                   );
                 })}

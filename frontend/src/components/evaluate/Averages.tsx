@@ -45,7 +45,7 @@ export function Averages({ run, about, onAbout, caption }: { run: Pick<WholeRun,
                 type="button" aria-pressed={lit} onClick={() => onAbout(id)}
                 className="group relative min-w-0 py-0.5 text-start text-[0.9375rem] leading-snug before:absolute before:-inset-y-2 before:inset-x-0"
               >
-                <span className={cn("font-medium underline-offset-4 group-hover:underline group-hover:decoration-accent group-hover:decoration-1", lit && "font-semibold text-accent-text")}>{name}</span>{" "}
+                <span className={cn("font-medium underline decoration-accent/50 decoration-1 underline-offset-4 group-hover:decoration-accent group-hover:decoration-2", lit && "font-semibold text-accent-text")}>{name}</span>{" "}
                 <span className="text-sm text-fg-muted">{term.replace("@K", `@${entry.k}`)}</span>
               </button>
               <span className={cn("text-end text-[0.9375rem] font-medium tabular-nums sm:order-last", lit && "font-semibold text-accent-text", value === null && "font-normal text-fg-muted")}>

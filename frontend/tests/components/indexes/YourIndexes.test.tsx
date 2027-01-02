@@ -36,6 +36,14 @@ function mapAt(top: number, bottom: number) {
 }
 
 describe("your indexes", () => {
+  it("lift their buttons above the fold that is laid under them in a wide window, so that a press reaches them", () => {
+    open([IVF]);
+    const buttons = line("Clusters").getByRole("link", { name: "Benchmark" }).parentElement!;
+    // jsdom lays nothing out: what is held here is that the row stands above what comes after it, wherever it is laid over it.
+    expect(buttons.className).toContain("[@container(min-width:58rem)]:absolute");
+    expect(buttons.className).toContain("[@container(min-width:58rem)]:z-[1]");
+  });
+
   it("say in one line that there are none before there is one, and lead to the kinds", () => {
     const { room, rerender } = open([]);
     const own = screen.getByRole("region", { name: "Your indexes" });

@@ -189,7 +189,7 @@ export const chapter: WrittenChapter = {
     "How to tell whether answers are good, with numbers: [Measuring the answer](/learn/rag-evaluation).",
   ],
   tryIt: {
-    text: "In Ask, put a question that your files do not answer, and see whether the answer says so. Then ask one that they do answer. Press each number and read whether the passage says it. Last, press “Show the steps”, open “Answer” and read “The prompt”: could you have written the answer from that alone?",
+    text: "In Ask, put a question that your files do not answer, and see whether the answer says so. Then ask one that they do answer. Press each number and read whether the passage says it. Last, press “How this answer was made”, open “Answer” and read “The prompt”: could you have written the answer from that alone?",
     href: "/ask",
     label: "Go to Ask",
   },

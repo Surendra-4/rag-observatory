@@ -81,15 +81,15 @@ describe("the top of a page with all seven rooms", () => {
   /** The widths at which something in the row comes or goes: the room links, the menu in their place, and Support. */
   const comesAt = (banner: HTMLElement) => {
     const { getByRole } = within(banner);
-    return [getByRole("navigation", { name: "Main" }), getByRole("button", { name: "Rooms" }), getByRole("link", { name: "Support" })]
+    return [getByRole("navigation", { name: "Main" }), getByRole("button", { name: "Menu" }), getByRole("link", { name: "Support" })]
       .map((one) => [...one.className.matchAll(/(?:min-\[([\d.]+)rem\]:(?:block|hidden)|max-\[([\d.]+)rem\]:hidden)/g)].map(([, from, to]) => Math.round(Number(from ?? to) * 16)));
   };
 
   it("has Support after them, set apart as the reader is, and last in the menu of a phone", async () => {
     const { getAllByRole, getByRole } = within(top(true));
     expect(getAllByRole("link").map((link) => link.textContent).slice(1)).toEqual([...WITH_BOTH, "Support"]);
-    fireEvent.click(getByRole("button", { name: "Rooms" }));
-    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([...WITH_BOTH, "Support"]);
+    fireEvent.click(getByRole("button", { name: "Menu" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => document.getElementById(item.getAttribute("aria-labelledby")!)!.textContent)).toEqual([...WITH_BOTH, "Support"]);
   });
 
   /** A width as the code has it: in rem, so that larger letters bring the menu sooner. */

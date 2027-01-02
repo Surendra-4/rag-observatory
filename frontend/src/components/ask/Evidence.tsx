@@ -52,7 +52,7 @@ export function Evidence({ exchanges, showing, at, onTab, onPassage, onOpened, o
   );
 }
 
-const EarlierSteps = (props: React.ComponentProps<typeof NotKept>) => <><h2 className={TITLE}>The steps of this answer</h2><NotKept {...props} /></>;
+const EarlierSteps = (props: React.ComponentProps<typeof NotKept>) => <><h2 className={TITLE}>How this answer was made</h2><NotKept {...props} /></>;
 
 /** Where an answer says so: its passages, and under them the files it looked in. */
 function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boolean; focus: React.ComponentProps<typeof SourcePanel>["focus"] }) {

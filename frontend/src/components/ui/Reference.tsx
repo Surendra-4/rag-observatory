@@ -27,11 +27,11 @@ function Mark({ n, sup, lit, uncited, href, onClick, label = `Source ${n}`, labe
   const look = cn(
     "shrink-0 font-sans font-semibold not-italic leading-none lining-nums tabular-nums transition-colors duration-150",
     sup
-      ? cn(RAISED, lit ? "bg-accent px-[3px] py-px text-accent-fg" : cn("px-px text-accent-text", presses && "hover:underline hover:underline-offset-2"))
+      // One that can be pressed stands on a tint with a fine line round it at rest, and fills when it is pointed at.
+      ? cn(RAISED, lit ? "bg-accent px-[3px] py-px text-accent-fg" : presses ? "bg-accent-soft px-[3px] py-px text-accent-text ring-1 ring-inset ring-accent/40 hover:bg-accent hover:text-accent-fg" : "px-px text-accent-text")
       : cn(SQUARE, uncited ? "border border-border-strong text-fg-muted" : cn("bg-accent text-accent-fg", presses && "hover:bg-accent-strong"), lit && "outline outline-1 outline-offset-2 outline-accent"),
-    // As much room around it as there is between two lines, for a thumb. The raised number is narrower than the square: it
-    // takes more at its sides, so that it too answers over 24px.
-    presses && cn("relative before:absolute before:-inset-y-2.5", sup ? "before:-inset-x-2" : "before:-inset-x-1.5"), className,
+    // Room around it for a thumb, about 40px high. The raised number is smaller than the square, so it takes more on every side.
+    presses && cn("relative before:absolute", sup ? "before:-inset-x-2.5 before:-inset-y-3.5" : "before:-inset-x-1.5 before:-inset-y-3"), className,
   );
   if (href) return <Link href={href} onClick={onClick} aria-label={label} className={look}>{n}</Link>;
   if (onClick) return <button type="button" onClick={onClick} aria-label={label} aria-pressed={lit} className={look}>{n}</button>;
@@ -63,7 +63,7 @@ export function References({ label = "Sources", layout = "list", className, chil
 }
 
 /** What is pressed is the title, and its reach is the whole line. The passage under it stays free to be selected. */
-const TITLE = "max-w-full text-start italic after:absolute after:inset-0 after:rounded hover:underline hover:decoration-accent hover:decoration-1 hover:underline-offset-4 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent";
+const TITLE = "max-w-full text-start italic underline decoration-accent/50 decoration-1 underline-offset-4 after:absolute after:inset-0 after:rounded hover:decoration-accent hover:decoration-2 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent";
 
 /** The one on show lies on the tint of what is chosen, a little wider than its words. */
 const LIT = "before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:rounded before:bg-accent-soft";

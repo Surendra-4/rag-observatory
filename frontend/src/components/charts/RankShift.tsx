@@ -138,7 +138,7 @@ function Row({ row, name, about, pressed, onPress }: { row: ShiftRow; name: stri
         ))}
         <span aria-hidden="true" className={cn(PLACE, to === null ? "text-sm" : "font-display text-[1.25rem]", about && "text-accent-text")}>{to ?? "out"}</span>
         <span aria-hidden="true" className={cn("min-w-0 flex-1", styles.words)}>
-          <bdi className="block truncate font-display text-[1.0625rem] italic">{passage.title}</bdi>
+          <bdi className="block truncate font-display text-[1.0625rem] italic underline decoration-accent/50 decoration-1 underline-offset-4">{passage.title}</bdi>
           {passage.detail && <span className="block shrink-0 text-sm text-fg-muted">{passage.detail}</span>}
         </span>
         {!!climb && <span aria-hidden="true" className="flex shrink-0 items-center gap-0.5 text-sm font-semibold tabular-nums"><Went up={climb > 0} />{Math.abs(climb)}</span>}

@@ -3,7 +3,10 @@
 import * as React from "react";
 import { intoView } from "@/components/citations/intoView";
 import { useInAddress } from "@/components/files/useInAddress";
+import { explanationFor } from "@/components/learn/words";
 import { moveTo } from "@/components/ui/keys";
+import { Held } from "@/components/ui/Arrow";
+import { ChevronIcon } from "@/components/ui/icons";
 import { Numeral } from "@/components/ui/Numeral";
 import { TermPill } from "@/components/ui/Term";
 import { Thread, ThreadStep } from "@/components/ui/Thread";
@@ -100,7 +103,11 @@ function Beside({ open, onOpen, onGo }: { open: string; onOpen: (id: string) => 
               >
                 <Numeral n={n + 1} className="!text-base" />
                 <span className="min-w-0">
-                  <span className={cn("block text-[0.9375rem] font-semibold leading-5", stage.id === open && "text-accent-text")}>{STAGE_WORDS[stage.id].name}</span>
+                  <span className={cn("block text-[0.9375rem] font-semibold leading-5", stage.id === open && "text-accent-text")}>
+                    {STAGE_WORDS[stage.id].name}
+                    {/* It points to what the press shows, beside the list. */}
+                    <Held><ChevronIcon className="ms-1 inline-block -rotate-90 align-[-0.2em] text-accent-text rtl:rotate-90" /></Held>
+                  </span>
                   <span className="block break-words text-[0.8125rem] leading-[1.125rem] text-fg-muted">{changed.has(STAGE_WORDS[stage.id].name) && <><Changed />, </>}{atStage(draft, stage.id)}</span>
                 </span>
               </button>
@@ -111,7 +118,7 @@ function Beside({ open, onOpen, onGo }: { open: string; onOpen: (id: string) => 
       <div role="tabpanel" id={`panel-${open}`} aria-labelledby={`tab-${open}`} className="min-w-0">
         {/* The keyboard is brought here by "Next": it is then told the name of the stage, not all that stands in it. */}
         <div id={anchorOf(open)} tabIndex={-1} role="group" aria-labelledby={`${anchorOf(open)}-name`} className="mb-7 rounded">
-          <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-[1.75rem] font-normal leading-tight tracking-[-0.012em]"><span id={`${anchorOf(open)}-name`}>{words.name}</span><TermPill term={words.term} className="font-sans" /></h3>
+          <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-[1.75rem] font-normal leading-tight tracking-[-0.012em]"><span id={`${anchorOf(open)}-name`}>{words.name}</span><TermPill term={words.term} explanation={explanationFor(words.term)} name={words.name} className="font-sans" /></h3>
           <p className="mt-1.5 max-w-[58ch] text-fg-muted">{words.what}</p>
         </div>
         <StagePanel key={open} id={open} level={4} onGo={onGo} />
@@ -134,7 +141,7 @@ function InPlace({ chosen, going, onOpen, onGo }: { chosen: string | null; going
         <Thread key={side} level={3} title={name} description={what} each="stage">
           {STAGES.map((stage, n) => stage.side === side && (
             <ThreadStep
-              key={stage.id} id={stage.id} anchor={anchorOf(stage.id)} n={n + 1} name={STAGE_WORDS[stage.id].name} term={STAGE_WORDS[stage.id].term}
+              key={stage.id} id={stage.id} anchor={anchorOf(stage.id)} n={n + 1} name={STAGE_WORDS[stage.id].name} term={STAGE_WORDS[stage.id].term} explanation={explanationFor(STAGE_WORDS[stage.id].term)}
               result={<>{changed.has(STAGE_WORDS[stage.id].name) && <><Changed />, </>}{atStage(draft, stage.id)}</>} about={STAGE_WORDS[stage.id].what} open={open.includes(stage.id)}
               onOpenChange={(on) => { setOpen((all) => (on ? [...all, stage.id] : all.filter((one) => one !== stage.id))); if (on) onOpen(stage.id); }}
             >

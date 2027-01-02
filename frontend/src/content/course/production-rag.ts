@@ -373,7 +373,7 @@ export const chapter: WrittenChapter = {
     "What the law asks of you. That depends on where you and your users are.",
   ],
   tryIt: {
-    text: "Follow one answer as you would for somebody who complains. In Ask, ask a question and press “Show the steps”. What was searched for? What was found, and in which place? What was sent on? Then open the prompt, and look for the two lines with a mark between which the passages stand.",
+    text: "Follow one answer as you would for somebody who complains. In Ask, ask a question and press “How this answer was made”. What was searched for? What was found, and in which place? What was sent on? Then open the prompt, and look for the two lines with a mark between which the passages stand.",
     href: "/ask",
     label: "Go to Ask",
   },

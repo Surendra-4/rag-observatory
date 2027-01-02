@@ -80,7 +80,7 @@ describe("files added from the sheet", () => {
 
     // The small file is in while the big one is still on its way.
     await waitFor(() => expect(screen.getByRole("link", { name: "Open Gas bill" })).toBeInTheDocument());
-    expect(screen.getByText(/^2 files, 6 passages\./)).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "P" && /^2 files, 6 passages\./.test(element.textContent ?? ""))).toBeInTheDocument();
     expect(dock().getByRole("heading")).toHaveTextContent("Adding files");
 
     await act(async () => finish());
@@ -97,7 +97,7 @@ describe("a file that failed", () => {
 
     await waitFor(() => expect(dock().getByText("Boiler manual.pdf did not finish uploading. Check your connection, then try again.")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Open Gas bill" })).toBeInTheDocument();
-    expect(screen.getByText(/^1 file, 3 passages\./)).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "P" && /^1 file, 3 passages\./.test(element.textContent ?? ""))).toBeInTheDocument();
 
     fireEvent.click(dock().getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("link", { name: "Open Boiler manual" })).toBeInTheDocument());

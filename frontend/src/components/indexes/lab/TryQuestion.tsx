@@ -134,7 +134,7 @@ const withVector = (data: PassageVectors, text: string | undefined): Question | 
 
 function PastQuestions({ past, onPick }: { past: readonly string[]; onPick: (question: string) => void }) {
   return (
-    <Popover title="Your past questions" align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm" className="-my-2 -me-4">Your past questions</Button>}>
+    <Popover title="Your past questions" align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm" className="-my-2">Your past questions</Button>}>
       {(close) => (
         <ul className="-mx-2">
           {past.map((one) => (

@@ -132,7 +132,7 @@ describe("the title page", () => {
   it("says of the example only what is so", () => {
     render(<HomePage />);
     expect(libraryFile.documents).toHaveLength(4);
-    expect(example().getByText(`From the built-in example: four files, ${libraryFile.count} passages.`)).toBeInTheDocument();
+    expect(example().getByText((_, element) => element?.tagName === "P" && element.textContent === `From the built-in example: four files, ${libraryFile.count} passages.`)).toBeInTheDocument();
     expect(screen.getByText(/with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches\./)).toBeInTheDocument();
     expect(screen.getByText("Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.")).toBeInTheDocument();
     // Of every question, not of the first alone: the two lists share passages, so the merge holds twenty for one question and fewer for the others.

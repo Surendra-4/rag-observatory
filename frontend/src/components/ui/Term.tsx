@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
-import { Popover } from "./Popover";
+import { Popover, type Trigger } from "./Popover";
 
 /** What pressing a term shows. */
 export interface Explanation {
@@ -48,6 +48,38 @@ export function TermPill({ name, term, explanation, className }: { name?: string
         <>
           <div className="leading-relaxed">{explanation.text}</div>
           {explanation.more && <Link href={explanation.more} onClick={close} className="link mt-3 inline-block">Read more</Link>}
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/**
+ * A word that may be new, where it stands in a sentence. Pressed, it is explained where the reader is. It is a link to the
+ * longer version, which is where it leads without scripts, or with a key held down for a new tab.
+ */
+export function Word({ name, term, explanation, children }: { name?: string; term: string; explanation: Required<Explanation>; children: React.ReactNode }) {
+  return (
+    <Popover
+      title={name ? `${name} (${term})` : term}
+      trigger={
+        // The trigger is typed as a button: a link takes all that a Popover gives one.
+        (
+          <Link
+            href={explanation.more} prefetch={false} data-word=""
+            onClick={(event) => { if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) event.preventDefault(); }}
+            // Above what stretches a link over a whole entry, and with room around it for a thumb.
+            className="relative z-[1] rounded-[2px] underline decoration-accent decoration-dotted decoration-1 underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:text-accent-text aria-expanded:text-accent-text"
+          >
+            {children}
+          </Link>
+        ) as unknown as Trigger
+      }
+    >
+      {(close) => (
+        <>
+          <div className="leading-relaxed">{explanation.text}</div>
+          <Link href={explanation.more} onClick={close} className="link mt-3 inline-block">Read more</Link>
         </>
       )}
     </Popover>

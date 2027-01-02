@@ -251,7 +251,7 @@ export const chapter: WrittenChapter = {
   ],
   tryIt: either(
     {
-      text: "Find a question that needs two facts in a row, such as who is responsible for something a file names. Ask it in Ask as it is, and look under “Show the steps” at what was found. Then ask for the first fact alone, and use the answer in a second question. If only the second way works, that question needs several steps.",
+      text: "Find a question that needs two facts in a row, such as who is responsible for something a file names. Ask it in Ask as it is, and look under “How this answer was made” at what was found. Then ask for the first fact alone, and use the answer in a second question. If only the second way works, that question needs several steps.",
       href: "/ask",
       label: "Go to Ask",
     },
