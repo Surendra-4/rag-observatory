@@ -66,7 +66,6 @@ export function Spent({ spent, metrics }: { spent: WhatItTook; metrics: AskMetri
         )}
         {left_today !== null && <p className="mt-4 text-fg-muted">{left_today === 0 ? "You have no calls to the chat model left today." : `You have ${plural(left_today, "call")} to the chat model left today.`}</p>}
       </Popover>
-      {` · found ${plural(metrics.num_context_docs, "passage")}`}
     </p>
   );
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { NextRoom } from "@/components/layout/NextRoom";
 import { ExportRun } from "@/components/pipelines/ExportRun";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Waiting } from "@/components/ui/Section";
@@ -75,6 +76,7 @@ function TheRun() {
         caption={<>{pipelineName(entry.pipeline_name)}, over {entry.done < entry.of ? `${entry.done} of ${plural(entry.of, "question")} so far` : plural(entry.done, "question")}. {passages.replace(/^t/, "T")} {entry.k === 1 ? "counts" : "count"}.</>}
       />
       {run.texts_left_out > 0 && <p className="mt-6 max-w-[66ch] text-pretty text-fg-muted">This run has more text than the server sends at once: the words of {plural(run.texts_left_out, "passage")} are not shown.</p>}
+      {entry.state === "done" && <NextRoom href="/build" className="mt-8">change one stage in Build, then measure again</NextRoom>}
       {entry.state === "done" && (
         <div className="mt-10 border-t border-border pt-5">
           <h3 className="font-semibold">Take this measurement elsewhere</h3>

@@ -10,7 +10,7 @@ import { Waiting } from "@/components/ui/Section";
 import { Tabs } from "@/components/ui/Tabs";
 import { useAsk } from "@/lib/ask/AskContext";
 import { SeeAll, type Showing } from "./Conversation";
-import { evidenceOf, filesOf, type Exchange } from "./exchange";
+import { citedIn, evidenceOf, filesOf, type Exchange } from "./exchange";
 import { HowItWasMade, NotKept } from "./HowItWasMade";
 import { TITLE } from "./steps/StepsThread";
 import { notMadeOf } from "./steps/throughAPipeline";
@@ -44,7 +44,7 @@ export function Evidence({ exchanges, showing, at, onTab, onPassage, onOpened, o
       {/* Made anew for each conversation and each answer, so that it starts at its top. */}
       <div key={`${conversation?.id} ${turn} ${tab}`} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="ask-scroll px-6 pb-8 pt-5">
         {tab === "steps"
-          ? turn === last || last < 0 ? <HowItWasMade onShow={(n) => onPassage(last, n)} onOpened={onOpened} onAsked={() => onClose?.()} /> : <EarlierSteps turn={turn} letGo={!!exchanges[turn].written && !exchanges[turn].sources.length} onAsked={() => onClose?.()} />
+          ? turn === last || last < 0 ? <HowItWasMade cited={last >= 0 ? citedIn(exchanges[last]) : []} onShow={(n) => onPassage(last, n)} onOpened={onOpened} onAsked={() => onClose?.()} /> : <EarlierSteps turn={turn} letGo={!!exchanges[turn].written && !exchanges[turn].sources.length} onAsked={() => onClose?.()} />
           : last < 0 ? <p className="text-balance text-[0.9375rem] text-fg-muted">Ask a question, and the passages behind its answer appear here.</p>
           : <Passages key={turn} exchange={exchanges[turn]} latest={turn === last} focus={passage === null ? null : { passage, at }} />}
       </div>
@@ -52,7 +52,7 @@ export function Evidence({ exchanges, showing, at, onTab, onPassage, onOpened, o
   );
 }
 
-const EarlierSteps = (props: React.ComponentProps<typeof NotKept>) => <><h2 className={TITLE}>How this answer was made</h2><NotKept {...props} /></>;
+const EarlierSteps = (props: React.ComponentProps<typeof NotKept>) => <><h2 className={TITLE}>The steps of this answer</h2><NotKept {...props} /></>;
 
 /** Where an answer says so: its passages, and under them the files it looked in. */
 function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boolean; focus: React.ComponentProps<typeof SourcePanel>["focus"] }) {

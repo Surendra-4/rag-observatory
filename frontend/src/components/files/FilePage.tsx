@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { intoView } from "@/components/citations/intoView";
 import { TabTitle } from "@/components/layout/TabTitle";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
@@ -25,6 +26,7 @@ import { ASK_ROOM } from "@/lib/utils/paths";
 import { fileKind, fileTitle } from "./kinds";
 import { FileName } from "./FileName";
 import { FileSteps } from "./FileSteps";
+import { useInAddress } from "./useInAddress";
 import { HowItWasCut } from "./HowItWasCut";
 
 /** What the top of the page says of a file. The library knows it at once, the server a moment later. */
@@ -122,13 +124,31 @@ export function FilePage({ id }: { id: string }) {
   );
 }
 
+/** What the address says is wanted of the page: "?cut=try" opens the trial of another cut. */
+const NOTHING_WANTED = { cut: "" };
+
 /** What the server has of the file: its passages, and the steps that made them. */
 function Contents({ doc, ...rest }: { doc: DocumentInNumbers; source: string | null | undefined; byWordsOnly: boolean; onAsk: () => void }) {
   const read = useDocumentPassages(doc.doc_id);
+  const [address] = useInAddress(NOTHING_WANTED);
+  // Counted, so that the button opens it again after it was closed.
+  const [tries, setTries] = React.useState(0);
+  React.useEffect(() => { if (address?.cut === "try") setTries((n) => n || 1); }, [address]);
+  // The trial is inside the second step below, which is closed until somebody opens it.
+  React.useEffect(() => {
+    if (!tries) return;
+    const step = document.getElementById("step-cut");
+    const toggle = step?.querySelector<HTMLButtonElement>(".thread-toggle");
+    if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+    toggle?.focus({ preventScroll: true });
+    // The trial itself, not the heading of its step, and only once it has its height.
+    const timer = window.setTimeout(() => intoView(step?.querySelector("[data-trial]") ?? step, "start"), 300);
+    return () => window.clearTimeout(timer);
+  }, [tries]);
   return (
     <div className="space-y-16">
-      <HowItWasCut doc={doc} read={read} />
-      <FileSteps doc={doc} read={read} {...rest} />
+      <HowItWasCut doc={doc} read={read} actions={<Button variant="secondary" onClick={() => setTries((n) => n + 1)}>Cut it another way</Button>} />
+      <FileSteps doc={doc} read={read} tryCut={tries} {...rest} />
     </div>
   );
 }

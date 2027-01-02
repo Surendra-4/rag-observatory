@@ -296,7 +296,8 @@ export const STEPS = stepsFor(HAS_ROOMS);
 
 /** Why a step did not run, for each `reason` a step can come with. */
 export const NOT_RUN = {
-  switched_off: "It is switched off. The admin can turn it on in Settings.",
+  // With Build there, whoever reads this has something to do about it that does not take the admin.
+  switched_off: HAS_ROOMS ? "It is off for your questions. A pipeline of your own, made in Build, can turn it on." : "It is switched off. The admin can turn it on in Settings.",
   not_installed: "This server does not have the model that this step needs.",
   first_question: "There was no question before this one.",
   no_chat_model: "This server has no chat model.",

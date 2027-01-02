@@ -306,3 +306,17 @@ describe("the Indexes room", () => {
     await drawn(/; only those of pets stand out/);
   });
 });
+
+describe("with little to search", () => {
+  it("says that this is too little to tell indexes apart, and leads to vectors made up for it", async () => {
+    library = someoneNew(who, { lease: 2 });
+    await open();
+    expect(screen.getByText("You have 2 passages: too few to tell indexes apart")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "try 20,000 made-up vectors" })).toHaveAttribute("href", "#stress-test");
+  });
+
+  it("says nothing of the kind from fifty passages on", async () => {
+    await open(); // thirty and twenty
+    expect(screen.queryByText(/too few to tell indexes apart/)).toBeNull();
+  });
+});

@@ -240,6 +240,20 @@ describe("a run", () => {
     expect(screen.queryByText(/times as fast/)).not.toBeInTheDocument();
   });
 
+  it("keeps the figure, which stays in sight, out of the box that the table is in, so that it never lies over it", async () => {
+    someoneNew(who, 26, asked());
+    await open();
+    await build({ kind: "ivf" });
+    quick((id, settings) => benchmarkOf({ settings, median: id === now.room.exact!.id ? 0.06 : 0.022 }));
+    await press("Benchmark");
+    await says("Best trade: the exact scan");
+    // What sticks does so for as long as the box around it is in the window. The table, and the way to the stress test
+    // that the figure once covered, are under that box and not in it.
+    const figure = screen.getByRole("link", { name: "Go to the stress test" }).closest('[class*="sticky"]')!;
+    expect(figure.parentElement).toHaveClass("grid");
+    expect(figure.parentElement).not.toContainElement(screen.getByRole("table"));
+  });
+
   it("prints no count above the number of passages", async () => {
     someoneNew(who, 26, asked());
     await open();

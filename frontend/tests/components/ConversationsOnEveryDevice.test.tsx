@@ -219,12 +219,14 @@ describe("conversations on every device", () => {
     await open();
     await ask("And what do they eat?");
     expect(server.questions("alice")).toEqual([["And what do they eat?"]]);
-    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+    // "Why?" would stand here if they were not kept.
+    expect(screen.getByRole("button", { name: "Show the steps" })).toBeInTheDocument();
 
     await conversationsApi.syncConversations({ have: {}, changed: [{ id: "phone", at: 1, look_in: null, turns: [{ id: "t", question: "Asked on the phone?", mode: "answer", answer: "Yes.", state: "done", sources: [], before: null }] }] });
     await comeBack(60);
     expect(ctx.conversations).toHaveLength(2);
-    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show the steps" }));
+    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent 2 to the model")).toBeInTheDocument();
   });
 
   it("closes a conversation that was deleted on another device", async () => {

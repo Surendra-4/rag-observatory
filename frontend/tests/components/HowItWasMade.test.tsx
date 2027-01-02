@@ -100,13 +100,13 @@ const answered = async (question = "What do penguins eat?", of?: SearchSteps) =>
 const asked = (path: string) => sent.filter((s) => s.path === path).map((s) => s.body);
 
 // By their words. To find a role, the style of everything on the page is worked out, which takes a busy machine seconds each time.
-const title = (name = "How this answer was made") => screen.getByText(name, { selector: "h2" });
-const WITHOUT_ANSWER = "What happened to this question";
+const title = (name = "The steps of this answer") => screen.getByText(name, { selector: "h2" });
+const WITHOUT_ANSWER = "The steps of this question";
 const press = (name: string) => fireEvent.click(screen.getByText(name, { selector: "button" }));
 /** Of the last answer: those before it have such a line too. */
 const showSteps = () => fireEvent.click(screen.getAllByText(/^(Show the steps|Why\?)$/, { selector: "button" }).at(-1)!);
 const passagesOnly = () => fireEvent.click(screen.getByText("Passages only"));
-const TITLES = /^(How this answer was made|What happened to this question|How these passages were found)$/;
+const TITLES = /^The steps of this (answer|question|search)$/;
 const thread = () => screen.getByLabelText(TITLES);
 const everyStep = (to: "Open" | "Close" = "Open") => fireEvent.click(screen.getByRole("button", { name: `${to} every step` }));
 const row = (name: string) => within(thread()).getByText(name, { selector: "h3, h3 > button" }).closest("li")!;
@@ -136,17 +136,19 @@ const statuses = () => ([...thread().children] as HTMLElement[]).map((li) => li.
 const texts = (elements: HTMLElement[]) => elements.map((element) => element.textContent);
 
 describe("how an answer was made", () => {
-  const LINE = "Searched 4 passages: 4 by meaning + 3 by words, merged 4, used 1";
+  const LINE = "Searched 4 passages: 4 by meaning + 3 by words, merged 4, sent 2 to the model, 1 cited in the answer";
 
-  it("is one line under the answer until the steps are opened, and then they are beside every answer", async () => {
+  it("is one button under the answer until the steps are opened, and then they are beside every answer, under their counts", async () => {
     await open();
     await answered();
-    expect(screen.getByText(LINE)).toBeInTheDocument();
+    // Counts are noise to whoever reads the answer: they stand with the steps.
+    expect(screen.queryByText(LINE)).toBeNull();
     expect(screen.queryByLabelText(TITLES)).toBeNull();
 
     showSteps();
     expect(screen.getByText("Steps shown")).toBeInTheDocument();
     expect(title()).toBeInTheDocument();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
     expect(question()).toHaveTextContent("The question: What do penguins eat?");
     expect(texts(within(thread()).getAllByRole("heading", { level: 3 }))).toEqual((["meaning_search", "word_search", "merge", "second_reading", "answer"] as const).map((id) => STEPS[id].name));
     // The steps that belong to the answer are told in it.
@@ -161,7 +163,7 @@ describe("how an answer was made", () => {
     expect(title()).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
     await reload();
-    expect(screen.queryByText("How this answer was made")).toBeNull();
+    expect(screen.queryByText("The steps of this answer")).toBeNull();
     expect(screen.getByRole("tab", { name: "Sources" })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -189,7 +191,30 @@ describe("how an answer was made", () => {
     expect(screen.getByRole("tabpanel", { name: "Sources" })).toHaveTextContent("Where it says so");
     fireEvent.keyDown(screen.getByRole("tab", { name: "Sources" }), { key: "ArrowRight" });
     expect(screen.getByRole("tab", { name: "Steps" })).toHaveFocus();
-    expect(screen.getByRole("tabpanel", { name: "Steps" })).toHaveTextContent("How this answer was made");
+    expect(screen.getByRole("tabpanel", { name: "Steps" })).toHaveTextContent("The steps of this answer");
+  });
+
+  it("opens at its first step, and each open step leads on to the next that opens", async () => {
+    await open();
+    await answered();
+    showSteps();
+    expect(step("Meaning search")).toHaveAttribute("aria-expanded", "true");
+    expect(step("Word search")).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(inside("Meaning search").getByRole("button", { name: "Next step: Word search" }));
+    expect(step("Word search")).toHaveAttribute("aria-expanded", "true");
+    expect(step("Word search")).toHaveFocus();
+    // The second reading did not run, so there is nothing to open in it: after the merge comes the answer.
+    expect(look("Merge").getByRole("button", { name: "Next step: Answer" })).toBeInTheDocument();
+    expect(look("Answer").queryByRole("button", { name: /^Next step/ })).toBeNull();
+  });
+
+  it("offers one thing to do after the steps: another cut of the file that is cited", async () => {
+    await open();
+    await answered();
+    showSteps();
+    const next = screen.getAllByRole("link", { name: /^Next: / });
+    expect(next.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Next: try another cut of Penguins", `/files/${encodeURIComponent(files[0])}?cut=try`]]);
   });
 
   it("keeps which steps are open, in this browser", async () => {
@@ -209,7 +234,7 @@ describe("how an answer was made", () => {
   it("shows the work under way as the steps come in", async () => {
     await open();
     await ask("What do penguins eat?");
-    expect(screen.getByText("Searching your files")).toBeInTheDocument();
+    expect(screen.getByText("Looking through your files")).toBeInTheDocument();
     showSteps();
     expect(statuses()).toEqual(Array(5).fill("waiting"));
     await say(...searched());
@@ -221,7 +246,7 @@ describe("how an answer was made", () => {
     await say(...written);
     await say();
     expect(statuses()).toEqual(["done", "done", "done", "skipped", "done"]);
-    expect(step("Answer")).toHaveAccessibleDescription("2 passages sent on");
+    expect(step("Answer")).toHaveAccessibleDescription("2 passages sent to the model");
     expect(look("Answer").getByText("Finished. 64 tokens written")).toBeInTheDocument();
   });
 
@@ -278,7 +303,7 @@ describe("how an answer was made", () => {
     expect(screen.getByText("Found")).toBeInTheDocument();
     expect(screen.getByText("Found 4 passages and gave the best 2 to gpt-oss-120b, but no answer came back.")).toBeInTheDocument();
     showSteps();
-    expect(screen.queryByText("How this answer was made")).toBeNull();
+    expect(screen.queryByText("The steps of this answer")).toBeNull();
     expect(title(WITHOUT_ANSWER)).toBeInTheDocument();
     expect(step("Answer")).toHaveAccessibleDescription("Failed. Groq temporarily unavailable.");
     const answer = look("Answer");
@@ -296,7 +321,7 @@ describe("an answer that failed before its first step", () => {
     await say(["error", { code: "too_many_requests", message: "Too many questions." }], ["done", { answer: "", metrics }]);
     await say();
     expect(screen.getByRole("alert")).toHaveTextContent("Too many questions.");
-    for (const name of ["Show the steps", "Why?", "How this answer was made", WITHOUT_ANSWER]) expect(screen.queryByText(name)).toBeNull();
+    for (const name of ["Show the steps", "Why?", "The steps of this answer", WITHOUT_ANSWER]) expect(screen.queryByText(name)).toBeNull();
   });
 });
 
@@ -559,7 +584,8 @@ describe("what a step shows", () => {
     await say();
     const answer = look("Answer");
     expect(["Finding the passages", "Writing the answer", "In all"].map((name) => answer.getByText(name).nextElementSibling!.textContent)).toEqual(["time: 120 ms", "time: 1.1 s", "time: 1.2 s"]);
-    expect(screen.getByText(/^· found /)).toHaveTextContent("1.2 s · found 2 passages in 120 ms · wrote in 1.1 s");
+    // Under the answer the whole time alone: what is in it takes a press.
+    expect(screen.queryByText(/wrote in|found 2 passages/)).toBeNull();
     // What each of them is takes a press, so that a phone can say it too.
     fireEvent.click(screen.getByRole("button", { name: "1.2 s, what these times are" }));
     expect(screen.getByRole("dialog", { name: "How long it took" })).toHaveTextContent("Finding the passages120 msWriting the answer1.1 sIn all1.2 s");
@@ -665,9 +691,9 @@ describe("a search for passages only", () => {
     passagesOnly();
     await ask("What do penguins eat?");
     expect(asked("/api/v1/search")).toMatchObject([{ query: "What do penguins eat?", return_steps: true }]);
-    expect(screen.getByText("Searched 4 passages: 4 by meaning + 3 by words, merged 4, read 4 again, kept 2")).toBeInTheDocument();
     showSteps();
-    expect(title("How these passages were found")).toBeInTheDocument();
+    expect(title("The steps of this search")).toBeInTheDocument();
+    expect(screen.getByText("Searched 4 passages: 4 by meaning + 3 by words, merged 4, read 4 again, kept 2")).toBeInTheDocument();
     expect(texts(within(thread()).getAllByRole("heading", { level: 3 }))).toEqual(["Meaning search", "Word search", "Merge", "Second reading", "Keep the best few"]);
     everyStep();
     expect(within(thread()).queryByText("The prompt")).toBeNull();
@@ -765,7 +791,7 @@ describe("on a phone", () => {
     expect(screen.queryByText("Where it says so")).toBeNull();
     showSteps();
     const drawer = screen.getByRole("dialog", { name: "Sources and steps of the answer" });
-    expect(within(drawer).getByText("How this answer was made")).toBeInTheDocument();
+    expect(within(drawer).getByText("The steps of this answer")).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     expect(drawer).not.toHaveAttribute("open");
     fireEvent.click(screen.getByLabelText("Passage 1, from Penguins"));

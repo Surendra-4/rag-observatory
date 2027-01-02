@@ -12,6 +12,7 @@ import { signInAs } from "../setup/accountServer";
 import { FULL, HOSTED, MODEL_NOT_IN_USE, NOT_DOWNLOADED, NOT_IN_OLLAMA, NO_CHAT_MODEL, NO_DISK, NO_OCR, NO_OLLAMA, NO_RERANKER, OFF } from "../setup/serverSetup";
 import { json, standInForFetch, type Sent } from "../unit/studyServer";
 import { expectAccessible } from "../setup/accessible";
+import { noteWhatTheServerSays } from "@/lib/serverSays";
 
 /** A file of the server's own code. */
 const serverFile = (file: string) => readFileSync(path.resolve(__dirname, "../../../src", file), "utf8");
@@ -94,6 +95,16 @@ function lines(group: string) {
 }
 
 describe("a member", () => {
+  it("is told where the settings that are theirs to change are, since none is on this page", async () => {
+    await open();
+    const note = screen.getByText("To try other settings on your own files").parentElement!;
+    expect(within(note).getByRole("link", { name: "Files" })).toHaveAttribute("href", "/files");
+    expect(within(note).queryByRole("link", { name: "Build" })).toBeNull(); // this server has no pipelines
+    act(() => noteWhatTheServerSays({ pipelines: true }));
+    expect(within(note).getByRole("link", { name: "Build" })).toHaveAttribute("href", "/build");
+    act(() => noteWhatTheServerSays({}));
+  });
+
   it("reads how a hosted server is set up, what it leaves out, and why", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();

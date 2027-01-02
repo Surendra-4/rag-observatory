@@ -57,11 +57,11 @@ async function openPage() {
   await act(async () => { render(<UploadsProvider account={account}><AskProvider><LibraryFollowsUploads /><FilesPage /><UploadsDock /></AskProvider></UploadsProvider>); });
 }
 
+/** Choosing them adds them. */
 function chooseAndAdd(where: HTMLElement) {
   fireEvent.drop(within(where).getByRole("button", { name: /^Drop files here/ }), {
     dataTransfer: { files: [file("Gas bill.txt", 1024), file("Boiler manual.pdf", 20 * MB)] },
   });
-  fireEvent.click(within(where).getByRole("button", { name: "Add to the library" }));
 }
 
 /** The uploads dock, by its title: once there are files, "Delete all files" is a region of the page too. */

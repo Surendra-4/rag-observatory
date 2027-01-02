@@ -44,6 +44,17 @@ describe("the first screen", () => {
     expect(await screen.findAllByRole("link", { name: "Add a file first" })).toHaveLength(3);
   });
 
+  it("says until there is a test question what to do first and what is seen after it", async () => {
+    serve();
+    await openRoom();
+    expect(await screen.findByText("Start with one test question")).toBeInTheDocument();
+    expect(screen.getByText(/Run it, and you see whether that passage was found/)).toBeInTheDocument();
+    cleanup();
+    serve([]);
+    await openRoom();
+    expect(await screen.findByText("Start by adding a file")).toBeInTheDocument();
+  });
+
   it("offers the same three for a test set that is empty, and says which", async () => {
     serve().addSet("Exam week", []);
     await openRoom();
@@ -429,9 +440,12 @@ describe("results", () => {
     const results = part("Results");
     await within(results).findByText(/over 1 of 3 questions so far\./);
     expect(within(results).queryByText("Take this measurement elsewhere")).toBeNull();
+    expect(within(results).queryByRole("link", { name: /^Next: / })).toBeNull();
     await act(async () => { fireEvent.change(within(results).getByLabelText("Run"), { target: { value: "run-2" } }); });
     expect(await within(results).findByText("Take this measurement elsewhere")).toBeInTheDocument();
     expect(within(results).getByRole("button", { name: "As a table (CSV)" })).toBeInTheDocument();
+    // And one thing to do with what came out.
+    expect(within(results).getByRole("link", { name: "Next: change one stage in Build, then measure again" })).toHaveAttribute("href", "/build");
   });
 
   it.each([["waiting", "No question has a value yet."], ["going", "No question has a value yet."], ["done", "It says nothing about any of these questions."]] as const)("say of a metric without a value, of a run that is %s: %s", async (state, words) => {

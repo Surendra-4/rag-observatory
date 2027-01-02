@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { useAskAbout } from "@/components/files/useAskAbout";
 import { Button } from "@/components/ui/Button";
-import { AlertIcon, CheckIcon, ChevronIcon, CloseIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckIcon, ChevronIcon, CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { ApiError } from "@/lib/api";
+import { ApiError, type DocumentSummary } from "@/lib/api";
+import { useAsk } from "@/lib/ask/AskContext";
 import { useBatches, useUploads } from "@/lib/uploads/UploadsContext";
 import { heldBack, type Batch } from "@/lib/uploads/manager";
 import { cn } from "@/lib/utils/cn";
@@ -30,6 +32,21 @@ function problemsOf({ result }: Batch) {
 /** The files of a batch whose text the library had already. */
 const copiesOf = ({ result }: Batch) => result?.already_here ?? [];
 const nothingNew = (b: Batch) => b.status === "done" && copiesOf(b).length > 0 && copiesOf(b).length === b.result?.successes.length;
+
+/** The files that the batches in sight have added, as the library lists them: what there now is to ask about. */
+function addedBy(batches: Batch[], library: DocumentSummary[] | null): string[] {
+  const ids = new Set<string>();
+  for (const { result, status } of batches) {
+    if (!result || !library || (status !== "done" && status !== "failed")) continue;
+    // One whose text was there already is there under the name it had.
+    for (const { doc_id } of result.already_here ?? []) if (library.some((d) => d.doc_id === doc_id)) ids.add(doc_id);
+    for (const name of result.successes) {
+      const [newest] = library.filter((d) => d.document_name === name || d.source_path === name).sort((a, b) => (b.added_at ?? 0) - (a.added_at ?? 0));
+      if (newest) ids.add(newest.doc_id);
+    }
+  }
+  return [...ids];
+}
 
 /** "Gas bill.txt", or "Gas bill.txt and 2 more files": the batch, in a line of text. */
 const titleOf = ({ names }: Batch) => (names.length > 1 ? `${names[0]} and ${plural(names.length - 1, "more file")}` : names[0]);
@@ -80,6 +97,7 @@ let said = 0;
 export function UploadsDock() {
   const uploads = useUploads();
   const batches = useBatches(uploads);
+  const { library } = useAsk();
   const [open, setOpen] = React.useState(true);
   // Each start, end and failure is added as a line of its own, so none is lost or merged with another.
   const [lines, setLines] = React.useState<Array<{ key: number; text: string }>>([]);
@@ -124,6 +142,8 @@ export function UploadsDock() {
     if (uploads.getSnapshot().length) toggle.current?.focus();
   };
 
+  // Offered once nothing is on its way any more.
+  const added = batches.some(active) ? [] : addedBy(batches, library);
   const heading = batches.some(active) ? "Adding files" : batches.some(lacking) ? "Not everything was added" : batches.some(troubled) ? "Files added, with a problem" : batches.every(nothingNew) ? "Nothing new to add" : "Files added";
   return (
     <>
@@ -155,6 +175,11 @@ export function UploadsDock() {
                 />
               ))}
             </ul>
+            {open && added.length > 0 && (
+              <div className="border-t border-border px-4 py-3">
+                <AskAdded ids={added} onAsk={act(() => batches.filter((b) => b.status === "done").forEach((b) => uploads.dismiss(b.id)))} />
+              </div>
+            )}
             {open && uploads.forgetful && (
               <p className="border-t border-border px-4 py-2.5 text-sm text-fg-muted">This browser stores nothing for this site, so this may show again after a reload.</p>
             )}
@@ -162,6 +187,17 @@ export function UploadsDock() {
         </section>
       )}
     </>
+  );
+}
+
+/** The way on once files are in: to Ask, about the one that was added, or about all of them. */
+function AskAdded({ ids, onAsk }: { ids: string[]; onAsk: () => void }) {
+  const askAbout = useAskAbout();
+  const one = ids.length === 1;
+  return (
+    <Button className="w-full" onClick={() => { askAbout(one ? ids[0] : null); onAsk(); }}>
+      <SearchIcon />{one ? "Ask about this file" : "Ask your files"}
+    </Button>
   );
 }
 
