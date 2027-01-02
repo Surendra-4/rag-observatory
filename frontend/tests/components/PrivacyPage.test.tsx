@@ -530,7 +530,7 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     expect(short).toHaveTextContent("To answer you, the site sends your question and the passages it found to the chat model. They can be in another country than you.");
     expect(short).toHaveTextContent("Answers: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.");
     expect(short).toHaveTextContent("You can also say no to some of it. If you ask me for any of this, I answer within four weeks.");
-    expect(short).toHaveTextContent("Your age: the site is for people of 13 and over. Under 18, a parent or guardian has to agree. See People under 18.");
+    expect(short).toHaveTextContent("Your age: the site is for people of 18 and over. See People under 18.");
     expect(short.textContent!.split(/\s+/).length).toBeLessThanOrEqual(300);
     for (const link of within(short).getAllByRole("link")) expect(document.querySelector(link.getAttribute("href")!)).toBeInTheDocument();
     expect(document.querySelector("section")).toBe(short); // before every other part
@@ -567,7 +567,7 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
   it("is right about what an account needs, and that nobody is asked how old they are", () => {
     render(<Privacy />);
     expect(part("Why it keeps this")).toHaveTextContent("For an account the site needs an email address, and a password or a sign-in with Google or GitHub. Without those you cannot have one. Your name is up to you");
-    expect(part("People under 18")).toHaveTextContent("The site does not ask how old you are, so I may not know. If you know of an account of someone under 13, write to me, and I delete it.");
+    expect(part("People under 18")).toHaveTextContent("The site does not ask how old you are.");
     const asked = server.match(/^class SignupRequest\(BaseModel\):\n((?: {4}\w+: .*\n)+)/m)![1];
     expect(asked.trim().split("\n").map((line) => line.trim())).toEqual(["email: EmailStr", expect.stringMatching(/^password: str = /), expect.stringMatching(/^name: Optional\[str\] = Field\(default=None/)]);
   });
@@ -635,22 +635,18 @@ describe("what it says of who keeps this, why, and what a person can ask", () =>
     expect(part("Questions and complaints")).toHaveTextContent(COMPLAIN);
   });
 
-  it("tells a younger reader in a few plain sentences what to ask, what to leave out, and how to see and undo what is kept", () => {
+  it("tells somebody too young not to make an account, and what to do with one they have", () => {
     render(<Privacy />);
     const young = part("People under 18");
-    expect(young).toHaveTextContent("The site is for people of 13 and over. If you are younger, please do not make an account. If you are under 18, ask a parent or guardian first: they have to agree to the Terms for you.");
-    expect(within(young).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Do not put your address, your school, your phone number or other private things into a file or a question.",
-      "An AI writes the answers, not a person. It can be wrong, so check what it says against the passages.",
-      "You can turn off the counting, and delete files, conversations or your account: What you can do yourself says how. Your parent can help you.",
-      "To see what the site has about you, look on the Account page and in the app, or write to me. A parent or guardian can write too. I may ask them to show that the account is yours.",
-      "There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.",
-      "New findings by mail are for people of 16 and over. If you are younger, a parent or guardian can ask for them with their own address.",
+    // The whole part: nothing of a parent who agrees, and no promise to look for an account or delete one unasked.
+    expect(Array.from(young.querySelectorAll("p"), (p) => p.textContent)).toEqual([
+      "The site is for people of 18 and over. If you are younger, please do not make an account. The site does not ask how old you are.",
+      "If you are under 18 and have an account, you may no longer use it. You, or a parent or guardian, can delete it (What you can do yourself says how) or write to me. I may ask a parent or guardian to show that the account is their child’s.",
     ]);
-    for (const link of within(young).getAllByRole("link").map((one) => one.getAttribute("href")!)) {
-      if (link.startsWith("#")) expect(document.querySelector(link)).toBeInTheDocument();
-      else expect(link).toBe("/account");
-    }
+    const links = within(young).getAllByRole("link").map((one) => one.getAttribute("href")!);
+    expect(links).toEqual(["#yourself", "#contact"]);
+    for (const link of links) expect(document.querySelector(link)).toBeInTheDocument();
+    expect(part("Who else gets your data")).toHaveTextContent("Nothing about you is sold, and no profile of you is built.");
     // No advertising and nothing of another company: the site is built of these alone.
     expect(Object.keys(JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")).dependencies).sort()).toEqual(["next", "react", "react-dom"]);
   });

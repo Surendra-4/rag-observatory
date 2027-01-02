@@ -103,7 +103,7 @@ describe("the form to ask for new findings", () => {
     offered();
     render(<AskForm />);
     expect(screen.getByText("When I publish a finding, I mail it to you. A few a month at most.")).toBeInTheDocument();
-    expect(screen.getByText(/^For people of 16 and over\. Nothing is sent until you press the button in the first mail\. Every mail has a link to stop them\./)).toBeInTheDocument();
+    expect(screen.getByText(/^For people of 18 and over\. Nothing is sent until you press the button in the first mail\. Every mail has a link to stop them\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy#mail");
     expect(address()).toHaveAttribute("type", "email");
     expect(address()).toBeRequired();

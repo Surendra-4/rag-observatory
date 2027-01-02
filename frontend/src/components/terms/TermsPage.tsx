@@ -7,11 +7,11 @@ import { REPO } from "@/components/layout/SiteFooter";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
 import { useHasPipelines } from "@/lib/serverSays";
-import { COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, PARENT_AGREES_BELOW, RUN_BY_MAKER, TERMS_OF_USE } from "@/lib/site";
+import { COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, RUN_BY_MAKER, TERMS_OF_USE } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 
 /** Change it whenever what the page says changes: whoever goes on using the site after that day agrees to the new terms. */
-const LAST_UPDATED = "27 December 2026";
+const LAST_UPDATED = "2 January 2027";
 
 /**
  * What a person may do here, and what one person who runs a site can promise. Every sentence is true of what the code does, also
@@ -68,8 +68,8 @@ export function TermsPage({ contact, server = null, law, roomsByCountry }: {
         </Part>
       )}
       <Part id="age" title="Who it is for">
-        <p>The site is for people of {FROM_AGE} and over. If you are younger, please do not make an account. When I learn of an account of someone under {FROM_AGE}, I delete it.</p>
-        <p>If you are under {PARENT_AGREES_BELOW}, ask a parent or guardian first. You may use the site only if they have agreed to these terms for you.</p>
+        <p>The site is for people of {FROM_AGE} and over. If you are younger, please do not make an account.</p>
+        <p>If you are under {FROM_AGE} and have an account, you may no longer use it. You, or a parent or guardian, can delete it on the <Link href="/account" className="link">Account page</Link>, or write to me.</p>
       </Part>
       <Part id="what" title="What you get">
         <p>The site is free to use. I do not promise that it always will be.</p>

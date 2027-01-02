@@ -8,7 +8,7 @@ import { SECTION } from "@/components/learn/SectionTitle";
 import { PageHeader } from "@/components/ui/Page";
 import type { ServerAsBuilt } from "@/lib/serverAsBuilt";
 import { useHasPipelines } from "@/lib/serverSays";
-import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, NEWSLETTER_FROM_AGE, PARENT_AGREES_BELOW, RUN_BY_MAKER } from "@/lib/site";
+import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, RUN_BY_MAKER } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 import { countedWith } from "@/lib/usageWords";
 import { cn } from "@/lib/utils/cn";
@@ -37,7 +37,7 @@ const PARTS = [
   { id: "deleting", title: "If you delete your account" },
   { id: "contact", title: "Questions and complaints" },
   { id: "stolen", title: "If data is lost or stolen" },
-  { id: "age", title: `People under ${PARENT_AGREES_BELOW}` },
+  { id: "age", title: `People under ${FROM_AGE}` },
   { id: "changes", title: "When this page changes" },
   { id: "account", title: "Your account" },
   { id: "files", title: "Your files" },
@@ -142,7 +142,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li><b>Answers</b>: an AI model writes them, not a person. They can be wrong: check them against their passages before you rely on them.</li>
           <li><b>How long</b>: most of it until you delete it, and what is counted for 12 months. See <a href="#kept" className="link">How long it is kept</a>.</li>
           <li><b>Your rights</b>: you can see what the site has about you, correct it, delete it and take it with you. You can also say no to some of it.{mail && ` If you ask me for any of this, I answer within ${ANSWERED_WITHIN}.`} See <a href="#rights" className="link">Your rights</a>.</li>
-          <li><b>Your age</b>: the site is for people of {FROM_AGE} and over. Under {PARENT_AGREES_BELOW}, a parent or guardian has to agree. See <a href="#age" className="link">People under {PARENT_AGREES_BELOW}</a>.</li>
+          <li><b>Your age</b>: the site is for people of {FROM_AGE} and over. See <a href="#age" className="link">People under {FROM_AGE}</a>.</li>
         </Part>
 
         <Part id="who" list={false}>
@@ -172,7 +172,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             {mail && <Kept what="To answer you">What you write to me, and the address you write from. You ask for this yourself, too.</Kept>}
           </dl>
           <p className="mt-6">
-            Where the law asks for your agreement, you give it by what you do: you make an account, add a file or ask a question. Under {PARENT_AGREES_BELOW}, a parent or guardian has to agree too.
+            Where the law asks for your agreement, you give it by what you do: you make an account, add a file or ask a question.
             You can <a href="#rights" className="link">take it back</a> at any time.
           </p>
           <p className="mt-4">
@@ -208,6 +208,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
             These companies can be in another country than you, and so can their computers. Your data then leaves your country, and the law there may protect it less.
             {place && ` The server and the database of this site are in ${place}.`} If you want to know what protects your data there, <a href="#contact" className="link">write to me</a>.
           </li>
+          <li>Nothing about you is sold, and no profile of you is built.</li>
         </Part>
 
         <Part id="admin" intro="Where people sign in, the admin has a page that nobody else can open. For every request the server checks that it is the admin’s account, and that its address is confirmed.">
@@ -308,18 +309,11 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
 
         <Part id="age" list={false}>
           <p className="mt-4">
-            The site is for people of {FROM_AGE} and over. If you are younger, please do not make an account. If you are under {PARENT_AGREES_BELOW}, ask a parent or guardian first: they have to agree to the Terms for you.
+            The site is for people of {FROM_AGE} and over. If you are younger, please do not make an account. The site does not ask how old you are.
           </p>
-          <ul className={cn(LIST, "mt-4")}>
-            <li>Do not put your address, your school, your phone number or other private things into a file or a question.</li>
-            <li>An AI writes the answers, not a person. It can be wrong, so check what it says against the passages.</li>
-            <li>You can turn off the counting, and delete files, conversations or your account: <a href="#yourself" className="link">What you can do yourself</a> says how. Your parent can help you.</li>
-            <li>To see what the site has about you, look on the <Link href="/account" className="link">Account page</Link> and in the app, or <a href="#contact" className="link">write to me</a>. A parent or guardian can write too. I may ask them to show that the account is yours.</li>
-            <li>There is no advertising here. Nothing about you is sold, no profile of you is built, and no other company’s tracking runs in your browser.</li>
-            <li>New findings by mail are for people of {NEWSLETTER_FROM_AGE} and over. If you are younger, a parent or guardian can ask for them with their own address.</li>
-          </ul>
           <p className="mt-4">
-            The site does not ask how old you are, so I may not know. If you know of an account of someone under {FROM_AGE}, <a href="#contact" className="link">write to me</a>, and I delete it.
+            If you are under {FROM_AGE} and have an account, you may no longer use it. You, or a parent or guardian, can delete it (<a href="#yourself" className="link">What you can do yourself</a> says how) or <a href="#contact" className="link">write to me</a>.
+            I may ask a parent or guardian to show that the account is their child’s.
           </p>
         </Part>
 
@@ -419,7 +413,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
           <li>The links to confirm and to stop carry a random code in their address. The log of requests holds it like any address. The code can do nothing but confirm or stop these mails.</li>
           <li>If a mail to you cannot be delivered, or you mark it as spam, the mail service can tell the site. The site then takes your address off the list, as if you had stopped.</li>
           <li>When you stop, your address is deleted at once. If you had confirmed, the site keeps a record for 3 years: when you asked, confirmed and stopped, how you stopped, which wording you saw, and your address only as a keyed hash. It is there so that I can show the mails were asked for.</li>
-          <li>These mails are for people of {NEWSLETTER_FROM_AGE} and over. The site does not ask your age.</li>
+          <li>These mails are for people of {FROM_AGE} and over. The site does not ask your age.</li>
           {byCountry && <li>Where accounts are not offered, these mails are not offered either. The feed of the Findings works everywhere.</li>}
         </Part>
 

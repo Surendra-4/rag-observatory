@@ -64,7 +64,7 @@ describe("new findings by mail on the Account page", () => {
 
   it("says where they go, how many, how to stop them and for whom", async () => {
     await page();
-    expect(panel().getByText(/^Sent to/)).toHaveTextContent("Sent to ada@example.com. A few a month at most. Stop them here or with the link in any of them. For people of 16 and over.");
+    expect(panel().getByText(/^Sent to/)).toHaveTextContent("Sent to ada@example.com. A few a month at most. Stop them here or with the link in any of them. For people of 18 and over.");
   });
 
   it.each([["none", false, "Off"], ["pending", true, "Waiting"], ["confirmed", true, "On"]] as const)("shows %s as it is", async (now, on, word) => {
