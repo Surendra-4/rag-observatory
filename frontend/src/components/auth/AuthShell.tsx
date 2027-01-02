@@ -8,7 +8,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="w-full max-w-[27rem] sm:rounded-card sm:border sm:border-border sm:bg-surface sm:px-10 sm:pb-8 sm:pt-9 sm:shadow-card">{children}</div>
       {/* The link stays under the sheet, not at the foot of the window, where a preview build's notice sits. */}
       <p className="mt-6 text-sm text-fg-muted">
-        <Link href="/privacy" className="relative rounded before:absolute before:-inset-x-4 before:-inset-y-3 hover:text-fg hover:underline">Privacy</Link>
+        <Link href="/privacy" className="relative rounded underline underline-offset-4 before:absolute before:-inset-x-4 before:-inset-y-3 hover:text-fg">Privacy</Link>
       </p>
     </div>
   );

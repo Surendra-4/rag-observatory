@@ -212,7 +212,8 @@ it("has the two lines on a site that does not know its server, and on no other",
 it("the list of the chapters leads to each, in their order, and says what is in it", () => {
   render(<ChapterList />);
   const list = within(at("chapters"));
-  expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([...COURSE.map(({ slug }) => chapterPath(slug)), GLOSSARY_PATH]);
+  // Beside the ways to the chapters there are the new words, each of which leads to what it means.
+  expect(list.getAllByRole("link").filter((link) => !link.hasAttribute("data-word")).map((link) => link.getAttribute("href"))).toEqual([...COURSE.map(({ slug }) => chapterPath(slug)), GLOSSARY_PATH]);
   COURSE.forEach(({ sections }, i) => { for (const { title } of sections) expect(list.getAllByRole("listitem")[i]).toHaveTextContent(title); });
   expect(screen.queryByText(/coming soon/i)).toBeNull();
   expect(LAB_GUIDE.length).toBeGreaterThan(0);

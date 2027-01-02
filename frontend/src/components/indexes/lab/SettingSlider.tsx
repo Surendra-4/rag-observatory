@@ -76,7 +76,7 @@ export function SettingsButton({ of, open, controls, compact, onToggle }: {
   onToggle: () => void;
 }) {
   return (
-    <Button variant="ghost" size="sm" className={cn("-me-4 shrink-0", !compact && "-my-2")} aria-expanded={open} aria-controls={controls} onClick={onToggle}>
+    <Button variant="ghost" size="sm" className={cn("shrink-0", !compact && "-my-2")} aria-expanded={open} aria-controls={controls} onClick={onToggle}>
       <span className={cn(compact && "max-sm:sr-only")}>Settings<span className="sr-only"> of {of}</span></span>
       <ChevronIcon className={cn("transition-transform duration-200", open && "rotate-180")} />
     </Button>

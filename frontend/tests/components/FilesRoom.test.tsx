@@ -19,6 +19,9 @@ const SKILLS: StoredFile = { id: "doc_skills", name: "Study skills.md", format: 
 const NOTES: StoredFile = { id: "doc notes", name: "Old notes", format: null, passages: plainPassages(1), source: null };
 
 const ADD_A_FILE = "Add a file. You can then watch it being read, cut into passages and turned into vectors.";
+/** A paragraph by all that it says: a new word in it is an element of its own, which explains it. */
+const paragraph = (said: string | RegExp) => (_: string, element: Element | null) =>
+  element?.tagName === "P" && (typeof said === "string" ? element.textContent === said : said.test(element.textContent ?? ""));
 
 let server: FilesServer;
 
@@ -75,7 +78,7 @@ describe("the Files page", () => {
   ])("adds up the files and says who can search them (%#)", async (files, sentence) => {
     server.files = files;
     await open();
-    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.getByText(paragraph(sentence))).toBeInTheDocument();
   });
 
   it("marks a file that is found by its words only, unless searches go through an index of the server", async () => {
@@ -221,7 +224,7 @@ describe("a library without files", () => {
 
   it("says what to do and what will happen to a file, step by step", async () => {
     await open();
-    expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+    expect(screen.getByText(paragraph(ADD_A_FILE))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Drop files here/ })).toHaveTextContent("Drop files here or click to browse");
     const steps = within(screen.getByRole("list", { name: "What happens to a file" })).getAllByRole("listitem");
     expect(steps.map((s) => within(s).getByRole("heading").textContent)).toEqual([STEPS.read.name, STEPS.cut.name, STEPS.embed.name, STEPS.store.name]);
@@ -237,14 +240,14 @@ describe("a library without files", () => {
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Enzymes speed up reactions." } });
     await act(async () => press("Add to the library"));
     expect(opened()).toEqual(["Open Lecture 3"]);
-    expect(screen.getByText("1 file, 1 passage. Only you can search them.")).toBeInTheDocument();
+    expect(screen.getByText(paragraph("1 file, 1 passage. Only you can search them."))).toBeInTheDocument();
   });
 
   it("is not taken for empty before the server has said so", async () => {
     server.keepWaiting("GET /documents");
     await open();
     expect(screen.getByText("Loading your files")).toBeInTheDocument();
-    expect(screen.queryByText(ADD_A_FILE)).toBeNull();
+    expect(screen.queryByText(paragraph(ADD_A_FILE))).toBeNull();
     expect(screen.queryByRole("button", { name: /^Drop files here|^Add files$/ })).toBeNull();
   });
 });
@@ -255,7 +258,7 @@ describe("a load that failed", () => {
     await open();
     expect(screen.getByRole("alert")).toHaveTextContent("Your files could not be loaded");
     expect(screen.getByRole("alert")).toHaveTextContent("The server could not read its files.");
-    expect(screen.queryByText(ADD_A_FILE)).toBeNull();
+    expect(screen.queryByText(paragraph(ADD_A_FILE))).toBeNull();
     expect(screen.queryByRole("list", { name: "What happens to a file" })).toBeNull();
 
     await act(async () => press("Try again"));
@@ -302,7 +305,7 @@ describe("a status that did not come", () => {
     server.refuse("GET /status", "The server is starting.", 503);
     await open();
     expect(screen.getByRole("alert")).toHaveTextContent(`${SAID}The server is starting.`);
-    expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument(); // adding works all the same
+    expect(screen.getByText(paragraph(ADD_A_FILE))).toBeInTheDocument(); // adding works all the same
 
     server.recover();
     await act(async () => press("Try again"));
@@ -371,7 +374,7 @@ describe("deleting every file", () => {
       expect(server.requests("DELETE", "/index").map((s) => s.query.get("confirm"))).toEqual(["true"]);
       expect(screen.getByText("Your files were deleted")).toBeInTheDocument();
       expect(screen.getByTestId("app")).toHaveTextContent("Looks in all of 0");
-      expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+      expect(screen.getByText(paragraph(ADD_A_FILE))).toBeInTheDocument();
     });
 
     it("puts the question as the name of a group, the keyboard on the safe answer, and gives it back", async () => {
@@ -434,7 +437,7 @@ describe("deleting every file", () => {
       expect(server.requests("DELETE", "/index").map((s) => s.query.get("confirm"))).toEqual(["true"]);
       expect(screen.getByText("Every file was deleted")).toBeInTheDocument();
       expect(screen.getByTestId("app")).toHaveTextContent("Looks in all of 0");
-      expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+      expect(screen.getByText(paragraph(ADD_A_FILE))).toBeInTheDocument();
     });
 
     it("says so when stored indexes may still hold their text", async () => {
@@ -455,7 +458,7 @@ describe("deleting every file", () => {
       expect(screen.queryByText("Every file was deleted")).toBeNull();
       answerNow();
       expect(await screen.findByText("Every file was deleted")).toBeInTheDocument();
-      expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+      expect(screen.getByText(paragraph(ADD_A_FILE))).toBeInTheDocument();
     });
 
     it("keeps the files on the page and says why when it did not work", async () => {

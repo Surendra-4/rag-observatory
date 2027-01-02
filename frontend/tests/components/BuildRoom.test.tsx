@@ -81,7 +81,7 @@ describe("the first screen", () => {
   it("says in one line what Ask goes through now, and offers four presets with what each changes", async () => {
     await open();
     expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("In use in Ask:As the site does it");
-    expect(screen.getByText("Whole sentences of 500 characters, both searches, three passages sent.")).toBeInTheDocument();
+    expect(screen.getByText("In use in Ask:").parentElement!.parentElement).toHaveTextContent("Whole sentences of 500 characters, both searches, three passages sent.");
     expect(within(screen.getByRole("list", { name: "What Facts changes" })).getAllByRole("listitem").map((one) => one.textContent)).toEqual([
       "Whole sentences of 300 characters", "The best ten read again", "One neighbor on each side sent too",
     ]);

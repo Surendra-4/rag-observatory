@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DoubleRule } from "@/components/brand/DoubleRule";
 import { WRAP } from "@/components/layout/wrap";
+import { Arrow } from "@/components/ui/Arrow";
 import { Numeral } from "@/components/ui/Numeral";
 import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
@@ -82,7 +83,4 @@ function WhatIsRag() {
   );
 }
 
-/** Drawn with the pen of the engraving, longer and finer than an icon. */
-export const Arrow = () => (
-  <svg viewBox="0 0 16 10" aria-hidden="true" className="ml-[0.5625rem] inline-block h-2.5 w-4 fill-none stroke-accent [stroke-width:1.4] transition-transform duration-300 group-hover:translate-x-1"><path d="M0 5H14M10 1l4 4-4 4" /></svg>
-);
+export { Arrow };

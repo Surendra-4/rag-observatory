@@ -15,7 +15,7 @@ export function useRest(howMany: number): { rest: string | undefined; toggle: Re
     rest: all ? undefined : "max-sm:hidden",
     toggle: (
       <div className="mt-1 flex justify-end sm:hidden">
-        <Button variant="ghost" size="sm" className="-me-4" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Fewer columns" : `Show ${plural(howMany, "more column")}`}</Button>
+        <Button variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Fewer columns" : `Show ${plural(howMany, "more column")}`}</Button>
       </div>
     ),
   };

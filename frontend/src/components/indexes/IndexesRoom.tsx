@@ -17,6 +17,7 @@ import { TryQuestion } from "./lab/TryQuestion";
 import { Vectors } from "./lab/Vectors";
 import { YourIndexes } from "./lab/YourIndexes";
 import { YourOwnSection } from "./lab/YourOwn";
+import { Helped } from "@/components/learn/words";
 
 /** The sections of the room, in the order of the work. The last one is there only on a server with indexes of its own. */
 const PARTS: ReadonlyArray<{ id: SectionId; title: string }> = [
@@ -42,7 +43,7 @@ export function IndexesRoom({ plate }: { /** The engraving beside its title. */ 
     <LabRoomProvider>
       <Builds>
         <PageHeader
-          title="Indexes" description="Build your own indexes over your passages, measure them, and see what each one saves and what it misses." plate={plate}
+          title="Indexes" description={<Helped text="Build your own indexes over your passages, measure them, and see what each one saves and what it misses." words={["vector-index", "chunk"]} />} plate={plate}
           actions={<MainAction />}
         />
         {/* The list is narrower than on the reading pages, and leaves the table of indexes the width it needs for its columns. */}

@@ -26,6 +26,7 @@ import { fileKind, fileTitle } from "./kinds";
 import { FileName } from "./FileName";
 import { FileSteps } from "./FileSteps";
 import { HowItWasCut } from "./HowItWasCut";
+import { Passages } from "@/components/learn/words";
 
 /** What the top of the page says of a file. The library knows it at once, the server a moment later. */
 interface Known {
@@ -95,7 +96,7 @@ export function FilePage({ id }: { id: string }) {
         title={<FileName name={file.name} className="italic" />}
         description={
           <>
-            {[fileKind(file.name), plural(file.passages, "passage"), file.addedAt && `added ${formatWhen(file.addedAt)}`].filter(Boolean).join(" · ")}
+            {fileKind(file.name)}{fileKind(file.name) && " · "}<Passages n={file.passages} />{file.addedAt && ` · added ${formatWhen(file.addedAt)}`}
             <span className="mt-0.5 flex items-start gap-2 text-base">
               <span className="grid h-6 shrink-0 place-items-center">{file.shared ? <PeopleIcon /> : <LockIcon />}</span>
               {file.shared ? `Everyone on this server can search it.${file.canDelete ? "" : " Only the admin can delete it."}` : "Only you can search it."}

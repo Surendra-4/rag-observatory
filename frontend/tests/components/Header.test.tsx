@@ -32,7 +32,7 @@ async function at(path: string) {
 const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
 const accountButton = () => screen.getByRole("button", { name: "Account: Sam" });
 const askButton = () => screen.queryByRole("button", { name: "Ask your files" });
-const roomsButton = () => screen.getByRole("button", { name: "Rooms" });
+const roomsButton = () => screen.getByRole("button", { name: "Menu" });
 // Not the rooms, and not the name at the top, which leads home.
 const accountLinks = () => screen.getAllByRole("link").filter((link) => !link.closest("nav") && link.getAttribute("href") !== "/");
 
@@ -82,14 +82,23 @@ it("the Tab key comes to the rooms, the question and the account in the order th
 
 describe("the rooms on a phone", () => {
   const items = () => screen.queryAllByRole("menuitem");
+  /** What an entry is called: its name, without the line under it. */
+  const named = (item: HTMLElement) => document.getElementById(item.getAttribute("aria-labelledby")!)!.textContent;
 
   it("are in a menu, the same five, with the open one marked", async () => {
     await at("/files/doc_1");
     expect(items()).toEqual([]);
     fireEvent.click(roomsButton());
-    expect(items().map((item) => [item.textContent, item.getAttribute("href"), item.getAttribute("aria-current")])).toEqual([
+    expect(items().map((item) => [named(item), item.getAttribute("href"), item.getAttribute("aria-current")])).toEqual([
       ["Ask", "/ask", null], ["Files", "/files", "page"], ["Indexes", "/indexes", null], ["How it works", "/learn", null], ["Findings", "/findings", null],
     ]);
+  });
+
+  it("say under each name what is there, as its description and not as its name", async () => {
+    await at("/files");
+    fireEvent.click(roomsButton());
+    expect(screen.getByRole("menuitem", { name: "Files" })).toHaveAccessibleDescription("Add the files you want to search");
+    expect(items().every((item) => document.getElementById(item.getAttribute("aria-describedby")!)!.textContent)).toBe(true);
   });
 
   it("are gone through with the arrow keys, and left with Escape, back on the button", async () => {
@@ -109,7 +118,7 @@ describe("the Support page", () => {
   const support = () => within(screen.getByRole("banner")).queryByRole("link", { name: "Support" });
   const inMenu = () => {
     fireEvent.click(roomsButton());
-    return screen.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href"), item.getAttribute("aria-current")]);
+    return screen.getAllByRole("menuitem").map((item) => [document.getElementById(item.getAttribute("aria-labelledby")!)!.textContent, item.getAttribute("href"), item.getAttribute("aria-current")]);
   };
   const FIVE = ["Ask", "Files", "Indexes", "How it works", "Findings"];
   afterEach(() => { vi.unstubAllEnvs(); });

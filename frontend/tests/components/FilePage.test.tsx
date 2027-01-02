@@ -89,7 +89,8 @@ describe("the top of a file's page", () => {
     expect(document.title).toBe("How memory works · The RAG Observatory");
     // Next puts a title of the route in place after the page, over the one the page gave.
     expect(metadata.title.absolute).toBe("");
-    expect(screen.getByText(/^PDF · 3 passages · added /)).toBeInTheDocument();
+    // The word "passages" explains itself, so the line is read as a whole.
+    expect(screen.getByText((_, element) => element?.tagName === "P" && /^PDF · 3 passages · added /.test(element.textContent ?? ""))).toBeInTheDocument();
     expect(screen.getByText("Only you can search it.")).toBeInTheDocument();
   });
 

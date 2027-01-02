@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Rich } from "@/components/findings/Rich";
 import { WRAP } from "@/components/layout/wrap";
+import { Onward } from "@/components/ui/Arrow";
 import { POSTS } from "@/content/findings";
 import { toFinding, type FindingSlug } from "@/lib/learn/findings";
 import { cn } from "@/lib/utils/cn";
@@ -28,7 +29,7 @@ export function Journal() {
             <div className="min-w-0">
               <h3 className="font-display text-[1.625rem] leading-[1.2] tracking-[-0.008em]">
                 {/* All of the entry leads to the post. */}
-                <Link href={`/findings/${slug}`} className="decoration-accent/50 decoration-1 underline-offset-[6px] before:absolute before:inset-0 before:rounded focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:outline-accent group-hover:underline"><Rich text={title} facts={facts} /></Link>
+                <Link href={`/findings/${slug}`} className="decoration-accent/50 decoration-1 underline-offset-[6px] before:absolute before:inset-0 before:rounded focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:outline-accent group-hover:underline"><Rich text={title} facts={facts} /><Onward /></Link>
               </h3>
               <p className="mt-2.5 max-w-[60ch] leading-[1.6] text-fg-muted"><Rich text={result} facts={facts} /></p>
             </div>

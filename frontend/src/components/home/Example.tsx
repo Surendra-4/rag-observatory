@@ -3,6 +3,7 @@
 import * as React from "react";
 import { intoView } from "@/components/citations/intoView";
 import { WRAP } from "@/components/layout/wrap";
+import { Passages } from "@/components/learn/words";
 import { ChevronIcon } from "@/components/ui/icons";
 import { RefMark } from "@/components/ui/Reference";
 import { WhenNear } from "@/components/ui/WhenNear";
@@ -90,7 +91,7 @@ export function Example({ documents, passages, children }: {
         <div aria-live="polite" className="grid gap-y-5 min-[56.3125rem]:gap-y-0 min-[56.3125rem]:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)_21.125rem]">
           <div key={`question ${turn}`} {...arriving(turn, 0, "min-w-0 min-[56.3125rem]:pr-7")}>
             <h2 className="text-2xl italic leading-[1.22] tracking-normal">{asked.question.replace(/ (?=\d)/g, "\u00a0")}</h2>
-            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">From the built-in example: four files, {formatNumber(passages)} passages.</p>
+            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">From the built-in example: four files, <Passages n={passages} />.</p>
           </div>
           <p key={`answer ${turn}`} dir="auto" {...arriving(turn, 1, cn(COLUMN, "font-display text-[1.03125rem] leading-[1.55] max-xl:min-[56.3125rem]:pr-0"))}>
             {inPrint(asked.answer, sources.length).map((part, i) => (typeof part === "string" ? part
@@ -104,7 +105,7 @@ export function Example({ documents, passages, children }: {
                   <li key={n} className="border-t border-border first:border-0">
                     <button type="button" aria-expanded={open === n} aria-controls={open === n ? `passage-${n}` : undefined} onClick={() => press(n)} className="group flex w-full items-center gap-2.5 rounded py-[0.4375rem] text-start [@media(pointer:coarse)]:min-h-11">
                       <span className="-ms-[3px] flex"><RefMark n={n} uncited={!cited.includes(n)} label={cited.includes(n) ? `Source ${n}` : `Source ${n}, not cited`} /></span>
-                      <cite className={cn("min-w-0 font-display text-[0.96875rem] italic leading-[1.35] decoration-accent decoration-1 underline-offset-4 group-hover:underline group-aria-expanded:underline min-[25rem]:whitespace-nowrap", !cited.includes(n) && "text-fg-muted")}>{titleOf(doc_id)}</cite>
+                      <cite className={cn("min-w-0 font-display text-[0.96875rem] italic leading-[1.35] underline decoration-accent/50 decoration-1 underline-offset-4 group-hover:decoration-accent group-hover:decoration-2 group-aria-expanded:decoration-accent min-[25rem]:whitespace-nowrap", !cited.includes(n) && "text-fg-muted")}>{titleOf(doc_id)}</cite>
                       <span className="ml-auto whitespace-nowrap tabular-nums text-fg-muted">
                         passage {(chunk_index ?? 0) + 1}
                       </span>

@@ -11,6 +11,7 @@ import { GuideStrip } from "@/components/learn/GuideStrip";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { Waiting } from "@/components/ui/Section";
+import { Helped } from "@/components/learn/words";
 import { useAsk } from "@/lib/ask/AskContext";
 import { withoutCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
@@ -137,7 +138,7 @@ function Made({ said, kept, shown, onPress }: { said: string; kept: boolean; sho
   return (
     <div className="group relative mt-1 flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 text-sm">
       <p className="min-w-0 text-pretty tabular-nums text-fg-muted">{said}</p>
-      <button type="button" onClick={onPress} className={cn("shrink-0 after:absolute after:inset-0 after:rounded-sm", shown ? "text-fg-muted" : "link")}>
+      <button type="button" onClick={onPress} className={cn("link shrink-0 after:absolute after:inset-0 after:rounded-sm", shown && "!text-fg-muted")}>
         {!kept ? "Why?" : shown ? "Steps shown" : "Show the steps"}
       </button>
     </div>
@@ -152,7 +153,7 @@ export function Start() {
     <div className="ask-scroll px-4 pb-6 pt-8 sm:px-8 sm:pt-[3.25rem]">
       <div className={COLUMN}>
         <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>What would you like to know?</h1>
-        <p className="mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">The answer comes only from your files, and shows the passages it rests on.</p>
+        <p className="mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted"><Helped text="The answer comes only from your files, and shows the passages it rests on." words={["chunk"]} /></p>
         <GuideStrip className="mt-6" />
         {known && (
           <section aria-labelledby="your-files" className="mt-8">
@@ -168,7 +169,7 @@ export function Start() {
                     type="button" onClick={() => { setLookIn(d.doc_id); document.getElementById(QUESTION_ID)?.focus(); }}
                     className="group flex min-h-[3.25rem] w-full items-center gap-4 py-2.5 text-start"
                   >
-                    <span className="min-w-0 flex-1 break-words font-display text-[1.1875rem] italic leading-[1.625rem] decoration-1 underline-offset-4 group-hover:text-accent-text group-hover:underline"><span className="sr-only">Ask about </span><FileName name={d.document_name} /></span>
+                    <span className="min-w-0 flex-1 break-words font-display text-[1.1875rem] italic leading-[1.625rem] underline decoration-accent/50 decoration-1 underline-offset-4 group-hover:text-accent-text group-hover:decoration-accent"><span className="sr-only">Ask about </span><FileName name={d.document_name} /></span>
                     <span className="shrink-0 text-sm tabular-nums text-fg-muted">{fileKind(d.document_name)}, {plural(d.chunk_count, "passage")}</span>
                     <ArrowRightIcon className="shrink-0 text-accent" />
                   </button>

@@ -15,6 +15,7 @@ import { FOUND, FOUND_AS_SUGGESTED } from "./found";
 import { Stage } from "./lab/Stage";
 import { SAY, SPREAD, TITLE } from "./look";
 import { Opens } from "./Opens";
+import { Helped } from "@/components/learn/words";
 
 const LESSON = LAB_GUIDE.find(({ id }) => id === "first-index")?.learn;
 const KINDS = Object.keys(FOUND) as BasicKind[];
@@ -30,7 +31,7 @@ export function LabDemo() {
       <div className="border-t border-border pb-14 pt-14 sm:pb-[4.75rem] sm:pt-[4.75rem]">
         <Stage vectors={versioned(libraryFile.vectors)}>
           <h2 id="lab-title" className={TITLE}>Try it here</h2>
-          <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>{LESSON} Build one over the passages of the example and see both, measured in your own browser.</p>
+          <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>{LESSON && <Helped text={LESSON} words={["vector-index"]} />} Build one over the passages of the example and see both, measured in your own browser.</p>
         </Stage>
         {/* In one column the last rule of the lab is right above this. */}
         <div className={cn(SPREAD, "mt-3 !gap-y-0 min-[56.3125rem]:mt-10 min-[56.3125rem]:border-t min-[56.3125rem]:border-border min-[56.3125rem]:pt-3")}>

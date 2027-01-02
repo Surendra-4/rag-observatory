@@ -58,7 +58,7 @@ export function costOf(data: PassageVectors, { list }: Extract<Asked, { source: 
 export function SeeQuestions({ data, asked, measured }: { data: PassageVectors; asked: Asked; measured: { name: string; recalls: readonly number[] } | null }) {
   const texts = asked.source === "past" ? asked.list : asked.list.map((id) => nameOf(data.passages, id)).map(({ inline, preview }) => `${inline}: ${preview}`);
   return (
-    <Popover title={texts.length === 1 ? "The question" : `The ${plural(texts.length, "question")}`} align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm" className="-me-4">See the questions</Button>}>
+    <Popover title={texts.length === 1 ? "The question" : `The ${plural(texts.length, "question")}`} align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm">See the questions</Button>}>
       {measured && <p className="mb-1 text-sm text-fg-muted">Beside each, the recall of {measured.name}.</p>}
       <ol className="divide-y divide-border">
         {texts.map((text, i) => (

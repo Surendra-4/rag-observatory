@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Held } from "@/components/ui/Arrow";
 import { FileName } from "@/components/files/FileName";
 import { ChevronIcon } from "@/components/ui/icons";
 import { Thread, ThreadStep } from "@/components/ui/Thread";
@@ -92,20 +93,22 @@ function Asked({ question, line, onOpen, children }: { question: string; line: L
   const [open, setOpen] = React.useState(false);
   const [made, setMade] = React.useState(false);
   const said = (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0">
       <span className="sr-only">The question: </span>
       <bdi dir="auto" className="font-display text-base italic leading-6 text-fg-muted">{question}</bdi>
+      {/* Next to the question, where there is something to open. */}
+      {children && <Held><ChevronIcon className="ms-1.5 inline-block align-[-0.2em] text-accent-text transition-transform group-open:rotate-180" /></Held>}
       {line.status !== "running" && line.said && <span className="block break-words text-sm leading-5 text-fg-muted">{lineWithName(line)}</span>}
     </span>
   );
   if (!children) return <p className="mb-3 mt-0.5 flex">{said}</p>;
   return (
-    <details className="mb-3 mt-0.5" open={open}>
+    <details className="group mb-3 mt-0.5" open={open}>
       <summary
-        className="!flex w-full items-start hover:[&_bdi]:text-fg"
+        className="!flex w-full items-start hover:bg-accent/[0.05] hover:[&_bdi]:text-fg"
         onClick={(e) => { e.preventDefault(); setMade(true); setOpen(!open); onOpen?.(!open); }}
       >
-        {said}<ChevronIcon className="mt-1 text-fg-muted" />
+        {said}
       </summary>
       {made && <div className="pb-4 pt-4"><Part id="question" line={line} steps={null}>{children}</Part></div>}
     </details>

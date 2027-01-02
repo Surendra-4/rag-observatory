@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Held } from "@/components/ui/Arrow";
 import { ChevronIcon } from "@/components/ui/icons";
 import type { Mark, QuestionResult, WholeRun } from "@/lib/api/evaluate";
 import { holds } from "@/lib/evaluate/marks";
@@ -43,17 +44,18 @@ export function QuestionRow({ row, k, metric, metrics, texts, leftOut, fileName,
   const inTexts = nameIn(texts, result);
   return (
     <li>
-      <div className="relative grid grid-cols-[minmax(0,1fr)_1rem] items-start gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_5.5rem_1rem]">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] items-start gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_5.5rem]">
         <h4 className="min-w-0 font-normal">
           <button
             type="button" aria-expanded={open} aria-controls={panel} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}
             className="block w-full break-words text-start font-display text-[1.125rem] italic leading-snug after:absolute after:-inset-x-2 after:inset-y-0 after:rounded focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent [@media(hover:hover)]:hover:after:bg-accent/[0.05]"
           >
             <bdi dir="auto">{question.question}</bdi>
+            {/* Next to the question: it says that the line opens. */}
+            <Held><ChevronIcon className={cn("ms-1.5 inline-block align-[-0.15em] not-italic text-accent-text transition-transform duration-200", open && "rotate-180")} /></Held>
           </button>
         </h4>
-        <ChevronIcon aria-hidden="true" className={cn("mt-1 text-fg-muted transition-transform duration-200 sm:order-last", open && "rotate-180")} />
-        <span className="flex min-h-6 items-center max-sm:col-span-2 max-sm:justify-between max-sm:gap-4 sm:contents">
+        <span className="flex min-h-6 items-center max-sm:justify-between max-sm:gap-4 sm:contents">
           <span className="sm:pt-1">{drawn && <Squares small squares={top} are={`The first ${k} passages, a right one filled`} />}</span>
           <span className={cn("text-end text-[0.9375rem] leading-7 tabular-nums", value == null ? "text-fg-muted" : "font-semibold")}>
             <span className="sr-only">{wordsOf(metric).name}: </span>{value == null ? whyNoneInShort(metric, result) : ofOne(metric, value)}

@@ -12,7 +12,8 @@ const VARIANTS = {
   /** Asking a question: the same look, under the name it has where questions are asked. */
   ask: MAIN,
   secondary: OUTLINED,
-  ghost: "border-transparent text-fg hover:bg-fg/[0.06] active:bg-fg/[0.12]",
+  /** The quietest: a faint border and no fill. It still says at rest that it can be pressed. */
+  ghost: "border-border-strong/40 text-fg hover:border-fg hover:bg-fg/[0.06] active:bg-fg/[0.12]",
   /** Opens a confirmation. In ink like any other: wine red says that something is wrong or about to be destroyed, and nothing is yet. */
   warn: OUTLINED,
   /** The confirmation itself, the press that destroys: with an icon, and words that say what goes. */

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils/cn";
 import { plural } from "@/lib/utils/format";
 import { ConversationList } from "./ConversationList";
 import { QUESTION_ID } from "./heading";
+import { Passages } from "@/components/learn/words";
 
 /** Leaves the conversation on screen, which stays in the list, for the box where the next one starts. */
 export function NewQuestion({ onPressed, className }: { onPressed?: () => void; className?: string }) {
@@ -61,7 +62,7 @@ function Library() {
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
-      {library && <p className="tabular-nums">{one ? plural(passages, "passage") : <><Link href="/files" className="hover:underline">{plural(library.length, "file")}</Link>, {plural(passages, "passage")}</>}</p>}
+      {library && <p className="tabular-nums">{one ? <Passages n={passages} /> : <><Link href="/files" className="underline underline-offset-4 hover:text-fg">{plural(library.length, "file")}</Link>, <Passages n={passages} /></>}</p>}
       <Elsewhere className="mt-1.5" />
     </div>
   );
