@@ -137,11 +137,11 @@ describe("two runs", () => {
   const run = (id: string, more: object = {}) => ({ id, made_at: 1, state: "done" as const, done: 5, of: 5, test_set: "s", test_set_name: "Mine", pipeline_name: null, k: 5, averages: {}, metrics: [], judged: 0, goes_on_at: null, why: null, ...more });
   const metric = (difference: number | null, low: number | null, high: number | null) => ({ id: "recall", a: 0.5, b: 0.6, difference, low, high, better: 1, worse: 1, same: 1 });
 
-  it("cannot be compared if they asked different questions, are the same one, or are not finished", () => {
+  it("cannot be compared if they asked different questions, are the same one, or aren’t finished", () => {
     expect(whyNot(run("a"), run("b"))).toBeNull();
     expect(whyNot(run("a"), run("a"))).toBe("Choose two different runs.");
     expect(whyNot(run("a"), run("b", { test_set: "t", test_set_name: "Other" }))).toBe("These two asked different questions: “Mine” and “Other”. Only runs on the same test set can be compared.");
-    expect(whyNot(run("a"), run("b", { state: "waiting" }))).toMatch(/not finished/);
+    expect(whyNot(run("a"), run("b", { state: "waiting" }))).toMatch(/isn’t finished/);
   });
 
   it("differ clearly only where the interval leaves out 0", () => {

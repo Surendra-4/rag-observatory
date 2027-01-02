@@ -111,8 +111,8 @@ function Latest({ exchange, turn, interrupted, showing, onPassage, onSteps }: Pa
  * of it does not say so.
  */
 const notKept = ({ written, mode, sources }: Exchange): string =>
-  sources.length || (!written && mode === "answer") ? "Its steps were not kept."
-    : written ? "Its sources and steps were not kept." : "Its steps were not kept, and there are no passages of it here.";
+  sources.length || (!written && mode === "answer") ? "Steps weren’t saved."
+    : written ? "Sources and steps weren’t saved." : "No steps or passages saved.";
 
 /** A question already answered in this conversation, as it was. Its passages may have been let go since, and its steps always are. */
 function Earlier({ exchange, turn, showing, onPassage, onSteps }: Panel & { exchange: Exchange; turn: number }) {
@@ -127,7 +127,7 @@ function Earlier({ exchange, turn, showing, onPassage, onSteps }: Panel & { exch
       <div className="mt-[1.125rem]">
         {written
           ? sources.length ? <CitedAnswer answer={written} sources={sources} onCite={(n) => onPassage(turn, n)} lit={shown} /> : <AnswerText>{withoutCitations(written)}</AnswerText>
-          : <p className="text-[1.0625rem] text-fg-muted">{mode === "passages" ? "A search for passages, without an answer." : "No answer was written."}</p>}
+          : <p className="text-[1.0625rem] text-fg-muted">{mode === "passages" ? "Passages only, no answer." : "No answer was written."}</p>}
       </div>
       {cutShort && <p className="mt-3 text-[0.9375rem] text-fg-muted">{STOPS_EARLY[cutShort]}</p>}
       {(cited.length > 0 || (mode === "passages" && sources.length > 0)) && <Sources exchange={exchange} open={shown} onOpen={(n) => onPassage(turn, n)} />}
@@ -167,7 +167,7 @@ export function Start() {
     <div className="ask-scroll px-4 pb-6 pt-8 sm:px-8 sm:pt-[3.25rem]">
       <div className={COLUMN}>
         <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>What would you like to know?</h1>
-        <p className="mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted"><Helped text="The answer comes only from your files, and shows the passages it rests on." words={["chunk"]} /></p>
+        <p className="mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted"><Helped text="Answers come only from your files, with the passages they used." words={["chunk"]} /></p>
         <SampleQuestions />
         <GuideStrip className="mt-6" />
         {known && (
@@ -227,13 +227,13 @@ export function NoFiles() {
   return (
     <div className="ask-scroll px-4 pb-10 pt-8 sm:px-8 sm:pt-[3.25rem]">
       <div className={cn(COLUMN, "max-w-[38rem]")}>
-        <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>{problem ? "Nothing can be asked right now." : !coming ? "Add your first file." : coming === 1 ? "Your file is being added." : "Your files are being added."}</h1>
+        <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>{problem ? "You can’t ask right now." : !coming ? "Add your first file." : coming === 1 ? "Your file is being added." : "Your files are being added."}</h1>
         {problem ? <LibraryProblem problem={problem} className="mt-6" /> : (
           <>
-            <p className="mb-6 mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">{coming ? "You can ask as soon as it is in." : "Then ask a question about it, and see which passages the answer comes from."}</p>
-            {draft.trim() && <p className="-mt-3 mb-6 max-w-[56ch] text-pretty break-words">Your question waits until then: <q dir="auto" className="font-display text-lg italic">{draft}</q></p>}
+            <p className="mb-6 mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">{coming ? "You can ask as soon as it’s in." : "Then ask a question about it, and see which passages the answer comes from."}</p>
+            {draft.trim() && <p className="-mt-3 mb-6 max-w-[56ch] text-pretty break-words">Your question is still here: <q dir="auto" className="font-display text-lg italic">{draft}</q></p>}
             <ErrorBox
-              title="The library could not be checked, so files may be missing here" error={error} className="mb-6"
+              title="Couldn’t refresh your files, so some may be missing" error={error} className="mb-6"
               onRetry={() => {
                 retry();
                 focusHeading(); // the button goes, and the focus with it

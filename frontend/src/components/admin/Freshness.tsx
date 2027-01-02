@@ -50,12 +50,12 @@ export function Freshness({ numbers, failed, paused, days, onDays, renewing, onR
         {numbers ? <Age from={numbers.numbers.as_of} at={numbers.at} /> : <span>No numbers yet. </span>}
         {/* It is there all the time, so that a screen reader is told once when it comes to say something. */}
         <span role="status" className="text-fg-muted">
-          {paused ? " Paused: nothing here was touched for 10 minutes. New numbers come as soon as you are back."
-            : failed ? " The latest try got nothing. The page keeps trying by itself." : " New numbers every 30 seconds."}
+          {paused ? " Paused after 10 idle minutes. Resumes when you’re back."
+            : failed ? " Last refresh failed. Retrying." : " New numbers every 30 seconds."}
         </span>
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Button size="sm" variant="secondary" loading={renewing} onClick={() => { pressed.current = true; onRenew(); }}><RefreshIcon />Renew now</Button>
+        <Button size="sm" variant="secondary" loading={renewing} onClick={() => { pressed.current = true; onRenew(); }}><RefreshIcon />Refresh</Button>
         <SegmentedControl
           label="Period" value={String(days)} onChange={(next) => onDays(Number(next) as Days)}
           options={PERIODS.map((n) => ({ value: String(n), label: `${n} days` }))}

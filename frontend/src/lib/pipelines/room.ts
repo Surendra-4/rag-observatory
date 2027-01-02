@@ -330,7 +330,7 @@ export class Room {
     if (!entry || this.state.saving) return Promise.resolve();
     this.set({ saving: true, problem: null });
     return this.here(pipelinesApi.changePipeline(id, { rev: entry.rev, in_use: on }), (now) => {
-      this.keep(now, on ? `Ask goes through “${now.name}” from now on.` : "Ask works as the site does it again.");
+      this.keep(now, on ? `Ask goes through “${now.name}” from now on.` : "Ask uses the default again.");
       const { opened } = this.state;
       this.set({ saving: false, ...(opened?.id === id && { opened: { ...opened, rev: now.rev } }) });
     }, (error) => {
@@ -366,7 +366,7 @@ export class Room {
     const tell = (patch: Partial<Making> & Pick<Making, "state">, said?: string) => {
       this.set({ making: { id, made, of, ...patch }, ...(said && { said }) });
     };
-    tell({ state: "going" }, "Making the passages.");
+    tell({ state: "going" }, "Building passages.");
     while (!signal.aborted) {
       let slice;
       try {
@@ -374,7 +374,7 @@ export class Room {
       } catch (e) {
         if (signal.aborted) return;
         const wait = e instanceof ApiError && e.status === 429 ? Number(e.details?.retry_after_s) : NaN;
-        if (!(wait > 0)) return tell({ state: "failed", why: asError(e).message }, `The passages are not all made. ${asError(e).message}`);
+        if (!(wait > 0)) return tell({ state: "failed", why: asError(e).message }, `Some passages aren’t built. ${asError(e).message}`);
         slice = { state: "wait" as const, made, of: of ?? 0, wait_s: wait, why: asError(e).message };
       }
       if (signal.aborted) return;
@@ -382,10 +382,10 @@ export class Room {
       ({ made } = slice);
       of = slice.of || of;
       this.noteSet(id, slice.state === "ready", made, of);
-      const far = `${plural(made, "passage")}${of ? ` of ${of}` : ""} made.`;
+      const far = `${plural(made, "passage")}${of ? ` of ${of}` : ""} built.`;
       if (slice.state === "ready") {
         this.stop = null;
-        return this.set({ making: null, said: `All ${plural(made, "passage")} are made.` });
+        return this.set({ making: null, said: `All ${plural(made, "passage")} are built.` });
       }
       if (slice.state === "no_room") return tell({ state: "no_room", why: slice.why }, `${far} ${slice.why ?? ""}`);
       if (slice.state === "wait") {
@@ -410,7 +410,7 @@ export class Room {
     const { making } = this.state;
     this.stop?.abort();
     this.stop = null;
-    if (making) this.set({ making: { ...making, state: "stopped", until: undefined, why: null }, said: "Stopped. What is made stays." });
+    if (making) this.set({ making: { ...making, state: "stopped", until: undefined, why: null }, said: "Stopped. Progress saved." });
   };
 
   // ---- Trying it ------------------------------------------------------------------ //

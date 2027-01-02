@@ -10,5 +10,5 @@ export function NewHere() {
   const { user } = useAuth();
   const { library } = useAsk();
   if (!user || !justMade(user) || !library || library.length) return null;
-  return <Note tone="success" title="Your account is ready" className="mt-6">One thing first: add a file. Then ask it something.</Note>;
+  return <Note tone="success" title="Your account is ready" className="mt-6">First, add a file. Then ask about it.</Note>;
 }

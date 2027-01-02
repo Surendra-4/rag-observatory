@@ -38,7 +38,7 @@ describe("where the chat model is not offered", () => {
 
   it("says in Settings that the model is not offered, and not that it cannot answer now", () => {
     render(<ChatModelState />);
-    expect(screen.getByText("is not offered where you are, so a question only brings up passages.")).toBeInTheDocument();
+    expect(screen.getByText("isn’t available where you are, so you only get passages.")).toBeInTheDocument();
     expect(screen.queryByText(/cannot answer now/)).toBeNull();
   });
 });

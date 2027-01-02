@@ -106,7 +106,7 @@ describe("AuthCard", () => {
   it("says so when it could not find out whether Google and GitHub can be used, and asks again", async () => {
     mocks.getProviders.mockRejectedValueOnce(new Error("offline"));
     render(<AuthCard mode="login" />);
-    expect(await screen.findByText(/We could not check whether you can use Google or GitHub here\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn’t load Google and GitHub sign-in\./)).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument(); // signing in with a password goes on working
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
@@ -254,7 +254,7 @@ describe("signing up where addresses are confirmed", () => {
     const code = screen.getByLabelText("Code");
     expect(code).toHaveFocus();
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
-    expect(code).toHaveAccessibleDescription(/We sent an email to a@b\.com ?\. Type the code in it here to finish signing up\. If you have an account already, the email says so instead\./);
+    expect(code).toHaveAccessibleDescription(/We sent an email to a@b\.com ?\. Enter the code from it to finish signing up\. If you already have an account, it says so instead\./);
     typeIn("Code", "1234 5678");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-1", "1234 5678"));

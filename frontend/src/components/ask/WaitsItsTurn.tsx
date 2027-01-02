@@ -16,7 +16,7 @@ export function WaitsItsTurn({ at }: { at: number }) {
   }, [at]);
   return (
     <p className="max-w-[42rem] text-pretty text-[1.0625rem] leading-7 text-fg-muted">
-      The chat model has no call free right now. Your question goes again by itself{" "}
+      The model is busy. Retrying{" "}
       {/* Whoever hears this page is told once, and not again every second. */}
       <span aria-hidden="true" className="tabular-nums">{inWords(left)}</span><span className="sr-only">{inWords(first)}</span>, unless you press Stop.
     </p>

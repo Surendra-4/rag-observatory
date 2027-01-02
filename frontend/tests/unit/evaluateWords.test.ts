@@ -34,9 +34,9 @@ describe("the words for a metric", () => {
     }
   });
 
-  it("speak of the manner of RAGAS and never of its score", () => {
+  it("never call a score of this site a RAGAS score", () => {
     const source = ["WhatToMeasure.tsx", "MetricCard.tsx"].map((file) => readFileSync(path.resolve(__dirname, "../../src/components/evaluate", file), "utf8")).join("\n");
-    expect(source).toContain("in the manner of RAGAS, and no RAGAS score");
+    expect(source).toContain("So these are not RAGAS scores.");
     for (const id of ids) expect(JSON.stringify(said(id))).not.toMatch(/RAGAS score/i);
   });
 
@@ -56,7 +56,7 @@ describe("the words for a metric", () => {
   });
 
   it("say that rules for English tell whether an answer declines", () => {
-    const rests = ids.filter((id) => said(id).what.endsWith("It is told by the words of the answer, by rules for English, so it can be wrong."));
+    const rests = ids.filter((id) => said(id).what.endsWith("Guessed from the answer’s wording by English rules, so it can be wrong."));
     expect(rests.sort()).toEqual(["declined_rightly", "declined_wrongly"]);
   });
 

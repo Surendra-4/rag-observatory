@@ -68,5 +68,5 @@ function inWords(stage: Stage, waiting: string | null): { label: string; value: 
 
 function howItEnded({ stopped, measured, of }: Ended): string {
   if (!stopped) return of === 1 ? "Measured again." : `Measured ${formatNumber(measured)} of ${formatNumber(of)}, with the exact scan.`;
-  return measured ? `Stopped after ${formatNumber(measured)} of ${formatNumber(of)}. What was measured stays.` : "Stopped before anything was measured.";
+  return measured ? `Stopped at ${formatNumber(measured)} of ${formatNumber(of)}. Results kept.` : "Stopped before anything was measured.";
 }

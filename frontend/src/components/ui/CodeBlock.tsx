@@ -23,7 +23,7 @@ export function CopyButton({ text }: { text: string }) {
       <Button size="sm" variant="secondary" onClick={() => void copy()}>
         <Swap show={state} labels={{ ready: <><CopyIcon />Copy</>, copied: <><CheckIcon className="text-success" />Copied</>, failed: <><AlertIcon className="text-danger" />Not copied</> }} />
       </Button>
-      <span role="status" className="sr-only">{state === "copied" ? "Copied." : state === "failed" ? "It could not be copied. Select the text and copy it yourself." : ""}</span>
+      <span role="status" className="sr-only">{state === "copied" ? "Copied." : state === "failed" ? "Couldn’t copy it. Select the text and copy it yourself." : ""}</span>
     </>
   );
 }

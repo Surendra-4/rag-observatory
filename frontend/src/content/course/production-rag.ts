@@ -361,7 +361,7 @@ export const chapter: WrittenChapter = {
           type: "sum",
           costs: "To move, you have to run it on the other side and check that it works.",
           without: "Even if you never move, the list is worth having, since it is what you need to build the same thing again.",
-          here: either("The code of this site is public, and its settings can be read under Settings.", "The code of this site is public, and its settings can be read under Settings. In [Build](/build), “Take it elsewhere” exports a pipeline as a file, or as LangChain or LlamaIndex code that notes what is only approximate. “Share a link” lets someone copy it. [Evaluate](evaluate:results) exports results for RAGAS or as a table."),
+          here: either("The code of this site is public, and its settings can be read under Settings.", "The code of this site is public, and its settings can be read under Settings. In [Build](/build), “Export” saves a pipeline as a file, or as LangChain or LlamaIndex code that notes what is only approximate. “Share a link” lets someone copy it. [Evaluate](evaluate:results) exports results for RAGAS or as a table."),
         },
       ],
     },

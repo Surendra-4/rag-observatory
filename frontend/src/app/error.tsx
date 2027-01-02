@@ -33,8 +33,8 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   const said = (
     <>
       {/* Said at once to whoever cannot see that the page changed. Out of sight: the header below says it to the others. */}
-      <p role="alert" className="sr-only">This page stopped working. Your files are safe.</p>
-      <PageHeader title="This page stopped working" description="Your files are safe. Try again, and reload the page if it keeps happening." />
+      <p role="alert" className="sr-only">Something broke on this page. Your files are safe.</p>
+      <PageHeader title="Something broke on this page" description="Your files are safe. Try again, or reload." />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <Button ref={wayOut} onClick={again}>Try again</Button>
         <Link href="/" className="link">Home page</Link>

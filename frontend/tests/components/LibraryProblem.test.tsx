@@ -17,7 +17,7 @@ vi.mock("@/lib/ask/AskContext", () => ({ useAsk: () => ask }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/files" }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
 
-const HEADING = "The stored files could not be opened";
+const HEADING = "Couldn’t open the stored files";
 const REASON = "The saved library is damaged, so the server started without it.";
 
 function status(library_problem: string | null): StatusResponse {

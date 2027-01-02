@@ -35,8 +35,8 @@ export function TryCut() {
         </Field>
         <Button type="submit" variant="secondary" loading={cut?.going}>Show the cuts</Button>
       </form>
-      {cut?.error && <ErrorBox title="The cut could not be tried" error={cut.error} onRetry={() => void room.tryCut(cut.with.doc)} className="max-w-[44rem]" />}
-      {cut?.answer && !holds && !cut.going && <Note className="max-w-[44rem]">This was cut before your last change. Press “Show the cuts” to see it as it is now.</Note>}
+      {cut?.error && <ErrorBox title="Couldn’t split the text" error={cut.error} onRetry={() => void room.tryCut(cut.with.doc)} className="max-w-[44rem]" />}
+      {cut?.answer && !holds && !cut.going && <Note className="max-w-[44rem]">Out of date. Press “Show the cuts” again.</Note>}
       {cut?.answer && <div className={cn("transition-opacity", !holds && "opacity-80")}><Drawing cut={cut.answer} file={files.find((file) => file.doc_id === cut.with.doc)} /></div>}
     </div>
   );
@@ -64,7 +64,7 @@ const Drawing = React.memo(function Drawing({ cut: { count, passages, larges, te
         <span className="font-display text-2xl">{plural(count, "passage")}</span>{" "}
         <span className="text-fg-muted">of {between(Math.min(...lengths), Math.max(...lengths))}</span>
       </p>
-      {beginning !== null && <p className={cn("mt-1 text-sm", LINE)}>This is a long file, so only its first {plural(beginning, "character")} were cut here. All of it is cut when the passages are made.</p>}
+      {beginning !== null && <p className={cn("mt-1 text-sm", LINE)}>Long file, so only the first {plural(beginning, "character")} are cut here. Building splits all of it.</p>}
       {file && beginning === null && !samePassages(draft, site) && <p className={cn("mt-1 text-sm text-fg-muted", LINE)}>As the site cuts it, this file has {formatNumber(file.chunk_count)}.</p>}
       {text === "put_together" && <p className={cn("mt-1 text-sm", LINE)}>This file was added before the site kept its text, so headings may be missed. Add it again to fix that.</p>}
       <p className={cn("mt-1 text-sm text-fg-muted", LINE)}>

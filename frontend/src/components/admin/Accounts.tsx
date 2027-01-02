@@ -61,7 +61,7 @@ export function Accounts({ live: { accounts, problems }, query, onQuery, me }: {
     <section id={ACCOUNTS_ID} aria-labelledby={id} className="border-t border-border py-9 lg:py-11">
       <h2 id={id} className="font-display text-[1.75rem] font-normal leading-tight tracking-[-0.012em]">Everyone with an account</h2>
       <p className="mt-1.5 max-w-[68ch] text-fg-muted">
-        Questions, searches and files are the numbers each account’s own Dashboard shows. Its searches include the one made for each question.
+        Questions, searches and files match each account’s own Dashboard. Searches include one per question. “not counted” means they turned counting off. Times are in your time zone.
         “not counted” is an account that has turned counting off: this page shows nothing of what it does. Times are in your own time zone.
       </p>
       <Field label="Find by name or address" htmlFor="admin-find" className="mt-5 max-w-[24rem]">
@@ -72,7 +72,7 @@ export function Accounts({ live: { accounts, problems }, query, onQuery, me }: {
       </Field>
       {!page ? (
         problems.accounts
-          ? <Note tone="warning" title="The accounts have not come yet" className="mt-5">{problems.accounts.message} The page keeps trying by itself.</Note>
+          ? <Note tone="warning" title="Still loading accounts" className="mt-5">{problems.accounts.message} Retrying.</Note>
           : <div className="mt-5"><Waiting label="Loading the accounts" /></div>
       ) : (
         <div aria-busy={stale} className={cn("mt-5 transition-opacity", stale && "opacity-60")}>

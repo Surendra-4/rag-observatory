@@ -51,11 +51,11 @@ export function MetricsPanel() {
   const { data, error } = usePolling(metricsApi.getMetricsSnapshot, 5000, isAdmin && live && active !== null);
   if (!isAdmin) return null;
   const tab = active ?? "";
-  const since = data ? `Counted since it started, ${formatUptime(data.uptime_s)} ago. Updates every 5 seconds.` : "Counted since it last started.";
+  const since = data ? `Counted since the last restart, ${formatUptime(data.uptime_s)} ago. Updates every 5 seconds.` : "Counted since the last restart.";
   return (
     <Part title="This server" description={live ? since : "Counted day by day, in the site’s own database."}>
       <Tabs tabs={TABS} active={tab} onChange={open} label="Server" className="mb-6" />
-      {!live ? <TabPanel id={tab} active={tab}>{KEPT[tab]}</TabPanel> : error ? <ErrorBox error={error} title="The numbers did not load. This page keeps trying by itself." /> : !data ? <Waiting label="Loading metrics" /> : (
+      {!live ? <TabPanel id={tab} active={tab}>{KEPT[tab]}</TabPanel> : error ? <ErrorBox error={error} title="Couldn’t load the numbers. Retrying." /> : !data ? <Waiting label="Loading metrics" /> : (
         <>
           <TabPanel id="overview" active={tab}><Overview data={data} /></TabPanel>
           <TabPanel id="speed" active={tab}><Speed data={data} /></TabPanel>
@@ -118,7 +118,7 @@ function Speed({ data }: { data: MetricsSnapshot }) {
   ];
   const scale = Math.max(1, ...steps.map(([, h]) => h?.p99 ?? h?.p95 ?? 0));
   return (
-    <Figure caption="Half of all runs finish within the typical time (the shorter bar), and 19 in 20 within the slow one (the longer bar). Answering a question includes finding its passages.">
+    <Figure caption="Short bar is the median, long bar the 95th percentile. Answer time includes retrieval.">
       <ul className="divide-y divide-border border-b border-t border-border border-t-accent">
         {steps.map(([label, h]) => (
           <li key={label} className="grid gap-x-8 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -180,8 +180,8 @@ function Requests({ data }: { data: MetricsSnapshot }) {
       {shown.length < rows.length && <Button size="sm" variant="secondary" className="mt-4" onClick={() => setAll(true)}>Show all {rows.length}</Button>}
       {/* As the note under a table in a book: what is counted, and what is not. */}
       <p className="mt-5 max-w-[62ch] text-sm text-fg-muted">
-        What the site and other programs asked this server for, apart from checks that it is running. A request failed if the server answered it with an error, 500 or higher.
-        An answer that the chat model broke off, or a file that could not be read, can belong to a request that did not fail: Overview counts those under Errors.
+        Requests from the site and API clients, without health checks. Failed means a 5xx.
+        A cut-off answer or unreadable file may not fail the request, but Overview counts it under Errors.
       </p>
     </>
   );

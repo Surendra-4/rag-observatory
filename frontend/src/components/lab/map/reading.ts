@@ -28,7 +28,7 @@ const CELL_MS = 700;
 const ALL_CELLS_MS = 8000;
 
 /** What cells and leaves have in common. Without a search `opened` is null. */
-function readOpened(one: "cell" | "leaf", middle: "Center" | "Middle", { cellOf, sizes, filled }: Cells, opened: readonly number[] | null) {
+function readOpened(one: "cell" | "leaf", middle: "Centre" | "Middle", { cellOf, sizes, filled }: Cells, opened: readonly number[] | null) {
   const { length } = opened ?? [];
   const allMarked = filled <= MOST_CENTRES;
   const key: KeyItem[] = [];
@@ -52,11 +52,11 @@ function readOpened(one: "cell" | "leaf", middle: "Center" | "Middle", { cellOf,
 }
 
 export function readCells(things: Things, { nlist, centred, scanned, keep }: CellsInside, cells: Cells, opened: readonly number[] | null): Reading {
-  const { length, pace, key, held, whereItIs } = readOpened("cell", centred ? "Center" : "Middle", cells, opened);
+  const { length, pace, key, held, whereItIs } = readOpened("cell", centred ? "Centre" : "Middle", cells, opened);
   const all = formatNumber(cells.cellOf.length);
   return {
     length, pace, key,
-    progress: (step) => (!step && scanned ? `${plural(nlist, "cell center")} compared, to choose the nearest`
+    progress: (step) => (!step && scanned ? `${plural(nlist, "cell centre")} compared, to choose the nearest`
       : `${step} of ${plural(length, "cell")} opened: ${formatNumber(held(step))} of ${all} ${things} compared`),
     facts: (id) => [whereItIs(id)],
     summary: { kind: "cells", cells: nlist, filled: cells.filled, centred, keep, opened: opened && length, compared: held() },
@@ -84,9 +84,9 @@ const NOT_COMPARED = "Not compared in this search";
 export function readGraph(things: Things, { graph, keep }: GraphInside, walk: Walk | null, nameOf: (id: number) => string): Reading {
   const compared = walk?.nodes.length ?? 0;
   const layerAt = (step: number) => walk?.layers.find(({ end }) => step < end);
-  const key: KeyItem[] = [{ sign: "link", words: "Link to a neighbor" }, { sign: "upper", words: "Also on an upper layer" }];
-  if (walk) key.push({ sign: "compared", words: "Compared" }, { sign: "way", words: "The way it took" });
-  if (walk?.layers.some(({ gap }) => gap)) key.push({ sign: "gap", words: "Part of the way that is not known" });
+  const key: KeyItem[] = [{ sign: "link", words: "Link to a neighbour" }, { sign: "upper", words: "Also on an upper layer" }];
+  if (walk) key.push({ sign: "compared", words: "Compared" }, { sign: "way", words: "Path taken" });
+  if (walk?.layers.some(({ gap }) => gap)) key.push({ sign: "gap", words: "Unknown part of the path" });
   return {
     length: compared,
     pace(step) {

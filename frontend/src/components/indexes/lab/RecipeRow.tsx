@@ -111,7 +111,7 @@ export function RecipeRow({ recipe, open, onToggle }: { recipe: Recipe; open: bo
               {setup && <Parts of={setup} refused={refused} onOpen={openOwn} />}
               {/* With nothing to build, how it searches is what someone opens it for. */}
               <Fold title="How a search goes" startsOpen={kind === "flat"}><div className="pb-5"><HowItSearches kind={kind} /></div></Fold>
-              <Fold title="What it saves, and what that costs">
+              <Fold title="Trade-offs">
                 <dl className="grid gap-x-14 gap-y-3 pb-5 pt-1 [@container(min-width:46rem)]:grid-cols-2">
                   {(Object.keys(ASPECTS) as Aspect[]).map((aspect) => (
                     <div key={aspect}><dt className="font-semibold">{ASPECTS[aspect]}</dt><dd className="max-w-[56ch] text-fg-muted">{trade[aspect]}</dd></div>

@@ -63,7 +63,7 @@ export function QuestionRow({ row, k, metric, metrics, texts, leftOut, fileName,
         </span>
       </div>
       <div id={panel} hidden={!open} className="pb-8 pt-1">
-        {open && (result.problem !== null ? <p className="max-w-[60ch] text-pretty">This question could not be measured: {result.problem} It is in no average.</p> : (
+        {open && (result.problem !== null ? <p className="max-w-[60ch] text-pretty">Couldn’t measure this question: {result.problem} It isn’t in any average.</p> : (
           <div className="space-y-7">
             <Part title="The words you marked">
               <Marks question={question} result={result} k={k} nameOf={(mark) => fileName?.(mark.doc_id) ?? inTexts(mark)} />

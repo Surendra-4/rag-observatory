@@ -11,7 +11,7 @@ import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 
 /** The server's own words, except where there are none. */
 function problem(e: unknown): Error {
-  if (!(e instanceof ApiError)) return new Error("You could not be signed out everywhere. Try again.");
+  if (!(e instanceof ApiError)) return new Error("Couldn’t sign you out everywhere. Try again.");
   // It may have happened all the same, and this session has then ended with the others.
   if (e.unanswered) return new Error("No answer came from the server. Check your connection, then reload this page: if you have to sign in again, you were signed out everywhere.");
   return e;

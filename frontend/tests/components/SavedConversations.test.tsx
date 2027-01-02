@@ -147,7 +147,7 @@ describe("saved conversations", () => {
   });
 
   describe("a question that is longer than the server takes", () => {
-    const REFUSAL = "A question can have at most 2,000 characters. Shorten it to ask it.";
+    const REFUSAL = "Questions can be up to 2,000 characters. Shorten yours.";
     const field = () => screen.getByRole("textbox", { name: /^(Question|Ask a follow-up)$/ });
     const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
     const send = () => act(async () => { fireEvent.keyDown(field(), { key: "Enter" }); });
@@ -189,7 +189,7 @@ describe("saved conversations", () => {
       keepOpenHere("alice", c.id);
       await open();
       expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
-      expect(screen.getByText("A question can have at most 2,000 characters, so this one can’t be asked again as it is.")).toBeInTheDocument();
+      expect(screen.getByText("This is over 2,000 characters and can’t be sent again as it is.")).toBeInTheDocument();
     });
   });
 
@@ -257,7 +257,7 @@ describe("saved conversations", () => {
       expect(screen.getByText("Looked in File 1 only")).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Earlier in this conversation" })).toHaveTextContent("How long can guests stay?");
       expect(screen.getByRole("button", { name: "Passage 2, from File 2" })).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Where it says so" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Cited passages" })).toBeInTheDocument();
       expect(screen.getByText("Pets need the landlord's written consent.")).toBeInTheDocument();
       expect(screen.getByLabelText("Ask a follow-up")).toBeInTheDocument();
 
@@ -418,14 +418,14 @@ describe("saved conversations", () => {
     it("is what it cites: another passage is not shown as a source because it is worded like the answer", async () => {
       await open();
       await ask("How long can guests stay?", answers("Up to three weeks in a row, and pets need the landlord's consent [2]."));
-      const from = passages("Where it says so");
-      expect(from.getByText("The answer cites these. A marked sentence is the closest in wording to the question and the answer.")).toBeInTheDocument();
+      const from = passages("Cited passages");
+      expect(from.getByText("The highlighted sentence is closest in wording to your question and the answer.")).toBeInTheDocument();
       expect(marked()).toEqual(["passage-2"]);
       expect(document.getElementById("passage-1")).toBeNull();
       expect(screen.getByText("Found in 1 file")).toBeInTheDocument();
       expect(used()).toEqual(["File 2"]);
       fireEvent.click(from.getByRole("button", { name: "Show 1 other passage" }));
-      expect(from.getByText("The answer does not cite this one.")).toBeInTheDocument();
+      expect(from.getByText("Not cited in the answer.")).toBeInTheDocument();
       expect(marked()).toEqual(["passage-2"]);
     });
 
@@ -433,7 +433,7 @@ describe("saved conversations", () => {
       const [c] = seed("alice", { turns: [turn("How long can guests stay?", "Up to three weeks in a row.")] });
       keepOpenHere("alice", c.id);
       await open();
-      expect(passages("Closest passages").getByText(/^This answer does not say which passages it rests on\. A marked sentence is the closest in wording/)).toBeInTheDocument();
+      expect(passages("Closest passages").getByText(/^This answer doesn’t cite a passage\. The highlighted sentence is closest in wording/)).toBeInTheDocument();
       expect(marked()).toEqual(["passage-1"]);
       expect(screen.getByText("Found in 2 files")).toBeInTheDocument();
       expect(used()).toEqual(["File 1", "File 2"]);
@@ -476,7 +476,7 @@ describe("saved conversations", () => {
       const held = gated("Three weeks at most [1].");
       await ask(GUESTS, held.script);
       // The voice of the answer says that it is being looked for (`Heard`): the panel beside it is silent.
-      expect(screen.getByText("Found. They stand here once the answer is written").closest("[role=status], [role=log]")).toBeNull();
+      expect(screen.getByText("Found. They’ll show when the answer’s done").closest("[role=status], [role=log]")).toBeNull();
       await held.release();
       fireEvent.click(screen.getByRole("button", { name: "Passage 1, from File 1" }));
       expect(screen.getByText("Passage 1 is shown under Sources.").closest("[role=status]")).not.toBeNull();
@@ -560,7 +560,7 @@ describe("saved conversations", () => {
       expect(saved()).toHaveLength(1);
       expect(saved()[0].turns).toMatchObject([{ mode: "passages", state: "done" }, { mode: "passages", state: "done" }]);
       expect(screen.getByRole("radio", { name: "Passages only" })).toBeChecked();
-      expect(earlier()).toHaveTextContent("Guest rulesA search for passages, without an answer.");
+      expect(earlier()).toHaveTextContent("Guest rulesPassages only, no answer.");
     });
   });
 
@@ -625,7 +625,7 @@ describe("saved conversations", () => {
   describe("the switch between an answer and passages", () => {
     const chosen = () => screen.getAllByRole("radio").filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
 
-    it("stands as the conversation on screen was asked, after a reload and when an older one is opened", async () => {
+    it("stands as the conversation on screen was asked, after a reload and when an older passage is opened", async () => {
       const [, c] = seed("alice", { turns: [turn("Can I paint the walls?", "Ask first.")] }, { turns: [turn("Guest rules", "", { mode: "passages", searchQuery: null })] });
       keepOpenHere("alice", c.id);
       await open();
@@ -646,7 +646,7 @@ describe("saved conversations", () => {
   });
 
   describe("an answer that stops early", () => {
-    const ROOM = "The model ran out of room, so this answer stops early.";
+    const ROOM = "This stops early because the model hit its length limit.";
     const HINT = " Ask about the part you still need.";
     const STOPPED = "This answer was stopped before it was finished.";
     const earlier = () => screen.getByRole("region", { name: "Earlier in this conversation" });
@@ -706,11 +706,11 @@ describe("saved conversations", () => {
         expect.stringMatching(/^Can I paint the walls\?2 questions · today, .* · in old-lease$/),
       ]);
       expect(list.getByText("old-lease")).toHaveClass("inline-block"); // no line ends at its hyphen
-      expect(list.getByText("Kept with your account, so they’re on every device you sign in to.")).toBeInTheDocument();
+      expect(list.getByText("Saved to your account, on all your devices.")).toBeInTheDocument();
       expect(screen.queryByText("Recent")).toBeNull();
     });
 
-    it("opens an older one, and a follow-up carries on with its history", async () => {
+    it("opens an older passage, and a follow-up carries on with its history", async () => {
       seed("alice",
         { turns: [turn("Can I paint the walls?", "Ask the landlord first [1]."), turn("And shelves?", "Small ones are fine [2].")] },
         { turns: [turn("How long can guests stay?", "Three weeks.")] },
@@ -805,7 +805,7 @@ describe("saved conversations", () => {
 
       expect(screen.getByText("Rent is due on the first of the month.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Passage 1, from Old lease" })).toBeInTheDocument();
-      const looked = within(screen.getByRole("region", { name: "Files it looked in" }));
+      const looked = within(screen.getByRole("region", { name: "Files searched" }));
       expect(looked.getAllByRole("listitem")).toHaveLength(1);
       expect(looked.getByText("Old lease")).toBeInTheDocument();
       expect(looked.getByText("No longer in your files")).toBeInTheDocument();
@@ -838,7 +838,7 @@ describe("saved conversations", () => {
   });
 
   describe("in a browser that stores nothing", () => {
-    const LOST = /^This browser could not store this conversation, and it has not reached your account yet\./;
+    const LOST = /^This conversation isn’t saved yet\./;
     const refuse = () => vi.spyOn(window.localStorage, "setItem").mockImplementation(() => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); });
     const inStorage = () => window.localStorage.getItem("rag_conversations_alice");
 
@@ -862,7 +862,7 @@ describe("saved conversations", () => {
       await open();
       refuse();
       await ask("How long can guests stay?", answers("Three weeks at most [1]."));
-      expect(await screen.findByText(LOST)).toHaveTextContent("Until it does, it is gone when you reload or close the page. Copy the answer if you need it.");
+      expect(await screen.findByText(LOST)).toHaveTextContent("Reload or close now and it’s gone. Copy the answer if you need it.");
       expect(screen.getByText(/Three weeks at most/, ON_THE_PAGE)).toBeInTheDocument();
 
       server.down = false;
@@ -943,7 +943,7 @@ describe("saved conversations", () => {
 
       await ask("Which night are the bins?", answers("Tuesday."));
       await waitFor(() => expect(saved()).toHaveLength(2));
-      expect(saved()[1].turns[0]).toMatchObject({ question: "How long can guests stay?", state: "failed", answer: "", error: "The server could not be reached. Check your connection and try again." });
+      expect(saved()[1].turns[0]).toMatchObject({ question: "How long can guests stay?", state: "failed", answer: "", error: "Couldn’t reach the server. Check your connection and try again." });
     });
   });
 
@@ -1061,7 +1061,7 @@ describe("saved conversations", () => {
       keepOpenHere("alice", c.id);
       await open();
       expect(screen.getByText("Looked in Old lease only")).toBeInTheDocument();
-      expect(screen.getByText("The file it looked in has been deleted, so it can’t be followed up.")).toBeInTheDocument();
+      expect(screen.getByText("You can’t follow up because that file was deleted.")).toBeInTheDocument();
       expect(screen.queryByLabelText("Ask a follow-up")).toBeNull();
       expect(screen.getByRole("button", { name: "New question" })).toBeInTheDocument();
       await act(async () => { ctx.followUp("And the deposit?"); });
@@ -1072,7 +1072,7 @@ describe("saved conversations", () => {
       const [c] = seed("alice", { lookIn: { id: "doc_9", name: "Old lease.pdf" }, turns: [turn("When is rent due?", "", { state: "asking", sources: [], searchQuery: null })] });
       keepOpenHere("alice", c.id);
       await open();
-      expect(screen.getByText("The file it looked in has been deleted, so it can’t be asked again.")).toBeInTheDocument();
+      expect(screen.getByText("You can’t ask this again because its file was deleted.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
       await act(async () => { ctx.askAgain(); });
       expect(askApi.streamAsk).not.toHaveBeenCalled();
@@ -1082,7 +1082,7 @@ describe("saved conversations", () => {
       const [c] = seed("alice", { lookIn: { id: "doc_9", name: "Old lease.pdf" }, turns: [turn("When is rent due?", "", { state: "failed", error: "The model took too long.", sources: [] })] });
       keepOpenHere("alice", c.id);
       await open();
-      expect(screen.getByText("The file it looked in has been deleted, so it can’t be asked again.")).toBeInTheDocument();
+      expect(screen.getByText("You can’t ask this again because its file was deleted.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
     });
 

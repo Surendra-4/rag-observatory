@@ -22,7 +22,7 @@ export function buildSteps(index: Index, anatomy: Anatomy | null): BuildStep[] {
     case "pq": return codes(index, "Cut the vectors into parts");
     case "ivfpq": return [
       ...cells(inside("ivfpq")),
-      { name: "Subtract the centers", result: "How each vector differs from the center of its cell" },
+      { name: "Subtract the centres", result: "How each vector differs from the centre of its cell" },
       ...codes(index, "Cut the differences into parts"),
     ];
     case "trees": return trees(inside("trees"));
@@ -33,7 +33,7 @@ export function buildSteps(index: Index, anatomy: Anatomy | null): BuildStep[] {
 function cells(inside: Pick<Inside<"ivf">, "nlist" | "cellOf"> | null): BuildStep[] {
   const { least, most } = passagesIn(inside);
   return [
-    { name: "Find the centers", result: inside && `${plural(inside.nlist, "center")}, one for each cell` },
+    { name: "Find the centres", result: inside && `${plural(inside.nlist, "center")}, one for each cell` },
     { name: "Sort the passages into cells", result: inside && `${range(least, most, "passage")} in each` },
   ];
 }
@@ -108,7 +108,7 @@ const PART_STEPS: Readonly<Record<PartId, { name: string; did: (made: Made) => s
   opq: { name: "Turn the vectors", did: () => "All of them the same way" },
   pca: { name: "Keep fewer numbers", did: ({ dim, numbers }) => `${formatNumber(dim)} numbers become ${formatNumber(numbers)}` },
   ivf: { name: "Sort the passages into cells", did: sorted },
-  ivfhnsw: { name: "Sort the passages into cells", did: (made) => `${sorted(made)}, and a graph over their centers` },
+  ivfhnsw: { name: "Sort the passages into cells", did: (made) => `${sorted(made)}, and a graph over their centres` },
   imi: {
     name: "Sort each half of the vectors",
     did(index) {

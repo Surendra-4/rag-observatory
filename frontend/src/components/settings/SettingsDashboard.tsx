@@ -21,7 +21,7 @@ export function SettingsDashboard() {
   if (useAuth().user?.is_admin) return <AdminSettings />;
   return (
     <>
-      <PageHeader title="Settings" description="You can read every setting here, but not change them, because they apply to everyone." />
+      <PageHeader title="Settings" description="Read-only. These settings apply to everyone." />
       <ForYourOwn />
       <SettingsFrame menu={<PanelLinks parts={GROUPS} />}>
         <ChatModelState className="mb-6" />

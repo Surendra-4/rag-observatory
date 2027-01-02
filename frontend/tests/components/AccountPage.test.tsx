@@ -52,7 +52,6 @@ beforeEach(() => {
 describe("who you are", () => {
   it("promises no more than the page has", () => {
     page();
-    expect(screen.getByText("Who you are here, how you sign in, and what is counted.")).toBeInTheDocument();
     const links = within(screen.getByRole("navigation", { name: "Contents" })).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(["Your details", "Change password", "Sign out everywhere", "Counting how you use the site", "Delete your account"]);
     expect(links.every((link) => document.querySelector(link.getAttribute("href")!))).toBe(true);
@@ -105,7 +104,7 @@ describe("changing the password", () => {
     auth.changePassword.mockRejectedValue(new ApiError(failure));
     page();
     fillPasswords("old-pass-1", "new-pass-22");
-    expect(await screen.findByRole("alert")).toHaveTextContent("No answer came from the server. Check your connection, then reload this page: if you have to sign in again, your password was changed, so use the new one.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No answer from the server. Check your connection and reload. If it asks you to sign in, your password did change. Use the new one.");
   });
 
   it("puts a refused new password in plain words", async () => {
@@ -200,7 +199,7 @@ describe("counting how you use the site", () => {
     expect(panel().getByText(
       "The site counts which pages and features you use, when, how often and how long things take, and never the text of your questions, answers or files. Turning this off also deletes what was counted for you.",
     )).toBeInTheDocument();
-    expect(panel().getByRole("link", { name: "See everything that is counted" })).toHaveAttribute("href", "/privacy#usage");
+    expect(panel().getByRole("link", { name: "See what’s counted" })).toHaveAttribute("href", "/privacy#usage");
   });
 
   it("asks the server how it stands, and shows no switch before it has said", async () => {
@@ -217,10 +216,10 @@ describe("counting how you use the site", () => {
     fireEvent.click(await theSwitch());
     expect(usage.setCounted).toHaveBeenLastCalledWith(false);
     expect(await theSwitch()).not.toBeChecked();
-    expect(await screen.findByText("Counting is off, and what was counted for you is deleted")).toBeInTheDocument();
+    expect(await screen.findByText("Counting is off, and your counts are deleted")).toBeInTheDocument();
     fireEvent.click(await theSwitch());
     expect(usage.setCounted).toHaveBeenLastCalledWith(true);
-    expect(await screen.findByText("Your use of the site is counted from now on")).toBeInTheDocument();
+    expect(await screen.findByText("Counting is on")).toBeInTheDocument();
     expect(await theSwitch()).toBeChecked();
   });
 
@@ -324,7 +323,7 @@ describe("deleting the account", () => {
     // It may be gone all the same, so neither says that it is not.
     [new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" }), "No answer came from the server."],
     [new ApiError({ status: 504, code: "http_504", message: "" }), "reload this page to see whether your account is still there."],
-    [new Error("boom"), "Your account could not be deleted. Try again."],
+    [new Error("boom"), "Couldn’t delete your account. Try again."],
   ])("says why when it fails, and lets you try again (%#)", async (failure, said) => {
     auth.deleteAccount.mockRejectedValue(failure);
     leave("u");
@@ -354,7 +353,7 @@ describe("deleting the account", () => {
 
   it("tells the admin why theirs stays, and offers no button", () => {
     page({ ...SAM, is_admin: true, can_delete: false });
-    expect(panel().getByText(/someone else would become the admin/)).toBeInTheDocument();
+    expect(panel().getByText(/Someone else would become the admin/)).toBeInTheDocument();
     expect(panel().queryByRole("button")).toBeNull();
   });
 });

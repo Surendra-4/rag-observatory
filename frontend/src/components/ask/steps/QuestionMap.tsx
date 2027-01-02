@@ -41,10 +41,10 @@ export function QuestionMap({ step, list }: { step: MeaningSearchStep; list: Ran
 
   let body: React.ReactNode;
   if (data && map) body = <Drawn map={map} data={data} step={step} list={list} found={found} lookIn={lookIn} />;
-  else if (notDrawn) body = <ErrorBox title="The map could not be drawn" error={notDrawn} onRetry={again(retry)} />;
+  else if (notDrawn) body = <ErrorBox title="Couldn’t draw the map" error={notDrawn} onRetry={again(retry)} />;
   // The passages from before a change of files do, where they hold all that was found.
   else if (data && !why) body = <LoadingMap words="Placing your passages on the map" className={FRAME} />;
-  else if (status === "failed") body = <ErrorBox title="Your passages could not be loaded" error={error} onRetry={again(reload)} />;
+  else if (status === "failed") body = <ErrorBox title="Couldn’t load your passages" error={error} onRetry={again(reload)} />;
   else if (status === "ready") body = <p className="max-w-[50ch] text-fg-muted">{why}</p>;
   else body = <LoadingMap words={total ? `Reading your passages: ${formatNumber(done)} of ${formatNumber(total)}` : "Reading your passages"} className={FRAME} />;
   return (
@@ -56,9 +56,9 @@ export function QuestionMap({ step, list }: { step: MeaningSearchStep; list: Ran
 
 /** Why there is no map, in words. */
 function whyNot({ question_vector: question }: MeaningSearchStep, { model, vectors: { count, dim }, leftOut }: PassageVectors, found: readonly MapHit[]): string | null {
-  if (!question) return "This question came without its vector, so nobody can say where it belongs on the map.";
+  if (!question) return "This question isn’t on the map because no vector came back.";
   if (question.model !== model || question.dimension !== dim) return "Your question and your passages have vectors from two different models, and those cannot be compared. Load the page again and ask once more.";
-  if (found.some(({ id }) => id < 0)) return "Your files have changed since you asked, and not all that was found is still there. Ask again to see it on the map.";
+  if (found.some(({ id }) => id < 0)) return "Your files changed since you asked. Ask again to see the map.";
   return count < FEWEST ? `A map takes at least ${FEWEST} passages${leftOut ? " with vectors from the model in use" : ""}, and you have ${count}.` : null;
 }
 

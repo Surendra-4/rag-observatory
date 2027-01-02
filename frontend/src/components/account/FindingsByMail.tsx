@@ -31,7 +31,7 @@ export function FindingsByMail() {
     try {
       setNow((await newsletterApi.getMine()).state);
     } catch (e) {
-      setProblem({ title: "It could not be found out whether new findings are mailed to you", error: asError(e), again: load });
+      setProblem({ title: "Couldn’t load this setting", error: asError(e), again: load });
     }
   }, []);
   React.useEffect(() => { void load(); }, [load]);
@@ -46,11 +46,11 @@ export function FindingsByMail() {
     try {
       const { state } = await newsletterApi.setMine(on);
       setNow(state);
-      if (state === "confirmed") toast("New findings come to you by mail from now on");
-      else if (state === "none") toast("You get no more mails about new findings");
+      if (state === "confirmed") toast("You’ll get new findings by email");
+      else if (state === "none") toast("Unsubscribed");
     } catch (e) {
       setNow(before);
-      setProblem({ title: "Your choice was not saved", error: asError(e), again: () => void choose(on) });
+      setProblem({ title: "Couldn’t save", error: asError(e), again: () => void choose(on) });
     } finally {
       saving.current = false;
     }
@@ -70,7 +70,7 @@ export function FindingsByMail() {
         </div>
       )}
       <p className="mt-2 max-w-[62ch] text-pretty text-fg-muted">
-        Sent to <span className="[overflow-wrap:anywhere]">{user?.email}</span>. A few a month at most. Stop them here or with the link in any of them.
+        Sent to <span className="[overflow-wrap:anywhere]">{user?.email}</span>. A few a month at most. Unsubscribe here or with the link in any email.
         For people of {FROM_AGE} and over.
       </p>
       {/* Read out when it comes, so it is there all the time. */}

@@ -83,11 +83,11 @@ function saved(entry: SavedPipeline, making: Making | null, ask: () => void): Ne
   if (making) {
     const far = <Progress making={making} />;
     if (making.state === "going" || making.state === "waiting") return { said: far, does: { label: "Stop", run: room.stopMaking, quiet: true } };
-    return { said: far, does: make(making.state === "stopped" ? "Go on" : "Try again") };
+    return { said: far, does: make(making.state === "stopped" ? "Resume" : "Try again") };
   }
-  if (set.state === "making") return { said: <>{called} has {formatNumber(set.made)}{set.of ? ` of its ${plural(set.of, "passage")}` : " of its passages"} made.</>, does: make("Go on") };
-  if (set.state === "to_make") return { said: <>{called} is saved. It searches passages of its own, and they are not made yet<HowMany entry={entry} />.</>, does: make("Make the passages") };
-  if (set.stale > 0) return { said: <>{plural(set.stale, "file")} {set.stale === 1 ? "was" : "were"} added or changed since the passages of {called} were made, and {set.stale === 1 ? "is" : "are"} not searched yet.</>, does: make("Make their passages") };
+  if (set.state === "making") return { said: <>{called} has {formatNumber(set.made)}{set.of ? ` of its ${plural(set.of, "passage")}` : " of its passages"} built.</>, does: make("Resume") };
+  if (set.state === "to_make") return { said: <>{called} is saved. Its passages aren’t built yet<HowMany entry={entry} />.</>, does: make("Build passages") };
+  if (set.stale > 0) return { said: <>{plural(set.stale, "file")} new or changed, not searched by {called} yet.</>, does: make("Build their passages") };
   if (!in_use) return { said: <>{called} is saved and ready.</>, does: { label: "Use it in Ask", run: () => void room.use(id) } };
   return { said: <>Ask goes through {called}.</>, does: { label: "Ask a question", run: ask } };
 }
@@ -114,16 +114,16 @@ function useSecondsTo(at: number | undefined): number {
 
 function Progress({ making: { state, made, of, until: at, why } }: { making: Making }) {
   const left = useSecondsTo(at);
-  const far = of ? `${formatNumber(made)} of ${plural(of, "passage")} made` : made ? `${plural(made, "passage")} made` : "Making the passages";
+  const far = of ? `${formatNumber(made)} of ${plural(of, "passage")} built` : made ? `${plural(made, "passage")} built` : "Building passages";
   return (
     <div className="max-w-[44rem]">
-      <ProgressBar value={of ? (made / of) * 100 : null} label={far} name="Making the passages" />
+      <ProgressBar value={of ? (made / of) * 100 : null} label={far} name="Building passages" />
       <p className="mt-1.5 text-sm text-fg-muted">
-        {state === "going" && "You can go on in another room meanwhile. If you close this tab, what is made stays, and you can go on later."}
-        {state === "waiting" && <>{why} It goes on in {until(left)}, as long as this tab is open.</>}
-        {state === "stopped" && "Stopped. What is made stays."}
+        {state === "going" && "It keeps going while you use other pages. If you close the tab, what’s built is kept and you can finish later."}
+        {state === "waiting" && <>{why} Resumes in {until(left)}, while this tab is open.</>}
+        {state === "stopped" && "Stopped. Progress saved."}
         {state === "no_room" && why}
-        {state === "failed" && <>It did not go on. {why} What is made stays.</>}
+        {state === "failed" && <>Couldn’t resume. {why} Progress saved.</>}
       </p>
     </div>
   );
@@ -145,7 +145,7 @@ function Elsewhere({ other }: { other: SavedPipeline | null }) {
         </div>
       )}
     >
-      {other ? "Another tab or device saved it after you opened it here. Your changes are still here, and not saved." : "Another tab or device saved it after you opened it here, and the other version did not load."}
+      {other ? "Saved elsewhere since you opened it. Your changes are here, unsaved." : "Saved elsewhere since you opened it, and that version didn’t load."}
     </Note>
   );
 }

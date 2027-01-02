@@ -28,9 +28,9 @@ async function show() {
 describe("the page for when the frame of the site broke", () => {
   it("says whose site it is and what happened, and puts the error in the console", async () => {
     await show();
-    expect(document.title).toBe("This page stopped working · The RAG Observatory");
+    expect(document.title).toBe("Something broke on this page · The RAG Observatory");
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "The RAG Observatory home" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This page stopped working");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Something broke on this page");
     expect(console.error).toHaveBeenCalledWith("[site error]", boom);
   });
 
@@ -57,7 +57,7 @@ describe("the page for when the frame of the site broke", () => {
   it("stands where even that cannot be had", async () => {
     vi.doMock("@/lib/pageErrors", () => { throw new Error("no such file"); });
     await show();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This page stopped working");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Something broke on this page");
     vi.doUnmock("@/lib/pageErrors");
   });
 

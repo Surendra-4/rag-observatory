@@ -52,8 +52,8 @@ export function Passages({ doc, read, drawn, chosen, all, onAll, folds, asStored
       {some && passages.length > 0 && <HowMany shown={shown.length} total={total} all={all} onAll={onAll} part={part} />}
       {(passages.length > 1 || folds) && (
         <div className={cn("mt-3 space-y-1 text-sm text-fg-muted", LINE)}>
-          {passages.length > 1 && <p>Gray text is repeated from the passage before, so that what follows a cut keeps some of what came before it.</p>}
-          {folds && !asStored && <p>Line breaks that come from the width of the page are left out. “As stored” shows them.</p>}
+          {passages.length > 1 && <p>Grey text repeats the end of the previous passage. It keeps some context across the cut.</p>}
+          {folds && !asStored && <p>Line breaks from the page width are hidden. “As stored” shows them.</p>}
         </div>
       )}
     </>

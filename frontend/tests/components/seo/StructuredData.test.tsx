@@ -134,7 +134,7 @@ describe("the data of About", () => {
     const page = the(graph, "ProfilePage");
     expect(page.name).toBe(wordsOf(container.querySelector("h1")));
     const { name, sameAs, alternateName } = page.mainEntity as { name: string; sameAs: string[]; alternateName: string[] };
-    expect(wordsOf(container)).toContain(`I am ${name}, `);
+    expect(wordsOf(container)).toContain(`I’m ${name}. `);
     const accounts = [...container.querySelectorAll<HTMLAnchorElement>('a[rel="me"]')];
     expect(accounts.map(({ href }) => href)).toEqual(sameAs);
     expect(accounts.map((link) => wordsOf(link)!.replace("@", ""))).toEqual(alternateName);

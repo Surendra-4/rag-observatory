@@ -26,7 +26,7 @@ function forgetHere(account: string) {
 
 /** The server's own words, except where they are not meant for people. */
 function problem(e: unknown): string {
-  if (!(e instanceof ApiError)) return "Your account could not be deleted. Try again.";
+  if (!(e instanceof ApiError)) return "Couldn’t delete your account. Try again.";
   // It may have been deleted all the same, or still be about to be.
   if (e.unanswered) return "No answer came from the server. Check your connection, then reload this page to see whether your account is still there.";
   return e.message;
@@ -57,7 +57,7 @@ export function DeleteAccount() {
     return (
       <Panel
         id="delete-account" title="Delete your account"
-        description="You are the admin, so your account can’t be deleted here: someone else would become the admin."
+        description="You’re the admin, so you can’t delete this account here. Someone else would become the admin."
       />
     );
   }

@@ -51,14 +51,14 @@ export function ExampleThread({ labelledBy, asked, turn, onShow }: {
         </>
       );
       case "prompt": return (
-        <StepPart title="What a chat model would be given" aside="The passages are marked">
+        <StepPart title="What the model would get" aside="Passages highlighted">
           <div className="space-y-3">
             {messages.map(({ role, content }) => <CodeBlock key={role} label={PARTS[role]} text={content} marks={passagesIn(content, steps)} />)}
           </div>
         </StepPart>
       );
       case "answer": return null; // what it says of itself above is all there is
-      case "second_reading": return <><p className="max-w-[50ch] text-pretty font-semibold">It is on in this example. On a server it is off until the admin turns it on.</p>{detailOf(id, { steps, onShow }, null)}</>;
+      case "second_reading": return <><p className="max-w-[50ch] text-pretty font-semibold">On in this example. A new server has it off until the admin turns it on.</p>{detailOf(id, { steps, onShow }, null)}</>;
       default: return detailOf(id, { steps, onShow }, null, () => <StepMap asked={asked} />);
     }
   };

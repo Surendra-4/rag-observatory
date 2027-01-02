@@ -114,7 +114,7 @@ export const chapter: WrittenChapter = {
           type: "ways",
           ways: [
             { name: "The piece it belongs to", term: "parent-child retrieval, auto-merging", text: "Cut into large pieces, then cut each into small ones. A matching small piece brings in the large one, either always or, as in [LlamaIndex](https://developers.llamaindex.ai/python/examples/retrievers/auto_merging_retriever/), once over half of its parts are found.", costs: "More passages to keep and compare, and longer prompts." },
-            { name: "Send the neighbors too", term: "sentence window", text: "Send each match with the text just before and after it. [The original form](https://developers.llamaindex.ai/python/examples/node_postprocessor/metadatareplacementdemo/) gave every sentence its own vector. The method works with ordinary passages too.", costs: "Longer prompts, and in that form a vector for every sentence." },
+            { name: "Send the neighbours too", term: "sentence window", text: "Send each match with the text just before and after it. [The original form](https://developers.llamaindex.ai/python/examples/node_postprocessor/metadatareplacementdemo/) gave every sentence its own vector. The method works with ordinary passages too.", costs: "Longer prompts, and in that form a vector for every sentence." },
           ],
         },
         {
@@ -124,7 +124,7 @@ export const chapter: WrittenChapter = {
         {
           type: "sum",
           without: "Skip it when passages make sense on their own, as in a FAQ.",
-          here: either("Here answers are written from the passages that were found, without their surroundings.", "This site sends only the matched passages. In Build, “Search small, send large” is under [Cutting into passages](build:cutting) and “Send the neighbors too” under [What is sent](build:sent)."),
+          here: either("Here answers are written from the passages that were found, without their surroundings.", "This site sends only the matched passages. In Build, “Search small, send large” is under [Cutting into passages](build:cutting) and “Send the neighbours too” under [What is sent](build:sent)."),
         },
       ],
     },

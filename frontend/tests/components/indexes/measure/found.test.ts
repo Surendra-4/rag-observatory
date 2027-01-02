@@ -79,7 +79,7 @@ describe("found and missed", () => {
     expect(why([codes(40)], 2, "custom", ownWith({ change: "pca" }))).toBe("Missed. Its shorter vector scored too low.");
     expect(why([cells(4), codes(40)], 2, "custom", ownWith({ sort: "ivf", keep: "sq" }))).toBe("Missed. It is in cell 12, which was not searched.");
     // Where whole vectors are compared there is no code to blame.
-    expect(why([cells(4)], 1, "ivf")).toBe("Missed. It was compared, and still not returned.");
+    expect(why([cells(4)], 1, "ivf")).toBe("Missed. Compared, but not returned.");
   });
 });
 
@@ -97,7 +97,7 @@ describe("what an index did", () => {
   it("clusters: which cells, and how many passages were in them", () => {
     const all = did("ivf", { nlist: 16 }, [cells(6, 11, 2)]);
     expect(said(all)).toEqual([
-      ["Compare with the centers", "16 centers compared"], ["Pick the nearest cells", "Cells 7, 12 and 3, out of 16"],
+      ["Compare with the centres", "16 centers compared"], ["Pick the nearest cells", "Cells 7, 12 and 3, out of 16"],
       ["Compare with what is in them", "24 passages compared"], ["Return the best", "2 passages returned"],
     ]);
     expect(all.map(({ about }) => about)).toEqual(INDEXES.ivf.search);
@@ -164,16 +164,16 @@ describe("what an index did", () => {
     // By a graph over 50 centers, of which it met 20.
     const byGraph = did("ivfhnsw", { nlist: 50 }, [cells(6, 11)], { compared: 44 });
     expect(said(byGraph)).toEqual([
-      ["Follow the links between centers", "20 of 50 centers compared"], ["Pick the nearest cells", "Cells 7 and 12, out of 50"], ["Compare with what is in them", "24 passages compared"], ["Return the best", "2 passages returned"],
+      ["Follow the links between centres", "20 of 50 centers compared"], ["Pick the nearest cells", "Cells 7 and 12, out of 50"], ["Compare with what is in them", "24 passages compared"], ["Return the best", "2 passages returned"],
     ]);
     expect(byGraph[0].about).toBe(SEARCH_WORDS.centersByGraph);
     // Two halves with 16 centers each make 256 cells.
     const inHalves = did("imi", { imi_bits: 4 }, [cells(255, 11)], { compared: 56, nlist: 256 });
-    expect(said(inHalves).slice(0, 3)).toEqual([["Compare each half with its centers", "32 centers compared"], ["Pick the nearest cells", "Cells 256 and 12, out of 256"], ["Compare with what is in them", "24 passages compared"]]);
+    expect(said(inHalves).slice(0, 3)).toEqual([["Compare each half with its centres", "32 centers compared"], ["Pick the nearest cells", "Cells 256 and 12, out of 256"], ["Compare with what is in them", "24 passages compared"]]);
     // With a short form and a check, those are not centers either.
     const rounded = did("custom", ownWith({ sort: "imi", keep: "sq" }, { imi_bits: 4 }), [cells(3), codes(24), again(1, 2, 3, 4)], { compared: 60, nlist: 256 });
     expect(said(rounded)).toEqual([
-      ["Compare each half with its centers", "32 centers compared"], ["Pick the nearest cells", "Cell 4, out of 256"], ["Score the rounded vectors in them", "24 rounded vectors scored"],
+      ["Compare each half with its centres", "32 centers compared"], ["Pick the nearest cells", "Cell 4, out of 256"], ["Score the rounded vectors in them", "24 rounded vectors scored"],
       ["Re-check the best", "4 passages compared again in full, 2 returned"],
     ]);
   });

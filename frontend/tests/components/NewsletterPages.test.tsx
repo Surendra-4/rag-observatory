@@ -34,12 +34,12 @@ const tokenInAddress = () => new URLSearchParams(address.query).get("t");
 const PAGES_FROM_A_MAIL = [
   {
     path: "/newsletter/confirm", Route: ConfirmRoute, head: confirmHead, title: "Confirm your sign-up", button: "Yes, send me new findings",
-    post: "/api/v1/newsletter/confirm", done: "Done. You get the next finding by mail.",
+    post: "/api/v1/newsletter/confirm", done: "Done. You’ll get the next finding by email.",
   },
   {
-    path: "/newsletter/stop", Route: StopRoute, head: stopHead, title: "Stop the mails about new findings?", button: "Stop them",
+    path: "/newsletter/stop", Route: StopRoute, head: stopHead, title: "Stop emails about new findings?", button: "Unsubscribe",
     post: "/api/v1/newsletter/stop",
-    done: "Done. You get no more of these mails. A code to sign up, or a link for a new password, still comes when you ask for one.",
+    done: "Done. You won’t get these again. Sign-up codes and password links still come when you ask.",
   },
 ];
 
@@ -78,7 +78,7 @@ describe.each(PAGES_FROM_A_MAIL)("the page at $path", ({ path, Route, head, titl
     address.query = "";
     render(<Route />);
     await settle();
-    expect(screen.getByRole("status")).toHaveTextContent(/^This link does not work\./);
+    expect(screen.getByRole("status")).toHaveTextContent(/^This link doesn’t work\./);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(sent).toEqual([]);
@@ -117,7 +117,7 @@ it("says that a confirming link does not work where the server cannot even read 
   answer = () => json({ code: "validation_error", message: "Request validation failed", request_id: "r" }, 422);
   render(<ConfirmRoute />);
   await press("Yes, send me new findings");
-  expect(screen.getByRole("status")).toHaveTextContent(/^This link does not work\./);
+  expect(screen.getByRole("status")).toHaveTextContent(/^This link doesn’t work\./);
   expect(screen.queryByText("Request validation failed")).toBeNull();
 });
 

@@ -144,7 +144,7 @@ export const post: Post = {
       blocks: [
         {
           type: "try",
-          text: "Open one of your files and then its step *Cut into passages*, and press *Try another cut*. Change the passage size and the overlap, and watch whether each passage can still be understood without its neighbors.",
+          text: "Open one of your files and then its step *Cut into passages*, and press *Try another cut*. Change the passage size and the overlap, and watch whether each passage can still be understood without its neighbours.",
           href: "/files",
           label: "Open your files",
         },

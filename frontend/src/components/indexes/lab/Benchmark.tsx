@@ -32,7 +32,7 @@ export function Benchmark() {
   // The top of the room says why there is nothing to measure.
   if (status === "empty" || status === "failed") return null;
   return (
-    <RoomSection id="benchmark" title="Compare them" term={<TermPill {...termOf("benchmark")} />} description="Ask every index the same questions, and see what each finds and how long it takes.">
+    <RoomSection id="benchmark" title="Compare them" term={<TermPill {...termOf("benchmark")} />} description="Run the same questions on every index. Compare results and speed.">
       {!data || !exact ? <Waiting label="Reading your passages" />
         : indexes.length ? <Measuring data={data} exact={exact} indexes={indexes} />
           : <NothingBuilt />}
@@ -45,7 +45,7 @@ function NothingBuilt() {
   return (
     <p className="max-w-[60ch] text-fg-muted">
       {dropped.length
-        ? <>{CHANGED[changed]}, so your indexes went, and what was measured of them. <a href="#build" className="link">Build them again</a> to measure them here.</>
+        ? <>{CHANGED[changed]}, so your indexes and results were cleared. <a href="#build" className="link">Rebuild</a> to measure.</>
         : <>There is no index to measure yet. <ChooseAKind /></>}
     </p>
   );
@@ -114,7 +114,7 @@ function Measuring({ data, exact, indexes }: { data: PassageVectors; exact: Room
 }
 
 /** In the place of the figure, level with the button that draws it. */
-const NothingMeasured = () => <p className="max-w-[60ch] self-start text-fg-muted lg:pt-2.5">Nothing is measured yet. “Benchmark” draws what each index finds against how long it takes.</p>;
+const NothingMeasured = () => <p className="max-w-[60ch] self-start text-fg-muted lg:pt-2.5">Nothing measured yet. “Benchmark” plots accuracy against speed.</p>;
 
 /** Left alone while a run goes on: drawing it again and again would take time from what is being timed. */
 const Results = React.memo(function Results({ runs, current, moved }: {
@@ -127,7 +127,7 @@ const Results = React.memo(function Results({ runs, current, moved }: {
   const outcome = verdict(runs);
   return (
     <div className="min-w-0 space-y-4 lg:sticky lg:top-40 xl:top-28 lg:self-start">
-      {!current && <Note>You have changed the questions since. “Benchmark” measures all of them again with the new ones.</Note>}
+      {!current && <Note>The questions changed. “Benchmark” measures them all again.</Note>}
       <Figure caption={<><span>{outcome?.title ?? "Nothing to compare yet"}</span>. <span>{outcome?.text ?? "Only one of them was measured with these questions."}</span></>}>
         <Scatter label="Recall against time per question" indexes={measuredOf(runs)} />
       </Figure>

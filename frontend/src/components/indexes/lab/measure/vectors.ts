@@ -29,7 +29,7 @@ export const searchesFor = (data: PassageVectors, texts: readonly string[]): num
 /** The server's model is not the one the passages went through, so their vectors cannot be compared. Reading the passages again helps. */
 export class OtherModelError extends Error {
   constructor() {
-    super("The server turns text into vectors with another model now than when your passages were read. They have to be read again first.");
+    super("The embedding model changed. Reload your passages first.");
   }
 }
 
@@ -54,7 +54,7 @@ export async function vectorsOf(data: PassageVectors, texts: readonly string[], 
     // With zeros in its place the question would be equally far from everything, and what is found for it would be made up.
     if (vector?.length !== dim) {
       kept.delete(text);
-      throw new Error(`No whole vector came for the question “${text.length > 60 ? `${text.slice(0, 60)}…` : text}”, so nothing can be measured with it. Try again.`);
+      throw new Error(`Couldn’t embed “${text.length > 60 ? `${text.slice(0, 60)}…` : text}”. Try again.`);
     }
     all.set(vector, i * dim);
   });

@@ -18,7 +18,7 @@ describe("the page about the site and who makes it", () => {
   it("says who that is, with the two accounts, all from the one place that holds them", () => {
     render(<About />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("About");
-    expect(document.body).toHaveTextContent(`I am ${MAKER.name}, and I make the RAG Observatory`);
+    expect(document.body).toHaveTextContent(`I’m ${MAKER.name}. I built the RAG Observatory`);
     expect(leadsTo(handleOf(MAKER.github))).toBe(MAKER.github);
     expect(leadsTo(`@${handleOf(MAKER.x)}`)).toBe(MAKER.x);
     for (const folder of ["src/components/about", "src/app/about", "src/lib/seo"]) expect(codeIn(folder), folder).not.toMatch(/Surendra|initlayers/);
@@ -35,7 +35,7 @@ describe("the page about the site and who makes it", () => {
   it("calls the code public, as its license does, and leads to the license itself", () => {
     render(<About />);
     expect(screen.getByRole("heading", { name: "The code is public" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "MITNC-1.1 license" })).toHaveAttribute("href", `${REPO}/blob/main/LICENSE`);
+    expect(screen.getByRole("link", { name: "MITNC-1.1 licence" })).toHaveAttribute("href", `${REPO}/blob/main/LICENSE`);
     // The license calls itself source-available and not open source, so the page does not say "open" of the code.
     expect(document.body.textContent).not.toMatch(/code is open|open[- ]source/i);
   });

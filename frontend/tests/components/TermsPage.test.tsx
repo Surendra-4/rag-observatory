@@ -291,7 +291,7 @@ describe("what it says of the licence is what the licence says", () => {
     const [, lines] = read("src/pipelines/export/code.py").match(/^PARTS_ARE_FROM = \(\n([\s\S]*?)^\)/m)!;
     expect(lines.trimEnd().split("\n").map((line) => line.trim())).toEqual([
       'f"Parts of this file are from The RAG Observatory: {SOURCE}",',
-      '"They stay under its license (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",',
+      '"They stay under its licence (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",',
     ]);
     expect(part(OF_PIPELINES)).toHaveTextContent("Whoever passes the file on has to leave those lines in it, and send the text of the licence along.");
     expect(licence).toContain("Every copy or substantial portion of the Work must keep the above copyright notice, this entire license (including Sections 1 and 2), the SPDX identifier, and any attribution");

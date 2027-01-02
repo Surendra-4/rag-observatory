@@ -182,7 +182,7 @@ describe("the switch", () => {
   it("that could not be saved changes nothing: the server is asked how it stands", async () => {
     await counting();
     down = true;
-    await expect(setCounted(false)).rejects.toThrow("could not be reached");
+    await expect(setCounted(false)).rejects.toThrow("Couldn’t reach the server");
     down = false;
     count("stress_run", { n: 1 });
     await wait(1000);

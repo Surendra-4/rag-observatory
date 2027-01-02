@@ -12,7 +12,7 @@ export function TermsLine() {
     <p className="text-sm text-fg-muted">
       <span>By making an account you agree to the <Link href={TERMS_OF_USE.page} className="link">{TERMS_OF_USE.title}</Link>.</span>{" "}
       You also confirm that you are {FROM_AGE} or over.
-      AI, not a person, writes the answers. It can be wrong: check them. Your questions, with passages from your files, go to it: the <Link href="/privacy" className="link">Privacy page</Link> says the rest.
+      Answers are written by AI and can be wrong. Check them. Your questions and matching passages are sent to the AI model. The <Link href="/privacy" className="link">Privacy page</Link> has the rest.
     </p>
   );
 }

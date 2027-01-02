@@ -38,7 +38,7 @@ export function AdminNotice({ user }: { user: AuthUser }) {
     <aside aria-label="What the admin of this site can see" className={cn("flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-border py-1.5 text-[0.9375rem]", fillsWindow(pathname) && "px-4 sm:px-6")}>
       <p className="flex min-w-0 items-start gap-2.5 py-1">
         <span aria-hidden="true" className="grid h-6 shrink-0 place-items-center text-lg text-accent"><InfoIcon /></span>
-        <span className="max-w-[68ch] leading-6">The admin of this site can now see each account’s name, email address and how much it is used. You can turn the counting off in Account.</span>
+        <span className="max-w-[68ch] leading-6">The site admin can now see your name, email and how much you use the site. Turn counting off in Account.</span>
       </p>
       <span className="flex items-center gap-x-3 max-sm:ps-[1.9rem]">
         <Link href="/privacy#admin" onClick={() => setAdminTold(user.id)} className="link">What the admin sees</Link>

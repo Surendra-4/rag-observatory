@@ -18,7 +18,7 @@ const MEMORY: StoredFile = { id: "doc_memory", name: "How memory works.pdf", for
 const SKILLS: StoredFile = { id: "doc_skills", name: "Study skills.md", format: "markdown", passages: plainPassages(3), added: 1_765_000_000, shared: true };
 const NOTES: StoredFile = { id: "doc notes", name: "Old notes", format: null, passages: plainPassages(1), source: null };
 
-const ADD_A_FILE = "Add a file. You can then watch it being read, cut into passages and turned into vectors.";
+const ADD_A_FILE = "Add a file and watch it get ready for search.";
 /** A paragraph by all that it says: a new word in it is an element of its own, which explains it. */
 const paragraph = (said: string | RegExp) => (_: string, element: Element | null) =>
   element?.tagName === "P" && (typeof said === "string" ? element.textContent === said : said.test(element.textContent ?? ""));
@@ -249,7 +249,7 @@ describe("a library without files", () => {
     press("Paste text instead");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Lecture 3" } });
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Enzymes speed up reactions." } });
-    await act(async () => press("Add to the library"));
+    await act(async () => press("Add"));
     expect(opened()).toEqual(["Open Lecture 3"]);
     expect(screen.getByText(paragraph("1 file, 1 passage. Only you can search them."))).toBeInTheDocument();
   });
@@ -267,7 +267,7 @@ describe("a load that failed", () => {
   it("is shown as a failure, not as an empty library, and can be tried again", async () => {
     server.refuse("GET /documents", "The server could not read its files.");
     await open();
-    expect(screen.getByRole("alert")).toHaveTextContent("Your files could not be loaded");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load your files");
     expect(screen.getByRole("alert")).toHaveTextContent("The server could not read its files.");
     expect(screen.queryByText(paragraph(ADD_A_FILE))).toBeNull();
     expect(screen.queryByRole("list", { name: "What happens to a file" })).toBeNull();
@@ -294,7 +294,7 @@ describe("a load that failed", () => {
   it("is a failure too when the answer breaks off on its way", async () => {
     server.breakOff("GET /documents");
     await open();
-    expect(screen.getByRole("alert")).toHaveTextContent("The connection broke before everything arrived. Check it, then try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The connection dropped partway. Check it and try again.");
   });
 
   it("goes unnoticed when the server answers a moment later", async () => {
@@ -309,7 +309,7 @@ describe("a load that failed", () => {
 });
 
 describe("a status that did not come", () => {
-  const SAID = "The library could not be checked, so files may be missing here";
+  const SAID = "Couldn’t refresh your files, so some may be missing";
 
   it("is said of an empty library, which may only look empty, and asked for again", async () => {
     server.files = [];
@@ -359,7 +359,7 @@ describe("deleting every file", () => {
     ["a member", { is_admin: false }],
     ["the admin", { is_admin: true, can_delete: false }],
   ])("by %s of a server people sign in to", (_, role) => {
-    const [MINE, AS_IT_IS] = [[MEMORY, NOTES], "Removes every file of yours. Other people’s files stay. This can’t be undone."];
+    const [MINE, AS_IT_IS] = [[MEMORY, NOTES], "Deletes all your files. Other people’s stay. This can’t be undone."];
 
     beforeEach(() => {
       who.user = { ...who.user, ...role };
@@ -420,7 +420,7 @@ describe("deleting every file", () => {
       await open();
       press("Delete all files");
       await act(async () => press("Delete them"));
-      expect(screen.getByText("Your files were deleted. 2 places on the server could not be cleaned and may still hold their text. The server’s log says which.")).toBeInTheDocument();
+      expect(screen.getByText("Your files were deleted. 2 places on the server couldn’t be cleaned and may still hold their text. The server log says which.")).toBeInTheDocument();
       expect(screen.queryByText("Your files were deleted")).toBeNull();
     });
   });
@@ -435,7 +435,7 @@ describe("deleting every file", () => {
     it("says that everything on the server goes, how many files and whose they are, and takes a second press", async () => {
       await open();
       expect(panel()).toHaveAccessibleName("Delete every file");
-      expect(panel()).toHaveTextContent("Removes every file on this server, other people’s too. This can’t be undone.");
+      expect(panel()).toHaveTextContent("Deletes every file on this server, including other people’s. This can’t be undone.");
       press("Delete all files");
       expect(screen.getByText(/^Delete all 8 files on this server\?/)).toHaveTextContent("5 files of those belong to other people.");
       press("Keep them");
@@ -456,7 +456,7 @@ describe("deleting every file", () => {
       await open();
       press("Delete all files");
       await act(async () => press("Delete everything"));
-      expect(screen.getByText("Every file was deleted from the library. 2 places on the server could not be cleaned and may still hold their text. The server’s log says which.")).toBeInTheDocument();
+      expect(screen.getByText("Every file on the server was deleted. 2 places on the server couldn’t be cleaned and may still hold their text. The server log says which.")).toBeInTheDocument();
       expect(screen.queryByText("Every file was deleted")).toBeNull();
     });
 

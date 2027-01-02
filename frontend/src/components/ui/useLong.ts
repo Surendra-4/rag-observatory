@@ -6,7 +6,7 @@ import * as React from "react";
 const LONG_MS = 15_000;
 
 /** What is said then. */
-export const TAKES_LONG = "This takes longer than usual. If nothing comes, load the page again.";
+export const TAKES_LONG = "Taking longer than usual. If nothing shows, reload.";
 
 /** Whether what is waited for has taken long by now. `what` is the thing itself: with another one the wait begins anew. */
 export function useLong(what: string): boolean {

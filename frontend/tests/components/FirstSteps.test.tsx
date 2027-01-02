@@ -96,10 +96,10 @@ describe("the example, once someone sets out to read it", () => {
     const buttons = within(card().getByRole("group", { name: "Questions to try" })).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(questions.map(({ question }) => question));
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
-    expect(card().getByText("Press a question. These five work without an account:")).toBeInTheDocument();
+    expect(card().getByText("Pick a question. These five need no account:")).toBeInTheDocument();
     expect(nextItems(whatNext())).toEqual(["How this answer was made", "Try another question", "Ask your own file"]);
     expect(within(whatNext()).getByRole("link", { name: "Ask your own file" })).toHaveAttribute("href", "/signup?next=%2Ffiles");
-    expect(card().getByText("To ask a question of your own, add a file. That needs an account, which costs nothing.")).toBeInTheDocument();
+    expect(card().getByText("To ask your own questions, add a file. That needs an account, which costs nothing.")).toBeInTheDocument();
     // One of each, not one beside the card and one on it.
     expect(card().getAllByRole("group", { name: "Questions to try" })).toHaveLength(1);
     expect(card().getAllByRole("button", { name: "How this answer was made" })).toHaveLength(1);
@@ -140,7 +140,7 @@ describe("the example, once someone sets out to read it", () => {
     mocks.status = "authenticated";
     arrive();
     expect(within(whatNext()).getByRole("link", { name: "Ask your own file" })).toHaveAttribute("href", "/ask");
-    expect(card().getByText("Press a question to see its answer:")).toBeInTheDocument();
+    expect(card().getByText("Pick a question to see its answer:")).toBeInTheDocument();
     expect(card().queryByText(/account/i)).toBeNull();
   });
 
@@ -153,7 +153,7 @@ describe("the example, once someone sets out to read it", () => {
     await waitFor(() => expect(onShow()).toBe(questions[3].question));
     expect(whatNext()).toBeInTheDocument();
     expect(document.getElementById("example")).toHaveFocus();
-    expect(screen.queryByText(/Only the example’s five questions/)).toBeNull();
+    expect(screen.queryByText(/Only the five sample questions/)).toBeNull();
   });
 });
 
@@ -162,7 +162,7 @@ describe("what needs an account says so before it is pressed", () => {
 
   it("is said under the first two buttons, and on the two parts of the course that need one", () => {
     render(<HomePage />);
-    expect(screen.getByText("The example needs no account. Your own files need one.")).toBeInTheDocument();
+    expect(screen.getByText("Your own files need an account.")).toBeInTheDocument();
     expect(unit(/Use your own files/)).toHaveTextContent("needs an account");
     expect(unit(/Build and compare indexes/)).toHaveTextContent("needs an account");
     for (const open of [/Ask a question/, /See how the answer was made/, /Read the experiments/]) expect(unit(open)).not.toHaveTextContent("needs an account");
@@ -251,12 +251,12 @@ describe("the sheet that makes an account, for someone who was on their way to a
   };
 
   it.each([
-    ["/ask", "Ask works on your own files, so it needs an account."],
-    ["/files", "The Files page holds your own files, so it needs an account."],
-    ["/files/doc_1", "The Files page holds your own files, so it needs an account."],
-    ["/indexes", "Indexes are built from your own files, so they need an account."],
-    ["/build", "Build works on your own files, so it needs an account."],
-    ["/evaluate", "Evaluate measures searches over your own files, so it needs an account."],
+    ["/ask", "Ask searches your own files, so you need an account."],
+    ["/files", "Adding your own files needs an account."],
+    ["/files/doc_1", "Adding your own files needs an account."],
+    ["/indexes", "Indexes are built from your own files, so you need an account."],
+    ["/build", "Build works on your own files, so you need an account."],
+    ["/evaluate", "Evaluate tests search on your own files, so you need an account."],
   ])("says why %s needs one, over the form, with the way back to one", (next, why) => {
     mocks.query = `next=${encodeURIComponent(next)}`;
     render(<AuthCard mode="signup" />);
@@ -326,7 +326,7 @@ describe("the first line a new account meets over its files", () => {
     mocks.user = { id: "u", created_at: ago(0) };
     render(<NewHere />);
     expect(screen.getByText("Your account is ready")).toBeInTheDocument();
-    expect(screen.getByText("One thing first: add a file. Then ask it something.")).toBeInTheDocument();
+    expect(screen.getByText("First, add a file. Then ask about it.")).toBeInTheDocument();
   });
 
   it.each([

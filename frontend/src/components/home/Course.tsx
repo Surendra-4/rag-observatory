@@ -20,11 +20,11 @@ interface Unit {
 }
 
 const UNITS: readonly Unit[] = [
-  { name: "Ask a question", about: "Press one of five questions about the example’s four files, and read an answer that names its sources.", room: "Ask", href: "#example" },
-  { name: "See how the answer was made", about: "Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.", room: "How it works", href: "/learn" },
-  { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Load them, ask in the same way, and open the same steps.", room: "Files", href: "/files", own: true },
-  { name: "Build and compare indexes", about: "Choose how your files are cut and searched, then set two indexes side by side.", room: "Indexes", href: "/indexes", own: true },
-  { name: "Read the experiments", about: "Short write-ups of what was tried and what was found.", room: "Findings", href: "/findings" },
+  { name: "Ask a question", about: "Pick one of five questions and check where the answer came from.", room: "Ask", href: "#example" },
+  { name: "See how the answer was made", about: "Two searches find ten passages each. See which three reach the model.", room: "How it works", href: "/learn" },
+  { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Ask about them the same way.", room: "Files", href: "/files", own: true },
+  { name: "Build and compare indexes", about: "Build indexes over your files and compare two side by side.", room: "Indexes", href: "/indexes", own: true },
+  { name: "Read the experiments", about: "Short posts with the numbers from each test.", room: "Findings", href: "/findings" },
 ];
 
 /** The course of study: five parts in the order to take them, each leading into its room, and the first marked as the place to begin. */
@@ -35,7 +35,7 @@ export function Course() {
         <div>
           <h2 id="course" className={TITLE}>Where to start</h2>
           <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>
-            A course in five parts, best taken in order. The first is ready now, with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches.
+            Five parts, in order. The first uses four files about space and needs no account.
           </p>
           <WhatIsRag />
         </div>
@@ -69,7 +69,7 @@ export function Course() {
           </ol>
           {/* The guide of the course stands far down a chapter: it is named here too. */}
           <p className="pt-4 leading-relaxed text-fg-muted">
-            The course also has <Link href="/learn#experiments" className="link">{LAB_GUIDE.length} short experiments</Link> to do with files of your own, one at a time.
+            The course also has <Link href="/learn#experiments" className="link">{LAB_GUIDE.length} short experiments</Link> to try on your own files.
           </p>
         </div>
       </div>

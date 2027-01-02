@@ -23,7 +23,7 @@ it.each([
   ["😀".repeat(1000), null, null], // 2,000 for JavaScript, 1,000 for a person and for the server
   ["a".repeat(1801), "1,801 of 2,000 characters", null],
   [`\n${"a".repeat(2000)}  `, "2,000 of 2,000 characters", null],
-  ["a".repeat(2001), "2,001 of 2,000 characters", "A question can have at most 2,000 characters. Shorten it to ask it."],
+  ["a".repeat(2001), "2,001 of 2,000 characters", "Questions can be up to 2,000 characters. Shorten yours."],
 ])("says how much room is left only near the end, and why a longer one is not sent (%#)", (text, count, refusal) => {
   expect(roomFor("question", text)).toEqual({ count, refusal });
 });

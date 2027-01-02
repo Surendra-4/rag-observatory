@@ -126,14 +126,14 @@ export function Example({ documents, passages, children }: {
       <div aria-busy={coming !== null || undefined} className={cn("rounded-card bg-surface shadow-float dark:ring-1 dark:ring-border", reading ? "p-5 sm:p-8" : "p-5 sm:px-[1.875rem] sm:pb-6 sm:pt-[1.5625rem]")}>
         {reading && (
           <div className="mb-6 border-b border-border pb-5">
-            <p className="mb-3 font-semibold">{signedIn ? "Press a question to see its answer:" : "Press a question. These five work without an account:"}</p>
+            <p className="mb-3 font-semibold">{signedIn ? "Pick a question to see its answer:" : "Pick a question. These five need no account:"}</p>
             <WholeQuestions label="Questions to try" questions={questions} chosen={coming ?? asked.id} onChoose={ask} />
           </div>
         )}
         <div aria-live="polite" className={cn("grid gap-y-5", reading ? "xl:grid-cols-[minmax(0,1fr)_23.5rem]" : "min-[56.3125rem]:gap-y-0 min-[56.3125rem]:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)_21.125rem]")}>
           <div key={`question ${turn}`} {...arriving(turn, 0, cn("min-w-0", reading ? "xl:col-span-2 [&>h2]:text-[1.875rem] [&>h2]:leading-[1.15] sm:[&>h2]:text-[2.25rem]" : "min-[56.3125rem]:pr-7"))}>
             <h2 className="text-2xl italic leading-[1.22] tracking-normal">{asked.question.replace(/ (?=\d)/g, "\u00a0")}</h2>
-            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">From the built-in example: four files, <Passages n={passages} />.</p>
+            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">Four sample files, <Passages n={passages} />.</p>
           </div>
           <p key={`answer ${turn}`} dir="auto" {...arriving(turn, 1, cn("font-display", reading ? "min-w-0 text-[1.25rem] leading-[1.6] sm:text-[1.375rem] xl:pr-8" : cn(COLUMN, "text-[1.03125rem] leading-[1.55] max-xl:min-[56.3125rem]:pr-0")))}>
             {inPrint(asked.answer, sources.length).map((part, i) => (typeof part === "string" ? part
@@ -171,7 +171,7 @@ export function Example({ documents, passages, children }: {
         {reading && <NextSteps className="mt-6 border-t border-border pt-5" onAnother={another} made={{ id: `${panel}-open`, controls: panel, open: steps, onPress: seeHow, onReach: reach }} />}
       </div>
 
-      {failed && <p role="alert" className="mt-4 text-danger">That answer did not load. Check your connection and choose it again. If that does not help, load the page again.</p>}
+      {failed && <p role="alert" className="mt-4 text-danger">Couldn’t load that answer. Pick it again, or reload the page.</p>}
       {!reading && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 sm:px-[1.875rem]">
           <QuestionLinks label="Questions to try" questions={questions} chosen={coming ?? asked.id} onChoose={ask} />
@@ -184,7 +184,7 @@ export function Example({ documents, passages, children }: {
           </button>
         </div>
       )}
-      {lost && <p role="alert" className="mt-2 text-danger sm:px-[1.875rem]">The steps did not load. Check your connection and press the button again. If that does not help, load the page again.</p>}
+      {lost && <p role="alert" className="mt-2 text-danger sm:px-[1.875rem]">Couldn’t load the steps. Try again, or reload the page.</p>}
       <div id={panel} hidden={!steps} className="opens mt-4 sm:px-[1.875rem]">
         {reading && <h3 id={`${panel}-title`} className="mb-2 font-display text-[1.625rem] font-normal leading-tight tracking-[-0.012em]">How this answer was made</h3>}
         {thread && told ? <thread.ExampleThread labelledBy={`${panel}-title`} asked={told} turn={turn} onShow={show} /> : asked.id === questions[0].id && <WhenNear>{children}</WhenNear>}

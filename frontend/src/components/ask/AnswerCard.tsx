@@ -30,7 +30,7 @@ import { WaitsItsTurn } from "./WaitsItsTurn";
 
 /** Said under an answer that stops early: its words alone read as if they were all of it. */
 export const STOPS_EARLY: Record<CutShort, string> = {
-  room: "The model ran out of room, so this answer stops early.",
+  room: "This stops early because the model hit its length limit.",
   stopped: "This answer was stopped before it was finished.",
 };
 
@@ -77,14 +77,14 @@ export function AnswerBody({ onCite, lit }: { onCite: (passage: number) => void;
   if (!asked) return null;
   if (asked.mode === "passages") {
     if (passages.busy) return <Thinking text="Looking through your files" />;
-    if (passages.error) return <ErrorBox title="Your files could not be searched" error={passages.error} />;
+    if (passages.error) return <ErrorBox title="Couldn’t search your files" error={passages.error} />;
     return <AnswerText>{passages.results?.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched. Try other words."}</AnswerText>;
   }
   if (answer.state === "error") return <Problem message={answer.errorMessage ?? ""} found={answer.sources.length} step={answer.steps?.answer} />;
   if (answer.asksAgainAt) return <WaitsItsTurn at={answer.asksAgainAt} />;
   if (answer.answer) return <CitedAnswer answer={answer.answer} sources={answer.sources} onCite={onCite} lit={lit} />;
   if (answer.state === "streaming") return <Thinking stops text={answer.waitsFor != null ? waiting(answer.waitsFor) : answer.sources.length ? "Writing the answer" : "Looking through your files"} />;
-  return <p className="text-[1.0625rem] text-fg-muted">{answer.cutOff ? "The connection broke before the answer began." : "Stopped."}</p>;
+  return <p className="text-[1.0625rem] text-fg-muted">{answer.cutOff ? "The connection dropped before the answer started." : "Stopped."}</p>;
 }
 
 /** Under the answer: that it stops early, that it is not kept, that nothing more can be asked of its file, or the way to ask again. */
@@ -97,8 +97,8 @@ export function AnswerNotes() {
       {/* It failed, or was stopped before its first word. A search that found nothing did what it could. */}
       {!done && !passages.results && <AskAgain turn={thread.length} />}
       {done && answer.cutShort && <p>{STOPS_EARLY[answer.cutShort]}{answer.cutShort === "room" && !fileGone && " Ask about the part you still need."}</p>}
-      {onlyHere && <p>This browser could not store this conversation, and it has not reached your account yet. Until it does, it is gone when you reload or close the page.{done && " Copy the answer if you need it."}</p>}
-      {done && fileGone && <p>The file it looked in has been deleted, so it can’t be followed up.</p>}
+      {onlyHere && <p>This conversation isn’t saved yet. Reload or close now and it’s gone.{done && " Copy the answer if you need it."}</p>}
+      {done && fileGone && <p>You can’t follow up because that file was deleted.</p>}
       <Unmade files={notMadeOf(asked.mode === "answer" ? answer.steps : passages.steps)} />
     </div>
   );

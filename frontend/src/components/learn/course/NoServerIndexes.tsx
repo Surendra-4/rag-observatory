@@ -8,5 +8,5 @@ import { whyNoServerIndexes } from "../StepFacts";
 export function NoServerIndexes() {
   const { setup } = useSetup();
   const why = setup && whyNoServerIndexes(setup);
-  return why ? <Note className="mt-14 max-w-[var(--measure)]" title="Server indexes are left out on this server">{why}</Note> : null;
+  return why ? <Note className="mt-14 max-w-[var(--measure)]" title="Server indexes are off on this server">{why}</Note> : null;
 }

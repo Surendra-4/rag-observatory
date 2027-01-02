@@ -31,7 +31,7 @@ export function Cost({ stage }: { stage: Stage }) {
   const besides = chosen.flatMap(({ id }) => OPTION_WORDS[id].costs ?? []);
   return (
     <div className="max-w-[50ch] space-y-3 text-pretty">
-      {stage.id === "changed_file" || stage.id === "facts" ? <p>Nothing. No passage is made anew, and the chat model is not asked.</p>
+      {stage.id === "changed_file" || stage.id === "facts" ? <p>Nothing to rebuild, and no model calls.</p>
         : stage.side === "files" ? <Passages /> : <Calls stage={stage} />}
       {besides.map((said) => <p key={said} className="text-fg-muted">{said}</p>)}
     </div>
@@ -42,7 +42,7 @@ function Calls({ stage }: { stage: Stage }) {
   const { draft } = useWork();
   const left = useBudget();
   const [least, most] = callsAt(draft, stage);
-  if (!most) return <p>Nothing has to be made for it: a change here works with the next question.</p>;
+  if (!most) return <p>Nothing to rebuild. Applies from your next question.</p>;
   const calls = most === 1 ? "one more call" : `${formatNumber(most)} more calls`;
   // Restating is the only call that depends on the question and not on what comes back.
   const only = stage.id === "question" && least === 0 ? " that is a follow-up" : "";
@@ -60,7 +60,7 @@ function Passages() {
   const left = useBudget();
   const entry = room.entry();
   const asked = checked && same(checked.with, draft) ? checked : null;
-  if (samePassages(draft, site)) return <p>Nothing. This pipeline searches the passages that your files have already.</p>;
+  if (samePassages(draft, site)) return <p>Nothing new. It uses your existing passages.</p>;
   const kept = opened.id !== null && samePassages(draft, opened.before);
   if (kept && entry?.set.state === "ready") return <p>Nothing more. Its {plural(entry.set.made, "passage")} are made.</p>;
   if (kept && entry?.set.state === "making") return <p>Its passages are being made: {formatNumber(entry.set.made)}{entry.set.of ? ` of ${formatNumber(entry.set.of)}` : ""} are there.</p>;
@@ -69,12 +69,12 @@ function Passages() {
     <>
       <p>
         {answer?.set === "ready" ? "Nothing more. Passages cut like this are made already."
-          : answer ? `Your files come to ${plural(answer.passages, "passage")}, which are made anew: ${roughly(answer.seconds)}.`
-          : "The passages of your files are made anew, once the pipeline is saved."}
+          : answer ? `Rebuilds ${plural(answer.passages, "passage")}, which takes ${roughly(answer.seconds)}.`
+          : "Your passages are rebuilt once you save."}
       </p>
-      <p className="text-fg-muted">The passages that every question searches stay as they are.</p>
+      <p className="text-fg-muted">The passages used by default don’t change.</p>
       {answer?.set !== "ready" && left?.passages && <p className="text-fg-muted">{formatNumber(left.passages.left)} of {plural(left.passages.of, "passage")} can still be made today, for everyone together.</p>}
-      {asked?.error && <ErrorBox title="This could not be worked out" error={asked.error} />}
+      {asked?.error && <ErrorBox title="Couldn’t work this out" error={asked.error} />}
       {!answer && <Button size="sm" variant="secondary" className="!whitespace-normal" loading={asked?.going} onClick={() => void room.check()}>How many, and how long?</Button>}
     </>
   );

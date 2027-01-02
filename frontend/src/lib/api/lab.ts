@@ -65,7 +65,7 @@ export function embed(texts: string[], signal?: AbortSignal): Promise<PackedRows
 export function unpack(packed: PackedRows, rows: number): Vectors {
   const vectors = fromBase64(packed.vectors_b64, packed.dimension);
   // One row short, and every number after it would belong to the wrong text.
-  if (vectors.count !== rows) throw new Error("The server sent a different number of vectors than it was asked for. Try again.");
+  if (vectors.count !== rows) throw new Error("Got the wrong number of vectors back. Try again.");
   if (!packed.normalized) normalizeRows(vectors.data, vectors.dim);
   return vectors;
 }

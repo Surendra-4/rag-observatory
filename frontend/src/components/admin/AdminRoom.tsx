@@ -29,7 +29,7 @@ export function AdminRoom({ me }: { me: string }) {
   return (
     <>
       <TabTitle name="Admin" />
-      <PageHeader title="Admin" description="Who has an account here, and how the site is used." />
+      <PageHeader title="Admin" description="Accounts and usage." />
       <Freshness
         numbers={overview} failed={problems.overview !== null} paused={live.paused}
         days={days} onDays={setDays} renewing={live.renewing} onRenew={live.renewNow}
@@ -42,7 +42,7 @@ export function AdminRoom({ me }: { me: string }) {
           <Holds overview={overview.numbers} />
         </div>
       ) : problems.overview ? (
-        <Note tone="warning" title="The numbers have not come yet" className="my-6">{problems.overview.message} The page keeps trying by itself.</Note>
+        <Note tone="warning" title="Still loading" className="my-6">{problems.overview.message} Retrying.</Note>
       ) : <div className="py-6"><Waiting label="Loading the numbers" /></div>}
       <NewFindings />
       <Accounts live={live} query={query} onQuery={setQuery} me={me} />

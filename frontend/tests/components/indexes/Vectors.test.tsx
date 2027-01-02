@@ -76,20 +76,20 @@ describe("your passages as vectors", () => {
 
   it("says why they could not be loaded, and tries again", () => {
     const { room } = open({ status: "failed", data: null, projection: null, error: new Error("The database is asleep.") });
-    expect(screen.getByRole("alert")).toHaveTextContent("Your passages could not be loaded" + "The database is asleep.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load your passages" + "The database is asleep.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(room.retry).toHaveBeenCalled();
   });
 
   it("says how many are left out because another model made their vectors, and what brings them back", () => {
     const { now } = open({ data: { ...DATA, leftOut: 1240 } });
-    expect(section()).toHaveTextContent(/of their differences\. PCA.*1,240 more passages are left out until their files are added again, because another model made their vectors\./);
+    expect(section()).toHaveTextContent(/of their differences\. PCA.*1,240 more passages are left out because another model made their vectors\. Add their files again\./);
     now({ data: { ...DATA, leftOut: 1 } });
-    expect(section()).toHaveTextContent("1 more passage is left out until its file is added again, because another model made its vector.");
+    expect(section()).toHaveTextContent("1 more passage is left out because another model made its vector. Add its file again.");
     now({ data: DATA });
     expect(section()).not.toHaveTextContent("left out");
     now({ status: "empty", data: { ...passagesOf(0), leftOut: 5 }, projection: null });
-    expect(section()).toHaveTextContent("5 passages are left out until their files are added again, because another model made their vectors.");
+    expect(section()).toHaveTextContent("5 passages are left out because another model made their vectors. Add their files again.");
   });
 
   it("says what to do when there are none yet", () => {
@@ -171,10 +171,10 @@ describe("the map", () => {
   });
 
   it("says so when the inside of the index that is shown cannot be had, and asks for none where there is none", async () => {
-    const lab = labOf(async () => { throw new Error("The lab could not finish this: its worker stopped."); });
+    const lab = labOf(async () => { throw new Error("Couldn’t finish: its worker stopped."); });
     const { now } = open({ lab, indexes: [indexOf("ivf"), indexOf("pq")], shown: { question: null, indexId: "ivf" } });
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("Clusters, 32 cells could not be drawn" + "The lab could not finish this: its worker stopped.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t draw Clusters, 32 cells" + "Couldn’t finish: its worker stopped.");
     mapSays(PLAIN);
     now({ shown: { question: null, indexId: "pq" } });
     await settle();

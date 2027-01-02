@@ -18,7 +18,7 @@ import { RunView } from "./RunView";
 import { useExample } from "./useExample";
 import { useRoom } from "./useRoom";
 
-export const pipelineName = (name: string | null): string => name ?? "As the site does it";
+export const pipelineName = (name: string | null): string => name ?? "Default";
 
 /** A run in one line, to tell it from the others: "My pipeline, today, 14:02: 24 questions of “My test questions”". A list cuts off its end first. */
 export const inALine = ({ pipeline_name, test_set_name, of, made_at }: RunEntry): string =>
@@ -34,7 +34,7 @@ export function Results() {
   if (!runs.answer && runs.error) return <RoomPart id="results"><ErrorBox title="Your runs did not load" error={runs.error} onRetry={() => void room.loadRuns()} className="max-w-[44rem]" /></RoomPart>;
   // One and the same part whatever it holds, or the list beside the page would go on watching one that is gone.
   if (!list.length) return runs.loading ? <RoomPart id="results"><Waiting label="Loading your runs" /></RoomPart>
-    : <RoomPart id="results" description="Your results will stand here. Until then this is an example: the five questions of the home page, asked of the four texts there. The marks were set by hand."><TheExample /></RoomPart>;
+    : <RoomPart id="results" description="Your results will show here. Until then, here’s an example with the home page’s five questions and four files, marked by hand."><TheExample /></RoomPart>;
   const entry = list.find(({ id }) => id === run.id) ?? list[0];
   return (
     <RoomPart
@@ -61,7 +61,7 @@ function TheRun() {
   const missing = !run.texts_left_out && results.some(({ found, sent }) => [...found, ...sent].some(({ doc_id, start, end }) => !(`${doc_id}:${start}:${end}` in texts)));
   if (!results.length) return (
     <div className="max-w-[66ch] space-y-2 text-pretty text-fg-muted">
-      <p>{going?.id === entry.id ? "The first results come in a moment." : `Nothing is measured yet: this run stands at 0 of ${plural(entry.of, "question")}.`}</p>
+      <p>{going?.id === entry.id ? "The first results come in a moment." : `Nothing measured yet. This run is at 0 of ${plural(entry.of, "question")}.`}</p>
       <p>It measures {listed(measuredIn(run).map((id) => `“${wordsOf(id).name}”`))}{entry.judged > 0 && `, and has ${plural(entry.judged, "answer")} judged`}.</p>
     </div>
   );
@@ -75,12 +75,12 @@ function TheRun() {
         onOpen={() => { if (missing) void room.openRun(entry.id); }}
         caption={<>{pipelineName(entry.pipeline_name)}, over {entry.done < entry.of ? `${entry.done} of ${plural(entry.of, "question")} so far` : plural(entry.done, "question")}. {passages.replace(/^t/, "T")} {entry.k === 1 ? "counts" : "count"}.</>}
       />
-      {run.texts_left_out > 0 && <p className="mt-6 max-w-[66ch] text-pretty text-fg-muted">This run has more text than the server sends at once: the words of {plural(run.texts_left_out, "passage")} are not shown.</p>}
+      {run.texts_left_out > 0 && <p className="mt-6 max-w-[66ch] text-pretty text-fg-muted">The text of {plural(run.texts_left_out, "passage")} isn’t shown. This run has more text than the server sends at once.</p>}
       {entry.state === "done" && <NextRoom href="/build" className="mt-8">change one stage in Build, then measure again</NextRoom>}
       {entry.state === "done" && (
         <div className="mt-10 border-t border-border pt-5">
-          <h3 className="font-semibold">Take this measurement elsewhere</h3>
-          <p className="mb-3 mt-0.5 max-w-[66ch] text-pretty text-fg-muted">As a file: what was asked, found and answered as the library RAGAS reads it, or a table with the score of every question.</p>
+          <h3 className="font-semibold">Export</h3>
+          <p className="mb-3 mt-0.5 max-w-[66ch] text-pretty text-fg-muted">A file RAGAS can read, with what was asked, found and answered, or a table of scores per question.</p>
           <ExportRun id={entry.id} />
         </div>
       )}

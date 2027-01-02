@@ -2,7 +2,7 @@
 export const ROOMS = [
   { href: "/ask", label: "Ask", about: "Ask a question and see its sources" },
   { href: "/files", label: "Files", about: "Add the files you want to search" },
-  { href: "/indexes", label: "Indexes", about: "Faster search, and what it misses" },
+  { href: "/indexes", label: "Indexes", about: "Build indexes and compare them" },
   { href: "/learn", label: "How it works", about: "The course, step by step" },
   { href: "/findings", label: "Findings", about: "Experiments and their numbers" },
 ] as const;
@@ -10,7 +10,7 @@ export const ROOMS = [
 /** Two more, behind Files, on a server that has pipelines: see `useRooms`. Once they are there for good, they go into the list above. */
 export const WITH_PIPELINES = [
   { href: "/build", label: "Build", about: "Choose how files are cut and searched" },
-  { href: "/evaluate", label: "Evaluate", about: "Test it with questions you know" },
+  { href: "/evaluate", label: "Evaluate", about: "Measure search on your own questions" },
 ] as const;
 
 export type Room = (typeof ROOMS)[number] | (typeof WITH_PIPELINES)[number];

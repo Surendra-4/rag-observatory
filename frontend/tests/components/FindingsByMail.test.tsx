@@ -64,7 +64,7 @@ describe("new findings by mail on the Account page", () => {
 
   it("says where they go, how many, how to stop them and for whom", async () => {
     await page();
-    expect(panel().getByText(/^Sent to/)).toHaveTextContent("Sent to ada@example.com. A few a month at most. Stop them here or with the link in any of them. For people of 18 and over.");
+    expect(panel().getByText(/^Sent to/)).toHaveTextContent("Sent to ada@example.com. A few a month at most. Unsubscribe here or with the link in any email. For people of 18 and over.");
   });
 
   it.each([["none", false, "Off"], ["pending", true, "Waiting"], ["confirmed", true, "On"]] as const)("shows %s as it is", async (now, on, word) => {
@@ -81,12 +81,12 @@ describe("new findings by mail on the Account page", () => {
     await settle();
     expect(puts()).toEqual([["/api/v1/newsletter/mine", { on: true }]]);
     expect(toggle()).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("New findings come to you by mail from now on")).toBeInTheDocument();
+    expect(screen.getByText("You’ll get new findings by email")).toBeInTheDocument();
     await act(async () => { fireEvent.click(toggle()); });
     await settle();
     expect(puts().at(-1)).toEqual(["/api/v1/newsletter/mine", { on: false }]);
     expect(toggle()).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("You get no more mails about new findings")).toBeInTheDocument();
+    expect(screen.getByText("Unsubscribed")).toBeInTheDocument();
   });
 
   it("asks an account whose address is not confirmed to press the button in the mail", async () => {
@@ -100,7 +100,7 @@ describe("new findings by mail on the Account page", () => {
     await settle();
     expect(panel().getByText("Check your mail and press the button in it.")).toHaveAttribute("role", "status");
     expect(toggle()).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByText("New findings come to you by mail from now on")).toBeNull();
+    expect(screen.queryByText("You’ll get new findings by email")).toBeNull();
   });
 
   it("puts the switch back where the choice was not saved, says why in the server’s words, and saves it again on request", async () => {
@@ -109,7 +109,7 @@ describe("new findings by mail on the Account page", () => {
     await act(async () => { fireEvent.click(toggle()); });
     await settle();
     expect(toggle()).toHaveAttribute("aria-checked", "false");
-    expect(panel().getByRole("alert")).toHaveTextContent("Your choice was not saved");
+    expect(panel().getByRole("alert")).toHaveTextContent("Couldn’t save");
     expect(panel().getByRole("alert")).toHaveTextContent("Too many sign-ups today. Try again tomorrow.");
     answer = null;
     await act(async () => { fireEvent.click(panel().getByRole("button", { name: "Try again" })); });
@@ -122,7 +122,7 @@ describe("new findings by mail on the Account page", () => {
   it("says when it could not be found out, and asks again", async () => {
     answer = () => json({ code: "internal_error", message: "Something went wrong on the server.", request_id: "r" }, 500);
     await page();
-    expect(panel().getByRole("alert")).toHaveTextContent("It could not be found out whether new findings are mailed to you");
+    expect(panel().getByRole("alert")).toHaveTextContent("Couldn’t load this setting");
     expect(panel().queryByRole("switch")).toBeNull();
     answer = null;
     await act(async () => { fireEvent.click(panel().getByRole("button", { name: "Try again" })); });

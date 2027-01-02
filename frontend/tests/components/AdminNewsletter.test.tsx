@@ -50,7 +50,7 @@ const send = async (title: string, n: string) => {
   await press(row(title).getByRole("button", { name: `Yes, send it to ${n}` }));
 };
 const stat = (label: string) => screen.getByText(label).nextElementSibling!.textContent;
-const HINT = "Leave empty to use your account’s address. Nothing is kept of another one.";
+const HINT = "Leave it empty to use your own address. A different one isn’t saved.";
 const OTHER = "sam.reader@example.com";
 const field = () => screen.getByLabelText("Send tests to") as HTMLInputElement;
 const write = (address: string) => act(() => { fireEvent.change(field(), { target: { value: address } }); });
@@ -68,7 +68,7 @@ describe("the part of the admin page about the mails", () => {
     expect(cells(TITLE)).toEqual([date("24"), "Not sent", "none yet", "none yet", "none yet"]);
     expect(cells("Is rank fusion useful?")).toEqual([date("23"), "Sent", "8 of 10", "2", "0"]);
     expect(cells("How small can a vector get?")).toEqual([date("22"), "Part sent", "4 of 8", "0", "1"]);
-    expect(screen.getByText(/^Not known: the server stopped in the middle of sending/)).toBeInTheDocument();
+    expect(screen.getByText(/^The server stopped mid-send/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("@");
     expect(gets().map(({ path }) => path)).toEqual(["/api/v1/admin/newsletter"]);
   });
@@ -82,7 +82,7 @@ describe("the part of the admin page about the mails", () => {
   it("says why where the numbers did not come, and asks again on request", async () => {
     server.breaks = { what: "", status: 500, message: "Something went wrong on the server." };
     await open();
-    expect(screen.getByText("The mails have not come yet")).toBeInTheDocument();
+    expect(screen.getByText("Still loading emails")).toBeInTheDocument();
     expect(screen.getByText("Something went wrong on the server.")).toBeInTheDocument();
     await press(screen.getByRole("button", { name: "Try again" }));
     expect(table()).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe("the part of the admin page about the mails", () => {
     await open();
     await send(TITLE, "12 people");
     expect(posts()).toEqual(["chunk-size/start", "chunk-size/next", "chunk-size/next"]);
-    expect(row(TITLE).getByText("The day’s mails are used up. Come back tomorrow: 5 are still waiting.")).toBeInTheDocument();
+    expect(row(TITLE).getByText("Daily email limit reached. Send the other 5 tomorrow.")).toBeInTheDocument();
     expect(cells(TITLE).slice(1, 3)).toEqual(["Part sent", "7 of 12"]);
     expect(row(TITLE).getByRole("button", { name: "Send to 5 people" })).toBeEnabled();
   });

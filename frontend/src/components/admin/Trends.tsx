@@ -62,7 +62,7 @@ export function Trends({ overview: { days: period, by_day, by_hour, chat, errors
             title="Errors" days={days} counts={failed} say={say("error")}
             note={
               <>
-                {known(errors.day)} in the last 24 hours, {known(errors.week)} in the last 7 days. {forgotten && "A low grey mark is a day whose record has been deleted. "}
+                {known(errors.day)} in the last 24 hours, {known(errors.week)} in the last 7 days. {forgotten && "Short grey marks are days with deleted records. "}
                 <Link href="/dashboard?tab=errors" className="link">What failed</Link>
               </>
             }

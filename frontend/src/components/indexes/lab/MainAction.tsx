@@ -47,7 +47,7 @@ export function MainAction() {
           </>
         )}
         {built && !building && <WhatItDid />}
-        <ErrorBox className="mt-3" title="It could not be built" error={error} />
+        <ErrorBox className="mt-3" title="Couldn’t build it" error={error} />
       </div>
     </div>
   );

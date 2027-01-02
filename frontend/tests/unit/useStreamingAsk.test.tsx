@@ -133,7 +133,7 @@ describe("useStreamingAsk", () => {
     mocks.streamAsk.mockImplementation(async function* () { throw new TypeError("Failed to fetch"); });
     const { result } = renderHook(() => useStreamingAsk());
     await act(async () => { await result.current.start({ query: "q" }); });
-    expect(result.current).toMatchObject({ state: "error", cutOff: true, errorMessage: "The server could not be reached. Check your connection and try again." });
+    expect(result.current).toMatchObject({ state: "error", cutOff: true, errorMessage: "Couldn’t reach the server. Check your connection and try again." });
   });
 
   describe("an answer that stops early", () => {

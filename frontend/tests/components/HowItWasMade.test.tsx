@@ -101,14 +101,14 @@ const asked = (path: string) => sent.filter((s) => s.path === path).map((s) => s
 
 // By their words. To find a role, the style of everything on the page is worked out, which takes a busy machine seconds each time.
 const title = (name = "How this answer was made") => screen.getByText(name, { selector: "h2" });
-const WITHOUT_ANSWER = "How this question was handled";
+const WITHOUT_ANSWER = "What happened to this question";
 const press = (name: string) => fireEvent.click(screen.getByText(name, { selector: "button" }));
 /** Of the last answer: those before it have such a line too. */
-const showSteps = () => fireEvent.click(screen.getAllByText(/^(How this (answer|search) was made|How this question was handled|Why\?)$/, { selector: "button" }).at(-1)!);
+const showSteps = () => fireEvent.click(screen.getAllByText(/^(How this answer was made|How these passages were found|What happened to this question|Why\?)$/, { selector: "button" }).at(-1)!);
 const passagesOnly = () => fireEvent.click(screen.getByText("Passages only"));
-const TITLES = /^(How this (answer|search) was made|How this question was handled)$/;
+const TITLES = /^(How this answer was made|How these passages were found|What happened to this question)$/;
 const thread = () => screen.getByLabelText(TITLES);
-const everyStep = (to: "Open" | "Close" = "Open") => fireEvent.click(screen.getByRole("button", { name: `${to} every step` }));
+const everyStep = (to: "Expand" | "Collapse" = "Expand") => fireEvent.click(screen.getByRole("button", { name: `${to} all steps` }));
 const row = (name: string) => within(thread()).getByText(name, { selector: "h3, h3 > button" }).closest("li")!;
 const step = (name: string) => row(name).querySelector<HTMLElement>("h3 > button")!;
 /** What a step says while it is closed, also when there is nothing in it to open. */
@@ -136,7 +136,7 @@ const statuses = () => ([...thread().children] as HTMLElement[]).map((li) => li.
 const texts = (elements: HTMLElement[]) => elements.map((element) => element.textContent);
 
 describe("how an answer was made", () => {
-  const LINE = "Searched 4 passages: 4 by meaning + 3 by words, merged 4, sent 2 to the model, 1 cited in the answer";
+  const LINE = "Searched 4 passages: 4 by meaning + 3 by words, 4 after merging, sent 2 to the model, 1 cited in the answer";
 
   it("is one button under the answer until the steps are opened, and then they are beside every answer, under their counts", async () => {
     await open();
@@ -188,10 +188,10 @@ describe("how an answer was made", () => {
   it("has two tabs beside the answer, which the arrow keys move between", async () => {
     await open();
     await answered();
-    expect(screen.getByRole("tabpanel", { name: "Sources" })).toHaveTextContent("Where it says so");
+    expect(screen.getByRole("tabpanel", { name: "Sources" })).toHaveTextContent("Cited passages");
     fireEvent.keyDown(screen.getByRole("tab", { name: "Sources" }), { key: "ArrowRight" });
-    expect(screen.getByRole("tab", { name: "Steps" })).toHaveFocus();
-    expect(screen.getByRole("tabpanel", { name: "Steps" })).toHaveTextContent("How this answer was made");
+    expect(screen.getByRole("tab", { name: "How it was made" })).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "How it was made" })).toHaveTextContent("How this answer was made");
   });
 
   it("opens at its first step, and each open step leads on to the next that opens", async () => {
@@ -227,7 +227,7 @@ describe("how an answer was made", () => {
     await say(...searched());
     expect(step("Merge")).toHaveAttribute("aria-expanded", "true");
     everyStep();
-    everyStep("Close");
+    everyStep("Collapse");
     expect(step("Merge")).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -398,13 +398,13 @@ describe("what a step shows", () => {
   it("The question: that the previous one was put in front when the chat model was no help", async () => {
     const restated = { ...followUp.question.restated, method: "previous_question", problem: "no_usable_question", reply: "" } as const;
     await followed({ ...followUp, question: { ...followUp.question, restated } });
-    expect(look("The question").getByText(/could not be used, so your previous question was put in front/)).toBeInTheDocument();
+    expect(look("The question").getByText(/couldn’t be used, so your previous question was added in front/)).toBeInTheDocument();
   });
 
   it("The question: that no call to the chat model was free to restate it", async () => {
     const restated = { ...followUp.question.restated, method: "previous_question" as const, problem: "no_call_left" as const, messages: [], reply: null };
     await followed({ ...followUp, question: { ...followUp.question, restated } });
-    expect(look("The question").getByText(/had no call free, so your previous question was put in front/)).toBeInTheDocument();
+    expect(look("The question").getByText(/was busy, so your previous question was added in front/)).toBeInTheDocument();
     expect(look("The question").queryByText("What the chat model was given")).toBeNull();
   });
 
@@ -698,8 +698,10 @@ describe("a search for passages only", () => {
     await ask("What do penguins eat?");
     expect(asked("/api/v1/search")).toMatchObject([{ query: "What do penguins eat?", return_steps: true }]);
     showSteps();
-    expect(title("How this search was made")).toBeInTheDocument();
-    expect(screen.getByText("Searched 4 passages: 4 by meaning + 3 by words, merged 4, read 4 again, kept 2")).toBeInTheDocument();
+    expect(title("How these passages were found")).toBeInTheDocument();
+    // The tab over it does not speak of an answer that was never asked for.
+    expect(screen.getByRole("tab", { name: "How they were found" })).toBeInTheDocument();
+    expect(screen.getByText("Searched 4 passages: 4 by meaning + 3 by words, 4 after merging, read 4 again, kept 2")).toBeInTheDocument();
     expect(texts(within(thread()).getAllByRole("heading", { level: 3 }))).toEqual(["Meaning search", "Word search", "Merge", "Second reading", "Keep the best few"]);
     everyStep();
     expect(within(thread()).queryByText("The prompt")).toBeNull();
@@ -707,13 +709,13 @@ describe("a search for passages only", () => {
 });
 
 describe("an answer from before", () => {
-  const NOT_KEPT = /^The steps are not saved with an answer\./;
+  const NOT_KEPT = /^Steps aren’t saved\./;
 
   it("says that its steps were not kept, and can be asked again", async () => {
     await open();
     await answered();
     await reload();
-    expect(screen.getByText("Its steps were not kept.")).toBeInTheDocument();
+    expect(screen.getByText("Steps weren’t saved.")).toBeInTheDocument();
     expect(asked("/api/v1/ask")).toHaveLength(1);
     showSteps();
     expect(screen.getByText(NOT_KEPT)).toBeInTheDocument();
@@ -767,7 +769,7 @@ describe("an answer from before", () => {
     await say(...searched(), prompted, ...written);
     await say();
     const earlier = within(screen.getByLabelText("Earlier in this conversation"));
-    expect(earlier.getByText("Its steps were not kept.")).toBeInTheDocument();
+    expect(earlier.getByText("Steps weren’t saved.")).toBeInTheDocument();
     expect(screen.queryByText(NOT_KEPT)).toBeNull();
     fireEvent.click(earlier.getByText("Why?"));
     expect(screen.getByText(NOT_KEPT)).toBeInTheDocument();
@@ -794,7 +796,7 @@ describe("on a phone", () => {
   it("has the sources and the steps over the answer, once one of them is asked for", async () => {
     await open();
     await answered();
-    expect(screen.queryByText("Where it says so")).toBeNull();
+    expect(screen.queryByText("Cited passages")).toBeNull();
     showSteps();
     const drawer = screen.getByRole("dialog", { name: "Sources and steps of the answer" });
     expect(within(drawer).getByText("How this answer was made", { selector: "h2" })).toBeInTheDocument();

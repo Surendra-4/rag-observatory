@@ -33,7 +33,7 @@ export function EvaluateRoom() {
     <>
       <PageHeader
         title="Evaluate"
-        description="Ask your pipeline questions whose answers you know, and see what it finds, what it misses and what it takes."
+        description="Test your pipeline with questions you already know the answers to."
         actions={<MainAction onWrite={() => make("by_hand")} />}
       />
       <p role="status" className="sr-only">{said}</p>
@@ -62,7 +62,7 @@ function FirstVisit() {
   if (!library || sets.answer === null || (open.id !== null && open.answer === null) || open.answer?.questions.length) return null;
   return (
     <Note title={library.length ? "Start with one test question" : "Start by adding a file"} className="max-w-[44rem]">
-      <p>{library.length ? "Write a question and mark its answer in a file." : "A test question is one whose answer is in your files."} <Helped text="Run it, and you see whether that passage was found, and how high." words={["chunk"]} /></p>
+      <p>{library.length ? "Write a question and mark its answer in a file." : "Then write a question and mark its answer in the file."} <Helped text="Run it to see if search finds that passage, and how high it ranks." words={["chunk"]} /></p>
       {!library.length && <SampleFile className="mt-3" />}
     </Note>
   );

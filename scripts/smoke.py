@@ -29,7 +29,7 @@ from xml.etree import ElementTree
 # What the code of the site says, written down again so that this file works by itself. tests/test_smoke.py holds each to its source.
 ADDRESS = "https://ragobservatory.com"
 NAME = "The RAG Observatory"
-NO_PAGE = "There is no page here"
+NO_PAGE = "Page not found"
 #: next.config.ts gives these to every page.
 HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY"}
 #: robots.ts turns these away, and names those as welcome.

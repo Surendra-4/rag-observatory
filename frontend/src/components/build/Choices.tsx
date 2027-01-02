@@ -55,7 +55,7 @@ function GroupOf({ group }: { group: Group }) {
 }
 
 /** Said of the option that a question goes through while a person chooses nothing. */
-const OF_THE_SITE = "As the site does it";
+const OF_THE_SITE = "Default";
 
 function Row({ type, name, words, checked, onChange, why, ofTheSite }: {
   type: "radio" | "checkbox";
@@ -97,9 +97,9 @@ function standing(option: Option, draft: Pipeline): string | null {
   switch (option.id) {
     case "facts.from_the_file": return "Always on.";
     case "facts.in_the_text": return draft.searching.only.names_year === null
-      ? "Off. It is used once you keep the search to a year, in the stage “Searching”." : `On, because the search is kept to passages that name ${draft.searching.only.names_year}.`;
+      ? "Off until you filter by year under “Searching”." : `On, because you filter for passages that name ${draft.searching.only.names_year}.`;
     case "changed_file.keep_both": return "This is what happens on this site today, for every pipeline.";
-    case "changed_file.replace": return "This is not set in a pipeline, since the file is the same for all of yours.";
+    case "changed_file.replace": return "Not a pipeline setting. All pipelines share your files.";
     default: return null;
   }
 }

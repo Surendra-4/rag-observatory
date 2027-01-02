@@ -125,7 +125,7 @@ describe("what the words take from the server", () => {
   });
 
   it("is that the text kept of a file is not cleaned, so nothing says that details are hidden before they are stored", () => {
-    expect(OPTION_WORDS["cleaning.hide"].what).toMatch(/in the passages of this pipeline.*The text of your file is kept as it was read, and searches without this pipeline still find them/);
+    expect(OPTION_WORDS["cleaning.hide"].what).toMatch(/in this pipeline’s passages.*Your file’s text is kept as read and other searches still find them/);
   });
 });
 

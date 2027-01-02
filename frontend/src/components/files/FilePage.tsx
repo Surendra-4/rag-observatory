@@ -72,7 +72,7 @@ export function FilePage({ id }: { id: string }) {
   }
   if (!file) {
     return error
-      ? <Unopened title="This file could not be opened"><ErrorBox error={error} onRetry={retry} className="mb-6 max-w-[44rem]" /></Unopened>
+      ? <Unopened title="Couldn’t open this file"><ErrorBox error={error} onRetry={retry} className="mb-6 max-w-[44rem]" /></Unopened>
       : <FileOpening />;
   }
 
@@ -88,7 +88,7 @@ export function FilePage({ id }: { id: string }) {
       // The button that was pressed goes with this page: the keyboard carries on from the page that takes its place.
       document.getElementById("main")?.focus({ preventScroll: true });
     }
-    if (left > 0) toast(`Deleted from the library. ${notCleaned(left, "its")}`, "problem");
+    if (left > 0) toast(`Deleted. ${notCleaned(left, "its")}`, "problem");
     else toast("File deleted");
   };
   return (
@@ -108,16 +108,16 @@ export function FilePage({ id }: { id: string }) {
         actions={<Button onClick={ask}><SearchIcon />Ask about this file</Button>}
       />
       <ErrorBox
-        title="This file was added with another embedding model, so a search may find it by its words only. This could not be checked"
+        title="Couldn’t check this file. It was added with another embedding model and search may only match its words."
         error={unchecked} onRetry={check} className="mb-8 max-w-[44rem]"
       />
       {byWordsOnly && !unchecked && (
         <Note tone="warning" className="mb-8 max-w-[44rem]">
-          This file was added with another embedding model, so a search finds it by its words only. Add it again to have its meaning searched too.
+          This file was added with another embedding model. Only word search finds it until you add it again.
         </Note>
       )}
       {doc ? <Contents key={doc.doc_id} doc={doc} source={listed?.source_path} byWordsOnly={byWordsOnly} onAsk={ask} />
-        : error ? <ErrorBox title="What happened to this file could not be loaded" error={error} onRetry={retry} className="max-w-[44rem]" />
+        : error ? <ErrorBox title="Couldn’t load the processing steps" error={error} onRetry={retry} className="max-w-[44rem]" />
         // As high as most of a window, so that what stands under it is not in sight and pushed away a moment later.
         : <div className="min-h-[80dvh]"><ContentsOpening label="Loading what happened to this file" /></div>}
       {file.canDelete && <DeleteFile key={`delete ${id}`} id={id} file={file} onDeleted={deleted} />}
@@ -179,10 +179,10 @@ function DeleteFile({ id, file: { name, passages, shared }, onDeleted }: { id: s
   };
   return (
     <Panel
-      id="delete" className="mt-16" title="Delete this file" description={`Its ${plural(passages, "passage")} ${passages === 1 ? "goes" : "go"} with it${shared ? ", for everyone" : ""}. This can’t be undone.`}
+      id="delete" className="mt-16" title="Delete this file" description={`This also deletes its ${plural(passages, "passage")}${shared ? ", for everyone" : ""}. This can’t be undone.`}
       actions={<ConfirmButton confirm="Delete file" onConfirm={remove} loading={deleting}>Delete</ConfirmButton>}
     >
-      {error && <ErrorBox title="Deleting the file did not finish" error={error} className="max-w-[44rem]" />}
+      {error && <ErrorBox title="Couldn’t delete the file" error={error} className="max-w-[44rem]" />}
     </Panel>
   );
 }

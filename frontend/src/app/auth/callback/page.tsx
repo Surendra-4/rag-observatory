@@ -63,10 +63,10 @@ function Refused({ wanted }: { wanted: string }) {
   const member = status === "authenticated" && user;
   return (
     <AuthShell>
-      <SheetTitle>This sign-in was not used</SheetTitle>
+      <SheetTitle>Sign-in not used</SheetTitle>
       <div className="mt-5">
         <FormError>
-          It did not start in this tab, so it could belong to someone else. If you pressed the button for Google or GitHub yourself, please press it again.
+          It didn’t start in this tab, so it could be someone else’s. If you pressed Google or GitHub, press it again.
         </FormError>
       </div>
       {ready && (

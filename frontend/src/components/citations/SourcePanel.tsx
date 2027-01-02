@@ -64,7 +64,7 @@ export function SourcePanel({ sources, reference, cited = [], showAll, focus }: 
       <References className="border-t border-accent pt-3">{entries(first, reference)}</References>
       {more && (
         <>
-          {cited.length > 0 && <p className="mt-3 border-t border-border pt-3 text-sm text-fg-muted">The answer does not cite {rest.length === 1 ? "this one" : "these"}.</p>}
+          {cited.length > 0 && <p className="mt-3 border-t border-border pt-3 text-sm text-fg-muted">Not cited in the answer.</p>}
           <References label="Other passages" className={cn("mt-3", !cited.length && "border-t border-border pt-3")}>{entries(rest)}</References>
         </>
       )}
@@ -102,7 +102,7 @@ function Source({ source, n, reference, uncited, lit, asked }: { source: Retriev
       // The two ellipses hold on to the word beside them, or one could stand alone on a line.
       before={`${before || view.cutBefore ? "…\u00a0" : ""}${view.before}`} quote={found?.marked} after={`${view.after}${view.cutAfter || cut ? "\u00a0…" : ""}`}
     >
-      {source.cut_since && <p className="mb-2 max-w-[60ch] text-sm leading-5 text-fg-muted">This file was added again and is cut differently now. This is what stands at that place today.</p>}
+      {source.cut_since && <p className="mb-2 max-w-[60ch] text-sm leading-5 text-fg-muted">This file was re-added and split differently. Here’s what’s there now.</p>}
       <button type="button" aria-expanded={whole} aria-describedby={`${of}file ${of}place`} onClick={() => setWhole(!whole)} className="link relative text-sm before:absolute before:-inset-x-3 before:-inset-y-2.5">
         {whole ? "Show less" : short.cutBefore || short.cutAfter ? "Show more" : "Details"}
       </button>

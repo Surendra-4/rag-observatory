@@ -76,9 +76,9 @@ export function whyOther(doc: DocumentInNumbers, beginning: Beginning, { chunk_s
   const page = (readingOf(doc.format).page?.name ?? "Page").toLowerCase();
   const reasons = [
     beginning.passages < doc.passages && "this is only the beginning of the file",
-    beginning.acrossPages && `each ${page} of the file was cut on its own`,
+    beginning.acrossPages && `each ${page} of the file was split on its own`,
   ].filter(Boolean);
-  return `The stored passages have other numbers, because ${reasons.join(" and ") || "the file was cut with other sizes or by an earlier version of this site"}.`;
+  return `Stored passage numbers differ because ${reasons.join(" and ") || "the file was split with different sizes or by an earlier version of the site"}.`;
 }
 
 /** The text between one cut and the next. */

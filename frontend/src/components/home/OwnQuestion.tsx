@@ -48,7 +48,7 @@ export function OwnQuestion() {
         <span className={cn("field grid min-w-0 flex-1 !p-0 [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:px-4 [&>*]:py-[0.8125rem] [&>*]:leading-6", room.refusal ? "!border-danger" : "focus-within:border-accent")}>
           <span aria-hidden="true" className="invisible whitespace-pre-wrap break-words">{text}{" "}</span>
           <textarea
-            ref={field} id="own-question" rows={1} value={text} dir="auto" autoComplete="off" enterKeyHint="send" placeholder="What do you want to know from them?"
+            ref={field} id="own-question" rows={1} value={text} dir="auto" autoComplete="off" enterKeyHint="send" placeholder="Type your question"
             aria-invalid={!!room.refusal || undefined} aria-describedby={room.count ? "own-question-length" : undefined}
             onChange={(e) => { setText(e.target.value); setSaid(null); }}
             onKeyDown={(e) => {
@@ -63,18 +63,18 @@ export function OwnQuestion() {
         <Button type="submit" variant="ask" size="lg" className="sm:self-end">Ask</Button>
       </div>
       <Length id="own-question-length" {...room} className="mt-2" />
-      {!signedIn && !said && <p className="mt-2 text-sm text-fg-muted [[data-signed-in]_&]:hidden">Without an account, the example’s five questions are answered here.</p>}
+      {!signedIn && !said && <p className="mt-2 text-sm text-fg-muted [[data-signed-in]_&]:hidden">Without an account, only the five sample questions get answers.</p>}
       <p role="status" className={said ? "mt-4 leading-relaxed" : undefined}>
-        {said && "Only the example’s five questions are answered here. Press one:"}
+        {said && "Only the five sample questions get answers here. Pick one:"}
       </p>
       {said && (
         <>
           <WholeQuestions label="Questions that work here" questions={questions} chosen="" onChoose={answer} className="mt-3" />
           <p className="mt-4 leading-relaxed">
             {signedIn
-              ? <><Link href="/ask" className="link">Ask your own files</Link> anything.</>
+              ? <><Link href="/ask" className="link">Ask your own files</Link>.</>
               // On to Ask, where the question that is kept stands in the box.
-              : <><RoomLink room="/ask" className="link">Load your own files</RoomLink> to ask yours. That takes an account, which costs nothing.{said === "kept" && " Your question is kept for you until then."}</>}
+              : <><RoomLink room="/ask" className="link">Add your files</RoomLink> to ask your own. That needs an account, which costs nothing.{said === "kept" && " This question is saved till then."}</>}
           </p>
         </>
       )}

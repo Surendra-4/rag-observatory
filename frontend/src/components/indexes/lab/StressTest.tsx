@@ -57,7 +57,7 @@ export function StressTest({ holdsUp = false }: { holdsUp?: boolean }) {
       id="stress-test"
       title="Under load"
       term={<TermPill {...termOf("synthetic")} />}
-      description="See what an index saves once there is much to search. The vectors are made up on this device, so the results say nothing about your files."
+      description="See how indexes do with far more passages. The vectors are made up and say nothing about your files."
     >
       <Setup running={running ? newest : null} holdsUp={holdsUp || onPageThread} onStart={(size, choices) => void begin(size, choices)} onStop={() => stop()} />
       {newest && (
@@ -134,7 +134,7 @@ function Setup({ running, holdsUp, onStart, onStop }: {
             label="How many vectors" value={String(size.count)} onChange={(count) => resize({ ...size, count: Number(count) })} disabled={!!running}
             options={COUNTS.map((count) => ({ value: String(count), label: formatNumber(count), disabled: !fits(count, size.dim) }))}
           />
-          {phone && <p className="mt-2 max-w-[50ch] text-sm text-fg-muted">A phone’s browser closes a page that takes too much memory. A computer can do all of them.</p>}
+          {phone && <p className="mt-2 max-w-[50ch] text-sm text-fg-muted">A phone may close the tab if it runs out of memory. A computer can run them all.</p>}
         </div>
         <div>
           <h3 className="mb-2 font-semibold">Numbers in each vector</h3>
@@ -145,12 +145,11 @@ function Setup({ running, holdsUp, onStart, onStop }: {
         </div>
         <div>
           <p className="mb-4 max-w-[50ch]">
-            This takes <strong className="font-semibold">{roughTime(testTime(choices, size, speed))}</strong> and <strong className="font-semibold">{roughMemory(memoryFor(size, choices))}</strong> of memory on this device. The memory is free again
-            at the end.
+            Takes <strong className="font-semibold">{roughTime(testTime(choices, size, speed))}</strong> and <strong className="font-semibold">{roughMemory(memoryFor(size, choices))}</strong> of memory. It’s freed afterwards.
           </p>
           {holdsUp && (
             <Note className="mb-4" title="This page cannot build in the background">
-              The page will not respond while an index is built, and “Stop” waits until that one is done.
+              The page freezes during a build, and “Stop” waits for it.
             </Note>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +165,7 @@ function Setup({ running, holdsUp, onStart, onStop }: {
 
       <fieldset className="min-w-0">
         <legend><h3 className="font-semibold">Which indexes to build</h3></legend>
-        {CHOICES.some(noRoom) && <p className="mt-1 max-w-[50ch] text-sm text-fg-muted">Those that are dimmed need more memory than a phone can spare at this size.</p>}
+        {CHOICES.some(noRoom) && <p className="mt-1 max-w-[50ch] text-sm text-fg-muted">Greyed-out ones need too much memory for a phone at this size.</p>}
         {/* In two columns where there is room. Each stays as it is while something in the other is opened. */}
         <div className="mt-3 grid gap-x-10 gap-y-5 xl:grid-cols-2 xl:items-start">
           {HALVES.map((families, i) => (
@@ -284,7 +283,7 @@ function Now({ run: { size, steps, waits } }: { run: StressRun }) {
   return (
     <div className="mt-6">
       <ProgressBar value={known ? step.progress : null} label={label} />
-      <p className="mt-2 min-h-5 text-sm text-fg-muted">{step?.left ? `This one takes ${roughTime(step.left)} more. ` : ""}Until the test is over, your own indexes further up wait for their turn.</p>
+      <p className="mt-2 min-h-5 text-sm text-fg-muted">{step?.left ? `This one takes ${roughTime(step.left)} more. ` : ""}Your other builds wait until this finishes.</p>
     </div>
   );
 }

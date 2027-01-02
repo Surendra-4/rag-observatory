@@ -27,14 +27,14 @@ export function SampleFile({ className }: { className?: string }) {
       // One small file is one request, whatever kind of server takes it.
       uploads.add(planUpload([await sampleFile()], { hosted: true }).requests, { reset: false, share: false });
     } catch {
-      toast("The sample did not load. Try again, or add a file of your own.", "problem");
+      toast("Couldn’t load the sample. Try again, or add your own file.", "problem");
     } finally {
       setFetching(false);
     }
   };
   return (
     <p className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}>
-      <span className="text-fg-muted">No file at hand?</span>
+      <span className="text-fg-muted">No file handy?</span>
       <Button variant="secondary" size="sm" loading={onItsWay} onClick={add}>Add a sample file</Button>
       <span className="text-sm text-fg-muted">{SAMPLE.about}</span>
     </p>

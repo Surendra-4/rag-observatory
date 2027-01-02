@@ -39,7 +39,7 @@ export function NextSteps({ made, onAnother, className }: { made?: SeeHow; onAno
           </RoomLink>
         </li>
       </ol>
-      {!signedIn && <p className="mt-3 text-sm text-fg-muted">To ask a question of your own, add a file. That needs an account, which costs nothing.</p>}
+      {!signedIn && <p className="mt-3 text-sm text-fg-muted">To ask your own questions, add a file. That needs an account, which costs nothing.</p>}
     </div>
   );
 }

@@ -109,12 +109,12 @@ WORDS: Dict[str, Tuple[str, str, List[str]]] = {
         "If it wasn't you, you can ignore this email.",
         FOOT,
     ]),
-    "confirmation": ("Confirm: new findings by mail", "Nothing is sent until you press the button.", [
+    "confirmation": ("Confirm your sign-up for new findings", "Nothing is sent until you press the button.", [
         "Confirm your sign-up",
         "Someone asked for new findings from the RAG Observatory at this address. If that was you, press the button.",
         "Yes, send me new findings",
-        "I mail you when I publish a finding, a few a month at most. Every mail has a link to stop them.",
-        "If it wasn't you, do nothing. Nothing more is sent, and the address is deleted after 7 days.",
+        "I'll email you when I publish a finding, a few a month at most. Every email has an unsubscribe link.",
+        "If it wasn't you, just ignore this. Nothing else will be sent, and the address is deleted after 7 days.",
         FOOT,
     ]),
     "issue": ("Do cats mind water?", "Mostly, if the water is cold.", [

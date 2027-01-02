@@ -199,7 +199,7 @@ describe("the accounts table", () => {
     await pass(30_000);
     expect(rows()).toHaveLength(3);
     expect(screen.getByText(/The list did not renew, and the page keeps trying\./)).toBeInTheDocument();
-    expect(screen.getByText(/The latest try got nothing\. The page keeps trying by itself\./)).toBeInTheDocument();
+    expect(screen.getByText(/Last refresh failed\. Retrying\./)).toBeInTheDocument();
   });
 
   it("counts on its own how old the numbers are", async () => {
@@ -221,8 +221,8 @@ describe("before the first answer", () => {
     expect(screen.getByText("Loading the numbers")).toBeInTheDocument();
     expect(screen.getByText("Loading the accounts")).toBeInTheDocument();
     await pass(0);
-    expect(screen.getByText("The numbers have not come yet")).toBeInTheDocument();
-    expect(screen.getByText("The accounts have not come yet")).toBeInTheDocument();
+    expect(screen.getByText("Still loading")).toBeInTheDocument();
+    expect(screen.getByText("Still loading accounts")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     broken = false;
     await pass(30_000);

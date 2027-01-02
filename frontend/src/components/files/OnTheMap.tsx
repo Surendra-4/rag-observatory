@@ -24,7 +24,7 @@ export function OnTheMap(props: Chosen) {
   return (
     <section aria-labelledby={titleId} className="min-w-0 lg:pt-1">
       <h3 id={titleId} className="font-display text-[1.375rem] leading-tight">On the map</h3>
-      <p className="mb-4 mt-1.5 max-w-[24rem] text-fg-muted">Each passage is a dot. Those that say similar things are often near each other.</p>
+      <p className="mb-4 mt-1.5 max-w-[24rem] text-fg-muted">Each dot is a passage. Similar ones are often close together.</p>
       {wanted ? <FileMap {...props} /> : <Button variant="secondary" onClick={() => setWanted(true)}>Show the map</Button>}
     </section>
   );
@@ -37,8 +37,8 @@ function FileMap({ doc, chosen, onChoose }: Chosen) {
   /** The dot that was pressed here, or none, for as long as the strip says what it said then. After that it is the one chosen there. */
   const [pressed, setPressed] = React.useState<{ dot: number | null; at: number }>({ dot: null, at: chosen });
 
-  if (error && !data) return <ErrorBox title="Your passages could not be loaded" error={error} onRetry={reload} />;
-  if (undrawn) return <ErrorBox title="The map could not be drawn" error={undrawn} onRetry={retry} />;
+  if (error && !data) return <ErrorBox title="Couldn’t load your passages" error={error} onRetry={reload} />;
+  if (undrawn) return <ErrorBox title="Couldn’t draw the map" error={undrawn} onRetry={retry} />;
   if (!data || !map) {
     const reading = status === "loading" && total;
     return <OnItsWay value={reading ? (done / total) * 100 : null} label={reading ? `Reading your passages: ${formatNumber(done)} of ${formatNumber(total)}` : data ? "Placing your passages on the map" : "Reading your passages"} />;

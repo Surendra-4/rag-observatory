@@ -12,7 +12,7 @@ export function whyNot(a: RunEntry, b: RunEntry): string | null {
   if (a.id === b.id) return "Choose two different runs.";
   if (a.test_set !== b.test_set) return `These two asked different questions: “${a.test_set_name}” and “${b.test_set_name}”. Only runs on the same test set can be compared.`;
   const [left] = [a, b].filter(({ state }) => state !== "done");
-  return left ? "One of the two is not finished. Go on with it first." : null;
+  return left ? "One of the two isn’t finished. Resume it first." : null;
 }
 
 /** Whether the interval leaves out 0. Null: there is no interval, because too few questions have a value in both. */

@@ -8,7 +8,7 @@ export function FilesProblem({ className }: { className?: string }) {
   const { library, libraryError, refreshLibrary } = useAsk();
   return (
     <ErrorBox
-      title={library ? "The list of your files could not be updated" : "Your files could not be loaded"}
+      title={library ? "Couldn’t refresh your files" : "Couldn’t load your files"}
       error={libraryError}
       onRetry={() => {
         void refreshLibrary();

@@ -19,8 +19,8 @@ import { homeGraph } from "@/lib/seo/schema";
 export const metadata = pageMeta({
   kind: "page",
   path: "/",
-  title: { absolute: "The RAG Observatory: learn RAG by opening every step" },
-  description: "Learn how retrieval-augmented generation (RAG) finds an answer: try an example in your browser, open every step behind it, then ask your own files. The code is public.",
+  title: { absolute: "The RAG Observatory · Learn how RAG works" },
+  description: "See how retrieval-augmented generation (RAG) answers a question, step by step. Try the example or add your own files. The code is public.",
   markdown: true,
 });
 

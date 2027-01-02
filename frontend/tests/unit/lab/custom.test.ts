@@ -63,7 +63,7 @@ describe("the recipes made of parts", () => {
       sq: "SQ4", lsh: "LSH256r", opq: "OPQ48,PQ48x8", ivfhnsw: "IVF200_HNSW8,Flat", hnswpq: "HNSW8,PQ48x8", opqivfpq: "OPQ48,IVF50,PQ48x8", imi: "IMI2x5,Flat",
       custom: "IVF50,SQ4",
     });
-    expect(own.inFaiss({ keep: 3, nlist: 9, lsh_bits: 256 }, 384)).toEqual({ factory: null, why: "FAISS keeps signatures of this kind only in one pile, not behind cells." });
+    expect(own.inFaiss({ keep: 3, nlist: 9, lsh_bits: 256 }, 384)).toEqual({ factory: null, why: "FAISS can’t put signatures of this kind behind cells." });
   });
 });
 
@@ -92,7 +92,7 @@ describe("your own", () => {
     const choices = own.params.filter((spec) => spec.choices);
     expect(choices.map(({ key, choices }) => [key, choices?.map(({ value, label, term }) => `${value} ${label}${term ? ` (${term})` : ""}`)])).toEqual([
       ["change", ["0 Leave as they are", "1 Rotated (OPQ)", "2 Fewer numbers (PCA)"]],
-      ["sort", ["0 One pile", "1 Clusters (IVF)", "2 Clusters via a graph (IVF-HNSW)", "3 Two-part clusters (IMI)"]],
+      ["sort", ["0 No grouping", "1 Clusters (IVF)", "2 Clusters via a graph (IVF-HNSW)", "3 Two-part clusters (IMI)"]],
       ["keep", ["0 Whole vectors (Flat)", "1 Rounded (SQ)", "2 Compressed (PQ)", "3 Signatures (LSH)"]],
       ["visit", ["0 Every vector of the chosen part", "1 Follow a graph (HNSW)"]],
     ]);
@@ -132,7 +132,7 @@ describe("your own", () => {
     expect(suggestedParams(own, 1000, 384, { visit: 1 })).toMatchObject({ sort: 0, visit: 1 });
     const both = suggestedParams(own, 1000, 384, { sort: 1, visit: 1 });
     expect(checkParams(own, both, 1000, 384)).toEqual([
-      { key: "sort", message: "A graph links all passages in one pile, so it cannot be combined with cells. Leave out the cells, or leave out the graph." },
+      { key: "sort", message: "A graph links all the passages together and can’t be combined with cells. Drop one." },
     ]);
   });
 

@@ -34,7 +34,7 @@ export const aboutTheSame = (a: number, b: number): boolean =>
 export const SAME = "about the same";
 
 /** What that means, for beside the numbers. */
-export const SAME_MEANS = `Times less than ${formatTime(SAME_MS)} apart are ${SAME}: measured again, they can change places.`;
+export const SAME_MEANS = `Gaps under ${formatTime(SAME_MS)} are noise. Rerun and the order can change.`;
 
 /** Whether an index beats the exact scan by a time that counts. */
 export const clearlyFaster = (index: Timed, exact: Timed): boolean => index.ms < exact.ms && !aboutTheSame(index.ms, exact.ms);

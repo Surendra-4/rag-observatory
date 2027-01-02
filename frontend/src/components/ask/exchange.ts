@@ -44,13 +44,13 @@ export function evidenceOf(exchange: Exchange) {
 /** What the passages of an answer are, and what a mark in one of them means. */
 const PASSAGES = {
   cited: {
-    title: "Where it says so",
-    about: "The answer cites these. A marked sentence is the closest in wording to the question and the answer.",
+    title: "Cited passages",
+    about: "The highlighted sentence is closest in wording to your question and the answer.",
   },
   /** Older conversations, and models that do not cite. */
   uncited: {
     title: "Closest passages",
-    about: "This answer does not say which passages it rests on. A marked sentence is the closest in wording to the question and the answer.",
+    about: "This answer doesn’t cite a passage. The highlighted sentence is closest in wording to your question and the answer.",
   },
   /** No answer to go by: a search for passages, or an answer that failed or was stopped before its first word. */
   searched: {

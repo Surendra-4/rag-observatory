@@ -85,7 +85,7 @@ export function IndexLab() {
       id="server-indexes"
       title="Server indexes"
       term={<TermPill term={term} explanation={explanation} />}
-      description="This server answers everybody’s questions with one index over all the files on it. Build others, measure them, and choose the one in use."
+      description="One index over all files answers everyone’s questions here. Build others, measure them and pick one."
       actions={loaded && loaded.indexes.length > 0 && <Button variant="secondary" onClick={() => setCreating(true)}><PlusIcon />New index</Button>}
     >
       <ErrorBox title={loaded ? undefined : "The server’s indexes did not load"} error={error} onRetry={load} className="mb-6" />
@@ -113,7 +113,7 @@ export function IndexLab() {
                       onUse={() => act({ name: index.name, doing: "use" }, () => indexesApi.switchIndex(index.name), () => [`Now answering with ${index.name}`])}
                       onCheck={() => check(index.name)}
                       onDelete={() => act({ name: index.name, doing: "delete" }, () => indexesApi.deleteIndex(index.name), ({ not_cleaned }) => (not_cleaned > 0
-                        ? [`${index.name} is off the list, but its files could not be removed and may still hold text. The server’s log says where.`, "problem"]
+                        ? [`${index.name} is off the list, but its files couldn’t be removed and may still hold text. The server log says where.`, "problem"]
                         : [`Deleted ${index.name}`]))}
                     />
                   ))}
@@ -148,8 +148,7 @@ function InUse({ status, active, busy, onDefault }: { status: StatusResponse; ac
       {active && <Button variant="secondary" size="sm" className="mt-3" loading={busy} onClick={onDefault}>Use the default index</Button>}
       <Note className="mt-6" title="What choosing another one changes">
         <p>
-          Someone who is signed in searches their own passages, and those are compared one by one whatever index is in use. So clusters and graphs change nothing in their
-          answers. Compressed ones do, because the short codes are compared in place of the full vectors.
+          Signed-in users search only their passages, one by one, so clusters and graphs don’t change their answers. Compressed indexes do, since they compare short codes.
         </p>
         <p className="mt-2">A restart, or any change to the files, brings the default index back.</p>
       </Note>
@@ -186,11 +185,11 @@ function Building({ creating, onClose, recipes, taken, status, onOver, none }: {
         <div className="mt-4 border-y border-border py-4">
           <p className="mb-2 break-words font-semibold">Building {name}</p>
           <ProgressBar value={job.progress} label={job.message || "Waiting for its turn"} name={`Building ${name}`} />
-          <p className="mt-2 text-sm text-fg-muted">{lost ? "The server does not answer. It is asked again until it does." : "The server goes on with it when you leave this page."}</p>
+          <p className="mt-2 text-sm text-fg-muted">{lost ? "Server not responding. Retrying." : "The server keeps building if you leave this page."}</p>
         </div>
       ) : none}
-      <ErrorBox className="mt-4" title={job ? `The server does not say how far ${name} is` : "The server did not say whether it is building one now"} error={refused} onRetry={again} />
-      {!job && lost && <p className="mt-4 text-sm text-fg-muted">The server did not say whether it is building one now. It is asked again until it does.</p>}
+      <ErrorBox className="mt-4" title={job ? `Can’t tell how far ${name} is` : "Couldn’t check whether one is building"} error={refused} onRetry={again} />
+      {!job && lost && <p className="mt-4 text-sm text-fg-muted">Couldn’t check whether one is building. Retrying.</p>}
       <NewIndexSheet
         open={creating} onClose={onClose} recipes={recipes} taken={taken} building={job && !over ? name : null} dim={status.embedder_dimension} passages={status.chunks_indexed}
         onStarted={(started, id) => {
@@ -229,7 +228,7 @@ function Row({ index, recipes, inUse, report, busy, onUse, onCheck, onDelete }: 
       </p>
       {settings.length > 0 && <p className="mt-0.5 text-sm text-fg-muted">{settings.join(", ")}</p>}
       {report && (
-        <Note className="mt-3" tone={report.compatible ? "success" : "warning"} title={report.compatible ? `${name} still fits: it holds the passages on this server now` : `${name} does not fit this server any more`}>
+        <Note className="mt-3" tone={report.compatible ? "success" : "warning"} title={report.compatible ? `${name} matches the passages on this server` : `${name} no longer matches them`}>
           {report.issues.length > 0 && <ul className="list-inside list-disc">{report.issues.map((issue) => <li key={issue.field + issue.message}>{issue.message}</li>)}</ul>}
         </Note>
       )}

@@ -53,7 +53,7 @@ describe("the thread", () => {
 
   it("counts wordings, lists and times where there are any", () => {
     expect(read(making(everythingOn)).slice(0, SEARCH_ONLY)).toEqual([
-      "Searched for as you asked it, in 2 wordings and 1 imagined answer",
+      "Searched as typed, in 2 wordings and 1 imagined answer",
       "4 passages in 3 lists, best from Penguins",
       "3 passages in 2 lists, best from Penguins",
       "4 passages out of 5 lists · 0.1 ms",
@@ -103,7 +103,7 @@ describe("the thread while an answer is written", () => {
     expect(last(prompted, "stopped")[1]).toBe("You stopped it before it was finished");
     expect(last(prompted, "broken")[1]).toBe("failed: The connection broke before it was finished.");
     // The server said why, as when the questions of a day are used up. Nothing broke.
-    expect(last(followUp, "refused")).toEqual(Array(2).fill("waiting: It did not get this far."));
+    expect(last(followUp, "refused")).toEqual(Array(2).fill("waiting: Never reached."));
     expect(last(prompted, "refused")[1]).toBe("failed: No answer came back.");
   });
 });
@@ -117,7 +117,7 @@ describe("how the answer ended", () => {
 
   it("is told in the server's words when it went wrong, or else in ours", () => {
     expect(answer({ ended: "failed", message: "Groq temporarily unavailable (HTTP 500)." })).toBe("failed: Groq temporarily unavailable (HTTP 500).");
-    expect(answer({ ended: "failed" })).toBe("failed: The model could not be reached, or broke off.");
+    expect(answer({ ended: "failed" })).toBe("failed: The model couldn’t be reached, or broke off.");
     expect(answer({ ended: "declined" })).toBe("failed: A safety check stopped the model.");
     expect(answer({ ended: "empty" })).toBe("failed: The model wrote nothing.");
   });
@@ -186,6 +186,6 @@ describe("a step that is switched off, where there is the room Build", () => {
     vi.stubEnv("PIPELINES_AS_BUILT", "yes");
     vi.resetModules();
     const { NOT_RUN: withBuild } = await import("@/lib/learn/steps");
-    expect(withBuild.switched_off).toBe("It is off for your questions. A pipeline of your own, made in Build, can turn it on.");
+    expect(withBuild.switched_off).toBe("Off for your questions. A pipeline you make in Build can turn it on.");
   });
 });

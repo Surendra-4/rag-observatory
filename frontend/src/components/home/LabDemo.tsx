@@ -30,15 +30,15 @@ export function LabDemo() {
     <section id="lab" aria-labelledby="lab-title" className={cn(WRAP, "text-start")}>
       <div className="border-t border-border pb-14 pt-14 sm:pb-[4.75rem] sm:pt-[4.75rem]">
         <Stage vectors={versioned(libraryFile.vectors)}>
-          <h2 id="lab-title" className={TITLE}>Try it here</h2>
-          <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>{LESSON && <Helped text={LESSON} words={["vector-index"]} />} Build one over the passages of the example and see both, measured in your own browser.</p>
+          <h2 id="lab-title" className={TITLE}>Build an index</h2>
+          <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>{LESSON && <Helped text={LESSON} words={["vector-index"]} />} Build one here and see how many it misses. It runs in your browser.</p>
         </Stage>
         {/* In one column the last rule of the lab is right above this. */}
         <div className={cn(SPREAD, "mt-3 !gap-y-0 min-[56.3125rem]:mt-10 min-[56.3125rem]:border-t min-[56.3125rem]:border-border min-[56.3125rem]:pt-3")}>
           <p><Link href={learnHref("indexes")} className="link inline-flex min-h-11 items-center rounded text-[0.9375rem] font-semibold underline-offset-[6px]">{EXAMPLE_LIBRARY_NOTE.title}</Link></p>
-          <Opens title="How much five kinds of index find">
-            <Figure caption={`The share of the 10 nearest passages that each kind finds with its search settings at their lowest, on the five questions of the example. With the settings the lab suggests, each finds ${formatShare(FOUND_AS_SUGGESTED)} or more.`}>
-              <CompareBars label="How much five kinds of index find" measure="share" rows={KINDS.map((kind) => ({ id: kind, kind, name: indexName(kind), value: FOUND[kind] }))} />
+          <Opens title="Five index types compared">
+            <Figure caption={`The share of the 10 nearest passages each index finds at its lowest search settings, on the five sample questions. At the suggested settings all find ${formatShare(FOUND_AS_SUGGESTED)} or more.`}>
+              <CompareBars label="Five index types compared" measure="share" rows={KINDS.map((kind) => ({ id: kind, kind, name: indexName(kind), value: FOUND[kind] }))} />
             </Figure>
           </Opens>
         </div>

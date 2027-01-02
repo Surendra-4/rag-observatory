@@ -19,13 +19,13 @@ import { AuthCard } from "@/components/auth/AuthCard";
 describe("a first sign-in through Google or GitHub from where accounts are not offered", () => {
   it("is told so in the server's own words, and not that the sign-in failed", async () => {
     render(<AuthCard mode="login" />);
-    expect(await screen.findByText("Accounts are not offered where you are. The pages to read are open.")).toBeInTheDocument();
+    expect(await screen.findByText("Accounts aren’t offered where you are. How it works and Findings are still open.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Sign-in failed/);
   });
 
   it("uses the sentence and the code of the server", () => {
     const server = readFileSync(path.resolve(__dirname, "../../../src/where_offered.py"), "utf8");
     expect(server).toContain('CODE = "not_offered_here"');
-    expect(server).toContain('ACCOUNTS = "Accounts are not offered where you are. The pages to read are open."');
+    expect(server).toContain('ACCOUNTS = "Accounts aren’t offered where you are. How it works and Findings are still open."');
   });
 });

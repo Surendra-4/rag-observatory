@@ -103,7 +103,7 @@ describe.each([["on the page's own thread", false], ["in workers", true]])("the 
   it("refuses passages with a number missing, which no search could ever find", async () => {
     const holed = { ...vectors, data: vectors.data.slice() };
     holed.data[11] = NaN;
-    await expect(lab.load(holed)).rejects.toThrow("The vectors of your passages did not arrive whole. Load them again.");
+    await expect(lab.load(holed)).rejects.toThrow("Some vectors didn’t load. Reload them.");
   });
 
   it("refuses a setting that is no number and a choice there is not, instead of building something else", async () => {
@@ -432,7 +432,7 @@ describe.each([["on the page's own thread", false], ["in workers", true]])("the 
     expect(outcomes.map((outcome) => (outcome.status === "rejected" ? outcome.reason.message : "nothing"))).toEqual(wrong.map(([, message]) => message));
 
     await expect(lab.load(none)).rejects.toThrow("There are no passages to build an index over.");
-    await expect(lab.load({ ...vectors, count: 301 })).rejects.toThrow("The vectors of your passages did not arrive whole. Load them again.");
+    await expect(lab.load({ ...vectors, count: 301 })).rejects.toThrow("Some vectors didn’t load. Reload them.");
     for (const wrongly of [{ count: NaN }, { dim: 0 }, { clusters: 2.5 }]) {
       const making = lab.loadMadeUp({ count: 50, dim: 8, clusters: 2, seed: 1, questions: 1, ...wrongly });
       await expect(making).rejects.toThrow("Made-up vectors need at least 1 vector, 1 number in each and 1 group.");
@@ -441,7 +441,7 @@ describe.each([["on the page's own thread", false], ["in workers", true]])("the 
 
   it("says in plain words when a build fails, and goes on with the next", async () => {
     whileBuilding = () => { throw new TypeError("x is not a function"); };
-    await expect(lab.build({ kind: "ivf" })).rejects.toThrow("The lab could not finish this: x is not a function.");
+    await expect(lab.build({ kind: "ivf" })).rejects.toThrow("Couldn’t finish: x is not a function.");
     whileBuilding = () => { throw new RangeError("Array buffer allocation failed"); };
     await expect(lab.build({ kind: "ivf" })).rejects.toThrow("This device does not have enough memory for that. Try fewer passages or smaller settings.");
     whileBuilding = () => {};
@@ -534,7 +534,7 @@ describe("the lab's workers", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     ChannelWorker.mood = "does not load";
     await lab.load(vectors);
-    expect(lab.workerProblem).toMatch(/^The part of this page that builds indexes in the background did not start\./);
+    expect(lab.workerProblem).toMatch(/^Background building didn’t start\./);
     const index = await lab.build({ kind: "flat" });
     expect((await lab.search(index.id, question, 3)).hits).toEqual(flat.build(vectors, {}, 0).search(question, 3).hits);
     expect(ChannelWorker.made.map((worker) => [worker.ended, worker.moved])).toEqual([[true, []], [true, []]]);
@@ -592,7 +592,7 @@ describe("the lab's workers", () => {
     const building = lab.build({ kind: "ivf" });
     await vi.waitFor(() => expect(latest().moved).toHaveLength(1));
     latest().onerror?.();
-    await expect(building).rejects.toThrow("The lab could not finish this: its worker stopped.");
+    await expect(building).rejects.toThrow("Couldn’t finish: its worker stopped.");
   });
 
   it.each(["onerror", "onmessageerror"] as const)("are of no more use after that (%s): whoever asks for something later hears so at once, and the others get their turn", async (breaksDown) => {
@@ -602,7 +602,7 @@ describe("the lab's workers", () => {
     const broken = latest();
     broken[breaksDown]?.();
     expect(broken.ended).toBe(true);
-    const lost = "The lab could not finish this: its worker stopped. Build the index again, or reload the page.";
+    const lost = "Couldn’t finish: its worker stopped. Build the index again, or reload the page.";
     await expect(lab.search(index.id, question, 3)).rejects.toThrow(lost);
     const measuring = lab.benchmark(index.id, { questions, truth, k: 3 });
     const next = lab.build({ kind: "ivf", params: { nlist: 2 } });

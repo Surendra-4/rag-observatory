@@ -26,9 +26,9 @@ type StepId = Station | "check";
 
 /** Why a recipe has no settings to choose yet. */
 export const NOT_YET: Partial<Record<LabRoomValue["status"], string>> = {
-  loading: "Its settings come once your passages are here.",
-  empty: "Add a file first: what fits depends on how many passages you have.",
-  failed: "Its settings depend on your passages, which could not be loaded.",
+  loading: "Settings show once your passages load.",
+  empty: "Add a file first. The options depend on your passage count.",
+  failed: "The settings depend on your passages, which didn’t load.",
 };
 
 /** The usual name of a part, which explains the part. "flat": the vectors themselves, kept as they are. */
@@ -105,7 +105,7 @@ export function YourOwn({ recipe, count, dim, chosen: own, onChoose, start, goin
           );
         })}
         {check.length > 0 ? (
-          <ThreadStep {...step("check")} name={CHECK_WORDS.name} about={CHECK_WORDS.what} result={settings.rerank ? `${plural(settings.rerank, "passage")} compared again in full` : "Left out"}>
+          <ThreadStep {...step("check")} name={CHECK_WORDS.name} about={CHECK_WORDS.what} result={settings.rerank ? `${plural(settings.rerank, "passage")} compared again in full` : "Off"}>
             <Sliders of={setup} specs={check} onChoose={choose} />
           </ThreadStep>
         ) : <ThreadStep {...step("check")} name={CHECK_WORDS.name} status="skipped" standing="Not needed." result={CHECK_WORDS.notNeeded} />}

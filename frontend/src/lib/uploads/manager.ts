@@ -358,7 +358,7 @@ export class UploadsManager {
       if (job.status === "failed" || job.status === "cancelled") {
         markSeen(this.account, job.job_id);
         // The job's id is in the server's log beside the cause, so it is the reference to quote.
-        throw new ApiError({ status: 500, code: "job_failed", message: job.error ?? "The files could not be added.", requestId: job.job_id });
+        throw new ApiError({ status: 500, code: "job_failed", message: job.error ?? "Couldn’t add the files.", requestId: job.job_id });
       }
       await pause(POLL_MS, this.controller.signal);
       try {

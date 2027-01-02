@@ -21,7 +21,7 @@ const choose = (group: string, name: string) => fireEvent.click(within(screen.ge
 const count = (name: string) => within(screen.getByRole("radiogroup", { name: "How many vectors" })).getByRole("radio", { name });
 const pick = (name: string | RegExp) => screen.getByRole("checkbox", { name });
 const start = () => screen.getByRole("button", { name: "Start the stress test" });
-const cost = () => screen.getByText(/of memory on this device/).textContent;
+const cost = () => screen.getByText(/of memory/).textContent;
 /** One index in "Step by step". */
 const step = (name: string) => screen.getByRole("button", { name }).closest("li")!;
 const show = (state: DocumentVisibilityState) => {
@@ -50,12 +50,12 @@ afterEach(async () => {
 describe("before it starts", () => {
   test("it says that the vectors are made up and say nothing about somebody’s files", () => {
     openTab();
-    expect(screen.getByText(/The vectors are made up on this device, so the results say nothing about your files\./)).toBeInTheDocument();
+    expect(screen.getByText(/The vectors are made up and say nothing about your files\./)).toBeInTheDocument();
     expect(labs).toHaveLength(0);
   });
 
   test("it says that the page will stand still where the browser cannot build in the background, once that is known", async () => {
-    const warning = () => screen.queryByText("The page will not respond while an index is built, and “Stop” waits until that one is done.");
+    const warning = () => screen.queryByText("The page freezes during a build, and “Stop” waits for it.");
     openTab({ holdsUp: true });
     expect(warning()).toBeInTheDocument();
     cleanup();
@@ -71,9 +71,9 @@ describe("before it starts", () => {
   test("it says what each size takes, and larger ones take more", () => {
     openTab();
     const small = cost();
-    expect(small).toMatch(/^This takes about .+ and about \d+0 MB of memory on this device\./);
+    expect(small).toMatch(/^Takes about .+ and about \d+0 MB of memory\. It’s freed afterwards\./);
     choose("How many vectors", "100,000");
-    expect(cost()).toMatch(/^This takes about \d+ minutes and about \d+0 MB/);
+    expect(cost()).toMatch(/^Takes about \d+ minutes and about \d+0 MB/);
     expect(cost()).not.toBe(small);
   });
 
@@ -123,7 +123,7 @@ describe("before it starts", () => {
 
   test("the way to start it comes right after the two sizes, before the kinds", () => {
     openTab();
-    const inOrder = [screen.getByRole("radiogroup", { name: "Numbers in each vector" }), screen.getByText(/of memory on this device/), start(), screen.getByRole("group", { name: "Which indexes to build" })];
+    const inOrder = [screen.getByRole("radiogroup", { name: "Numbers in each vector" }), screen.getByText(/of memory/), start(), screen.getByRole("group", { name: "Which indexes to build" })];
     for (const [i, one] of inOrder.slice(1).entries()) expect(inOrder[i].compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -185,7 +185,7 @@ describe("an index someone puts together", () => {
     openOwn();
     expect(pick("Your own: clusters + rounded")).toBeChecked();
     expect(within(own()).queryByRole("slider", { name: "Links per passage" })).toBeNull();
-    part("Sorting", "One pile");
+    part("Sorting", "No grouping");
     part("Visit", "Follow a graph (HNSW)");
     expect(pick("Your own: graph + rounded")).toBeChecked();
     expect(within(own()).getByRole("slider", { name: "Links per passage" })).toBeInTheDocument();
@@ -206,12 +206,12 @@ describe("an index someone puts together", () => {
     part("Visit", "Follow a graph (HNSW)");
     expect(start()).toBeDisabled();
     expect(screen.getByText("A setting of Your own cannot be used as it is. Open its settings to see why.")).toBeInTheDocument();
-    expect(within(own()).getByRole("combobox", { name: "Sorting" })).toHaveAccessibleDescription(expect.stringContaining("it cannot be combined with cells"));
+    expect(within(own()).getByRole("combobox", { name: "Sorting" })).toHaveAccessibleDescription(expect.stringContaining("can’t be combined with cells"));
   });
 
   test("does not start without any part, because that is the exact scan again", () => {
     openOwn();
-    part("Sorting", "One pile");
+    part("Sorting", "No grouping");
     part("Short form", "Whole vectors (Flat)");
     expect(start()).toBeDisabled();
     expect(screen.getByText(`Your own: ${OWN_WORDS.exactScan}`)).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe("on a phone", () => {
   test("the sizes that take too much memory cannot be chosen, and it says why", () => {
     onPhone();
     openTab();
-    expect(screen.getByText("A phone’s browser closes a page that takes too much memory. A computer can do all of them.")).toBeInTheDocument();
+    expect(screen.getByText("A phone may close the tab if it runs out of memory. A computer can run them all.")).toBeInTheDocument();
     expect(count("20,000")).toBeEnabled();
     expect(count("100,000")).toBeDisabled();
   });
@@ -241,7 +241,7 @@ describe("on a phone", () => {
     onPhone();
     openTab();
     expect(pick(/^Rotated \+ compressed/)).toBeDisabled();
-    const why = "Those that are dimmed need more memory than a phone can spare at this size.";
+    const why = "Greyed-out ones need too much memory for a phone at this size.";
     expect(screen.getByText(why)).toBeInTheDocument(); // once, for all of them
     choose("Numbers in each vector", "128");
     expect(pick(/^Rotated \+ compressed/)).toBeEnabled();
@@ -267,7 +267,7 @@ describe("while it runs", () => {
     await labs[0].progress(0.43);
     expect(screen.getByRole("progressbar", { name: "Clusters, 2 of 5: being built" })).toHaveAttribute("aria-valuenow", "43");
     expect(within(step("Clusters")).getByText("43% built.")).toBeInTheDocument();
-    expect(screen.getByText(/Until the test is over, your own indexes further up wait for their turn\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your other builds wait until this finishes\./)).toBeInTheDocument();
     await labs[0].finish();
     await labs[0].progress(0.5);
     expect(screen.getByRole("progressbar", { name: "Clusters, 2 of 5: being measured" })).toHaveAttribute("aria-valuenow", "50");
@@ -450,7 +450,7 @@ describe("what came out", () => {
     openTab();
     fireEvent.click(start());
     await labs[0].fail("There is no room for them.");
-    expect(screen.getByText("The vectors could not be made")).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t make the vectors")).toBeInTheDocument();
     expect(screen.getAllByText("There is no room for them.").length).toBeGreaterThan(0);
     expect(within(step("Graph")).getByText("There were no vectors to build it over.")).toBeInTheDocument();
     expect(start()).toBeEnabled();
@@ -478,7 +478,7 @@ describe("what came out", () => {
     choose("How many vectors", "50,000");
     fireEvent.click(screen.getByRole("button", { name: "Settings of Your own" }));
     const sorting = screen.getByRole("combobox", { name: "Sorting" });
-    fireEvent.change(sorting, { target: { value: within(sorting).getByRole<HTMLOptionElement>("option", { name: "One pile" }).value } });
+    fireEvent.change(sorting, { target: { value: within(sorting).getByRole<HTMLOptionElement>("option", { name: "No grouping" }).value } });
     await run();
     const growth = screen.getByRole("table", { name: "Time per question by number of made-up vectors" });
     expect(within(growth).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([

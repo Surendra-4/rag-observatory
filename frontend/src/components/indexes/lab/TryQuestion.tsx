@@ -35,7 +35,7 @@ export function TryQuestion() {
   // The top of the room says why there is nothing to search.
   if (status === "empty" || status === "failed") return null;
   return (
-    <RoomSection id="try" title="Try a question" description="See what an index finds for a question, beside what the exact scan finds.">
+    <RoomSection id="try" title="Try a question" description="Compare what an index finds with what the exact scan finds.">
       {data && exact ? <Trying data={data} exact={exact} /> : <Waiting label="Reading your passages" />}
     </RoomSection>
   );
@@ -109,7 +109,7 @@ function Trying({ data, exact }: { data: PassageVectors; exact: RoomIndex }) {
         <form className="min-w-0 [container-type:inline-size]" noValidate onSubmit={(event) => { event.preventDefault(); if (!room.refusal) void ask(text); else document.getElementById("try-question")?.focus(); }}>
           <Field
             label="Your question" htmlFor="try-question" error={blank ? "Type a question first." : room.refusal}
-            hint={<>{room.count && <span className="block tabular-nums">{room.count}</span>}A new question counts as one search toward your limit. Trying it again, here or in another index, costs nothing.</>}
+            hint={<>{room.count && <span className="block tabular-nums">{room.count}</span>}A new question uses one search. Asking it again, in any index, is free.</>}
             aside={past.length > 0 && <PastQuestions past={past} onPick={(one) => { setText(one); void ask(one); }} />}
           >
             <div className="flex flex-col gap-2 [@container(min-width:34rem)]:flex-row">
@@ -122,7 +122,7 @@ function Trying({ data, exact }: { data: PassageVectors; exact: RoomIndex }) {
       <ErrorBox className="mt-4" title="Your question was not searched" error={refusal ?? error} onRetry={refusal instanceof OtherModelError ? retry : () => void ask(text)} />
 
       <Outcome data={data} exact={exact} tried={tried} putOnMap={putOnMap} />
-      {!index && <p className="mt-6 text-fg-muted">So far only the exact scan can be asked. <ChooseAKind>Build an index</ChooseAKind> to compare the two.</p>}
+      {!index && <p className="mt-6 text-fg-muted"><ChooseAKind>Build an index</ChooseAKind> to compare it with the exact scan.</p>}
     </>
   );
 }

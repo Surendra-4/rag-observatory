@@ -69,7 +69,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     id: "first-index",
     title: "Build your first index",
     room: ROOMS.indexes,
-    learn: "An index saves work by skipping passages, and it can miss what it skips.",
+    learn: "An index goes faster by skipping passages, so it can miss some.",
     steps: [
       "Under “Build an index”, choose “Clusters” (IVF) and press “Build”.",
       "Under “Try a question”, open “Settings”, set “Cells searched” to 1 and ask something about your files.",

@@ -192,8 +192,8 @@ describe("the texts that teach", () => {
 
   it("gives every measured number from the one list of them, and lists none that nobody gives", () => {
     const measured: readonly string[] = Object.values(MEASURED);
-    expect(TEXTS.filter(({ text }) => /in our test/i.test(text) && !measured.some((sentence) => text.includes(sentence)))).toEqual([]);
-    expect(measured.filter((sentence) => !/in our test/i.test(sentence))).toEqual([]);
+    expect(TEXTS.filter(({ text }) => /in a test/i.test(text) && !measured.some((sentence) => text.includes(sentence)))).toEqual([]);
+    expect(measured.filter((sentence) => !/in a test/i.test(sentence))).toEqual([]);
     // A drawing can give one, too.
     const drawings = codeIn("src/components/learn");
     expect(Object.entries(MEASURED).filter(([key, sentence]) => !TEXTS.some(({ text }) => text.includes(sentence)) && !drawings.includes(`MEASURED.${key}`))).toEqual([]);

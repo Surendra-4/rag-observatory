@@ -41,7 +41,7 @@ describe("what an answer took", () => {
     expect(panel).toHaveTextContent("Finding the passages50 msWaiting for its turn12 sWriting the answer1.3 sIn all1.3 s");
     expect(panel).toHaveTextContent("Restating the question200 read, 30 writtenWriting the answer812 read, 143 written");
     expect(panel).toHaveTextContent("About $0.0004 at the list prices of 25 December 2026, or less.");
-    expect(panel).toHaveTextContent("You have 63 calls to the chat model left today.");
+    expect(panel).toHaveTextContent("63 model calls left today.");
   });
 
   it("closes with Escape, and the button has the focus again", () => {
@@ -59,8 +59,8 @@ describe("what an answer took", () => {
 
   it("says of a call that was not waited for that it is in no number", () => {
     const panel = opened({ cost: null, under_way: 1 });
-    expect(panel).toHaveTextContent("One call was still under way. It counts, and what it takes is in none of these numbers.");
-    expect(panel).toHaveTextContent("Not known, because of what was still under way.");
+    expect(panel).toHaveTextContent("One call hadn’t finished. It still counts, but isn’t in these numbers.");
+    expect(panel).toHaveTextContent("Not known, since some calls hadn’t finished.");
     expect(panel).not.toHaveTextContent("No price known");
   });
 

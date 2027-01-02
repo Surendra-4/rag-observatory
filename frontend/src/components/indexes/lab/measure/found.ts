@@ -67,7 +67,7 @@ function whyMissed(id: number, { index, result, cells }: Searched): string {
   if (cell !== undefined && all(result, "cells").some(({ probed }) => !probed.includes(cell))) return `It is in cell ${formatNumber(cell + 1)}, which was not searched.`;
   if (all(result, "layer").some(({ level, visited }) => !level && !visited.includes(id))) return "No link that was followed leads to it.";
   const short = shortForm(planOf(index));
-  if (!short) return "It was compared, and still not returned.";
+  if (!short) return "Compared, but not returned.";
   return `Its ${short.one} scored too low${all(result, "rerank").length ? " to be re-checked" : ""}.`;
 }
 
@@ -118,10 +118,10 @@ function throughStations(plan: Plan, { index: { params, dim }, result, cells }: 
 function toTheCells({ sort, keep, change }: Plan, { cells: { nlist }, probed, compared }: { cells: Cells; probed: readonly number[]; compared: number }): Did[] {
   const which = probed.length === nlist ? `All ${plural(nlist, "cell")}` : `${probed.length === 1 ? "Cell" : "Cells"} ${aDozen(probed.map((cell) => formatNumber(cell + 1)))}, out of ${formatNumber(nlist)}`;
   const picked = { name: "Pick the nearest cells", result: which, about: INDEXES.ivf.search[1] };
-  if (sort === "ivfhnsw") return [{ name: "Follow the links between centers", result: `${formatNumber(compared)} of ${plural(nlist, "center")} compared`, about: SEARCH_WORDS.centersByGraph }, picked];
-  if (sort === "imi") return [{ name: "Compare each half with its centers", result: `${plural(compared, "center")} compared`, about: SEARCH_WORDS.halfCenters }, picked];
+  if (sort === "ivfhnsw") return [{ name: "Follow the links between centres", result: `${formatNumber(compared)} of ${plural(nlist, "center")} compared`, about: SEARCH_WORDS.centersByGraph }, picked];
+  if (sort === "imi") return [{ name: "Compare each half with its centres", result: `${plural(compared, "center")} compared`, about: SEARCH_WORDS.halfCenters }, picked];
   if (keep || change === "pca") return [{ ...picked, about: INDEXES.ivfpq.search[0] }];
-  return [{ name: "Compare with the centers", result: `${plural(compared, "center")} compared`, about: INDEXES.ivf.search[0] }, picked];
+  return [{ name: "Compare with the centres", result: `${plural(compared, "center")} compared`, about: INDEXES.ivf.search[0] }, picked];
 }
 
 /** `scored`: what stands for a vector in this graph; null where a search compares with the vectors themselves. */

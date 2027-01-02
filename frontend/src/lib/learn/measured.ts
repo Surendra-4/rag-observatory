@@ -11,53 +11,53 @@
 export const MEASURED = {
   // ---- With the settings the lab starts with. They change when those do. ---- //
   /** What Clusters finds. Cells searched: what the lab suggests for 1,000 passages. */
-  clustersFound: "In our test with 1,000 passages, searching 9 of 32 cells found 96% of the true nearest.",
+  clustersFound: "In a test with 1,000 passages, searching 9 of 32 cells found 96% of the true nearest.",
   /** What that takes: the centers and what lies in the cells. The same run. */
-  clustersCompared: "In our test with 1,000 passages, searching 9 of 32 cells took 386 comparisons.",
+  clustersCompared: "In a test with 1,000 passages, searching 9 of 32 cells took 386 comparisons.",
   /** What Compressed finds by its codes alone, and with as many re-checked as the lab suggests. */
-  compressedFound: "In our test with 1,000 passages it found 71% of the true nearest, and all of them after re-checking the best 100.",
+  compressedFound: "In a test with 1,000 passages it found 71% of the true nearest, and all of them after re-checking the best 100.",
   /** How long the graph takes to build, beside Clusters. */
-  graphBuild: "In our test with 20,000 vectors it took five times as long as Clusters.",
+  graphBuild: "In a test with 20,000 vectors it took five times as long as Clusters.",
   /** The graph beside the exact scan, on the stress test's smallest size. */
-  graphBesideScan: "In our test with 20,000 vectors it took about 10 milliseconds a question. The graph took 1, with 1,058 comparisons instead of 20,000.",
+  graphBesideScan: "In a test with 20,000 vectors it took about 10 milliseconds a question. The graph took 1, with 1,058 comparisons instead of 20,000.",
   /** What Trees finds, what that takes, and what the planes of its trees weigh. One run. */
-  treesFound: "In our test with 1,000 passages, 10 trees and 620 candidates found over 99% of the true nearest.",
-  treesCompared: "In our test with 1,000 passages it took 775 comparisons, 151 of them with planes.",
-  treesKept: "In our test with 1,000 passages, the planes of 10 trees took almost half as much memory as the vectors.",
+  treesFound: "In a test with 1,000 passages, 10 trees and 620 candidates found over 99% of the true nearest.",
+  treesCompared: "In a test with 1,000 passages it took 775 comparisons, 151 of them with planes.",
+  treesKept: "In a test with 1,000 passages, the planes of 10 trees took almost half as much memory as the vectors.",
   /** The same for Two-part clusters. */
-  twoPartFound: "In our test with 1,000 passages, searching 64 cells found 97% of the true nearest.",
-  twoPartCompared: "In our test with 1,000 passages, 64 centres made 1,024 cells, and a search took 393 comparisons.",
+  twoPartFound: "In a test with 1,000 passages, searching 64 cells found 97% of the true nearest.",
+  twoPartCompared: "In a test with 1,000 passages, 64 centres made 1,024 cells, and a search took 393 comparisons.",
   /** Clusters via a graph, beside Clusters. */
-  centersByGraphFound: "In our test with 1,000 passages, searching 17 of 126 cells found 95% of the true nearest.",
-  centersByGraphCompared: "In our test with 1,000 passages it took fewer than 300 comparisons, and Clusters 386.",
-  centersByGraphBuild: "In our test with 20,000 vectors it took eight times as long as Clusters.",
+  centersByGraphFound: "In a test with 1,000 passages, searching 17 of 126 cells found 95% of the true nearest.",
+  centersByGraphCompared: "In a test with 1,000 passages it took fewer than 300 comparisons, and Clusters 386.",
+  centersByGraphBuild: "In a test with 20,000 vectors it took eight times as long as Clusters.",
   /** Rounded to 8 bits: by the rounded numbers alone, and with the best re-checked. */
-  roundedFound: "In our test with 1,000 passages it found 99% of the true nearest, and all of them after re-checking the best 100.",
-  roundedTime: "In our test with 20,000 vectors it took about as long as an exact scan.",
+  roundedFound: "In a test with 1,000 passages it found 99% of the true nearest, and all of them after re-checking the best 100.",
+  roundedTime: "In a test with 20,000 vectors it took about as long as an exact scan.",
   /** What turning the vectors brings the codes, and what it costs, beside Compressed. */
-  rotatedFound: "In our test with 1,000 passages its codes found 83% of the true nearest, and those of Compressed 71%.",
-  rotatedLoss: "In our test with 1,000 passages the codes then lost about a third as much.",
-  rotatedBuild: "In our test with 1,000 passages it took 14 times as long as Compressed.",
+  rotatedFound: "In a test with 1,000 passages its codes found 83% of the true nearest, and those of Compressed 71%.",
+  rotatedLoss: "In a test with 1,000 passages the codes then lost about a third as much.",
+  rotatedBuild: "In a test with 1,000 passages it took 14 times as long as Compressed.",
   /** Signatures alone, and with the best re-checked. The time is with re-checking. */
-  signaturesFound: "In our test with 1,000 passages, 512 bits found 63% of the true nearest, and all of them after re-checking the best 100.",
-  signaturesTime: "In our test with 20,000 vectors it took 1.5 milliseconds, and an exact scan about 10.",
+  signaturesFound: "In a test with 1,000 passages, 512 bits found 63% of the true nearest, and all of them after re-checking the best 100.",
+  signaturesTime: "In a test with 20,000 vectors it took 1.5 milliseconds, and an exact scan about 10.",
   /** A graph whose search reads codes: by them alone, and with the best re-checked. */
-  graphOfCodesFound: "In our test with 1,000 passages they found 71% of the true nearest, as in Compressed, and all of them after re-checking the best 100.",
+  graphOfCodesFound: "In a test with 1,000 passages they found 71% of the true nearest, as in Compressed, and all of them after re-checking the best 100.",
   /** What the turn brings where codes are kept in cells, and what it costs, beside Clusters + compressed. */
-  rotatedInCellsFound: "In our test with 1,000 passages they found 81% of the true nearest, and codes without the rotation 70%.",
-  rotatedInCellsBuild: "In our test with 1,000 passages they took nine times as long as Clusters + compressed.",
+  rotatedInCellsFound: "In a test with 1,000 passages they found 81% of the true nearest, and codes without the rotation 70%.",
+  rotatedInCellsBuild: "In a test with 1,000 passages they took nine times as long as Clusters + compressed.",
 
   // ---- With the settings the sentence names, or with none. ---- //
   /** An exact scan of what one person has. */
-  scanOfFew: "in our test, 1,000 passages took half a millisecond.",
+  scanOfFew: "in a test, 1,000 passages took half a millisecond.",
   /** An exact scan of the stress test's smallest size. */
-  scanOfMany: "In our test a scan of 20,000 vectors took about 10 milliseconds.",
+  scanOfMany: "In a test a scan of 20,000 vectors took about 10 milliseconds.",
   /** Clusters with one cell searched and with eight, for the experiment that goes from one to all. */
-  cellByCell: "In our test with 1,000 passages in 32 cells, 1 cell found 45% of the true nearest. 8 cells found 95%, with 348 comparisons instead of 1,000.",
+  cellByCell: "In a test with 1,000 passages in 32 cells, 1 cell found 45% of the true nearest. 8 cells found 95%, with 348 comparisons instead of 1,000.",
   /** How the work of the graph grows. FAISS. */
-  graphCompared: "In our test with FAISS, finding over 99% of the true nearest took 991 for 20,000 vectors and 3,106 for a million.",
+  graphCompared: "In a test with FAISS, finding over 99% of the true nearest took 991 for 20,000 vectors and 3,106 for a million.",
   /** Where an index begins to pay. FAISS. */
-  aMillion: "In our test on a server, with made-up vectors, that took 130 milliseconds a question. A graph compared the question with 1,616 of them, took less than 1 millisecond, and found 95.5% of the true nearest.",
+  aMillion: "In a test on a server, with made-up vectors, that took 130 milliseconds a question. A graph compared the question with 1,616 of them, took less than 1 millisecond, and found 95.5% of the true nearest.",
 } as const;
 
 /**

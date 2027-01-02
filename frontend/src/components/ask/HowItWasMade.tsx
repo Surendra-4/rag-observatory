@@ -12,9 +12,9 @@ import { StepsThread, TITLE } from "./steps/StepsThread";
 import { withSources } from "./steps/throughAPipeline";
 
 /** Why an earlier answer can come without its sources. */
-const LET_GO = "Its sources are gone too. When a conversation gets long, those of its first answers go first, and earlier versions of this site kept only those of the last answer.";
+const LET_GO = "Sources are gone too. Long conversations drop the oldest first.";
 /** Why an answer on the page can come without its steps. */
-const NOT_KEPT = "The steps are not saved with an answer. They are here once it is written in this tab, until you ask the next question, open another conversation or reload the page.";
+const NOT_KEPT = "Steps aren’t saved. You only get them for the latest answer, until you open another conversation or reload.";
 
 /** How the last answer was made, and what may be said of it. Null where there is nothing to tell. */
 export function useMaking(): { title: string; making: Making; kept: boolean; searchOnly: boolean; /** The work got somewhere: the line is its counts. */ wentWell: boolean; /** The whole of it in a line. */ line: (cited: number) => string } | null {
@@ -41,9 +41,9 @@ export function useMaking(): { title: string; making: Making; kept: boolean; sea
   // The counts are for work that got somewhere. Where it did not, the sentence says why.
   const wentWell = !!steps?.merge.ran && !failed && (searchOnly || !steps.prompt || steps.prompt.ran);
   return {
-    title: searchOnly ? "How this search was made" : busy || written ? "How this answer was made" : "How this question was handled",
+    title: searchOnly ? "How these passages were found" : busy || written ? "How this answer was made" : "What happened to this question",
     making, kept, searchOnly, wentWell,
-    line: (cited) => (!kept ? "Its steps were not kept." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
+    line: (cited) => (!kept ? "Steps weren’t saved." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
   };
 }
 

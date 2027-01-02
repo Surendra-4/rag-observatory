@@ -15,7 +15,7 @@ const moment = (seconds: number): string =>
 /** What failed on the site, over all its servers, for the admin. The server keeps neither the text of an error nor anything of whoever met it, so there is nothing of that to show. */
 export function ErrorsPanel() {
   const { last: report, error, retry } = useLatest({ key: "errors", ask: (signal) => metricsApi.getSiteErrors(signal) });
-  if (error) return <ErrorBox title="What failed could not be loaded" error={error} onRetry={retry} />;
+  if (error) return <ErrorBox title="Couldn’t load the errors" error={error} onRetry={retry} />;
   if (!report) return <Waiting label="Loading what failed" />;
   const { days, errors, mails } = report;
   return (
@@ -23,7 +23,7 @@ export function ErrorsPanel() {
       {errors.length === 0 ? <p className="text-lg font-semibold">Nothing failed in the last {days} days.</p> : (
         <>
           <p className="max-w-[62ch] text-fg-muted">
-            What failed in the last {days} days, the latest first. The same failure at the same place in the code is one line, as it was the last time.
+            Errors from the last {days} days, newest first. Repeats are grouped.
           </p>
           <ul aria-label="What failed" className="mt-5 max-w-[46rem] divide-y divide-border border-b border-t border-border border-t-accent">
             {errors.map((one) => <Line key={`${one.kind} ${one.place}`} error={one} />)}
@@ -31,10 +31,10 @@ export function ErrorsPanel() {
         </>
       )}
       <p className="mt-5 max-w-[62ch] text-sm text-fg-muted">
-        This counts requests that the server answered with an error, 500 or higher, calls that the chat model’s provider did not answer, and pages that stopped working in a browser.
-        It never holds the text of an error, or what somebody typed or added. {errors.length > 0 && "The server’s log has more under the reference, for as long as the host keeps that. "}
-        {mails ? "The first of a kind on a day is also sent by email to whoever runs the site."
-          : <>No email is sent about it. Whoever runs the server can turn that on with the setting <code className="break-all font-mono">RAG_ALERTS__TO</code>.</>}
+        Counts 5xx responses, model calls with no reply and pages that broke in a browser.
+        It never stores error text, or anything people typed or added. {errors.length > 0 && "The server log has more under the reference, as long as the host keeps it. "}
+        {mails ? "The first of each kind each day is also emailed to whoever runs the site."
+          : <>No email is sent about these. To turn that on, set <code className="break-all font-mono">RAG_ALERTS__TO</code> on the server.</>}
       </p>
     </>
   );

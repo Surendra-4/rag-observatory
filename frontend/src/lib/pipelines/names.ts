@@ -14,7 +14,7 @@ export const NAMES = {
   "sent.characters": { name: "An amount of text", term: "context budget" },
   "sent.nothing_below": { name: "Nothing below a limit", term: "similarity threshold" },
   "sent.variety": { name: "Not the same thing twice", term: "MMR" },
-  "sent.neighbours": { name: "Send the neighbors too", term: "sentence window" },
+  "sent.neighbours": { name: "Send the neighbours too", term: "sentence window" },
   "sent.order": { name: "In what order", term: "context ordering" },
 } as const satisfies Record<string, Called>;
 

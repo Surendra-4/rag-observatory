@@ -70,7 +70,7 @@ SOURCE = "https://github.com/Surendra-4/rag-observatory"
 #: How a file of code begins, since it holds functions of the site. Nothing else in it is about a license.
 PARTS_ARE_FROM = (
     f"Parts of this file are from The RAG Observatory: {SOURCE}",
-    "They stay under its license (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",
+    "They stay under its licence (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",
 )
 
 SMALL_READER = "cross-encoder/ms-marco-TinyBERT-L2-v2"

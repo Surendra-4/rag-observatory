@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({ user: { id: "asha", is_admin: false } }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }), usePathname: () => "/ask" }));
 
-const AS_THE_SITE = "As the site does it";
+const AS_THE_SITE = "Default";
 const [TIDY, SHORT] = ["0f".repeat(16), "1e".repeat(16)];
 
 const saved = (id: string, name: string, more: Partial<SavedPipeline> = {}, sent: Partial<Pipeline["sent"]> = {}): SavedPipeline => ({
@@ -172,7 +172,7 @@ describe("without pipelines", () => {
     expect(onAnother).toBe(withNone); // the box to ask in is the same, to the last class
   });
 
-  it("goes as the site does it, byte for byte, while that is the choice", async () => {
+  it("goes with the default, byte for byte, while that is the choice", async () => {
     await open();
     await answered();
     expect(chosen()).toBe(AS_THE_SITE);
@@ -325,8 +325,8 @@ describe("a saved turn", () => {
     own = [own[1]];
     await reload();
     expect(foot()).toContain("Through “Tidy notes”, deleted since");
-    // The next question goes as the site does it, which is said until it is asked, and not again.
-    const LINE = "“Tidy notes” was deleted. Questions go as the site does it now.";
+    // The next question goes with the default, which is said until it is asked, and not again.
+    const LINE = "“Tidy notes” was deleted. Using the default now.";
     expect([chosen(), note()]).toEqual([AS_THE_SITE, LINE]);
     expect(screen.queryByRole("dialog")).toBeNull();
     await answered("And camels?");
@@ -383,7 +383,7 @@ describe("when something is in the way", () => {
     expect(bodies()[1]).toBe(`{"query":"What do penguins eat?","k_docs":3,"return_sources":true,"return_steps":true,"stream":true}`);
     await say(...searched(), ...written());
     await say();
-    expect(note()).toBe("“Tidy notes” was deleted. Questions go as the site does it now.");
+    expect(note()).toBe("“Tidy notes” was deleted. Using the default now.");
     expect(chosen()).toBe(AS_THE_SITE);
     expect(foot()).not.toContain("Through");
     expect(readConversations("asha")[0].turns[0]).not.toHaveProperty("pipeline");
@@ -398,7 +398,7 @@ describe("when something is in the way", () => {
     await answered();
     expect(asked().map((body) => body.pipeline)).toEqual([TIDY, undefined]);
     expect(choice()).toBeNull();
-    expect(screen.getByText(/was deleted/)).toHaveTextContent("“Tidy notes” was deleted. Questions go as the site does it now.");
+    expect(screen.getByText(/was deleted/)).toHaveTextContent("“Tidy notes” was deleted. Using the default now.");
   });
 
   it("does the same for a search", async () => {
@@ -421,7 +421,7 @@ describe("when something is in the way", () => {
     expect(chosen()).toBe("Tidy notes");
     vi.setSystemTime(Date.now() + 60_000);
     await back();
-    expect([chosen(), note()]).toEqual([AS_THE_SITE, "“Tidy notes” was deleted. Questions go as the site does it now."]);
+    expect([chosen(), note()]).toEqual([AS_THE_SITE, "“Tidy notes” was deleted. Using the default now."]);
   });
 
   it("chooses again on what is there now when another tab changed the pipeline first", async () => {
@@ -437,7 +437,7 @@ describe("when something is in the way", () => {
     const id = own[0].id;
     own = [own[1]];
     await act(async () => { fireEvent.change(choice()!, { target: { value: id } }); });
-    expect([chosen(), note()]).toEqual([AS_THE_SITE, "“Tidy notes” was deleted. Questions go as the site does it now."]);
+    expect([chosen(), note()]).toEqual([AS_THE_SITE, "“Tidy notes” was deleted. Using the default now."]);
     expect([...choice()!.options]).toHaveLength(2);
   });
 
@@ -446,17 +446,17 @@ describe("when something is in the way", () => {
     await open();
     await choose("Tidy notes");
     expect(chosen()).toBe("Tidy notes");
-    expect(note()).toBe("The server did not keep this choice, so it counts only until you load the page again. Too many changes. Try again in 20 seconds.");
+    expect(note()).toBe("Couldn’t save this choice. It lasts until reload. Too many changes. Try again in 20 seconds.");
     await ask();
     expect(asked()[0].pipeline).toBe(TIDY);
   });
 
-  it("asks as the site does it when the pipelines could not be read, says so, and reads them again when told to", async () => {
+  it("asks with the default when the pipelines could not be read, says so, and reads them again when told to", async () => {
     own[0].in_use = true;
     instead["GET /pipelines"] = [refusal(503, "service_unavailable", "The server is not ready.")];
     await open();
     expect(choice()).toBeNull();
-    expect(screen.getByText(/^Your pipelines could not be loaded/)).toHaveTextContent("Your pipelines could not be loaded, so questions go as the site does it. Try again");
+    expect(screen.getByText(/^Couldn’t load your pipelines/)).toHaveTextContent("Couldn’t load your pipelines. Using the default. Try again");
     await answered();
     expect(asked()[0]).not.toHaveProperty("pipeline");
     await act(async () => { fireEvent.click(screen.getByText("Try again")); });
@@ -467,19 +467,19 @@ describe("when something is in the way", () => {
     own[0].in_use = true;
     await open();
     await ask();
-    await say(["error", { message: "This pipeline cuts your files in its own way, and those passages are not made yet. Make them in Build first, then ask again." }], ["done", {}]);
+    await say(["error", { message: "This pipeline splits your files its own way, and those passages aren’t built yet. Build them first, then ask again." }], ["done", {}]);
     await say();
-    expect(screen.getByRole("alert")).toHaveTextContent("those passages are not made yet");
+    expect(screen.getByRole("alert")).toHaveTextContent("those passages aren’t built yet");
     await act(async () => { fireEvent.click(screen.getByText("Ask again")); });
     expect(asked()).toHaveLength(2);
   });
 
   it.each([
-    [{ state: "to_make", made: 0, of: null, stale: 0 }, "The passages that it searches are not made yet. Make them in Build first."],
-    [{ state: "making", made: 232, of: 412, stale: 0 }, "232 of its 412 passages are made, the rest is not searched yet. Go on in Build."],
-    [{ state: "making", made: 40, of: null, stale: 0 }, "40 passages are made, the rest is not searched yet. Go on in Build."],
-    [{ state: "ready", made: 412, of: 412, stale: 2 }, "2 files are not searched yet, because the passages for them are not made. Make them in Build."],
-    [{ state: "ready", made: 412, of: 412, stale: 1 }, "1 file is not searched yet, because the passages for it are not made. Make them in Build."],
+    [{ state: "to_make", made: 0, of: null, stale: 0 }, "Its passages aren’t built yet. Open Build first."],
+    [{ state: "making", made: 232, of: 412, stale: 0 }, "232 of its 412 passages are built, the rest aren’t searched yet. Resume in Build."],
+    [{ state: "making", made: 40, of: null, stale: 0 }, "40 passages are built, the rest aren’t searched yet. Resume in Build."],
+    [{ state: "ready", made: 412, of: 412, stale: 2 }, "2 files aren’t searched yet, since their passages aren’t built. Open Build."],
+    [{ state: "ready", made: 412, of: 412, stale: 1 }, "1 file isn’t searched yet, since its passages aren’t built. Open Build."],
     [{ state: "ready", made: 412, of: 412, stale: 0 }, null],
   ] as const)("says what is not made yet, and can be asked all the same: %o", async (set, line) => {
     own[0] = saved(TIDY, "Tidy notes", { in_use: true, set });
@@ -493,16 +493,16 @@ describe("when something is in the way", () => {
   it("says beside each answer how many files were not searched, and then not in the box as well", async () => {
     own[0] = saved(TIDY, "Tidy notes", { in_use: true, set: { state: "ready", made: 412, of: 412, stale: 2 } });
     await open();
-    expect(note()).toContain("2 files are not searched yet");
+    expect(note()).toContain("2 files aren’t searched yet");
     const steps = { ...followUp, narrowed: { ran: true, reason: null, by: [], searched: 4, of: 4, not_made: 2 } } as SearchSteps;
     await answered(undefined, {}, steps);
-    expect(screen.getByText(/were not searched/)).toHaveTextContent("2 files were not searched, because the passages of this pipeline are not made for them yet. Make them in Build.");
+    expect(screen.getByText(/weren’t searched/)).toHaveTextContent("2 files weren’t searched, since their passages aren’t built yet. Open Build.");
     expect(note()).toBeNull();
     await ask("And camels?"); // the box stays as it is from one question to the next
     expect(note()).toBeNull();
     await say(...searched(steps), ...written());
     await say();
-    expect(screen.getAllByText(/were not searched/)).toHaveLength(1);
+    expect(screen.getAllByText(/weren’t searched/)).toHaveLength(1);
     await choose("Short passages");
     await choose("Tidy notes");
     expect(note()).toBeNull();
@@ -510,7 +510,7 @@ describe("when something is in the way", () => {
 });
 
 describe("no call to the chat model for the moment", () => {
-  const WAITS = /^The chat model has no call free right now\./;
+  const WAITS = /^The model is busy\. Retrying ,/;
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] }); });
   const pass = (seconds: number) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
 
@@ -520,7 +520,7 @@ describe("no call to the chat model for the moment", () => {
     await ask();
     await say(...searched(), ["error", notNow(38)], ["steps", { steps: { answer: { ...followUpAnswer, ran: false, reason: "not_sent", message: notNow(38).message } } }], ["done", { answer: "", metrics }]);
     await say();
-    expect(screen.getByText(WAITS)).toHaveTextContent("Your question goes again by itself in 38 seconds");
+    expect(screen.getByText(WAITS)).toHaveTextContent("The model is busy. Retrying in 38 seconds");
     expect(screen.queryByRole("alert")).toBeNull();
     await pass(30);
     expect(screen.getByText(WAITS)).toHaveTextContent("in 8 seconds");

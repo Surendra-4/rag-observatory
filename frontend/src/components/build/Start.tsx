@@ -27,11 +27,11 @@ export function InUse() {
   return (
     <div {...HOLDS_FOCUS} className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 border-t border-border pt-4">
       <div className="min-w-0">
-        <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold">In use in Ask:</span><cite className="min-w-0 break-words font-display text-[1.1875rem] italic leading-snug"><bdi>{used?.name ?? "As the site does it"}</bdi></cite></p>
-        <p className="mt-0.5 max-w-[68ch] text-pretty text-fg-muted"><Helped text={inWords(used?.pipeline ?? site, site, server)} words={["chunk"]} />.{used && ["to_make", "making"].includes(used.set.state) && " Its passages are not all made yet."}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold">In use in Ask:</span><cite className="min-w-0 break-words font-display text-[1.1875rem] italic leading-snug"><bdi>{used?.name ?? "Default"}</bdi></cite></p>
+        <p className="mt-0.5 max-w-[68ch] text-pretty text-fg-muted"><Helped text={inWords(used?.pipeline ?? site, site, server)} words={["chunk"]} />.{used && ["to_make", "making"].includes(used.set.state) && " Some passages aren’t built yet."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {used && <Button size="sm" variant="secondary" onClick={() => void room.use(used.id, false)}>Ask as the site does it</Button>}
+        {used && <Button size="sm" variant="secondary" onClick={() => void room.use(used.id, false)}>Use the default</Button>}
         <Link href={ASK_ROOM} className="link relative before:absolute before:-inset-x-2 before:-inset-y-3">Ask a question</Link>
       </div>
     </div>
@@ -41,7 +41,7 @@ export function InUse() {
 /** Opens something else in place of what is being worked on. Where that would lose changes, it takes a second press that says so. */
 function Leave({ children, about, onLeave }: { children: string; about: string; onLeave: () => void }) {
   useRoom();
-  if (room.touched()) return <ConfirmButton confirm="Give up changes" about={about} onConfirm={onLeave}>{children}</ConfirmButton>;
+  if (room.touched()) return <ConfirmButton confirm="Discard changes" about={about} onConfirm={onLeave}>{children}</ConfirmButton>;
   return <Button size="sm" variant="secondary" aria-label={`${children} ${about}`} onClick={onLeave}>{children}</Button>;
 }
 
@@ -52,7 +52,7 @@ export function YourPipelines() {
   const { pipelines, most } = answer!;
   if (!pipelines.length) return null;
   return (
-    <Section title="Your pipelines" description={most === null ? undefined : `${formatNumber(pipelines.length)} of the ${formatNumber(most)} that an account can have.${pipelines.length >= most ? " Delete one to save another." : ""}`} actions={<OpenPipelineFile onOpened={room.take} />}>
+    <Section title="Your pipelines" description={most === null ? undefined : `${formatNumber(pipelines.length)} of ${formatNumber(most)} pipelines used.${pipelines.length >= most ? " Delete one to save another." : ""}`} actions={<OpenPipelineFile onOpened={room.take} />}>
       <ul {...HOLDS_FOCUS} aria-label="Your pipelines" className="divide-y divide-border border-b border-t border-b-border border-t-accent">
         {pipelines.map((entry) => <Mine key={entry.id} entry={entry} />)}
       </ul>
@@ -63,7 +63,7 @@ export function YourPipelines() {
 /** How it stands with the passages of a pipeline. */
 function passagesOf({ state, made, of, stale }: SavedPipeline["set"]): string {
   if (state === "library") return "Searches the passages your files have";
-  if (state === "to_make") return "Its passages are not made yet";
+  if (state === "to_make") return "Its passages aren’t built yet";
   if (state === "making") return `${formatNumber(made)}${of ? ` of ${plural(of, "passage")}` : " passages"} made`;
   return `${plural(made, "passage")} made${stale ? `, ${plural(stale, "file")} not in them yet` : ""}`;
 }
@@ -96,7 +96,7 @@ export function Presets() {
   // Whoever has pipelines finds it beside their list.
   const none = !useRoom().answer!.pipelines.length;
   return (
-    <Section title="Start from one of these" description="Each changes some of the choices below and leaves the others as the site has them. None has been measured against the others yet." actions={none && <OpenPipelineFile onOpened={room.take} />}>
+    <Section title="Start from one of these" description="Each changes a few settings and leaves the rest at default. None has been measured against the others yet." actions={none && <OpenPipelineFile onOpened={room.take} />}>
       <ul className="border-t border-accent max-lg:divide-y max-lg:divide-border lg:grid lg:grid-cols-4 lg:pt-5">
         {PRESETS.map((preset) => <One key={preset.id} preset={preset} />)}
       </ul>

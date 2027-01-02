@@ -57,7 +57,7 @@ describe("the steps of a question through a pipeline", () => {
   it("have no rows where the pipeline does not use them, and one line says what there is to turn on", () => {
     const page = show(through({ narrowed: narrowed() }));
     expect(rows()).toEqual(["What is searched", ...FIVE]);
-    expect(page).toHaveTextContent("Not part of this pipeline: searching in several steps and choosing what is sent (variety, neighbors, order). Turn them on in Build.");
+    expect(page).toHaveTextContent("Not part of this pipeline: searching in several steps and choosing what is sent (variety, neighbours, order). Turn them on in Build.");
     expect(page).not.toHaveTextContent("undefined");
   });
 
@@ -87,7 +87,7 @@ describe("what is searched", () => {
   it("says how many files the pipeline has no passages of yet", () => {
     show(through({ narrowed: narrowed({ by: [], not_made: 1 }) }));
     const open = look("What is searched");
-    expect(open).toHaveTextContent("1 file was not searched, because the passages of this pipeline are not made for it yet. Make them in Build.");
+    expect(open).toHaveTextContent("1 file wasn’t searched, since its passages aren’t built yet. Open Build.");
     expect(open.querySelector("dl")).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe("several steps", () => {
     show(through({ rounds }));
     expect(result("Step by step")).toBe("2 searches");
     const open = look("Step by step");
-    expect(open).toHaveTextContent("2 searches, with 2 calls to the chat model for it. It stopped there, because one question may take no more calls to the chat model.");
+    expect(open).toHaveTextContent("2 searches, with 2 calls to the chat model for it. Stopped at the model-call limit.");
     expect(open).toHaveTextContent("Searches, reads, and searches again for what is still missing. multi-hop retrieval");
     expect(texts(open.querySelectorAll("ol > li"))).toEqual([
       "1What do penguins eat?It is the question itself.4 new passages", "2Where do krill live?The food is known, and not where it is from.Nothing new",
@@ -132,15 +132,15 @@ describe("several steps", () => {
     expect(open).not.toHaveTextContent(/\bdone\b/i);
   });
 
-  it.each([["not_now", "because the chat model had no call free."], ["failed", "because the chat model did not answer."]] as const)("says why it stopped where that is %s", (stopped, why) => {
+  it.each([["not_now", "Stopped. The model was busy."], ["failed", "Stopped. The model didn’t reply."]] as const)("says why it stopped where that is %s", (stopped, why) => {
     show(through({ rounds: { ...rounds, stopped } }));
-    expect(look("Step by step")).toHaveTextContent(`It stopped there, ${why}`);
+    expect(look("Step by step")).toHaveTextContent(why);
   });
 
   it("claims no search where the server names none", () => {
     show(through({ rounds: { ...rounds, rounds: [], calls: 1, stopped: "no_fit" } }));
     expect(result("Step by step")).toBeUndefined();
-    expect(look("Step by step")).toHaveTextContent("With 1 call to the chat model for it. It stopped there, because what the chat model wrote back could not be used.");
+    expect(look("Step by step")).toHaveTextContent("With 1 call to the chat model for it. Stopped. The model’s reply couldn’t be used.");
   });
 });
 
@@ -150,7 +150,7 @@ describe("what is sent", () => {
     expect(result("What is sent")).toBe("3,140 characters");
     const open = look("What is sent");
     expect(open).toHaveTextContent("3 passages sent, 3,140 characters in all.");
-    expect(texts(open.querySelectorAll("dt"))).toEqual(["Not the same thing twiceMMR", "Send the neighbors toosentence window", "Search small, send largeparent-child retrieval", "In what ordercontext ordering"]);
+    expect(texts(open.querySelectorAll("dt"))).toEqual(["Not the same thing twiceMMR", "Send the neighbours toosentence window", "Search small, send largeparent-child retrieval", "In what ordercontext ordering"]);
     expect(texts(open.querySelectorAll("dd"))).toEqual(["1 passage from further down", "1 with the text around it", "1 as the larger piece", "2 in another place"]);
     expect(texts(open.querySelectorAll("ol > li"))).toEqual([
       "1Penguins, passage 1the larger piece it was cut from, 1,500 characters", "2Otters, passage 1with the text around it, 1,240 characters", "3Colonies, passage 1as it was found, 400 characters",
@@ -162,7 +162,7 @@ describe("what is sent", () => {
     const steps = through({ chosen, passages, merge: { ...followUp.merge, passages: followUp.merge.passages.slice(0, 3) }, meaning_search: followUp.word_search as never, sent_on: { ...followUp.sent_on, passages: chosen.passages } });
     const source = { chunk_id: OTTERS, doc_id: otters.doc_id, document_name: "Otters.txt", chunk_index: 0, text: otters.text, hybrid_score: 0, rrf_score: 0, metadata: {} };
     expect(withSources(steps, [source]).passages[OTTERS]).toEqual(otters);
-    expect(withSources(followUp, [{ ...source, chunk_id: "other" }])).toBe(followUp); // as the site does it, nothing is put in
+    expect(withSources(followUp, [{ ...source, chunk_id: "other" }])).toBe(followUp); // with the default, nothing is put in
   });
 });
 
