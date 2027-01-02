@@ -101,6 +101,16 @@ describe("a link", () => {
     expect(counted.mock.calls).toEqual([["pipeline_exported", { kind: "link" }]]);
   });
 
+  it("is all marked once a press on it is over, when Safari has emptied what focus marked", async () => {
+    show();
+    press("Share a link");
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "The link" });
+    fireEvent.focus(field);
+    fireEvent.click(field);
+    field.setSelectionRange(0, 0); // what Safari does as the press ends
+    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, link().length]));
+  });
+
   it("can be made of what is not saved, which goes nowhere by it", () => {
     show({ saved: false, id: null, pipeline: withValue(DEFAULTS, "sent.count", 9) });
     press("Share a link");

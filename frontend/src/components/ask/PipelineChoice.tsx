@@ -9,6 +9,7 @@ import type { AskedThrough } from "@/lib/ask/pipelines";
 import { useHasPipelines } from "@/lib/serverSays";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber, plural } from "@/lib/utils/format";
+import { Picked } from "./Picked";
 
 const AS_THE_SITE = "As the site does it";
 /** Coming back to the page asks the server at most this often. */
@@ -45,13 +46,13 @@ export function PipelineChoice() {
       <label title={`Pipeline: ${inUse?.name ?? AS_THE_SITE}`} className={cn("relative flex min-h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", busy && "opacity-60")}>
         <span aria-hidden="true" className="hidden [@container(min-width:9rem)]:inline">Pipeline</span>
         <span className="flex min-w-0 items-center gap-1 font-semibold text-fg">
-          <select
+          <Picked
+            shown={list.find(({ id }) => id === inUse?.id)?.name ?? AS_THE_SITE}
             aria-label="Pipeline" value={inUse?.id ?? ""} disabled={busy} onChange={(e) => choose(e.target.value || null)}
-            className="min-w-0 max-w-full cursor-pointer appearance-none truncate bg-transparent py-1 font-semibold [field-sizing:content] focus:outline-none disabled:cursor-not-allowed"
           >
             <option value="">{AS_THE_SITE}</option>
             {list.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
+          </Picked>
           <ChevronIcon className="pointer-events-none shrink-0 text-xs text-fg-muted" />
         </span>
       </label>

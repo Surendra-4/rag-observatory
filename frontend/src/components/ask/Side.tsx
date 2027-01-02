@@ -57,7 +57,7 @@ function Library() {
         <strong className="min-w-0 truncate font-semibold text-fg">{one ? <FileName name={one.document_name} oneLine /> : options.find((o) => o.value === value)?.label}</strong>
         <span aria-hidden="true" className="link">Change</span>
         {/* The real control, laid over the line so that the browser's own picker opens. */}
-        <select aria-label="Look in" value={value} disabled={busy} onChange={(e) => choose(e.target.value)} className="absolute -inset-y-2.5 inset-x-0 w-full cursor-pointer opacity-0 disabled:cursor-not-allowed">
+        <select aria-label="Look in" value={value} disabled={busy} onChange={(e) => choose(e.target.value)} className="absolute -inset-y-2.5 inset-x-0 w-full cursor-pointer text-base opacity-0 disabled:cursor-not-allowed">
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>

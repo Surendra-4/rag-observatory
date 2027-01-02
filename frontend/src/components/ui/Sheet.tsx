@@ -3,6 +3,7 @@
 import * as React from "react";
 import { IconButton } from "./IconButton";
 import { CloseIcon } from "./icons";
+import { quietIfPressed } from "./quietFocus";
 import { ToastOutlet } from "./Toast";
 import { useBackCloses } from "./useBackCloses";
 
@@ -20,8 +21,14 @@ export function Sheet({ open, onClose, title, description, children, footer }: {
   React.useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal?.();
-    if (!open && dialog.open) dialog.close();
+    if (open && !dialog.open) {
+      dialog.showModal?.();
+      quietIfPressed();
+    }
+    if (!open && dialog.open) {
+      dialog.close(); // which hands the focus back
+      quietIfPressed();
+    }
   }, [open]);
   useBackCloses(open, onClose);
   return (

@@ -2,9 +2,11 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { BarColour } from "@/components/layout/BarColour";
 import { Going } from "@/components/layout/Going";
 import { PreviewNotice } from "@/components/layout/PreviewNotice";
 import { AuthProvider } from "@/lib/auth/AuthContext";
+import { BAR } from "@/lib/barColour";
 import { CARRY_OVER } from "@/lib/carryOver";
 import { VERIFICATION } from "@/lib/seo/meta";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -38,8 +40,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFFCF7" },
-    { media: "(prefers-color-scheme: dark)", color: "#161020" },
+    { media: "(prefers-color-scheme: light)", color: BAR.light },
+    { media: "(prefers-color-scheme: dark)", color: BAR.dark },
   ],
 };
 
@@ -64,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AppFrame>{children}</AppFrame>
         </AuthProvider>
         <Going />
+        <BarColour />
         <PreviewNotice />
       </body>
     </html>

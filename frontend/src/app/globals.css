@@ -135,6 +135,10 @@
   @media (hover: hover) { .field:hover:not(:disabled, :focus-visible, [aria-invalid="true"]) { @apply border-fg; } }
   .field:focus-visible { @apply border-accent; outline: 2px solid rgb(var(--accent)); outline-offset: -1px; }
   .field[aria-invalid="true"] { @apply border-danger; outline-color: rgb(var(--danger)); }
+  /* A control that a press handed the focus to, as `quietIfPressed` marks it. */
+  [data-handed]:focus-visible { outline: none; }
+  /* iOS zooms the page into a field whose letters are under 16px, and leaves it zoomed. Small ones are that only for a mouse. */
+  @media (pointer: coarse) { .field.text-sm { font-size: 1rem; } }
   select.field {
     appearance: none;
     padding-inline-end: 2.5rem;
@@ -368,8 +372,8 @@
   }
 }
 
-/* The page behind a panel stays where it is. Only on phones: elsewhere the vanishing scrollbar would move it. */
-@media (max-width: 39.9375rem) {
+/* The page behind a panel stays where it is. On phones, and on tablets under a finger: elsewhere the vanishing scrollbar would move it. */
+@media (max-width: 39.9375rem), (pointer: coarse) {
   html:has(dialog[open]) { overflow: hidden; }
 }
 

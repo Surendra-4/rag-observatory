@@ -136,6 +136,15 @@ describe("saved conversations", () => {
     await act(async () => { render(<AskProvider><Harness /></AskProvider>); });
   }
 
+  it("does not send on the Enter that chooses a word, which Safari sends as an ordinary key", async () => {
+    await open();
+    const box = screen.getByRole("textbox", { name: "Question" });
+    fireEvent.change(box, { target: { value: "潮汐是什么" } });
+    await act(async () => { expect(fireEvent.keyDown(box, { key: "Enter", keyCode: 229 })).toBe(true); });
+    await act(async () => { fireEvent.keyDown(box, { key: "Enter", isComposing: true }); });
+    expect(sent).toEqual([]);
+  });
+
   describe("a question that is longer than the server takes", () => {
     const REFUSAL = "A question can have at most 2,000 characters. Shorten it to ask it.";
     const field = () => screen.getByRole("textbox", { name: /^(Question|Ask a follow-up)$/ });

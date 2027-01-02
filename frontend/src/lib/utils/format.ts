@@ -8,6 +8,9 @@ const UNKNOWN = "unknown";
  */
 const NUMBERS = "en-US";
 
+/** A number and what it counts, as in "460 ms" or "57 GB", are not parted at the end of a line: a narrow screen parted them. */
+export const together = (text: string): string => text.replace(/(\d) (?=\p{L})/gu, "$1\u00a0");
+
 export function formatNumber(n: number | null | undefined): string {
   if (n == null) return UNKNOWN;
   return n.toLocaleString(NUMBERS);

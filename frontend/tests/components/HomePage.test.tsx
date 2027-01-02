@@ -507,6 +507,14 @@ describe("a question of one's own", () => {
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBe("How long is my lease?");
   });
 
+  it("is not asked by the Enter that chooses a word, which Safari sends as an ordinary key", () => {
+    window.sessionStorage.clear();
+    render(<HomePage />);
+    fireEvent.change(field(), { target: { value: "潮汐是什么" } });
+    expect(fireEvent.keyDown(field(), { key: "Enter", keyCode: 229 })).toBe(true);
+    expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
+  });
+
   it("is not promised to be kept where the browser keeps nothing", () => {
     vi.spyOn(window, "sessionStorage", "get").mockReturnValue({ setItem: () => { throw new Error("blocked"); } } as unknown as Storage);
     render(<HomePage />);

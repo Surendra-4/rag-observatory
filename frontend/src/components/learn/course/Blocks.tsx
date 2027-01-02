@@ -1,6 +1,7 @@
 import * as React from "react";
 import { SUM, cellsOf, type Block, type Way } from "@/lib/learn/course";
 import { cn } from "@/lib/utils/cn";
+import { together } from "@/lib/utils/format";
 import { exampleOf } from "./exampleOf";
 import type { Told } from "./lay";
 import { Say } from "./Say";
@@ -53,7 +54,7 @@ function Numbers({ title, head, rows, caption }: Of<"table">) {
   return (
     <figure className="my-2">
       <figcaption className="mb-3 font-semibold leading-snug">{title}</figcaption>
-      <table className="w-full border-b border-t border-b-border border-t-accent text-start text-base leading-snug tabular-nums">
+      <table className="w-full border-b border-t border-b-border border-t-accent text-start text-base leading-snug tabular-nums max-[22.9375rem]:text-sm">
         <thead className="text-sm text-fg-muted">
           <tr>{head.map((name) => <th key={name} scope="col" className={cn(cell, "text-start align-bottom font-semibold")}>{name}</th>)}</tr>
         </thead>
@@ -61,7 +62,7 @@ function Numbers({ title, head, rows, caption }: Of<"table">) {
           {cellsOf(rows).map(([name, ...cells]) => (
             <tr key={name} className="border-t border-border">
               <th scope="row" className={cn(cell, "text-start font-medium")}>{name}</th>
-              {cells.map((text, i) => <td key={i} className={cell}>{text}</td>)}
+              {cells.map((text, i) => <td key={i} className={cell}>{together(text)}</td>)}
             </tr>
           ))}
         </tbody>
