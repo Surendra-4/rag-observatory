@@ -1,6 +1,6 @@
 """What a chat model is told it is: a tool that answers from the files and nothing else, and never a person.
 
-The rules are those of src/prompting.py. Some who ask are under 18, the site says that an answer comes only from your files, and
+The rules are those of src/prompting.py. The site asks nobody's age, it says that an answer comes only from your files, and
 a system that keeps to one purpose is not a companion. So every place where the server has a chat model write something stands
 in one of the lists here, and a new one cannot forget the rules: an answer gets all of them, another text that a person reads gets
 the sentence on what nobody may write, and what only the program reads is as it was. No test can tell what a real model does with

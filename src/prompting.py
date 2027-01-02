@@ -28,8 +28,8 @@ NOTHING_HARMFUL = (
 )
 
 #: The whole system part. Nothing is ever put into it. After what an answer is to be, it says that the model is a tool that
-#: answers from the files and nothing else, and never a person: some of the people who ask are under 18, and a law of New
-#: York (General Business Law, article 48) lists what a system may not say to them unless it keeps to one purpose.
+#: answers from the files and nothing else, and never a person: the site asks nobody's age, and a law of New York (General
+#: Business Law, article 48) lists what a system may not say to someone whose age was not checked unless it keeps to one purpose.
 RULES = (
     "Answer the question at the end of the message, using only the numbered passages in it. "
     "After each statement, cite the passage it comes from by its number in square brackets, "

@@ -34,7 +34,7 @@ from src.config import Settings, get_settings
 
 #: Which wording of the sign-up (the form, the switch) somebody saw: kept with the sign-up and its record. Change it
 #: with those words.
-WORDING = "2026-12-29"
+WORDING = "2027-01-02"
 PENDING, CONFIRMED = "pending", "confirmed"
 #: Which way a sign-up was asked for: the site's form, or the switch on the Account page.
 FORM, ACCOUNT = "form", "account"
