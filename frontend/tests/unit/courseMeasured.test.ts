@@ -101,10 +101,10 @@ describe("what the chapter on running a system says", () => {
   });
 
   it("of the cost of a question comes out of the prices that it names", () => {
-    expect(said).toContain("1,200 tokens are read and 300 written");
-    expect(said).toContain("$0.33 for a million tokens read and $0.71 for a million written");
+    expect(said).toContain("1,200 tokens go in and 300 come out");
+    expect(said).toContain("$0.33 per million read and $0.71 per million written");
     const usd = (1200 * 0.33 + 300 * 0.71) / 1e6;
-    expect(said).toContain(`$${usd.toFixed(4)} for the question, and about ${Math.round(usd * 1000 * 100)} cents for a thousand`);
+    expect(said).toContain(`$${usd.toFixed(4)} a question, or about ${Math.round(usd * 1000 * 100)} cents a thousand`);
   });
 });
 

@@ -26,7 +26,7 @@ export const MEASURED = {
   treesKept: "In our test with 1,000 passages, the planes of 10 trees took almost half as much memory as the vectors.",
   /** The same for Two-part clusters. */
   twoPartFound: "In our test with 1,000 passages, searching 64 cells found 97% of the true nearest.",
-  twoPartCompared: "In our test with 1,000 passages, 64 centers made 1,024 cells, and a search took 393 comparisons.",
+  twoPartCompared: "In our test with 1,000 passages, 64 centres made 1,024 cells, and a search took 393 comparisons.",
   /** Clusters via a graph, beside Clusters. */
   centersByGraphFound: "In our test with 1,000 passages, searching 17 of 126 cells found 95% of the true nearest.",
   centersByGraphCompared: "In our test with 1,000 passages it took fewer than 300 comparisons, and Clusters 386.",
@@ -44,7 +44,7 @@ export const MEASURED = {
   /** A graph whose search reads codes: by them alone, and with the best re-checked. */
   graphOfCodesFound: "In our test with 1,000 passages they found 71% of the true nearest, as in Compressed, and all of them after re-checking the best 100.",
   /** What the turn brings where codes are kept in cells, and what it costs, beside Clusters + compressed. */
-  rotatedInCellsFound: "In our test with 1,000 passages they found 81% of the true nearest, and codes without the turn 70%.",
+  rotatedInCellsFound: "In our test with 1,000 passages they found 81% of the true nearest, and codes without the rotation 70%.",
   rotatedInCellsBuild: "In our test with 1,000 passages they took nine times as long as Clusters + compressed.",
 
   // ---- With the settings the sentence names, or with none. ---- //

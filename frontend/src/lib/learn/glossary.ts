@@ -64,7 +64,7 @@ const entries = {
     name: "Answers from your files",
     term: "retrieval-augmented generation (RAG)",
     short: "RAG",
-    definition: "Searching a set of documents first, then having a chat model write the answer from the passages found. The RAG Observatory works this way.",
+    definition: "Searching a set of documents first, then having a chat model write the answer from the passages found.",
     told: "what-is-rag/idea",
   },
   ingestion: {
@@ -85,7 +85,7 @@ const entries = {
     name: "Text in pictures",
     term: "optical character recognition (OCR)",
     short: "OCR",
-    definition: "Reading the letters in a picture. A server that has a program for it does this for image files, but not for scanned pages inside a PDF.",
+    definition: "Reading text out of a picture. Here that works for image files, on a server with an OCR program, but not for scanned pages inside a PDF.",
   },
   chunk: {
     group: "files",
@@ -146,13 +146,13 @@ const entries = {
     group: "vectors",
     name: "Scaled to length 1",
     term: "normalized",
-    definition: "Said of vectors that have all been given the same length. Then only their direction counts when two of them are compared.",
+    definition: "Vectors scaled to the same length, so only their direction counts when comparing.",
   },
   "vector-store": {
     group: "files",
     name: "Where the vectors are kept",
     term: "vector store",
-    definition: "The part of the server that keeps the vectors and finds the ones nearest to a question’s, also called a vector database. It is a database, ChromaDB or FAISS, depending on the server.",
+    definition: "Where vectors are stored and the nearest ones found (a vector database). Depending on the server it is the server’s own database, ChromaDB or FAISS.",
   },
   token: {
     group: "files",
@@ -194,7 +194,7 @@ const entries = {
     group: "files",
     name: "Facts about a file",
     term: "metadata",
-    definition: "What is known of a file and of a passage beside its text, such as a name, a page, an author or a date. A search can be kept to passages with a certain fact.",
+    definition: "Facts about a file or passage besides its text (name, page, author, date) that a search can filter on.",
     told: "ingestion/metadata",
   },
   deduplication: {
@@ -271,7 +271,7 @@ const entries = {
     group: "files",
     name: "Summaries in a tree",
     term: "RAPTOR",
-    definition: "Passages that belong together are summarized, the summaries are summarized again, and all of them are searched. It is for questions about a whole text.",
+    definition: "Passages that belong together are summarised, the summaries are summarised again, and all of them are searched. It is for questions about a whole text.",
     told: "chunking/statements",
   },
 
@@ -287,7 +287,7 @@ const entries = {
     group: "vectors",
     name: "A ranking of embedding models",
     term: "MTEB",
-    definition: "The Massive Text Embedding Benchmark compares embedding models on many public data sets. A high place in it is a reason to try a model, and no promise for your files.",
+    definition: "The Massive Text Embedding Benchmark compares embedding models on many public data sets. A high rank makes a model worth trying on your files.",
     told: "embeddings/choosing",
   },
   matryoshka: {
@@ -429,7 +429,7 @@ const entries = {
     group: "search",
     name: "In what order",
     term: "context ordering",
-    definition: "How the passages stand in the prompt: the best first, the best at both ends, or as in the file. Chat models tend to overlook the middle of a long one.",
+    definition: "How the passages stand in the prompt: the best first, the best at both ends, or as in the file. Chat models tend to overlook the middle of a long prompt.",
     told: "reranking/order",
   },
   "lost-in-the-middle": {
@@ -587,7 +587,7 @@ const entries = {
     group: "answers",
     name: "Strict",
     term: "grounded answers",
-    definition: "Said of answers from the passages alone. Where the answer is not in them, the chat model says so.",
+    definition: "Answers taken from the passages only. If the answer is not there, the model says so.",
     told: "answers/prompt",
   },
   "source-metadata": {
@@ -636,7 +636,7 @@ const entries = {
     group: "answers",
     name: "Sent word by word",
     term: "streaming",
-    definition: "The answer arrives piece by piece while the model is still writing it, so you can start reading at once. Without this, all of it would arrive together when the model is finished.",
+    definition: "The answer arrives piece by piece while the model is still writing it, so you can start reading at once.",
   },
   "reasoning-effort": {
     group: "answers",
@@ -648,7 +648,7 @@ const entries = {
     group: "answers",
     name: "Counts its tokens",
     term: "include_usage",
-    definition: "Asks the provider to say at the end how many tokens the model read and wrote, which the step “Answer” then shows. Only OpenAI has to be asked for this; the others say it anyway.",
+    definition: "The model service reports how many tokens it read and wrote, which the “Answer” step shows. Only OpenAI has to be asked.",
   },
   fallbacks: {
     group: "answers",
@@ -704,7 +704,7 @@ const entries = {
     group: "answers",
     name: "A graph with summaries",
     term: "GraphRAG",
-    definition: "A model picks things and their relations out of every passage, groups them and summarizes the groups. It is for questions about a whole library, and takes calls for all of the text.",
+    definition: "A model picks things and their relations out of every passage, groups them and summarises the groups. It is for questions about a whole library, and takes calls for all of the text.",
     told: "advanced-rag/graphs",
   },
   "multi-hop": {
@@ -767,7 +767,7 @@ const entries = {
   "nearest-neighbors": {
     group: "indexes",
     name: "The nearest vectors",
-    term: "nearest neighbors",
+    term: "nearest neighbours",
     definition: "The stored vectors most similar to the question’s vector.",
   },
   "ground-truth": {
@@ -779,7 +779,7 @@ const entries = {
   ann: {
     group: "indexes",
     name: "Nearly exact search",
-    term: "approximate nearest neighbor search (ANN)",
+    term: "approximate nearest neighbour search (ANN)",
     short: "ANN",
     definition: "Finding most of the nearest vectors, with less work or less memory than it takes to find them all. Every kind of index here does this, except the exact scan.",
   },
@@ -801,19 +801,19 @@ const entries = {
     group: "indexes",
     name: "Cell",
     term: "inverted list",
-    definition: "One of the groups the vectors are sorted into. A vector goes into the cell whose center it is most similar to; in Two-part clusters, every pair of centers is a cell.",
+    definition: "One of the groups the vectors are sorted into. A vector goes into the cell whose centre it is most similar to; in Two-part clusters, every pair of centres is a cell.",
   },
   centroid: {
     group: "indexes",
-    name: "Center",
+    name: "Centre",
     term: "centroid",
-    definition: "The middle of the vectors in a cell. A search compares the question with the centers first, to pick the cells to look into.",
+    definition: "The middle of the vectors in a cell. A search compares the question with the centres first, to pick the cells to look into.",
   },
   "k-means": {
     group: "indexes",
-    name: "Finding the centers",
+    name: "Finding the centres",
     term: "k-means",
-    definition: "Start with some centers and give every vector to the nearest one. Then move each center to the middle of its vectors, and repeat.",
+    definition: "Start with some centres and give every vector to the nearest one. Then move each centre to the middle of its vectors, and repeat.",
   },
   leaf: {
     group: "indexes",
@@ -867,15 +867,15 @@ const entries = {
   },
   residual: {
     group: "indexes",
-    name: "Difference from the center",
+    name: "Difference from the centre",
     term: "residual",
-    definition: "What is left of a vector after its cell’s center is subtracted. Clusters + compressed stores a code for this difference.",
+    definition: "What is left of a vector after its cell’s centre is subtracted. Clusters + compressed stores a code for this difference.",
   },
   training: {
     group: "indexes",
     name: "Learning from the vectors",
     term: "training",
-    definition: "Working out from the vectors what an index needs before it can store them: centers, codebooks, a turn or a scale. The exact scan, the graph and signatures do without it.",
+    definition: "Learning what an index needs from the vectors before it can store them, such as centres, codebooks, a rotation or a scale. The exact scan, the graph and signatures skip this.",
   },
   nlist: setting("nlist"),
   nprobe: setting("nprobe"),
@@ -962,9 +962,9 @@ const entries = {
   ndcg: {
     group: "measures",
     name: "Order of the results",
-    term: "normalized discounted cumulative gain (NDCG)",
+    term: "normalised discounted cumulative gain (NDCG)",
     short: "NDCG",
-    definition: "How close an index comes to the order of the exact scan. A nearer passage counts for more, and for more still the higher it stands; 1 means the same order.",
+    definition: "How closely an index’s ranking matches exact search, counting the top places more. A score of 1 means the same order.",
   },
   mrr: {
     group: "measures",
@@ -997,7 +997,7 @@ const entries = {
     group: "search-quality",
     name: "How well a search finds",
     term: "retrieval metrics",
-    definition: "Numbers for what a search brings back, over questions whose right places in the files are known. No chat model is needed for them.",
+    definition: "Scores for search results on questions with known answers. No chat model needed.",
     told: "retrieval-metrics/found",
   },
   "test-set": {
@@ -1100,7 +1100,7 @@ const entries = {
     group: "answer-quality",
     name: "How good the answers are",
     term: "RAG evaluation",
-    definition: "Judging what was written: whether it keeps to its passages, answers the question and is right. The passages behind it are judged as well.",
+    definition: "Scoring answers (faithful, on topic, correct) and the passages behind them.",
     told: "rag-evaluation/pieces",
   },
   claim: {
@@ -1177,7 +1177,7 @@ const entries = {
     group: "answer-quality",
     name: "Shared words",
     term: "word F1",
-    definition: "The words that stand in both answers, counted twice and divided by the words of the two together. A “not” too many costs one word.",
+    definition: "The words that stand in both answers, counted twice and divided by the words of the two together. A wrong “not” flips the meaning, yet costs one word.",
     told: "rag-evaluation/correct",
   },
   "citation-recall": {
@@ -1205,14 +1205,14 @@ const entries = {
     group: "answer-quality",
     name: "Declines when it should",
     term: "abstention",
-    definition: "Of the questions you marked “not in my files”, the share where the answer says so. It is told by the words of the answer, by rules for English, so it can be wrong.",
+    definition: "Of the questions you marked “not in my files”, the share where the answer says so. It goes by the words of the answer, with rules for English, so it can be wrong.",
     told: "rag-evaluation/citations",
   },
   "wrong-abstention": {
     group: "answer-quality",
     name: "Declines when it should not",
     term: "wrong abstention",
-    definition: "Of the questions that your files do answer, the share where the answer says they do not. It is told by the words of the answer, by rules for English, so it can be wrong.",
+    definition: "Of the questions that your files do answer, the share where the answer says they do not. It goes by the words of the answer, with rules for English, so it can be wrong.",
     told: "rag-evaluation/citations",
   },
   "llm-as-judge": {
@@ -1234,7 +1234,7 @@ const entries = {
     group: "answer-quality",
     name: "Agreement beyond chance",
     term: "Cohen’s kappa",
-    definition: "How often two judges agree, less what chance alone would give. 0 is no better than chance, and 1 is full agreement.",
+    definition: "How much two judges agree beyond what chance would give. 0 is chance and 1 is full agreement.",
     told: "rag-evaluation/judge",
   },
   ragas: {
@@ -1257,7 +1257,7 @@ const entries = {
     group: "running",
     name: "Others depend on it",
     term: "production RAG",
-    definition: "RAG that people other than its maker use. Then time, cost, failures, rights and private data count as much as good answers.",
+    definition: "RAG that other people use, where time, cost, failures, permissions and privacy matter as much as answers.",
     told: "production-rag/time",
   },
   "time-to-find": {

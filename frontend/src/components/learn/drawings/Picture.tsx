@@ -9,7 +9,7 @@ const BLOCK = { x: -4.5, y: -4.5, width: 9, height: 9 };
 
 const SIGNS = {
   question: { words: "The question", drawn: () => <Question at={MIDDLE} /> },
-  center: { words: "Center", drawn: () => <Center at={MIDDLE} searched /> },
+  center: { words: "Centre", drawn: () => <Center at={MIDDLE} searched /> },
   plane: { words: "Plane", drawn: () => <path d={line([-8, 4], [8, -4])} stroke={FINE} strokeWidth={LINE} /> },
   way: { words: "The way it took", drawn: () => <Way through={[[-8, 3], [8, -3]]} /> },
   compared: { words: "Compared", drawn: (kind: IndexKind) => <Stored at={MIDDLE} kind={kind} compared /> },

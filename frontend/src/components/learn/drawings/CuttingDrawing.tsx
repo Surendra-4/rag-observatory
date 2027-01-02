@@ -27,7 +27,7 @@ const random = rng(7);
 /** A made-up vector for each passage. */
 const VECTORS = PASSAGES.map(() => Array.from({ length: 28 }, () => random() * 2 - 1));
 
-export const CUTTING_CAPTION = `A page cut into passages of up to ${chunk_size} characters. The words in color, up to ${overlap} characters, end one passage and begin the next. Each passage then gets a vector.`;
+export const CUTTING_CAPTION = `A page cut into passages of up to ${chunk_size} characters. The words in colour, up to ${overlap} characters, end one passage and begin the next. Each passage then gets a vector.`;
 
 /** One page and the passages it is cut into, to the scale of the default settings: what two of them share is in the one colour. */
 export function CuttingDrawing() {

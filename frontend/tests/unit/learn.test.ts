@@ -213,7 +213,7 @@ describe("what was measured with the settings the lab starts with", () => {
     expect(MEASURED.treesKept).toContain(`the planes of ${trees.n_trees} trees`);
     const twoPart = starting("imi");
     expect(MEASURED.twoPartFound).toContain(`searching ${twoPart.nprobe} cells`);
-    expect(MEASURED.twoPartCompared).toContain(`${2 * 2 ** twoPart.imi_bits} centers made ${(4 ** twoPart.imi_bits).toLocaleString("en-US")} cells`);
+    expect(MEASURED.twoPartCompared).toContain(`${2 * 2 ** twoPart.imi_bits} centres made ${(4 ** twoPart.imi_bits).toLocaleString("en-US")} cells`);
     const byGraph = starting("ivfhnsw");
     expect(MEASURED.centersByGraphFound).toContain(`searching ${byGraph.nprobe} of ${byGraph.nlist} cells`);
     expect(byGraph.nlist).toBeGreaterThan(3.5 * nlist);
@@ -388,7 +388,7 @@ describe("the steps", () => {
     expect(STEPS.store.tryThis).toContain("nothing is stored twice");
     // Vectors of another length cannot stand in one store with the old ones, so nothing is served.
     expect(pipeline).toContain("Switch back, or delete all files and add them again.");
-    expect(STEPS.embed.setting).toContain("a file is found by its words only until it is added again");
+    expect(STEPS.embed.setting).toContain("old files are found by their words only until they are added again");
     expect(STEPS.embed.setting).toContain("nothing is found until all files are deleted and added again");
   });
 

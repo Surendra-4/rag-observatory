@@ -8,9 +8,9 @@
 import type { IndexKind } from "@/lib/lab/types";
 
 /** What the course is, under its name. */
-export const LINE = "Retrieval-augmented generation (RAG), chapter by chapter, and every step this site takes with your files and your questions.";
+export const LINE = "Thirteen chapters on how RAG works, from reading a file to running it for others, with things to try.";
 /** What the glossary is, under its name. */
-export const GLOSSARY_LINE = "The words of retrieval-augmented generation (RAG), each by the plain name it goes by here and by its usual one.";
+export const GLOSSARY_LINE = "RAG terms explained, with this site’s name and the usual one for each.";
 
 /** The list of the chapters, which /learn begins with. */
 export const CHAPTERS_PART = { id: "chapters", title: "The chapters" } as const;

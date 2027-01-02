@@ -41,7 +41,7 @@ export function heldToThePages() {
       const all = bare(markdown.split("\n").map(words).join("\n"));
       const said = [...page.querySelectorAll("h1 > span:last-child, h2, h3, p, li, dt, dd, th, td, blockquote, figcaption")]
         .filter((one) => !one.closest("nav") && !one.querySelector("p, li, dl, button, blockquote") && !one.closest("button"))
-        .filter((one) => !/^(?:By default|Left out|Setting|Try this|Words to know|What to (?:do|notice))/.test(one.textContent!) && one.closest("dl")?.previousElementSibling?.textContent !== "By default")
+        .filter((one) => !/^(?:By default|Left out|Setting|What to look for|Words to know|What to (?:do|notice))/.test(one.textContent!) && one.closest("dl")?.previousElementSibling?.textContent !== "By default")
         .filter((one) => !one.closest("ol")?.querySelector("svg") && !/^You make an account first/.test(one.textContent!) && !one.closest('figure[aria-label="How two made-up lists are merged"]'))
         .filter((one) => !(one.tagName === "LI" && one.closest("#try"))) // the steps have their numbers there
         .filter((one) => !(one.tagName === "LI" && one.querySelector(":scope > span[aria-hidden]"))) // and here

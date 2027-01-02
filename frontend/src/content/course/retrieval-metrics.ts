@@ -1,10 +1,11 @@
 import type { WrittenChapter } from "@/lib/learn/course";
-import { NOTHING_EVALUATED, either, more, partHref } from "@/lib/learn/rooms";
+import { either, more, partHref } from "@/lib/learn/rooms";
 
 export const chapter: WrittenChapter = {
   slug: "retrieval-metrics",
   term: "retrieval metrics",
-  line: "Does the search find the right passages, and does it put them first? With some questions whose answers you know, both can be counted. This chapter shows how, and what each number leaves out.",
+  line: "Does your search find the right passages and put them first? You can count both.",
+  able: "write test questions for your files, and tell a real gain from luck.",
   head: {
     title: "Evaluating RAG retrieval: recall@K, MRR, NDCG",
     description: "How to measure the search of a RAG system: a test set of your own, hit rate, recall@K, precision@K, MRR, MAP and NDCG on one example, and what chance does.",
@@ -17,45 +18,42 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Somebody asks five questions, likes the answers and says that it works. The sixth question comes from somebody else and goes wrong. To know more than that you need questions whose answers you have looked up yourself, and which you can ask again after every change. Such a list is called a *test set* or a *golden set*.",
+          text: "A few good answers do not show that it works. You need questions whose answers you looked up yourself, to ask again after every change. That list is called a *test set* or *golden set*.",
         },
-        { type: "p", text: "Beside each question stands what is needed to judge the search, and later the answer:" },
+        { type: "p", text: "For each question, write down:" },
         {
           type: "ways",
           ways: [
             { name: "The words that answer it", term: "marks, relevance judgments", text: "The file, and the words in it that hold the answer. A passage is right if it holds all of them, at that place. One question can have several such places, each with a degree: three if it answers the question, two if it helps, one if it only touches it." },
             { name: "The right answer", term: "reference answer", text: "One or two sentences of yours. The search can be measured without them. [The answer](/learn/rag-evaluation) cannot, or only in part." },
-            { name: "A note that there is none", term: "unanswerable question", text: "Put in some questions that your files do not answer. Only those show whether the system says so." },
+            { name: "A note that there is none", term: "unanswerable question", text: "Include a few your files cannot answer, so you can check the system says so." },
           ],
         },
         {
           type: "p",
-          text: "Mark the words, and not the number of a passage. “The seventh passage is right” means nothing any more once the files are cut in another way, and comparing two ways to cut is one of the things you want a test set for.",
+          text: "Mark the words, not the passage number. Once the files are cut differently, “the seventh passage” means nothing, and comparing cuts is one reason to have a test set.",
         },
         {
           type: "p",
-          text: "Take the questions from people who will really ask, in their own words. And take several kinds, because a system can be good at one kind and fail at another: one fact, several facts from several places, a comparison, something that has changed over time, something about all of the files together.",
+          text: "Take questions from the people who will really ask, and of several kinds, such as one fact, facts from several places, a comparison, a change over time or all the files at once. A system can handle one kind and fail another.",
         },
         {
           type: "note",
           title: "Who wrote the questions",
-          text: "In the findings here, the questions about Wikipedia were written by people who had the paragraph in front of them, and share its words. Word search alone then had a right passage in the first three for {rank-fusion/wikipedia_recall_at_3_words:share}. For questions about papers, from people who had seen only the title and the abstract, it was {rank-fusion/papers_recall_at_3_words:share}. The files differ too, so not all of that gap is the wording.",
+          text: "In the findings here, Wikipedia questions came from people looking at the paragraph, and word search alone had a right passage in the first three for {rank-fusion/wikipedia_recall_at_3_words:share}. For paper questions, written from title and abstract, it was {rank-fusion/papers_recall_at_3_words:share}. The files differ too, so wording is only part of the gap.",
         },
         {
           type: "p",
           text: more(
-            "A table with four columns will do: question, right answer, file, quoted words. Tools have forms of their own. [RAGAS](https://docs.ragas.io/en/stable/references/evaluation_schema/), a library for measuring, keeps one line of JSON for each question. [BEIR](https://github.com/beir-cellar/beir/wiki/Load-your-custom-dataset), a collection of public test sets, takes three files: the texts, the questions, and a table of which text is right for which question.",
+            "A table with four columns does it, for question, answer, file and quoted words. Tools have their own formats. [RAGAS](https://docs.ragas.io/en/stable/references/evaluation_schema/) keeps a line of JSON per question, and [BEIR](https://github.com/beir-cellar/beir/wiki/Load-your-custom-dataset) uses three files, for the texts, the questions and which text answers which.",
             "[Evaluate](evaluate:test-questions) reads a table with these four columns, and a test set of RAGAS too.",
           ),
         },
         {
           type: "sum",
-          costs: "Somebody’s time. For every question, the answer has to be looked up in the files and marked.",
-          without: "As long as you alone use it and read the passages each time, you see for yourself what goes wrong.",
-          here: more(
-            "The findings about finding the right passage use public test sets: up to {rank-fusion/wikipedia_questions:count} questions about Wikipedia articles, {rank-fusion/papers_questions:count} about research papers and {rank-fusion/claims_questions:count} claims about abstracts. They say nothing about your files.",
-            "For those, you keep test questions of your own in Evaluate, under [Your test questions](evaluate:test-questions).",
-          ),
+          costs: "A test set costs somebody’s time, since every answer has to be looked up in the files and marked.",
+          without: "You can do without one while you alone use it and read the passages each time.",
+          here: either("The findings here use public test sets, with up to {rank-fusion/wikipedia_questions:count} questions about Wikipedia, {rank-fusion/papers_questions:count} about research papers and {rank-fusion/claims_questions:count} claims about abstracts. They say nothing about your files.", "The findings here use public test sets, with up to {rank-fusion/wikipedia_questions:count} questions about Wikipedia, {rank-fusion/papers_questions:count} about research papers and {rank-fusion/claims_questions:count} claims about abstracts. They say nothing about your files. For those, you keep test questions of your own in Evaluate, under [Your test questions](evaluate:test-questions)."),
         },
       ],
     },
@@ -65,20 +63,20 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "All the numbers in this chapter can be worked out on one question. Three places in the files are right for it. The search has brought back five passages. Two of them hold one of these places each, and the third place was not found.",
+          text: "Take one question with three right places in the files. The search brought back five passages. Two of them hold one place each, and the third was missed.",
         },
-        { type: "figure", of: "found", caption: "Made up: one question, the five passages that the search put first, and a place that it missed. Marked in color is what somebody marked as right." },
+        { type: "figure", of: "found", caption: "Made up: one question, the five passages that the search put first, and a place that it missed. Marked in colour is what somebody marked as right." },
         {
           type: "p",
-          text: "How many passages count is for you to say. That number is called *K*, as in *recall@K*. Take the number that you send to the chat model. Here it is five.",
+          text: "*K* is how many passages count, as in *recall@K*. Use the number you send to the model, here five.",
         },
         {
           type: "ways",
           ways: [
-            { name: "Found at all", term: "hit rate", text: "Whether at least one right passage is among the first K. Over all questions it is the share for which something right was found. In the example something was. It does not say how much: one mark of five counts as much as all five." },
-            { name: "How much was found", term: "recall@K", text: "The marks that the first K passages hold, as a share of all marks of the question. Here two of three, {worked/recall:share}. It counts when an answer needs several facts. Large passages hold more marks by their size alone." },
-            { name: "Found within a prompt", term: "recall at a character budget", text: "As “How much was found”, but passages are taken in their order until {worked/prompt_chars:chars} are full, and the last one is cut off there. So small and large passages get the same room. If each passage here has {worked/passage_chars:count}, the first three fit, with one mark of three: {worked/within_a_prompt:share}." },
-            { name: "How much of it is right", term: "precision@K", text: "The right ones among the first K passages, divided by K. Here two of five, {worked/precision:share}. If fewer came back, the missing places count as wrong. If one passage holds everything that is right, only one of the five can be right, and {worked/highest_precision:share} is all there is to reach." },
+            { name: "Found at all", term: "hit rate", text: "Whether any right passage is among the first K. Over all questions, the share with a hit. Finding one of three counts the same as finding all." },
+            { name: "How much was found", term: "recall@K", text: "The share of the right places found, here two of three ({worked/recall:share}). It matters when an answer needs several facts. Bigger passages hold more of them just by their size." },
+            { name: "Found within a prompt", term: "recall at a character budget", text: "Like recall, but passages are counted until {worked/prompt_chars:chars} are full, so small and large passages get the same room. At {worked/passage_chars:count} characters each, three fit and hold one of the three marks, giving {worked/within_a_prompt:share}." },
+            { name: "How much of it is right", term: "precision@K", text: "The right passages among the first K, divided by K, here two of five ({worked/precision:share}). Missing results count as wrong, and if one passage holds everything right, {worked/highest_precision:share} is the most you can get." },
             { name: "Both in one", term: "F1@K", text: "“How much was found” and “How much of it is right” in one number: twice their product, divided by their sum. Here {worked/f1:plain}. It is high only if both are, and it does not say which of the two is low." },
             { name: "How much of the prompt is needed", term: "token precision", text: "The marked characters that were sent to the chat model, as a share of all that were sent. If {worked/marked_sent_chars:count} of {worked/sent_chars:chars} are marked, that is {worked/prompt_precision:share}." },
             { name: "How far prompt and marks overlap", term: "intersection over union (IoU)", text: "The marked characters that were sent, divided by all that were sent or marked. It falls when much else is sent, and also when marked words are missing. Here {worked/prompt_iou:share}, since {worked/marked_chars:count} are marked in all." },
@@ -86,14 +84,14 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "The last two are always low, because most of a passage is what stands around the answer. That is no fault. In [a test by Chroma](https://www.trychroma.com/research/evaluating-chunking), which counts them in tokens, the best way to cut a text reached 8% in both. They are for holding two settings against each other, not against 100%.",
+          text: "The last two are always low, because most of a passage is context. In [a test by Chroma](https://www.trychroma.com/research/evaluating-chunking), counted in tokens, even the best cutting reached only 8% in both. Use them to compare settings, not against 100%.",
         },
         {
           type: "note",
           title: "Not the recall of an index",
-          text: "In the chapter on [vector indexes](learn:indexes), recall is the share of the *nearest* vectors that an index found. Here it is the share of the *right* places. An index can find every nearest vector, and the answer is in none of those passages.",
+          text: "This is not [index recall](learn:indexes), which counts the nearest vectors an index found. Here recall counts the right passages.",
         },
-        { type: "p", text: "Which of these you go by can turn a result round. These are the same searches, over the same papers, counted in two ways:" },
+        { type: "p", text: "Which metric you use can flip the result. Here are the same searches on the same papers, counted two ways:" },
         {
           type: "table",
           title: "How often a right passage was found in research papers",
@@ -108,12 +106,9 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "sum",
-          costs: "Only the searches. No chat model takes part, so you can count again after every change.",
-          without: "If each of your questions has one right place, “Found at all” and “How much was found” are the same number. Then one of them will do.",
-          here: more(
-            "The findings count for how many questions a right passage was among the first so many, which is “Found at all”, and the same within a prompt of a set length. The other metrics of this section are not used in them.",
-            "In Evaluate, all seven stand under [What to measure](evaluate:measure), in the groups “To start with” and “More on the search”. Each has an example worked out there, and can be measured on your own questions.",
-          ),
+          costs: "Counting these costs only the searches. No chat model takes part, so you can count again after every change.",
+          without: "If each of your questions has one right place, “Found at all” and “How much was found” are the same number, and one of them will do.",
+          here: either("The findings count for how many questions a right passage was among the first so many, which is “Found at all”, and the same within a prompt of a set length.", "The findings count for how many questions a right passage was among the first so many, which is “Found at all”, and the same within a prompt of a set length. In Evaluate, all seven stand under [What to measure](evaluate:measure), in the groups “To start with” and “More on the search”. Each has an example worked out there, and can be measured on your own questions."),
         },
       ],
     },
@@ -123,7 +118,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "The metrics so far do not care about the order. It matters all the same: a right passage at the fourth place is lost when three are sent. Three metrics look at the places.",
+          text: "So far order has not counted, but a right passage in fourth place is lost if you send three. These three metrics look at position:",
         },
         {
           type: "ways",
@@ -135,25 +130,22 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "note",
-          title: "The same name, another sum",
+          title: "NDCG is worked out two ways",
           text: "For NDCG some tools take two to the power of the degree, less one, in place of the degree. The same order then has {worked/ndcg_by_powers:plain}, where it is {worked/ndcg:plain} here. With places that are only right or wrong, [both ways agree](https://en.wikipedia.org/wiki/Discounted_cumulative_gain).",
         },
         {
           type: "p",
-          text: "An average hides much. An MRR of one half can mean that the right passage is always second. It can also mean that it is first for half of the questions, and nowhere for the other half. Those are two different faults, so look at the places themselves too.",
+          text: "An average hides a lot. An MRR of one half can mean the right passage is always second, or that it is first half the time and missing the other half. Those are different faults, so look at the places too.",
         },
         {
           type: "p",
-          text: "A [second reading](learn:step-second_reading) shows what such a number is good for: it puts the same ten passages into another order. On research papers, a right passage was among the ten for {second-reading/papers_recall_at_10_off:share} of the questions, before and after. That metric cannot see any difference. The MRR did: it rose from {second-reading/papers_mrr_off:plain} to {second-reading/papers_mrr_reading_10:plain}, and on Wikipedia articles from {second-reading/wikipedia_mrr_off:plain} to {second-reading/wikipedia_mrr_reading_10:plain}. [The experiment](/findings/second-reading) has the rest.",
+          text: "A [second reading](learn:step-second_reading) shows what MRR is for, since it only reorders the same ten passages. On research papers a right passage was among the ten for {second-reading/papers_recall_at_10_off:share} of questions both before and after, so that number cannot move. MRR did, from {second-reading/papers_mrr_off:plain} to {second-reading/papers_mrr_reading_10:plain}, and on Wikipedia from {second-reading/wikipedia_mrr_off:plain} to {second-reading/wikipedia_mrr_reading_10:plain}. [The experiment](/findings/second-reading) has the rest.",
         },
         {
           type: "sum",
-          costs: "For NDCG, a degree for every mark. The other two need only right or wrong.",
+          costs: "NDCG needs a degree for every mark. The other two need only right or wrong.",
           without: "If one passage is enough to answer each of your questions, take the MRR and leave the other two.",
-          here: more(
-            "The findings give the MRR. MAP and NDCG are not used in them. A full server compares its own vector indexes by an MRR and an NDCG too, but those hold an index against the exact scan, and not against right places.",
-            "In Evaluate, all three can be measured for a pipeline: [Place of the first right one](measure:mrr), [Places of all right ones](measure:map) and [Order, by how much each helps](measure:ndcg).",
-          ),
+          here: either("A full server also shows MRR and NDCG when it compares its vector indexes, measured against exact search.", "A full server also shows MRR and NDCG when it compares its vector indexes, measured against exact search. In Evaluate, all three can be measured for a pipeline: [Place of the first right one](measure:mrr), [Places of all right ones](measure:map) and [Order, by how much each helps](measure:ndcg)."),
         },
       ],
     },
@@ -163,21 +155,21 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "One setting finds something right for sixteen of twenty questions, and another for seventeen. Is the second better, or was it lucky with one question? You can work out how far chance alone could move the difference:",
+          text: "Say one setting gets sixteen of twenty questions right and another seventeen. Is that better, or luck? You can estimate how far chance could move it:",
         },
         {
           type: "list",
           numbered: true,
           items: [
             "Ask both settings the same questions, and take the difference for each question by itself.",
-            "From these questions, draw as many again at random. Some come up twice and some not at all. Take the average difference.",
-            "Do that ten thousand times, and leave out the lowest and the highest fortieth part of the results. What is left is the *confidence interval*.",
+            "Draw the same number of questions at random, repeats allowed, and average the difference.",
+            "Do that ten thousand times and drop the lowest and highest fortieth of the results. What is left is the *confidence interval*.",
             "If zero lies inside it, there is no clear difference.",
           ],
         },
         {
           type: "p",
-          text: "Two results from [one experiment here](/findings/second-reading) show both cases. On {second-reading/papers_questions:count} questions about papers, a second reading put a right passage into the first three {second-reading/papers_recall_at_3_reading_10_vs_off_points:plain} points more often, with an interval from {second-reading/papers_recall_at_3_reading_10_vs_off_low:plain} to {second-reading/papers_recall_at_3_reading_10_vs_off_high:plain}. That is a gain. For the first place alone it was {second-reading/papers_recall_at_1_reading_10_vs_off_points:plain} points, from {second-reading/papers_recall_at_1_reading_10_vs_off_low:plain} to {second-reading/papers_recall_at_1_reading_10_vs_off_high:plain}. That may be nothing.",
+          text: "[One experiment here](/findings/second-reading) shows both cases, on {second-reading/papers_questions:count} questions about papers. A second reading put a right passage into the first three {second-reading/papers_recall_at_3_reading_10_vs_off_points:plain} points more often, with an interval from {second-reading/papers_recall_at_3_reading_10_vs_off_low:plain} to {second-reading/papers_recall_at_3_reading_10_vs_off_high:plain}, so it is a real gain. For first place alone it was {second-reading/papers_recall_at_1_reading_10_vs_off_points:plain} points, from {second-reading/papers_recall_at_1_reading_10_vs_off_low:plain} to {second-reading/papers_recall_at_1_reading_10_vs_off_high:plain}, which may be nothing.",
         },
         { type: "p", text: "More questions make the interval narrower, but slowly. Four times as many halve it:" },
         {
@@ -199,17 +191,13 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "note",
-          title: "The best of many",
+          title: "Trying many settings",
           text: "Try twenty settings, and one of them comes out on top by luck alone. Keep some questions aside while you try, and ask them once, at the very end.",
         },
         {
           type: "sum",
-          costs: "A short sum, and the same questions asked of both settings.",
-          without: "Where one setting wins on nearly every question, you see it without the sum.",
-          here: more(
-            "In the four findings about finding the right passage, every comparison has such an interval, from ten thousand draws. There, whole files are drawn again with all of their questions, since questions about one file are alike.",
-            "In Evaluate, [Compare two](evaluate:compare) works out the interval for every metric that two runs have in common, from as many draws of the questions.",
-          ),
+          without: "If one setting wins on nearly every question, you can tell without the sum.",
+          here: either("In the four findings about finding the right passage, every comparison has such an interval, from ten thousand draws. There, whole files are drawn again with all of their questions, since questions about one file are alike.", "In the four findings about finding the right passage, every comparison has such an interval, from ten thousand draws. There, whole files are drawn again with all of their questions, since questions about one file are alike. In Evaluate, [Compare two](evaluate:compare) works this out for your runs."),
         },
       ],
     },
@@ -219,11 +207,11 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Writing fifty questions takes patience, so people often ask a chat model for them. It is shown a passage, and writes a question that this passage answers, with the right answer. The passage is then the mark. [RAGAS](https://docs.ragas.io/en/stable/concepts/test_data_generation/rag/), [DeepEval](https://deepeval.com/docs/golden-synthesizer) and [LlamaIndex](https://developers.llamaindex.ai/python/examples/evaluation/retrieval/retriever_eval/) can all do this.",
+          text: "Writing fifty questions is tedious, so people often get a chat model to do it. It reads a passage and writes a question the passage answers, plus the answer, and the passage becomes the mark. [RAGAS](https://docs.ragas.io/en/stable/concepts/test_data_generation/rag/), [DeepEval](https://deepeval.com/docs/golden-synthesizer) and [LlamaIndex](https://developers.llamaindex.ai/python/examples/evaluation/retrieval/retriever_eval/) can all do this.",
         },
         {
           type: "p",
-          text: "Such questions have two faults. They borrow the words of the passage, which makes the search look better than it is, and word search most of all. And some of them cannot be answered, or only by somebody who has the passage in front of them: “What does the second paragraph say?”",
+          text: "Such questions reuse the passage’s words, which makes search look better than it is, word search most of all. Some only make sense with the passage in front of you, like “What does the second paragraph say?”",
         },
         {
           type: "list",
@@ -231,17 +219,14 @@ export const chapter: WrittenChapter = {
             "Read each one, and throw out what nobody would ask.",
             "Reword those that repeat the passage.",
             "Add questions that need two passages, and questions that your files do not answer. A model that is shown a single passage writes neither.",
-            "Put real questions in their place as people ask them.",
+            "Swap in real questions as they arrive.",
           ],
         },
         {
           type: "sum",
-          costs: "A call to a chat model for a few questions at a time, and your time to read them. The passages go to the provider of that model.",
-          without: "If people have already asked questions, take those.",
-          here: more(
-            "This site has not made any test questions with a model. Whether such questions pick the same winner as questions from people has not been measured here.",
-            "Evaluate writes none for you either. Under [Your test questions](evaluate:test-questions) you mark the answer in a file, take questions you have asked, or import a table.",
-          ),
+          costs: "Writing them costs a call to a chat model for every few questions, and your time to read them. The passages go to that model’s provider.",
+          without: "If people have already asked questions, use those instead.",
+          here: either("This site has not made any test questions with a model.", "This site has not made any test questions with a model, and Evaluate writes none for you. Under [Your test questions](evaluate:test-questions) you mark the answer in a file, take questions you have asked, or import a table."),
         },
       ],
     },
@@ -254,8 +239,8 @@ export const chapter: WrittenChapter = {
           numbered: true,
           items: [
             "Write down twenty questions, a few of which your files do not answer. Mark the words that answer the others.",
-            "Look at “Found at all” first, for the number of passages you send. Where nothing right was found, the fault lies before the chat model, and a better chat model does not repair it.",
-            "Then ask for many more passages than you send. If the right one turns up further down, its place is the problem: [send more](learn:step-sent_on), or have the best [read a second time](learn:step-second_reading). If it does not turn up at all, look at [how the file was read](learn:step-read) and at [the cut](learn:step-cut).",
+            "Check “Found at all” first, at the number of passages you send. If nothing right is found, a better chat model will not help.",
+            "Then ask for many more passages than you send. If the right one shows up lower, [send more](learn:step-sent_on) or [rerank](learn:step-second_reading). If it does not show up at all, check [how the file was read](learn:step-read) and [the cut](learn:step-cut).",
             "Compare ways to cut by “Found within a prompt”. Counted by passages, the larger ones win by their size.",
             "Change one thing at a time. Write down what came out, with the day and the number of questions.",
           ],
@@ -275,17 +260,14 @@ export const chapter: WrittenChapter = {
       label: "Go to Ask",
     },
     {
-      text: "Make five test questions about a file of yours in Evaluate: open the file, mark the words that answer a question, and write the question to them. Then measure them. “Found at all” and “Place of the first right one” are ticked already, and neither asks the chat model anything. Look at a question for which nothing right was found. Was the passage cut badly, or did the question use other words than the file?",
+      text: "In Evaluate, write five questions about one of your files and mark the words that answer each, then measure them. “Found at all” and “Place of the first right one” are already ticked and need no chat model. For each miss, was it the cut or the wording?",
       href: partHref("test-questions"),
       label: "Go to Evaluate",
     },
   ),
   evaluate: "You write questions about your own files there and mark the words that answer them. Every metric of this chapter can then be measured for a pipeline, and is worked out on a question of yours. Two pipelines can be compared, with the interval for each difference.",
   measured: {
-    by: ["second-reading", "chunk-size"],
-    not: more(
-      "The findings use “Found at all”, the same within a prompt, and the MRR. The other metrics are explained here on a made-up example and have not been used on this site’s search. How many questions a test needs, and what questions written by a model are worth, has not been measured here either.",
-      NOTHING_EVALUATED,
-    ),
+    by: ["chunk-size", "second-reading"],
+    not: "The findings use “Found at all”, also within a prompt, and MRR. The other metrics have not been measured here, nor has the number of questions a test needs, nor whether questions that a model wrote pick the same winner as questions from people.",
   },
 };

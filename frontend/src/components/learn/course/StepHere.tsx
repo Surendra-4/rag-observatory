@@ -43,7 +43,7 @@ export function StepHere({ id }: { id: StepId }) {
         <Part title="Setting" runIn><p>{stage ? <ToStage stage={stage}>{setting}</ToStage> : setting}</p></Part>
         {leftOut && <Part title="When it is left out" runIn><p>{leftOut}</p></Part>}
         <div>
-          <Part title="Try this" runIn><p>Look at {look.charAt(0).toLowerCase()}{look.slice(1)}</p></Part>
+          <Part title="What to look for" runIn><p>{look}</p></Part>
           <SeeLink {...seeStep(id)} />
         </div>
       </div>

@@ -1,9 +1,10 @@
 import type { WrittenChapter } from "@/lib/learn/course";
-import { more } from "@/lib/learn/rooms";
+import { either, more } from "@/lib/learn/rooms";
 
 export const chapter: WrittenChapter = {
   slug: "vector-indexes",
-  line: "A search by meaning looks for the vectors nearest to that of the question. With a few thousand it can compare them all. With millions it needs an index, which compares fewer and in return misses some.",
+  line: "With a few thousand passages you can compare the question with every one. With millions you need an index, which skips most of them and misses a few.",
+  able: "decide whether you need a vector index at all, and say what HNSW, IVF and PQ give up to be quick.",
   head: {
     title: "Vector indexes compared: HNSW, IVF, PQ",
     description: "How 14 kinds of vector index search, what each one misses and what it costs a RAG search. With speed, memory and build time over 100,000 passages.",
@@ -16,21 +17,17 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "The plainest way to find the nearest vectors is to compare the question with every one of them. Nothing is missed, nothing has to be built, and a new passage can be found at once.",
+          text: "The simplest way is to compare the question with every vector. Nothing gets missed or has to be built, and new passages can be found straight away.",
         },
         {
           type: "p",
-          text: "How long that takes grows with the passages. [In an experiment on this site](/findings/which-index), run in the code of its index lab, it was {which-index/few_ms:ms} for {which-index/few:count} passages, {which-index/slow_ms:ms} for about {which-index/passes_slow:count} and {which-index/most_ms:ms} for {which-index/most:count}. The server multiplies many numbers in one step and is quicker: in a test in December 2026, three thousand passages took it {server/scan_3000_ms:ms}. The whole search took {server/search_from_ms:plain} to {server/search_to_ms:ms}, and nearly all of that went into the vector of the question.",
+          text: "Time grows with the number of passages. In [an experiment on this site](/findings/which-index), run in the code of its index lab, it was {which-index/few_ms:ms} for {which-index/few:count} passages, {which-index/slow_ms:ms} for about {which-index/passes_slow:count} and {which-index/most_ms:ms} for {which-index/most:count}. The server is quicker. It got through three thousand passages in {server/scan_3000_ms:ms} in a test in December 2026. A whole search took {server/search_from_ms:plain} to {server/search_to_ms:ms}, nearly all of it spent making the question’s vector.",
         },
         { type: "step", id: "store" },
         {
           type: "sum",
-          costs: "Time that grows with the library: ten times the passages, ten times the comparisons.",
           without: "Look for an index when comparing takes longer than people want to wait, or when very many ask at once.",
-          here: more(
-            "The hosted site compares the question with every passage that you may read. A server of your own can keep its vectors in ChromaDB or FAISS.",
-            "In [Build](/build) there is no index to choose: a pipeline compares the question with every passage that it searches.",
-          ),
+          here: either("The hosted site compares the question with every passage you may read. Your own server can keep the vectors in ChromaDB or FAISS.", "The hosted site compares the question with every passage you may read. Your own server can keep the vectors in ChromaDB or FAISS. In [Build](/build) there is no index to choose, since a pipeline compares the question with every passage that it searches."),
         },
       ],
     },
@@ -40,7 +37,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "An index saves work in one of three ways, or in several at once. It searches only a part of the vectors, it follows links from one to the next, or it keeps less of each. What it saves, it pays for with vectors that it misses.",
+          text: "An index saves work by searching only some of the vectors, by following links between them or by keeping less of each, and some do more than one. Either way, some matches get missed.",
         },
         {
           type: "table",
@@ -55,19 +52,18 @@ export const chapter: WrittenChapter = {
             ["Signatures (LSH)", "{which-index/signatures_ms:ms}", "{which-index/signatures_bytes:bytes}", "{which-index/signatures_build:s}"],
             ["Rounded (SQ)", "{which-index/rounded_ms:ms}", "{which-index/rounded_bytes:bytes}", "{which-index/rounded_build:s}"],
           ],
-          caption: "From the finding *Which index should you build?*, over {which-index/most:count} passages. Each was set so that it found at least {which-index/enough:share} of the true nearest ten. The vectors themselves take {which-index/vectors_bytes:bytes}. With the settings that the lab suggests, every index still reads them.",
+          caption: "From the finding *Which index should you build?*, over {which-index/most:count} passages. Each index was set to find at least {which-index/enough:share} of the true nearest ten. The vectors themselves take {which-index/vectors_bytes:bytes}, and with the lab’s suggested settings every index still reads them.",
         },
         {
           type: "note",
           title: "Two meanings of “recall”",
-          text: "In this chapter it is the share of the true nearest vectors that an index found. In a test of a whole search it is the share of the right passages. An index can find every nearest vector, and the passages still do not answer the question.",
+          text: "Recall here means the share of the true nearest vectors an index found. For a whole search it means the share of right passages. An index can find every nearest vector and the answer can still be missing.",
         },
         { type: "kinds" },
         {
           type: "sum",
-          costs: "Time to build, most of all for the graphs, and memory for links, centers or codes. And misses, whose number you choose with a setting.",
-          without: "Up to about {which-index/passes_slow:count} passages, comparing them all took no more than {which-index/slow_ms:ms} in the experiment. There an index has little to save.",
-          here: "Everyone can build all {which-index/kinds:count} kinds over their own passages in Indexes, and measure them. They run in your browser, and no answer is found through them.",
+          without: "Up to about {which-index/passes_slow:count} passages, comparing every one took no more than {which-index/slow_ms:ms} in the experiment, so an index has little to save.",
+          here: "You can build all {which-index/kinds:count} kinds over your own passages in Indexes and measure them. They run in your browser, and answers never use them.",
         },
       ],
     },
@@ -77,21 +73,21 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "From many millions of vectors on, there is too much to read even in short form, and too much to hold in memory. [The guide of FAISS](https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index) puts the kinds above together for such sizes: cells whose centers are found with a graph, and codes inside them. Three other ideas come up often:",
+          text: "From many millions of vectors on, even compressed they are too much to scan or keep in memory. For that size [the FAISS guide](https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index) combines the kinds above, with codes inside cells whose centres are found through a graph. Three other ideas come up often:",
         },
         {
           type: "ways",
           ways: [
-            { name: "Codes exact where it matters", term: "ScaNN", text: "Short codes again, but learned so that they are [most exact for the vectors nearest to a question](https://arxiv.org/abs/1908.10396). There a wrong score would do harm, and far away it would not." },
-            { name: "A graph on a disk", term: "DiskANN", text: "[The links and the vectors lie on a disk](https://github.com/microsoft/DiskANN) and are read as the search comes past them. So there can be more of them than memory would hold." },
-            { name: "One bit a number, with a bound", term: "RaBitQ", text: "Keeps one bit of each number, and [proves how far off a score can be](https://arxiv.org/abs/2405.12497). A search then knows which vectors it has to check again." },
+            { name: "Codes exact where it matters", term: "ScaNN", text: "Short codes trained to be [most accurate for the closest vectors](https://arxiv.org/abs/1908.10396), where a wrong score matters." },
+            { name: "A graph on a disk", term: "DiskANN", text: "Graph and vectors are [kept on disk](https://github.com/microsoft/DiskANN) and read as the search reaches them, so they can be larger than memory." },
+            { name: "One bit a number, with a bound", term: "RaBitQ", text: "One bit per number, with [a proven bound on the error](https://arxiv.org/abs/2405.12497), so a search knows which vectors to check again." },
           ],
         },
         {
           type: "sum",
-          costs: "A long time to build, and somebody who looks after it.",
+          costs: "Indexes like these take long to build and need someone to run them.",
           without: "Leave them alone below many millions of vectors. The kinds above are simpler and do as well.",
-          here: "The lab has none of the three. Nothing on this site is large enough to need them.",
+          here: "The lab has none of these three. Nothing on this site is large enough to need them.",
         },
       ],
     },
@@ -101,21 +97,20 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "“Look only in this file” is an easy thing to ask for and a hard one for an index. It was built over all vectors, and its cells and links know nothing of files. There are three ways out.",
+          text: "“Only search this file” is easy to ask for and hard for an index, whose cells and links were built without looking at files. There are three ways round it:",
         },
         {
           type: "ways",
           ways: [
-            { name: "Filter afterward", term: "post-filtering", text: "The index finds its best, and what does not pass is thrown out. If one passage in a hundred passes, a list of ten is most often empty by then." },
-            { name: "Filter first", term: "pre-filtering", text: "Everything that passes is compared, without the index. Nothing is missed. It is quick when few pass, and slow when nearly all do." },
-            { name: "An index that knows the filter", term: "filtered vector search", text: "A graph gets more links, so that a way remains among those that pass. [Qdrant](https://qdrant.tech/articles/vector-search-filtering/), which sells such a database, works like this, and [ACORN](https://arxiv.org/abs/2403.04871) is a method from research. [pgvector](https://github.com/pgvector/pgvector) goes on searching until enough are found." },
+            { name: "Filter afterwards", term: "post-filtering", text: "Search first, then drop what fails the filter. If only one passage in a hundred passes, a top ten is usually empty." },
+            { name: "Filter first", term: "pre-filtering", text: "Compare everything that passes and skip the index. Nothing is missed. It is fast when few pass and slow when nearly all do." },
+            { name: "An index that knows the filter", term: "filtered vector search", text: "Give the graph extra links so there is still a path through the vectors that pass. [Qdrant](https://qdrant.tech/articles/vector-search-filtering/), a vector database, does this, and [ACORN](https://arxiv.org/abs/2403.04871) is a research method for it. [pgvector](https://github.com/pgvector/pgvector) keeps searching until it has enough." },
           ],
         },
         {
           type: "sum",
-          costs: "Misses, time or memory, depending on the way.",
           without: "Where few vectors pass, compare those and leave the index aside.",
-          here: "The filter always comes first, and all that passes is compared. This also keeps files private. What a filter does to the indexes of the lab has not been measured.",
+          here: "Here the filter always comes first, and all that passes is compared. This also keeps files private.",
         },
       ],
     },
@@ -123,12 +118,12 @@ export const chapter: WrittenChapter = {
       id: "build-or-buy",
       title: "Build, buy or extend",
       blocks: [
-        { type: "p", text: "The vectors have to live somewhere. What suits you depends less on the index than on what you run already." },
+        { type: "p", text: "Where to keep vectors depends more on what you already run than on the index." },
         {
           type: "ways",
           ways: [
-            { name: "A library in your program", text: "Such as FAISS. Nothing else has to run. Saving to a disk, deleting and rights are yours to write." },
-            { name: "An extension to your database", text: "Such as pgvector for Postgres. The vectors stand beside the rest of your data, under the same rights and in the same backup." },
+            { name: "A library in your program", text: "FAISS, for instance. No server to run, but saving, deleting and permissions are up to you." },
+            { name: "An extension to your database", text: "With pgvector in Postgres, the vectors sit next to your data, with the same permissions and backups." },
             { name: "A database for vectors", text: "A server of its own, with filters, words and meaning in one search and a graph that is looked after for you. It is one more thing to run and to keep in step with your files." },
             { name: "A service", text: "Somebody else runs it. Your passages and your questions go there." },
           ],
@@ -164,7 +159,7 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "This is no ranking. No neutral measurement of these products was found, and settings and prices change. What the merge does by default differs more than the names suggest: see [Both, merged](/learn/search#both). OpenSearch belongs here as well, but its page could not be read on that day.",
+          text: "This is not a ranking. No neutral measurement of these products was found, and settings and prices change. Their default ways of merging differ more than the names suggest (see [Both, merged](/learn/search#both)). OpenSearch belongs here too, but its page could not be read that day.",
         },
       ],
     },
@@ -174,7 +169,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "How much memory vectors take can be worked out before there are any: numbers in a vector, times bytes for a number, times vectors.",
+          text: "You can work out the memory in advance, as numbers per vector times bytes per number times the number of vectors.",
         },
         {
           type: "table",
@@ -191,7 +186,7 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "An index that is searched in memory needs a machine with that much memory, day and night. For a few thousand passages it comes to a few megabytes, and nobody will notice.",
+          text: "An in-memory index needs that much RAM all the time. For a few thousand passages it is a few megabytes.",
         },
       ],
     },
@@ -204,6 +199,6 @@ export const chapter: WrittenChapter = {
   tryIt: { experiments: ["first-index", "one-setting", "two-indexes"] },
   measured: {
     by: ["which-index", "how-small"],
-    not: "Filters, ScaNN, DiskANN and the products have not been measured here. The times are from code that runs in a browser, on one machine and with one model. A library like FAISS compares many numbers in one step, so with it an index may pay later.",
+    not: "Filters, ScaNN, DiskANN and the products have not been measured here. The times come from browser code on one machine and one model. A library like FAISS compares faster, so with it an index pays off only at a larger size.",
   },
 };

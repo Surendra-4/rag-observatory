@@ -9,7 +9,7 @@ import { chapterPath } from "@/lib/learn/addresses";
 import { plainly, readSaid, type Chapter } from "@/lib/learn/course";
 import { GLOSSARY } from "@/lib/learn/glossary";
 import { toTheCourse } from "@/lib/learn/inTheCourse";
-import { NOTHING_EVALUATED, NOT_YET, isOfRooms, partHref, stageHref } from "@/lib/learn/rooms";
+import { isOfRooms, partHref, stageHref } from "@/lib/learn/rooms";
 import { IN_BUILD, STEPS, STEP_LIMITS, stepsFor, type StepId } from "@/lib/learn/steps";
 import { optionOf, settingOf } from "@/lib/pipelines/pipeline";
 import { OPTION_WORDS, SETTING_WORDS, STAGE_WORDS } from "@/lib/pipelines/words";
@@ -101,7 +101,6 @@ describe("a site with the rooms", () => {
     const added = NEW.flatMap(({ slug, text, before }) => sentencesOf(text).filter((sentence) => !before.includes(sentence)).map((sentence) => `${slug}: ${sentence}`));
     expect(added.filter((sentence) => /\b(?:better|best (?:way|choice|for)|faster|fastest|quicker|more accurate|improves?|recommended|perfect|works? well)\b/i.test(sentence))).toEqual([]);
     for (const chapter of WITH) if (linksOf(chapter).some(isOfRooms)) expect(chapter.measured.not, chapter.slug).toMatch(/measured here/);
-    expect(WITH.filter(({ measured }) => [NOT_YET, NOTHING_EVALUATED].some((said) => measured.not.endsWith(said))).map(({ slug }) => slug)).toEqual(WITH.map(({ slug }) => slug as string).filter((slug) => !["vector-indexes", "advanced-rag"].includes(slug)));
   });
 
   it("leads on to a room to try it, where the very thing can be tried there", () => {

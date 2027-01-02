@@ -20,7 +20,7 @@ import { heading, link, list, p, strong, type Block, type Words } from "./docume
 
 export const GUIDE = { title: "How it works", line: LINE } as const;
 export const TERMS = { title: "Glossary", line: GLOSSARY_LINE } as const;
-export const GLOSSARY_IN_SHORT = `${Object.keys(GLOSSARY).length} terms, each by a plain name and by its usual one.`;
+export const GLOSSARY_IN_SHORT = `${Object.keys(GLOSSARY).length} terms.`;
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -41,14 +41,14 @@ const PARTS: Readonly<Record<SectionId, () => Block[]>> = {
   file: () => [p(TWO_HALVES.file), ...FILE_STEPS.flatMap(step)],
   question: () => [p(TWO_HALVES.question), ...ANSWER_STEPS.flatMap(step)],
   kinds: () => [
-    p("How each one searches, what it misses and what its settings do is told in the chapter ", link(absolute(learnHref("indexes")), chapterName("vector-indexes")), "."),
+    p("See ", link(absolute(learnHref("indexes")), chapterName("vector-indexes")), " for how each one searches, what it misses and what its settings do."),
     ...FAMILIES.flatMap(({ id, kinds }) => [heading(3, FAMILY_WORDS[id].heading), list(kinds.map((kind) => [link(absolute(learnHref(indexAnchor(kind))), withTerm(INDEXES[kind].name, INDEXES[kind].term))]))]),
   ],
   experiments: () => [
-    p("To do with files of your own, once you have an account."),
+    p("Try these on your own files. You need an account."),
     ...LAB_GUIDE.flatMap(({ id, title, learn }, i) => moved(experimentAnchor(id), `${i + 1}. ${title}`, learn)),
   ],
-  terms: () => [p("What each of these ", String(Object.keys(GLOSSARY).length), " terms means is in the ", link(absolute(GLOSSARY_PATH), "glossary"), ".")],
+  terms: () => [p("All ", String(Object.keys(GLOSSARY).length), " terms are explained in the ", link(absolute(GLOSSARY_PATH), "glossary"), ".")],
 };
 
 /** A step or an experiment: what it does, and the way to the chapter that tells it. */

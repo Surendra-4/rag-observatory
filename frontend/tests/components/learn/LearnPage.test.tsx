@@ -57,7 +57,7 @@ describe("for someone without an account", () => {
   it("has the experiments to read, with nothing to tick and nothing of what someone else did in this browser", async () => {
     window.localStorage.setItem(guideKey("asha"), JSON.stringify({ done: [LAB_GUIDE[0].id] }));
     await visit();
-    expect(at("experiments")).toHaveTextContent("To do with files of your own, once you have an account.");
+    expect(at("experiments")).toHaveTextContent("Try these on your own files. You need an account.");
     expect(within(at("experiments")).queryByRole("checkbox")).toBeNull();
     expect(at("experiments")).not.toHaveTextContent("Done");
     expect(at("experiments")).not.toHaveTextContent("kept in this browser");

@@ -12,7 +12,7 @@ import { saysTheSame, termsIn } from "./terms";
 /** Every term by its names, each leading to its place in the glossary. They keep the addresses they had when the glossary stood here. */
 export function TermsList() {
   return (
-    <Chapter id="terms" line={<span id="glossary">What each of these {plural(Object.keys(GLOSSARY).length, "term")} means is in the <Link href={learnHref("glossary")} className="link">glossary</Link>.</span>}>
+    <Chapter id="terms" line={<span id="glossary">All {plural(Object.keys(GLOSSARY).length, "term")} are explained in the <Link href={learnHref("glossary")} className="link">glossary</Link>.</span>}>
       <div className={styles.indent}>
         <div className="space-y-5 border-b border-t border-b-border border-t-accent py-5">
           {GLOSSARY_GROUPS.map(({ id: group, title }) => (

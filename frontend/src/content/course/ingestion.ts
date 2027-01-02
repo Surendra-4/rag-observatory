@@ -1,10 +1,11 @@
 import type { WrittenChapter } from "@/lib/learn/course";
-import { NOT_YET, either, more, stageHref } from "@/lib/learn/rooms";
+import { either, more, stageHref } from "@/lib/learn/rooms";
 
 export const chapter: WrittenChapter = {
   slug: "ingestion",
   term: "ingestion",
-  line: "A search can only find what was read out of a file. This chapter follows a file from what is stored on a disk to clean text with facts beside it, and shows what gets lost on the way.",
+  line: "If text never makes it out of a file, no search will find it.",
+  able: "check what a PDF, scan or office file loses on the way in.",
   head: {
     title: "Document ingestion for RAG, explained",
     description: "How files become text for RAG: the text layer of a PDF, columns and tables, OCR for scans, cleaning, metadata, de-duplication, checks and re-indexing.",
@@ -17,24 +18,22 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "What looks like a page to you may be stored as letters with their places, as a bundle of small files, or as a picture. Something has to turn that into plain text (a *loader* or *parser*), and everything after it works on this text alone. A line that was lost here is in no passage, and no better search brings it back.",
+          text: "A page may be stored as letters with their positions, as a bundle of small files, or as a picture. A *loader* (or *parser*) turns it into plain text, and every later step works on that text alone. A line lost here cannot be found later.",
         },
-        { type: "p", text: "Four things can go wrong, and mostly nobody is told:" },
+        { type: "p", text: "Four things can go wrong, usually with no warning:" },
         {
           type: "ways",
           ways: [
-            { name: "Words are missing", text: "A scanned page holds a picture of its text and gives nothing. The file is there, and a part of it cannot be found." },
-            { name: "Words are in the wrong order", text: "Two columns are read straight across, or the cells of a table run into each other. Every word is there, and no sentence is." },
-            { name: "The structure is gone", text: "A heading has become a line like any other, and a row of numbers has lost the names of its columns." },
-            { name: "Too much is there", text: "The same header stands on every page, or a menu around the text of a web page." },
+            { name: "Words are missing", text: "A scanned page is a picture, so you get no text from it." },
+            { name: "Words are in the wrong order", text: "Two columns get read straight across, or table cells run together, and the text comes out scrambled." },
+            { name: "The structure is gone", text: "Headings turn into ordinary lines, and numbers lose their column names." },
+            { name: "Too much is there", text: "A header repeated on every page, or the menu around a web page." },
           ],
         },
         { type: "step", id: "read" },
         {
           type: "sum",
-          costs: "Hardly anything where a file holds its text as text. Scans and difficult layouts need a model of their own.",
-          without: "Text that you paste needs no reader.",
-          here: "Each kind of file has a reader of its own. A file that could not be read, or only in part, is named when it is added.",
+          costs: "Reading costs hardly anything when a file holds its text as text. Scans and hard layouts need a model of their own.",
         },
       ],
     },
@@ -44,26 +43,25 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "A PDF says where each letter goes on the paper. It does not say which letters make a word, which lines a paragraph, or in what order to read two columns: [a program has to work that out](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) from the places alone.",
+          text: "A PDF records where each letter sits on the page. Words, paragraphs and the order of two columns are not stored, so [a program has to work them out](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) from the positions.",
         },
-        { type: "figure", of: "reading-order", caption: "One made-up page in two columns, and the text that comes out of it in two ways. A search for the hours of the garden finds the second." },
+        { type: "figure", of: "reading-order", caption: "A made-up two-column page, read two ways. Only the second keeps the sentence about the garden whole." },
         {
           type: "ways",
           ways: [
-            { name: "By the letters", term: "text layer", text: "Takes the letters out and puts them together by their places. This is quick, needs no model, and suits a page in one column.", costs: "Now and then the order of columns, and most of what a table says." },
-            { name: "By the layout", term: "layout analysis", text: "A model looks at the page and finds its blocks, the order to read them in, and the cells of its tables. [Docling](https://docling-project.github.io/docling/) and [Unstructured](https://docs.unstructured.io/open-source/core-functionality/partitioning) are programs that do this.", costs: "Models of its own, and their time for every page." },
+            { name: "By the letters", term: "text layer", text: "Joins letters by their positions. Fast, needs no model, and fine for a single column.", costs: "Sometimes the column order, and most of what a table means." },
+            { name: "By the layout", term: "layout analysis", text: "A model finds the blocks on the page, their reading order and the cells of tables. [Docling](https://docling-project.github.io/docling/) and [Unstructured](https://docs.unstructured.io/open-source/core-functionality/partitioning) do this.", costs: "Models of its own, and their time for every page." },
           ],
         },
         {
           type: "p",
-          text: "You need not guess which one you need. Add a file with a table and a page in two columns, and read the passages that come out. If a sentence jumps to another subject halfway, the order is wrong.",
+          text: "To see which you need, add a file with a table and a two-column page and read its passages. A sentence that jumps subject halfway means the order is wrong.",
         },
-        { type: "note", title: "What a table loses", text: "Even in the right order, the cells of a table are only numbers in a row. Which column each stood in was told by its place, and a passage has no places." },
+        { type: "note", title: "What a table loses", text: "Even in the right order, a table comes out as a row of numbers. Their position showed which column they were in, and plain text has no positions." },
         {
           type: "sum",
-          costs: "The first way next to nothing, the second a model that reads every page.",
-          without: "If your PDFs are plain text in one column, the layout has nothing to add.",
-          here: "This site goes by the letters, with a library called pypdf, one page at a time. It does not analyze the layout, and has not measured how much that would bring.",
+          without: "Skip layout analysis when your PDFs are plain text in one column.",
+          here: "This site reads the text layer with pypdf, page by page, with no layout analysis.",
         },
       ],
     },
@@ -73,18 +71,17 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "A scanned page is a picture. It can look like any other page and hold not one letter. Optical character recognition (OCR) reads the letters in a picture and writes them down.",
+          text: "A scanned page is a picture, even when it looks like text. OCR (optical character recognition) reads the letters out of it.",
         },
         {
           type: "p",
-          text: "It does this better the sharper the picture is: [Tesseract](https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html), a program for it, works best from 300 dots an inch. Its mistakes look like words, such as an l in place of a 1. In running text that does little harm. In names and numbers it means that word search misses them.",
+          text: "The sharper the scan, the better. [Tesseract](https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html), an OCR program, works best from 300 dots an inch. Its mistakes look like real words, such as an l for a 1. In prose that hardly matters, but word search will miss a misread name or number.",
         },
-        { type: "note", title: "Is it a scan?", text: "Try to mark a line of it with the mouse. If you can copy the words, the file has its text in it, and nothing has to be recognized." },
+        { type: "note", title: "Is it a scan?", text: "Try to select a line with the mouse. If you can copy the words, the file has its text and needs no OCR." },
         {
           type: "sum",
-          costs: "A program for it, time for every page, and mistakes that nobody marks.",
-          without: "Leave it out for files that were written on a computer. Their text is there already, without mistakes.",
-          here: "Scanned pages inside a PDF are not read: the file’s page says how many pages had text. Pictures of text can be read on a server that has Tesseract, and the hosted site does not have it.",
+          costs: "OCR needs a program, takes time on every page and makes mistakes that nothing marks.",
+          here: "On this site, scanned pages in a PDF are not read, and the file’s page says how many pages had text. A server with Tesseract can read pictures of text, and the hosted site has none.",
         },
       ],
     },
@@ -92,25 +89,22 @@ export const chapter: WrittenChapter = {
       id: "kinds",
       title: "Office files, web pages, code, tables",
       blocks: [
-        { type: "p", text: "Most other files say more about themselves than a PDF. The question is how much of that the reader keeps." },
+        { type: "p", text: "Word, HTML and Markdown files mark what is a heading or a table. Check that your loader keeps that." },
         {
           type: "ways",
           ways: [
-            { name: "Word, slides, spreadsheets", term: "office files", text: "They hold what is a heading, a list or a cell, so nothing has to be guessed. A reader that keeps the headings lets you [cut by them](learn:step-cut) later." },
-            { name: "Markdown and plain text", text: "Markdown marks a heading with `#`. Plain text has empty lines and nothing more, and those are worth keeping." },
-            { name: "Web pages", term: "HTML", text: "The text stands among menus, notices and scripts. The marks around it say what is a heading and what is a list, and the rest has to go." },
+            { name: "Word, slides, spreadsheets", term: "office files", text: "Headings, lists and cells are marked, so nothing is guessed. Keep the headings and you can [cut by them](learn:step-cut) later." },
+            { name: "Markdown and plain text", text: "Markdown marks headings with `#`. Plain text only has empty lines, so keep them." },
+            { name: "Web pages", term: "HTML", text: "The text sits among menus, banners and scripts. Use the tags to keep headings and lists, and drop the rest." },
             { name: "Program code", text: "Code has no sentences. It is best cut between functions, or at least between blocks of lines." },
-            { name: "Tables and databases", term: "table linearization", text: "Each row becomes a line of text. It says more with the name of the column before each value: “Room: attic, rent: due monthly” can be understood alone, and “attic, monthly” cannot." },
+            { name: "Tables and databases", term: "table linearization", text: "Each row becomes a line of text. Put the column name before each value, so “Room: attic, rent: due monthly” makes sense on its own where “attic, monthly” does not." },
           ],
         },
         {
           type: "sum",
-          costs: "A reader for every kind of file. Names of columns in every row make a table longer, so it comes to more passages.",
-          without: "Do not add a kind of file for completeness. Each reader is one more thing that can lose text.",
-          here: either(
-            "PDF, Word, Excel, CSV and TSV, JSON, SQLite, Markdown and plain text are read. The headings of a Word file become plain lines, and its tables come after all of its other text. Of a database, up to {site/rows_of_a_table:count} rows of each table are read. There is no reader for web pages, slides or e-mail.",
-            "PDF, Word, Excel, CSV and TSV, JSON, SQLite, Markdown and plain text are read. As the site does it, the headings of a Word file become plain lines. A pipeline from Build can cut at them, with “By headings” in the stage [Cutting into passages](build:cutting), and it can name the column before each value of a table, with “Repeat the column names” in the stage [Cleaning the text](build:cleaning). The tables of a Word file come after all of its other text. Of a database, up to {site/rows_of_a_table:count} rows of each table are read. There is no reader for web pages, slides or e-mail.",
-          ),
+          costs: "Every kind of file needs its own reader, and repeating column names makes a table longer, so it comes to more passages.",
+          without: "Add only the file types you need, since each loader is one more thing that can lose text.",
+          here: either("This site reads PDF, Word, Excel, CSV and TSV, JSON, SQLite, Markdown and plain text. The headings of a Word file become plain lines, and its tables come after all of its other text. Of a database, up to {site/rows_of_a_table:count} rows of each table are read. There is no reader for web pages, slides or e-mail.", "This site reads PDF, Word, Excel, CSV, TSV, JSON, SQLite, Markdown and plain text, with up to {site/rows_of_a_table:count} rows of each database table. There is no reader for web pages, slides or e-mail. Word headings become plain lines, and Word tables land after the rest of the text. In Build, [Cutting into passages](build:cutting) can cut at headings (“By headings”), and [Cleaning the text](build:cleaning) has “Repeat the column names” for tables."),
         },
       ],
     },
@@ -120,30 +114,27 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Two texts can look the same and be stored in different characters. An é may be one character, or an e with an accent after it. To a word search those are two words. So the text is put right before it is cut and searched:",
+          text: "Text that looks the same can be stored differently. An é can be one character or an e plus an accent, and word search treats those as different words. So clean the text before cutting and searching it:",
         },
         {
           type: "ways",
           ways: [
-            { name: "Tidy the text", term: "normalization", text: "Brings each character to one form, makes single spaces, and joins words that a line end broke." },
-            { name: "Drop repeated lines", term: "boilerplate removal", text: "Leaves out lines that stand on most pages of a file, such as a header or a page number. They would otherwise be in many passages and make them look alike." },
+            { name: "Tidy the text", term: "normalization", text: "Puts each character into one form, collapses spaces and rejoins words split at line ends." },
+            { name: "Drop repeated lines", term: "boilerplate removal", text: "Drops lines found on most pages (headers, page numbers) that would otherwise make passages look alike." },
             { name: "Repeat the column names", term: "table linearization", text: "Writes the name of the column before each value of a table, as above.", costs: "Longer rows." },
-            { name: "Hide personal details", term: "PII redaction", text: "Replaces e-mail addresses, phone numbers and card numbers. Rules find common forms only, and [the makers of one such program](https://presidio.dataprivacystack.org/) warn that it does not find everything." },
+            { name: "Hide personal details", term: "PII redaction", text: "Masks e-mail addresses, phone numbers and card numbers. Rules only catch common formats, and [the makers of one such program](https://presidio.dataprivacystack.org/) warn that it misses things." },
           ],
         },
         {
           type: "p",
-          text: "Clean what is searched, and keep what is shown. An answer should quote a file in its own words, and a rule that was too eager should not have changed them.",
+          text: "Clean the copy you search, but show the original, so that answers quote the file as it was written.",
         },
-        { type: "note", title: "Not every form is harmless", text: "Unicode has several ways to bring characters to one form. The strongest (NFKC) also makes a plain 5 out of a small raised one, and [its rules](https://unicode.org/reports/tr15/) warn against using it blindly." },
+        { type: "note", title: "Not every form is harmless", text: "NFKC, the strongest Unicode normalization, turns a small raised 5 into a plain 5. [The Unicode report](https://unicode.org/reports/tr15/) warns against applying it blindly." },
         {
           type: "sum",
-          costs: "No model and hardly any time. A rule that fits one file badly can delete text that mattered.",
-          without: "Leave out every rule that your files do not need. Look at the passages first, and clean what you see.",
-          here: either(
-            "The text of a passage stays as it was read. Characters and spaces are brought to one form only where texts are compared: to recognize a file that is added again, and for word search.",
-            "As the site does it, the text of a passage stays as it was read. Characters and spaces are brought to one form only where texts are compared: to recognize a file that is added again, and for word search. In Build, the stage [Cleaning the text](build:cleaning) has all four of these, for the passages of a pipeline of your own. The text of your file is kept as it was read.",
-          ),
+          costs: "Cleaning needs no model and hardly any time, but a rule that fits one file badly can delete text that mattered.",
+          without: "Turn on only the rules your files need. Look at the passages first, and clean what you see.",
+          here: either("Here passages keep the text as it was read. Characters and spaces are brought to one form only where texts are compared, to recognise a file that is added again and for word search.", "Here passages keep the text as it was read. Characters and spaces are normalised only for word search and to spot a file added again. Build’s [Cleaning the text](build:cleaning) has all four."),
         },
       ],
     },
@@ -153,24 +144,21 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "“It ends after two years” is of little use without the contract it is from. So a passage takes along what is known about it: the name of the file, the page, the date. This is called *metadata*, and it serves three ends. A search can be [kept to some files](/learn/search#filters), an answer can say where it is from, and a passage can be kept from people who may not read it.",
+          text: "“It ends after two years” means little without knowing which contract. So each passage keeps *metadata*, such as the file name, page and date. With it you can [search only some files](/learn/search#filters), say where an answer came from, and hide passages from people who should not see them.",
         },
         {
           type: "ways",
           ways: [
             { name: "From the file", term: "document metadata", text: "The title, the author and the date that many files carry, what kind of file it is, and when it was added. Look at them before you rely on them: many titles are only the name of an old draft." },
             { name: "Found in the text", term: "metadata extraction", text: "Years, names or numbers that stand in a passage, found by patterns or by a model. A question about one year can then look at the passages that name it.", costs: "Nothing with patterns. With a model, a call for every file at least." },
-            { name: "Your own labels", term: "tags", text: "Somebody writes down what no program can know, such as “signed” or “out of date”.", costs: "The work of whoever adds the file." },
+            { name: "Your own labels", term: "tags", text: "Someone adds what no program can know, such as “signed” or “out of date”.", costs: "The work of whoever adds the file." },
           ],
         },
         {
           type: "sum",
-          costs: "Next to nothing to keep. A fact that is wrong is worse than one that is missing, because a filter believes it.",
-          without: "With one file, or with files that all come from one place, there is nothing to tell apart.",
-          here: either(
-            "A passage keeps the name of its file, its page or sheet, and when the file was added. The title and the author that a PDF or a Word file carries are not searched.",
-            "A passage keeps the name of its file, its page or sheet, and when the file was added. In Build, the stage [Facts about a file](build:facts) says what else is known, and the stage [Searching](build:searching) can keep a pipeline to passages with a certain fact, such as “Only these kinds of file” or “Only passages that name a certain year”. The title and the author that a PDF or a Word file carries are not searched there either.",
-          ),
+          costs: "Metadata is cheap to keep. A wrong fact is worse than a missing one, because a filter trusts it.",
+          without: "With one file, or files all from one source, there is nothing to tell apart, so skip it.",
+          here: either("A passage keeps the name of its file, its page or sheet, and when the file was added. The title and the author that a PDF or a Word file carries are not searched.", "A passage keeps the name of its file, its page or sheet, and when the file was added. In Build, the stage [Facts about a file](build:facts) says what else is known, and the stage [Searching](build:searching) can keep a pipeline to passages with a certain fact, such as “Only these kinds of file” or “Only passages that name a certain year”. The title and the author that a PDF or a Word file carries are not searched there either."),
         },
       ],
     },
@@ -180,27 +168,23 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Three versions of a contract share most of their paragraphs. Ask about one of these, and the first passages found are the same text three times. They fill the prompt, and what else there was to say is left out.",
+          text: "Three versions of a contract share most paragraphs. Ask about one and the top three results are the same text, which crowds out everything else.",
         },
         {
           type: "ways",
           ways: [
-            { name: "Exact copies", term: "exact de-duplication", text: "Two texts that are the same to the letter are found by a short number worked out from each (a *hash*). An answer can then cite only one of the two places." },
-            { name: "Near copies", term: "near-duplicate detection", text: "Two passages are compared by the groups of words that both have. If one or two words of a long passage differ, most groups are shared. For very many passages there is [a shortcut called MinHash](https://ekzhu.com/datasketch/lsh.html), which spares comparing every pair.", costs: "Comparing the passages in pairs." },
+            { name: "Exact copies", term: "exact de-duplication", text: "Identical texts are found by comparing a short number worked out from each (a *hash*). An answer can then cite only one of the two places." },
+            { name: "Near copies", term: "near-duplicate detection", text: "Compares the groups of words two passages share, so a changed word or two leaves most groups the same. For very large sets, [MinHash](https://ekzhu.com/datasketch/lsh.html) avoids comparing every pair.", costs: "Comparing the passages in pairs." },
           ],
         },
         {
           type: "p",
-          text: "How alike is alike enough? Of two passages with twenty different groups of words between them, eighteen may stand in both. That makes them nine tenths alike. But the two groups that differ can be the ones that matter: “the rent is 900 euros” and “the rent is 950 euros” are near copies, and only one of them is true today.",
+          text: "How alike should count as a copy? Two passages can share eighteen of their twenty word groups and still differ in what matters, as with “the rent is 900 euros” and “the rent is 950 euros”. Those are near copies, and only one of them is true today.",
         },
         {
           type: "sum",
-          costs: "Little time. The risk is to hide the one passage that differs where it counts.",
-          without: "If each of your texts exists once, there is nothing to find.",
-          here: either(
-            "A whole file that is added again is recognized by its text and stored once. A paragraph that stands in two files is kept twice, on purpose: an answer can cite either.",
-            "A whole file that is added again is recognized by its text and stored once. A paragraph that stands in two files is kept twice, on purpose: an answer can cite either. As the site does it, both are searched. In Build, the stage [The same text twice](build:copies) has “Exact copies” and “Near copies”, with which a pipeline searches only one of them. Passages with different numbers in them are never taken for copies there.",
-          ),
+          costs: "Finding copies takes little time. The risk is hiding the one passage that differs where it counts.",
+          here: either("On this site, a whole file that is added again is recognised by its text and stored once. A paragraph that stands in two files is kept twice, on purpose, so that an answer can cite either.", "On this site, a whole file that is added again is recognised by its text and stored once. A paragraph that stands in two files is kept and searched twice, on purpose, so that an answer can cite either. In Build, the stage [The same text twice](build:copies) has “Exact copies” and “Near copies”, with which a pipeline searches only one of them. Passages with different numbers in them are never taken for copies there."),
         },
       ],
     },
@@ -210,7 +194,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "A search gives no sign that something is missing. It finds the best of what is there. So look at every new kind of file once, before you ask it anything:",
+          text: "A search never says something is missing. It returns the best of what there is. Check each new kind of file once, before you rely on it:",
         },
         {
           type: "list",
@@ -218,15 +202,15 @@ export const chapter: WrittenChapter = {
             "How many pages had text? If some had none, they are blank or scanned.",
             "How many passages came out? Very few from a long file means that much was not read.",
             "Are there characters that nobody typed, such as empty boxes or question marks?",
-            "Do some passages hold only numbers, or only a list of dots and page numbers? Those can be found, and they answer nothing.",
-            "Is there text that a person would not see, such as white letters on white paper? [OWASP](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/), which writes about the security of software, counts hidden text among the risks of RAG, because the chat model reads it too.",
+            "Are there passages that are only numbers, or a dotted contents page? They get found, and they answer nothing.",
+            "Is there hidden text, such as white on white? The chat model reads it too, and [OWASP](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/) counts it among the risks of RAG.",
           ],
         },
         {
           type: "sum",
-          costs: "A few minutes for each kind of file, and most of the surprises later.",
-          without: "Never leave it out for the first file of a kind.",
-          here: "When a file is added, the site says what could not be read and why. It says so once and keeps no record of it. Afterward the page of the file shows its passages, all of them.",
+          costs: "Checking takes a few minutes for each new kind of file.",
+          without: "Always check the first file of a kind.",
+          here: "When you add a file, the site tells you what it could not read and why. It says so only once. The file’s page shows all its passages.",
         },
       ],
     },
@@ -236,28 +220,24 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "A file that was edited has to be read again, or answers go on quoting the old one. The simple way is to delete all of its passages and make them anew. But most of an edited file is as it was, and making vectors is the slow part.",
+          text: "Edit a file and it has to be read again, or answers keep quoting the old text. The simple way is to redo all its passages. But most of it has not changed, and making vectors is the slow part.",
         },
         {
           type: "ways",
           ways: [
-            { name: "Replace the old one", term: "incremental re-indexing", text: "The new file takes the place of the earlier one of the same name. Its passages are compared with the old ones by their hashes, and only those that changed are made anew.", costs: "Vectors for the changed passages." },
+            { name: "Replace the old one", term: "incremental re-indexing", text: "The new file replaces the earlier one of the same name. Hashes show which passages changed, and only those get new vectors.", costs: "Vectors for the changed passages." },
             { name: "Keep both", text: "The changed file is added beside the earlier one, and both are searched. This is right where the old version still holds, as with contracts. An answer then has to say which of the two it is from." },
-            { name: "Follow the source", term: "change data capture", text: "A database can keep a log of every row that changed. A program such as [Debezium](https://debezium.io/documentation/reference/stable/index.html) reads that log and passes each change on, so nobody has to add anything.", costs: "A service that runs all the time." },
+            { name: "Follow the source", term: "change data capture", text: "A database can log every changed row, and a tool such as [Debezium](https://debezium.io/documentation/reference/stable/index.html) reads that log and passes changes on, so nobody has to upload anything.", costs: "A service that runs all the time." },
           ],
         },
         {
           type: "p",
-          text: "Deleting is the other half. A file that is gone has to be gone from everything that was made of it: from the passages, the vectors and the list of words.",
+          text: "Deleting matters too. A deleted file has to disappear from the passages, the vectors and the word list.",
         },
         {
           type: "sum",
-          costs: "Vectors for what changed, instead of vectors for everything.",
           without: "For a few files, adding them again is simpler and quick enough.",
-          here: more(
-            "A file that is added again unchanged is recognized. One that was edited is added beside the earlier version, and both are searched until you delete one of them in Files.",
-            "That is so for every pipeline as well: the stage [When a file changes](build:changed_file) in Build tells it, and has nothing to set.",
-          ),
+          here: either("On this site, an edited file is added beside the old one, and both are searched until you delete one in Files. A file added again unchanged is recognised.", "On this site, an edited file is added beside the old one, and both are searched until you delete one in Files. A file added again unchanged is recognised. Pipelines work the same way, and [When a file changes](build:changed_file) in Build has nothing to set."),
         },
       ],
     },
@@ -269,12 +249,12 @@ export const chapter: WrittenChapter = {
   ],
   tryIt: either(
     {
-      text: "Add a PDF that has a table, or a page in two columns. Open the file, find a passage from there, and check the order of its words. Then ask something that only this table answers.",
+      text: "Add a PDF with a table or two columns. Open it, find a passage from it and check the word order. Then ask something that only the table answers.",
       href: "/files",
       label: "Go to Files",
     },
     {
-      text: "Add a PDF that has a table, or a page in two columns, in [Files](/files). Open the file, find a passage from there, and check the order of its words. Then open the stage “Cleaning the text” in Build, turn on “Tidy the text” or “Drop repeated lines”, choose the file and press “Show the cuts”. What is different now, and is anything gone that mattered?",
+      text: "Add a PDF with a table or two columns in [Files](/files). Find a passage from it and check the word order. Then in Build, under “Cleaning the text”, turn on “Tidy the text” or “Drop repeated lines”, pick the file and press “Show the cuts”. Did anything that mattered disappear?",
       href: stageHref("cleaning"),
       label: "Go to Build",
     },
@@ -282,9 +262,6 @@ export const chapter: WrittenChapter = {
   build: "What is put right in the text, which copies are left out, and which files are searched can be chosen there.",
   measured: {
     by: [],
-    not: more(
-      "Nothing in this chapter has been measured here. It says what is commonly done, what the pages it links to say, and what this site does. How many more questions a better reader of PDFs would answer is an open question.",
-      NOT_YET,
-    ),
+    not: "Nothing in this chapter has been measured here, including how many more questions a better PDF reader would answer.",
   },
 };

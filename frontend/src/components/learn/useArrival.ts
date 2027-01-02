@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { useServed } from "@/components/charts/hooks";
 
 /** The place on the page that its address names. A new object each time someone goes there, also to the same place again. */
@@ -34,6 +35,8 @@ const returnHere = () => (returned !== null && returned.to === window.location.h
 const arrivalNow = (): Arrival => ({ id: placeInAddress(), goThere: !returnHere(), scrollY: returnHere()?.scrollY });
 
 type Reading = {
+  /** Which page it is of. The one that a link leads to is another page, and nothing of the one before holds for it. */
+  path: string | null;
   arrival: Arrival;
   /** Where the reader was put for that arrival. */
   shown: { arrival: Arrival; scrollY: number } | null;
@@ -55,10 +58,11 @@ let up: Reading | null = null;
  */
 export function useArrival(): { arrival: Arrival } {
   const served = useServed();
-  /** What the page before had in the focus, where this one takes its place. */
-  const [before] = React.useState(() => up && { focus: document.activeElement?.id });
+  const path = usePathname();
+  /** What this page had in the focus, where it is made anew. A page that a link leads to is not: the one before is still up while it is made. */
+  const [before] = React.useState(() => (up && up.path === path ? { focus: document.activeElement?.id } : null));
   const [back] = React.useState(() => !before && returnHere() !== null);
-  const [reading] = React.useState<Reading>(() => (up ? { ...up } : { arrival: back ? arrivalNow() : { id: "", goThere: false }, shown: null, typed: "" }));
+  const [reading] = React.useState<Reading>(() => (before && up ? { ...up } : { path, arrival: back ? arrivalNow() : { id: "", goThere: false }, shown: null, typed: "" }));
   const [arrival, setArrival] = React.useState(reading.arrival);
 
   React.useLayoutEffect(() => {
