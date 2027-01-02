@@ -1,6 +1,9 @@
 /** The home page: where people land after signing in, unless they were on their way to another page. */
 export const AFTER_SIGN_IN = "/";
 
+/** What a new account does first: it adds a file. */
+export const FIRST_STEP = "/files";
+
 /** The room to ask in. */
 export const ASK_ROOM = "/ask";
 

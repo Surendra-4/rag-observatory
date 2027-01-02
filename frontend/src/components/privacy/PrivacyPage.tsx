@@ -474,6 +474,7 @@ export function PrivacyPage({ contact, server = null, mailService, mailKeptFor, 
         <Part id="browser" intro="The app keeps these in your browser:" list={false}>
           <dl className={TABLE}>
             <Kept what="Your sign-in token" name="rag_access_token">So that you stay signed in. Removed when you sign out, or when the server stops accepting it.</Kept>
+            <Kept what="That you have signed in here" name="rag_signed_in_here">So that a page that needs an account asks you to sign in, and not to make one. It says nothing of who you are. Stays after you sign out, until you delete your account in this browser.</Kept>
             <Kept what="Your conversations" name="rag_conversations_…">
               A copy of the conversations saved with your account, with the passages shown, so that they open at once, and which ones you deleted, so that another tab does not bring them back. A question that has no answer yet is kept here only.
               Removed when you sign out or delete your account, or when your sign-in is ended on purpose from elsewhere (“Sign out everywhere”, a changed password). A sign-in that simply runs out leaves them for next time.

@@ -14,6 +14,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
 
 import HomePage from "@/app/page";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { noteSignIn } from "@/lib/auth/beenHere";
 
 const SAID = "Your account, your conversations and your files were deleted.";
 
@@ -53,6 +54,7 @@ describe("after deleting an account", () => {
 
 describe("signed out in any other way", () => {
   it("goes to sign in, and back afterwards", () => {
+    noteSignIn(); // they had signed in here
     render(<AppFrame>account page</AppFrame>);
     expect(mocks.replace.mock.calls).toEqual([["/login?next=%2Faccount"]]);
   });

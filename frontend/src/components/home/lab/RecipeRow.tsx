@@ -95,8 +95,10 @@ function Controls({ recipe, exact }: { recipe: Recipe; exact: ExactTime }) {
   const busy = progress !== null;
   return (
     <div className="mt-4">
+      {/* Filled until there is an index: it is the one thing to press here. */}
+      {!index && !busy && <p className="mb-2 text-sm font-semibold">Start here: build it, then look at the map.</p>}
       <div className="flex min-h-11 items-center gap-4">
-        <Button variant="secondary" loading={busy} onClick={build}>
+        <Button variant={index ? "secondary" : "primary"} loading={busy} onClick={build}>
           <Swap show={index ? "again" : "first"} labels={{ first: `Build ${INDEXES[kind].name}`, again: "Build again" }} />
         </Button>
         {busy
@@ -116,6 +118,7 @@ function Controls({ recipe, exact }: { recipe: Recipe; exact: ExactTime }) {
           <Setting {...building} className="mt-5" />
         </>
       )}
+      {result && <p className="mt-4 text-sm font-semibold">Next: ask about something else above the map, and see what this index misses.</p>}
       {result && <Setting {...searching} className="mb-5 mt-6" format={kind === "ivf" ? (cells) => `${formatNumber(cells)} of ${formatNumber(searching.max)}` : undefined} />}
       <Numbers kind={kind} result={result} exact={exact} />
       {result && <div className="mt-2"><Meanings note={result.time?.note} /></div>}

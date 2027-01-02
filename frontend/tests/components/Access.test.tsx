@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { documentsApi, statusApi } from "@/lib/api";
+import { noteSignIn } from "@/lib/auth/beenHere";
 import { safeNext } from "@/lib/utils/paths";
 
 // Who may open which page. The frame only lets people in: what a member may not
@@ -23,6 +24,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: now.replace, push: () => {} }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 beforeEach(() => {
+  window.localStorage.clear();
   now.replace.mockReset();
   vi.spyOn(statusApi, "getStatus").mockRejectedValue(new Error("offline"));
   vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
@@ -57,9 +59,15 @@ describe("a visitor who is not signed in", () => {
     expect(now.replace).not.toHaveBeenCalled();
   });
 
-  it.each(SIGNED_IN)("is sent from %s to sign in, and back to it afterwards", async (path) => {
+  it.each(SIGNED_IN)("is sent from %s to sign in, where someone has signed in on this browser, and back to it afterwards", async (path) => {
+    noteSignIn();
     expect(await open(path, "nobody")).toBe("nothing yet");
     expect(now.replace.mock.calls).toEqual([[`/login?next=${encodeURIComponent(path)}`]]);
+  });
+
+  it.each(SIGNED_IN)("is sent from %s to make an account, where nobody has signed in on this browser", async (path) => {
+    expect(await open(path, "nobody")).toBe("nothing yet");
+    expect(now.replace.mock.calls).toEqual([[`/signup?next=${encodeURIComponent(path)}`]]);
   });
 
   it("comes back to the very address: the tab, the mode and the place on the page", async () => {

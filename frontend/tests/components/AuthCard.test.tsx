@@ -31,6 +31,8 @@ import { AuthCard } from "@/components/auth/AuthCard";
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  // Of someone who has signed in here before: what a stranger to this browser is shown is held in FirstSteps.test.tsx.
+  window.localStorage.setItem("rag_signed_in_here", "yes");
   address.query = "";
   Object.values(mocks).forEach((m) => m.mockReset());
   mocks.getProviders.mockResolvedValue({ google: true, github: true, password: true, auth_required: true });
@@ -256,7 +258,7 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Code", "1234 5678");
     press("Confirm");
     await waitFor(() => expect(mocks.confirmSignup).toHaveBeenCalledWith("id-1", "1234 5678"));
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/files")); // a new account's first step
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
@@ -266,7 +268,7 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Email", "a@b.com");
     typeIn("Password", "password123");
     press("Create account");
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/files")); // a new account's first step
     expect(screen.queryByLabelText("Code")).toBeNull();
   });
 
@@ -280,7 +282,7 @@ describe("signing up where addresses are confirmed", () => {
     expect(mocks.replace).not.toHaveBeenCalled();
     typeIn("Code", "12345678");
     press("Confirm");
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/files")); // a new account's first step
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

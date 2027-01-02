@@ -29,6 +29,8 @@ describe("a sign-in page before its scripts are there", () => {
   });
 
   it("has the title and the line of the form that takes its place", () => {
+    // For someone who has signed in here. To one who never has, the form says other words in the same places (FirstSteps.test.tsx).
+    window.localStorage.setItem("rag_signed_in_here", "yes");
     for (const mode of ["login", "signup"] as const) {
       const { unmount } = render(<AuthCard mode={mode} />);
       expect(screen.getByRole("heading", { level: 1, name: SHEETS[mode].title })).toBeInTheDocument();

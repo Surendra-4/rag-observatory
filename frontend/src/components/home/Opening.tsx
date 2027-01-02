@@ -1,7 +1,7 @@
 import { WRAP } from "@/components/layout/wrap";
 import { ObservatoryPlate } from "@/components/plates/ObservatoryPlate";
 import { cn } from "@/lib/utils/cn";
-import { StartWithExample, UseOwnFiles } from "./WayIn";
+import { NeedsAccount, StartWithExample, UseOwnFiles } from "./WayIn";
 
 /** The title page: what one learns here, the way to begin, and the observatory it is named after. The words stand over the engraving's open sky. */
 export function Opening() {
@@ -19,6 +19,7 @@ export function Opening() {
             <StartWithExample />
             <UseOwnFiles />
           </div>
+          <NeedsAccount className="mt-2 block text-sm text-fg-muted">The example needs no account. Your own files need one.</NeedsAccount>
         </div>
       </div>
       {/* Its walls run from edge to edge of the page's column, so it is as much wider as its sky is. On a phone it shows its dome. */}

@@ -493,9 +493,12 @@ describe("a question of one's own", () => {
   it("is not answered here: the page says so, shows the way in, and keeps it for the search bar", () => {
     render(<HomePage />);
     type("How long is my lease?");
-    const said = screen.getByText(/Only the example’s five questions are answered here\./);
-    expect(said).toHaveTextContent("Only the example’s five questions are answered here. Load your own files to ask yours. It is kept for you until then.");
-    expect(within(said).getByRole("link", { name: "Load your own files" })).toHaveAttribute("href", "/signup?next=%2Fask"); // where it then stands in the box
+    expect(screen.getByText(/^Only the example’s five questions/)).toHaveTextContent("Only the example’s five questions are answered here. Press one:");
+    // The five, each as it is asked, and what an account adds.
+    expect(within(screen.getByRole("group", { name: "Questions that work here" })).getAllByRole("button").map((button) => button.textContent)).toEqual(questions.map(({ question }) => question));
+    const way = screen.getByRole("link", { name: "Load your own files" });
+    expect(way).toHaveAttribute("href", "/signup?next=%2Fask"); // where it then stands in the box
+    expect(way.closest("p")).toHaveTextContent("Load your own files to ask yours. That takes an account, which costs nothing. Your question is kept for you until then.");
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBe("How long is my lease?");
     expect(answered(food)).not.toBeNull();
   });
@@ -531,7 +534,7 @@ describe("a question of one's own", () => {
     vi.spyOn(window, "sessionStorage", "get").mockReturnValue({ setItem: () => { throw new Error("blocked"); } } as unknown as Storage);
     render(<HomePage />);
     type("How long is my lease?");
-    expect(screen.getByText(/Only the example’s five questions/)).toHaveTextContent(/Load your own files to ask yours\.$/);
+    expect(screen.getByRole("link", { name: "Load your own files" }).closest("p")).toHaveTextContent(/That takes an account, which costs nothing\.$/);
   });
 
   it("is waited for when the field is empty", () => {

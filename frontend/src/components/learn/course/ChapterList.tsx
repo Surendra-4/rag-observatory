@@ -23,6 +23,8 @@ export function ChapterList() {
             <div className="min-w-0 max-w-[46rem]">
               <h3 className="font-display text-[1.625rem] font-normal leading-[1.2] tracking-[-0.008em]"><Link href={chapterPath(chapter.slug)} className={LISTED}>{chapterTitle(chapter)}</Link></h3>
               <p className="mt-1.5 leading-relaxed [text-wrap:pretty]">{plainly(chapter.line)}</p>
+              {/* Thirteen chapters with none marked leave a newcomer to guess: the mark of the home page's course. */}
+              {i === 0 && <p className="mt-2"><span className="rounded bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent-text ring-1 ring-inset ring-accent/25">Begin here</span></p>}
               <p className="mt-2 text-[0.9375rem] leading-relaxed text-fg-muted [text-wrap:pretty]">{chapter.sections.map(({ title }) => title).join("\u00a0· ")}</p>
             </div>
           </li>
