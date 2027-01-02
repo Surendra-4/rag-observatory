@@ -9,6 +9,10 @@ from __future__ import annotations
 
 SERIF = "Castoro, Georgia, 'Times New Roman', serif"
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+#: For Outlook for Windows (Word's engine) alone, which may set a whole stack in Times New Roman for a first name it does not
+#: have.
+WORD_SERIF = "Georgia, 'Times New Roman', serif"
+WORD_SANS = "'Segoe UI', Arial, sans-serif"
 
 LIGHT = {
     "surface": "#FFFFFF",  # the sheet

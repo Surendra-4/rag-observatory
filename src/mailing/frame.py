@@ -4,12 +4,16 @@ Three parts, top to bottom: the letterhead (mark and name over a double rule), o
 small footer on that same edge. Tables and inline styles, because mail programs keep little else; the dark theme is in
 the head, once for programs that take it from the media query and once for Outlook.com, which sets attributes instead.
 
+Outlook for Windows draws with Word's engine. What is for it alone stands in ``<!--[if mso]>`` comments or is named
+``mso-``, which every other program skips: a drawn button, its own fonts, exact line heights and a gap in the code.
+
 Every function here takes plain text and escapes it. The few that take HTML say so (``para``, ``footer``, ``page``).
 """
 
 from __future__ import annotations
 
 import html
+import math
 import re
 from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
@@ -40,7 +44,12 @@ from src.mailing.style import (
     TITLE,
     VERDICT,
     WITHIN,
+    WORD_SANS,
+    WORD_SERIF,
 )
+
+#: Word may take a line height for the least a line has to be; this holds it to the number.
+EXACTLY = "mso-line-height-rule:exactly;"
 
 
 class Bar(NamedTuple):
@@ -75,8 +84,9 @@ def block(content: str, gap: int = 0, *, extra: str = "") -> str:
 def para(inner: str, *, colour: str, kind: Tuple[int, int], face: str = SANS, more: str = "") -> str:
     """A paragraph of HTML, ``colour`` being "fg" or "muted"."""
     size, line = kind
+    serif = " serif" if face == SERIF else ""  # by this Word finds its serif (_head)
     return (
-        f'<p class="d-{colour}" style="margin:0;font-family:{face};font-size:{size}px;line-height:{line}px;'
+        f'<p class="d-{colour}{serif}" style="margin:0;font-family:{face};font-size:{size}px;{EXACTLY}line-height:{line}px;'
         f'color:{LIGHT[colour]};{more}">{inner}</p>'
     )
 
@@ -84,15 +94,18 @@ def para(inner: str, *, colour: str, kind: Tuple[int, int], face: str = SANS, mo
 def title(said: str) -> str:
     size, line = TITLE
     return block(
-        f'<h1 class="d-fg" style="margin:0;font-family:{SERIF};font-size:{size}px;line-height:{line}px;font-weight:400;'
-        f'letter-spacing:-0.3px;color:{LIGHT["fg"]};">{escape(said)}</h1>'
+        f'<h1 class="d-fg" style="margin:0;font-family:{SERIF};font-size:{size}px;{EXACTLY}line-height:{line}px;'
+        f'font-weight:400;letter-spacing:-0.3px;color:{LIGHT["fg"]};">{escape(said)}</h1>'
     )
 
 
 def text(said: str, gap: int) -> str:
-    # The usual name of the thing is not broken at its hyphen.
-    inner = escape(said).replace(words.KEPT_WHOLE, f'<span style="white-space:nowrap;">{words.KEPT_WHOLE}</span>')
-    return block(para(inner, colour="fg", kind=TEXT), gap)
+    # The usual name of the thing is not broken at its hyphen. Word knows no nowrap: it is given a hyphen that does not break.
+    whole = (
+        f'<!--[if mso]>{words.KEPT_WHOLE.replace("-", "&#8209;")}<![endif]-->'
+        f'<!--[if !mso]><!--><span style="white-space:nowrap;">{words.KEPT_WHOLE}</span><!--<![endif]-->'
+    )
+    return block(para(escape(said).replace(words.KEPT_WHOLE, whole), colour="fg", kind=TEXT), gap)
 
 
 def small(inner: str, gap: int) -> str:
@@ -123,16 +136,47 @@ def address(href: str) -> str:
     )
 
 
+#: How wide Arial Bold sets a character, in thousandths of the type's size (Helvetica Bold's own table). Word's button is
+#: drawn at a set width; Segoe UI, its first font, is the narrower of the two, so the label always has its room.
+_ARIAL_BOLD = {
+    **dict.fromkeys(" ,./Iijl\\", 278), **dict.fromkeys("!()-:;`[]ft", 333), **dict.fromkeys("*r{}", 389), "'": 238, '"': 474,
+    "z": 500, **dict.fromkeys("#$0123456789J_aceksvxy", 556), **dict.fromkeys("+<=>^~", 584), "|": 280,
+    **dict.fromkeys("?FLTZbdghnopqu", 611), **dict.fromkeys("EPSVXY", 667), **dict.fromkeys("&ABCDHKNRU", 722),
+    **dict.fromkeys("GOQw", 778), "M": 833, "%": 889, "m": 889, "W": 944, "@": 975,
+}
+
+
+def _word_button(href: str, said: str) -> str:
+    """The button as Outlook for Windows draws it: a shape of its own (VML), with rounded corners, all of it pressable. Word
+    keeps no padding on a link, so the link of the other button is only as large as its words."""
+    (above, aside), size = BUTTON_PADDING, TEXT[0]
+    width = math.ceil(sum(_ARIAL_BOLD.get(c, 778) for c in said) * size / 1000) + 2 * aside
+    height = BUTTON_LINE + 2 * above
+    return (
+        '<!--[if mso]>'
+        '<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" '
+        f'href="{escape(href)}"\nstyle="height:{height}px;v-text-anchor:middle;width:{width}px;" '
+        f'arcsize="{round(100 * BUTTON_RADIUS / height)}%" stroke="f" fillcolor="{LIGHT["accent"]}">'
+        '<w:anchorlock/>'
+        f'<center style="color:{LIGHT["accentfg"]};font-family:{WORD_SANS};font-size:{size}px;font-weight:600;">'
+        f'{escape(said)}</center></v:roundrect>\n'  # a line of mail is not to grow past 998 characters (page)
+        '<![endif]-->'
+    )
+
+
 def button(href: str, said: str) -> str:
-    """The one action of a mail: a table cell with a link, at least 48 px high."""
+    """The one action of a mail: a table cell with a link, at least 48 px high. Outlook for Windows has its own."""
     accent, (above, aside) = LIGHT["accent"], BUTTON_PADDING
     return block(
+        _word_button(href, said)
+        + '<!--[if !mso]><!-->'
         f'<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
-        f'<td class="d-btn" align="center" bgcolor="{accent}" style="border-radius:{BUTTON_RADIUS}px;background-color:{accent};'
-        f'mso-padding-alt:{above}px {aside}px;">'
+        f'<td class="d-btn" align="center" bgcolor="{accent}" '
+        f'style="border-radius:{BUTTON_RADIUS}px;background-color:{accent};">'
         f'<a class="btn-a d-btn-a" href="{escape(href)}" style="display:inline-block;padding:{above}px {aside}px;'
         f'font-family:{SANS};font-size:{TEXT[0]}px;line-height:{BUTTON_LINE}px;font-weight:600;color:{LIGHT["accentfg"]};'
-        f'text-decoration:none;border-radius:{BUTTON_RADIUS}px;">{escape(said)}</a></td></tr></table>',
+        f'text-decoration:none;border-radius:{BUTTON_RADIUS}px;">{escape(said)}</a></td></tr></table>'
+        '<!--<![endif]-->',
         BEFORE_BUTTON,
     )
 
@@ -144,8 +188,9 @@ def steps(items: Sequence[Tuple[str, str, str]], gap: int) -> str:
     for i, (numeral, head, said) in enumerate(items):
         top = 0 if i == 0 else WITHIN
         out.append(
-            f'<tr><td class="d-accent" valign="top" align="left" width="32" style="width:32px;padding:{top}px 0 0 0;'
-            f'font-family:{SERIF};font-size:{size}px;line-height:{line}px;color:{LIGHT["accenttext"]};">{escape(numeral)}</td>'
+            f'<tr><td class="d-accent serif" valign="top" align="left" width="32" style="width:32px;padding:{top}px 0 0 0;'
+            f'font-family:{SERIF};font-size:{size}px;{EXACTLY}line-height:{line}px;color:{LIGHT["accenttext"]};">'
+            f'{escape(numeral)}</td>'
             f'<td valign="top" align="left" style="padding:{top}px 0 0 0;">'
             + para(escape(head), colour="fg", kind=TEXT, more="font-weight:600;")
             + para(escape(said), colour="muted", kind=TEXT)
@@ -157,10 +202,15 @@ def steps(items: Sequence[Tuple[str, str, str]], gap: int) -> str:
 
 def code_field(code: str, gap: int) -> str:
     """The sign-up code, centred in its tinted field. Two groups of digits, parted by padding and not by a space, so that
-    what is copied is the digits alone."""
+    what is copied is the digits alone. Word keeps no padding there: it has the digits written for it, with a wide space
+    after the last of the first group, which adds no character either."""
     size, line = CODE
     half = len(code) // 2
-    digits = f'<span style="padding-right:14px;">{escape(code[:half])}</span><span>{escape(code[half:])}</span>'
+    first, last, rest = escape(code[:half - 1]), escape(code[half - 1:half]), escape(code[half:])
+    digits = (
+        f'<!--[if mso]>{first}<span style="letter-spacing:18px;">{last}</span>{rest}<![endif]-->'
+        f'<!--[if !mso]><!--><span style="padding-right:14px;">{escape(code[:half])}</span><span>{rest}</span><!--<![endif]-->'
+    )
     return block(
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
         f'<td class="d-soft" align="center" bgcolor="{LIGHT["soft"]}" style="background-color:{LIGHT["soft"]};'
@@ -181,7 +231,9 @@ def bars(rows: Sequence[Bar], gap: int) -> str:
         colour, turned, weight = (LIGHT["accent"], "d-bar", 600) if row.marked else (LIGHT["edge"], "d-bar2", 400)
         width = round(min(max(row.share, 0.0), 1.0) * 100)
         top = 0 if i == 0 else 8
-        type_ = f"font-family:{SANS};font-size:{size}px;line-height:{line}px;font-weight:{weight};color:{LIGHT['fg']};"
+        type_ = (
+            f"font-family:{SANS};font-size:{size}px;{EXACTLY}line-height:{line}px;font-weight:{weight};color:{LIGHT['fg']};"
+        )
         name_type = type_ + ("word-break:break-word;" if wraps else "white-space:nowrap;")
         out.append(
             f'<tr><td class="d-fg" align="left" width="{name_width}" style="width:{name_width}px;padding:{top}px 8px 0 0;'
@@ -189,8 +241,10 @@ def bars(rows: Sequence[Bar], gap: int) -> str:
             f'<td style="padding:{top}px 0 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
             f'border="0" class="d-track" bgcolor="{LIGHT["sunken"]}" style="background-color:{LIGHT["sunken"]};border-radius:3px;">'
             f'<tr><td class="{turned}" width="{width}%" height="{BAR_HEIGHT}" bgcolor="{colour}" style="width:{width}%;'
-            f'height:{BAR_HEIGHT}px;line-height:{BAR_HEIGHT}px;font-size:0;background-color:{colour};border-radius:3px;">&nbsp;</td>'
-            f'<td height="{BAR_HEIGHT}" style="height:{BAR_HEIGHT}px;line-height:{BAR_HEIGHT}px;font-size:0;">&nbsp;</td>'
+            f'height:{BAR_HEIGHT}px;{EXACTLY}line-height:{BAR_HEIGHT}px;font-size:0;background-color:{colour};'
+            'border-radius:3px;">&nbsp;</td>'
+            f'<td height="{BAR_HEIGHT}" style="height:{BAR_HEIGHT}px;{EXACTLY}line-height:{BAR_HEIGHT}px;font-size:0;">'
+            '&nbsp;</td>'
             f"</tr></table></td>"
             f'<td class="d-fg" align="right" width="44" style="width:44px;padding:{top}px 0 0 10px;{type_}white-space:nowrap;">'
             f"{escape(row.value)}</td></tr>"
@@ -265,6 +319,8 @@ def _head(subject: str) -> str:
   table {{ border-collapse:separate; mso-table-lspace:0; mso-table-rspace:0; }}
   h1 {{ text-wrap:balance; }}
   p {{ text-wrap:pretty; }}
+  a[x-apple-data-detectors] {{ color:inherit!important; text-decoration:none!important; font-size:inherit!important;
+    font-family:inherit!important; font-weight:inherit!important; line-height:inherit!important; }}
   @media only screen and (max-width:{PHONE_WIDTH}px) {{
     .outer {{ padding:12px 8px!important }}
     .sheet {{ padding:{PHONE_PADDING}px!important }}
@@ -275,6 +331,12 @@ def _head(subject: str) -> str:
   }}
 {outlook}
 </style>
+<!--[if mso]>
+<style>
+  body, table, td, p, a, span, div {{ font-family: {WORD_SANS} !important; }}
+  h1, .serif {{ font-family: {WORD_SERIF} !important; }}
+</style>
+<![endif]-->
 </head>
 """
 
@@ -282,15 +344,15 @@ def _head(subject: str) -> str:
 def _rule(height: int) -> str:
     return (
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="d-rule" height="{height}" '
-        f'bgcolor="{LIGHT["accent"]}" style="height:{height}px;line-height:{height}px;font-size:0;background-color:{LIGHT["accent"]};">'
-        "&nbsp;</td></tr></table>\n"
+        f'bgcolor="{LIGHT["accent"]}" style="height:{height}px;{EXACTLY}line-height:{height}px;font-size:0;'
+        f'background-color:{LIGHT["accent"]};">&nbsp;</td></tr></table>\n'
     )
 
 
 def _spacer(height: int) -> str:
     return (
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="{height}" '
-        f'style="height:{height}px;line-height:{height}px;font-size:0;">&nbsp;</td></tr></table>\n'
+        f'style="height:{height}px;{EXACTLY}line-height:{height}px;font-size:0;">&nbsp;</td></tr></table>\n'
     )
 
 
@@ -302,9 +364,9 @@ def _letterhead(home: Optional[str]) -> str:
         "text-decoration:none;white-space:nowrap;"
     )
     if home:
-        name = f'<a class="d-fg" href="{escape(home)}" style="{look}">{words.NAME}</a>'
+        name = f'<a class="d-fg serif" href="{escape(home)}" style="{look}">{words.NAME}</a>'
     else:
-        name = f'<span class="d-fg" style="{look}">{words.NAME}</span>'
+        name = f'<span class="d-fg serif" style="{look}">{words.NAME}</span>'
     wordmark = (
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
         f'<td valign="middle" style="padding-right:11px;">{engraving.mark()}</td><td valign="middle">{name}</td></tr></table>\n'

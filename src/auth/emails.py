@@ -222,9 +222,11 @@ def send_failure(email: str, *, said: str, facts: Mapping[str, str], mails_a_day
     """Tell whoever runs the site that something failed on it, for the first time that day. ``facts`` is what the admin's
     Dashboard shows of it (src/failures.py), and nothing else is in the mail."""
     wide = max(len(name) for name in facts) + 2
+    # Outlook for Windows takes line breaks out of a plain mail ("Remove extra line breaks", on by default) and would run
+    # these lines into one. Two spaces at the end of a line keep it; no reader sees them.
     text = (
         f"Something failed on the RAG Observatory.\n\n{said}\n\n"
-        + "".join(f"{f'{name}:':<{wide}}{value}\n" for name, value in facts.items())
+        + "".join(f"{f'{name}:':<{wide}}{value}  \n" for name, value in facts.items())
         + "\nHow often it happens, and all that failed in the last 30 days, is on the Dashboard:\n\n"
         f"{get_settings().auth.frontend_url.rstrip('/')}/dashboard?tab=errors\n\n"
         f"No other mail comes today about this kind of failure, and {mails_a_day} at most about all kinds. "

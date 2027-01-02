@@ -48,7 +48,8 @@ def mark() -> str:
     )
     bar = (
         '<table role="presentation" aria-hidden="true" width="4" cellpadding="0" cellspacing="0" border="0"><tr>'
-        f'<td width="4" height="26" bgcolor="{accent}" style="width:4px;height:26px;font-size:1px;line-height:26px;">'
+        f'<td width="4" height="26" bgcolor="{accent}" style="width:4px;height:26px;font-size:1px;mso-line-height-rule:exactly;'
+        'line-height:26px;">'
         "&nbsp;</td></tr></table>"
     )
     return f"<!--[if mso]>{bar}<![endif]--><!--[if !mso]><!-->{shield}<!--<![endif]-->"
