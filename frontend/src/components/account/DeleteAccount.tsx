@@ -44,6 +44,8 @@ export function DeleteAccount() {
   const [error, setError] = React.useState<string | null>(null);
   const start = React.useRef<HTMLButtonElement>(null);
   const field = React.useRef<HTMLInputElement>(null);
+  /** The refusal is about what was typed (src/auth/service.py): the field is marked, and named by it. */
+  const [wrong, setWrong] = React.useState(false);
 
   // Focus follows the question: to what it asks for when it appears, back to the button when it goes.
   useFocusFollows(asking, field, start);
@@ -62,11 +64,13 @@ export function DeleteAccount() {
     setAsking(false);
     setTyped("");
     setError(null);
+    setWrong(false);
   };
   const submit: React.FormEventHandler = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setWrong(false);
     try {
       await deleteAccount(user.has_password ? { password: typed } : { email: typed });
       forgetHere(user.id); // the app has moved on to the home page by now
@@ -74,6 +78,7 @@ export function DeleteAccount() {
       // The session is over, perhaps because an earlier try did delete the account: keep nothing more for it here.
       if (err instanceof ApiError && err.code === "unauthorized") forgetHere(user.id);
       setError(problem(err));
+      setWrong(err instanceof ApiError && ["invalid_credentials", "password_needed", "wrong_email"].includes(err.code));
       setBusy(false);
     }
   };
@@ -94,15 +99,15 @@ export function DeleteAccount() {
             <p id="delete-account-question">Delete your account, your conversations and your files now?</p>
           </div>
           {user.has_password ? (
-            <Field label="Your password" htmlFor="delete-account-proof">
+            <Field label="Your password" htmlFor="delete-account-proof" wrongAs={wrong && "delete-account-error"}>
               <Input ref={field} id="delete-account-proof" type="password" required value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="current-password" />
             </Field>
           ) : (
-            <Field label="Your email address" htmlFor="delete-account-proof" hint={`Type ${user.email} to confirm.`}>
+            <Field label="Your email address" htmlFor="delete-account-proof" wrongAs={wrong && "delete-account-error"} hint={`Type ${user.email} to confirm.`}>
               <Input ref={field} id="delete-account-proof" type="email" required value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             </Field>
           )}
-          {error && <FormError>{error}</FormError>}
+          {error && <FormError id="delete-account-error">{error}</FormError>}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="danger" loading={busy}><TrashIcon />Delete my account</Button>
             <Button variant="secondary" onClick={keep} disabled={busy}>Keep my account</Button>

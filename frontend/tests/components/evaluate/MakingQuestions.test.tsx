@@ -34,6 +34,18 @@ describe("a question of one's own", () => {
     expect(screen.getAllByRole("status").some((one) => one.textContent!.startsWith("Question saved"))).toBe(true);
   });
 
+  it("without its question is not saved, and the field says so to a screen reader", async () => {
+    serve();
+    await openRoom();
+    await press("Write a test question");
+    await press("Save question", sheet());
+    const field = within(sheet()).getByLabelText("Question");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Write the question first.");
+    type("Question", "What keeps memories?");
+    expect(field).not.toHaveAttribute("aria-invalid");
+  });
+
   it("goes from sentence to sentence with the arrow keys, and marks with Enter", async () => {
     serve();
     await openRoom();

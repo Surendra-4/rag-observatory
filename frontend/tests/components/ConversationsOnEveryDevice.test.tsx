@@ -308,6 +308,19 @@ describe("conversations on every device", () => {
       expect(server.questions("alice")).toEqual([]);
     });
 
+    it("asks about all of them as a question of its own, with the keyboard on the safe answer, and gives it back", async () => {
+      await withTwo();
+      await press("Delete all");
+      const question = screen.getByRole("group", { name: "Delete all your conversations, on every device? They can’t be brought back." });
+      expect(screen.getByRole("button", { name: "Keep them" })).toHaveFocus();
+      await press("Keep them");
+      expect(screen.getByRole("button", { name: "Delete all" })).toHaveFocus();
+      await press("Delete all");
+      await act(async () => { fireEvent.keyDown(screen.getByRole("button", { name: "Keep them" }), { key: "Escape" }); });
+      expect(question).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete all" })).toHaveFocus();
+    });
+
     it("takes a double click for one press", async () => {
       await withTwo();
       const click = (name: string, detail: number) => act(async () => { fireEvent.click(screen.getByRole("button", { name }), { detail }); });

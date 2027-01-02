@@ -110,8 +110,18 @@ describe("the accounts table", () => {
     list = () => ({ rows: [], matching: 0, total: 3 });
     await type("zed");
     await pass(300);
-    expect(screen.getByText("No account matches “zed”.")).toBeInTheDocument();
+    // In sight, and said to a screen reader, whose keyboard is still in the field.
+    expect(screen.getAllByText("No account matches “zed”.").map((said) => said.getAttribute("role"))).toEqual(["status", null]);
     expect(screen.queryByText(/ of 0\b/)).toBeNull();
+  });
+
+  it("says to a screen reader how many a search found, and nothing where nothing is looked for", async () => {
+    await open();
+    expect(screen.queryByText(/ found$/)).toBeNull();
+    list = () => ({ rows: [account({ id: "u1" })], matching: 1, total: 3 });
+    await type("ada");
+    await pass(300);
+    expect(screen.getByText("1 account found")).toHaveAttribute("role", "status");
   });
 
   it("asks the server for another order by a press on a column’s head", async () => {

@@ -6,12 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
-import { authApi } from "@/lib/api";
+import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
 import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
 import type { SignInAsBuilt } from "@/lib/serverAsBuilt";
+import { cn } from "@/lib/utils/cn";
 import { safeNext } from "@/lib/utils/paths";
 import { SheetFoot, SheetTitle } from "./AuthShell";
 import { ConfirmEmail } from "./ConfirmEmail";
@@ -19,9 +20,22 @@ import { CountsLine } from "./CountsLine";
 import { SHEETS } from "./sheets";
 import { SocialButtons } from "./SocialButtons";
 import { TermsLine } from "./TermsLine";
-import { whyNot } from "./whyNot";
+import { NOT_AN_ADDRESS, refusedFields, whyNot } from "./whyNot";
 
 type Mode = "login" | "signup";
+
+const ERROR_ID = "sign-error";
+const NOTE_ID = "sign-note";
+
+/** The fields a refusal of the app is about (src/auth/service.py, src/auth/signups.py): they are marked, and named by it. */
+function atFault(e: unknown): readonly string[] {
+  const code = e instanceof ApiError ? e.code : "";
+  if (code === "invalid_credentials") return ["email", "password"];
+  if (code === "email_taken" || code === "invalid_email") return ["email"];
+  if (code === "password_blank" || code === "password_too_long") return ["password"];
+  if (code === "wrong_code" || code === "code_format" || code === "code_over") return ["code"];
+  return refusedFields(e);
+}
 
 /** `asBuilt`: what the server offers, as far as the build of the site knew it. Its own answer comes after that, and counts. */
 export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignInAsBuilt | null }) {
@@ -45,6 +59,16 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
   const [sentAgain, setSentAgain] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
+  const [fault, setFault] = React.useState<readonly string[]>([]);
+  /** The field the keyboard goes to when the form comes back in the place of the code's sheet. */
+  const [returnTo, setReturnTo] = React.useState<"email" | "password" | null>(null);
+  const emailField = React.useRef<HTMLInputElement>(null);
+  const passwordField = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (!returnTo || waiting) return;
+    (returnTo === "email" ? emailField : passwordField).current?.focus();
+    setReturnTo(null);
+  }, [returnTo, waiting]);
 
   const askForProviders = React.useCallback(() => {
     setUnsaid(false);
@@ -73,11 +97,13 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
   const attempt = async (step: () => Promise<boolean>) => {
     setBusy(true);
     setError(null);
+    setFault([]);
     setNote(null);
     try {
       if (await step()) router.replace(safeNext(next));
     } catch (e) {
-      setError(whyNot(e, "Something went wrong. Please try again."));
+      setError(refusedFields(e).includes("email") ? NOT_AN_ADDRESS : whyNot(e, "Something went wrong. Please try again."));
+      setFault(atFault(e));
     } finally {
       setBusy(false);
     }
@@ -108,7 +134,9 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
       waitFor(null);
       setSentAgain(false);
       setError(null);
+      setFault([]);
       setNote(why);
+      setReturnTo(why ? "password" : "email");
     };
     const sendAgain = async () => {
       setSentAgain(false); // and not said of this one before it has gone out
@@ -118,7 +146,7 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
     };
     return (
       <ConfirmEmail
-        waiting={waiting} error={error} busy={busy && !sending} sending={sending} sentAgain={sentAgain}
+        waiting={waiting} error={error} wrong={fault.includes("code")} busy={busy && !sending} sending={sending} sentAgain={sentAgain}
         onConfirm={(code) => void attempt(async () => { await confirmSignup(waiting.id, code); keepWaitingSignup(null); return true; })}
         // After a reload the password is gone from here, and it was never kept anywhere else.
         onSendAgain={() => (password ? void sendAgain() : back("Type your password again, and we’ll send you a new code."))}
@@ -150,17 +178,18 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
           )}
-          <Field label="Email" htmlFor="email" hint={isSignup && providers.confirms ? "We’ll send a code there to confirm it’s yours." : undefined}>
-            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <Field label="Email" htmlFor="email" wrongAs={fault.includes("email") && ERROR_ID} hint={isSignup && providers.confirms ? "We’ll send a code there to confirm it’s yours." : undefined}>
+            <Input ref={emailField} id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </Field>
-          <Field label="Password" htmlFor="password" hint={isSignup ? "At least 8 characters." : undefined}>
+          <Field label="Password" htmlFor="password" wrongAs={fault.includes("password") && ERROR_ID} hint={isSignup ? "At least 8 characters." : undefined}>
             <Input
-              id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
+              ref={passwordField} id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete={isSignup ? "new-password" : "current-password"}
+              {...(note ? { "aria-describedby": cn(NOTE_ID, isSignup && "password-hint") } : {})}
             />
           </Field>
-          {note && <p role="status" className="font-medium">{note}</p>}
-          {error && <FormError>{error}</FormError>}
+          {note && <p id={NOTE_ID} role="status" className="font-medium">{note}</p>}
+          {error && <FormError id={ERROR_ID}>{error}</FormError>}
           <Button type="submit" loading={busy} className="!mt-6 w-full">{isSignup ? "Create account" : "Sign in"}</Button>
           {/* After the button, so that the Tab key leads through the form as it is filled in. */}
           {!isSignup && <p className="text-center text-[0.9375rem]"><Link href={signInPage("/reset", next)} className="link relative before:absolute before:-inset-x-3 before:-inset-y-2.5">Forgot your password?</Link></p>}

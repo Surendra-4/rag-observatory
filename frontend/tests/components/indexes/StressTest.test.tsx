@@ -296,6 +296,12 @@ describe("while it runs", () => {
     expect(screen.getByRole("progressbar", { name: "Making 20,000 vectors" })).toBeInTheDocument();
   });
 
+  test("a screen reader is told that it has started", () => {
+    openTab();
+    fireEvent.click(start());
+    expect(screen.getByText("The stress test has started.").closest("[role=status]")).not.toBeNull();
+  });
+
   test("nothing about it can be changed", () => {
     openTab();
     fireEvent.click(start());
@@ -308,7 +314,9 @@ describe("while it runs", () => {
     fireEvent.click(start());
     await labs[0].finish(6);
     await labs[0].progress(0.61);
+    screen.getByRole("button", { name: "Stop" }).focus();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+    expect(start()).toHaveFocus(); // "Stop" is gone, and the keyboard is where the run was started
     expect(labs[0].did.at(-1)).toBe("close");
     // What was cut short is told from what never began.
     expect(within(step("Graph")).getByText("Stopped.").parentElement).toHaveTextContent("Stopped. You stopped the test. It was 61% built.");

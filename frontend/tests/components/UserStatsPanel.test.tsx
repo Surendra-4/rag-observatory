@@ -34,6 +34,8 @@ it("clears the counts on the second press, and when that fails tries the same ag
   render(<UserStatsPanel />);
   fireEvent.click(await screen.findByRole("button", { name: "Clear my activity" }));
   expect(screen.getByRole("button", { name: "Keep them" })).toHaveFocus();
+  // It comes there first, and says what is asked.
+  expect(screen.getByRole("button", { name: "Keep them" })).toHaveAccessibleDescription("Set your counts back to zero?");
   expect(resets()).toBe(0);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Clear my activity" })); });
   expect(screen.getByRole("alert")).toHaveTextContent("The server is starting.");

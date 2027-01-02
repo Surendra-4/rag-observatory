@@ -151,7 +151,7 @@ describe("ModelsTab", () => {
   it("activates a local model via selectModel", async () => {
     mocks.selectModel.mockResolvedValue({ provider: "ollama", model: "tinyllama", request_id: "x" });
     render(<ModelsTab />);
-    const useBtn = await screen.findByRole("button", { name: "Use" });
+    const useBtn = await screen.findByRole("button", { name: /^Use / });
     fireEvent.click(useBtn);
     await waitFor(() =>
       expect(mocks.selectModel).toHaveBeenCalledWith({ provider: "ollama", model: "tinyllama" })
@@ -210,7 +210,7 @@ describe("ModelsTab", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/^The models could not be listed\. Is Ollama running\?Ollama did not answer\./);
     expect(screen.queryByText(/^None yet/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: "Use" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Use / })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -233,7 +233,7 @@ describe("ModelsTab", () => {
     mocks.listProviders.mockResolvedValue({ ...PROVIDERS, problem });
     render(<ModelsTab />);
     expect(await screen.findByText(problem)).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Use" })).toBeInTheDocument(); // a local model needs no key
+    expect(await screen.findByRole("button", { name: /^Use / })).toBeInTheDocument(); // a local model needs no key
     fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "openai" } });
     expect(screen.getByText(/^It is not known whether a key for OpenAI is saved\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("API key")).toBeNull();
@@ -344,21 +344,21 @@ describe("ModelsTab", () => {
       const going = held<object>();
       mocks.deleteModel.mockReturnValue(going.promise.then(() => { throw new Error("Ollama did not answer."); }));
       render(<ModelsTab />);
-      const button = await screen.findByRole("button", { name: "Delete" });
+      const button = await screen.findByRole("button", { name: /^Delete / });
       button.focus();
       fireEvent.click(button);
-      fireEvent.click(screen.getByRole("button", { name: "Delete model" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Delete model / }));
       expect(button).toHaveAttribute("aria-busy", "true");
       expect(button).toBeEnabled(); // turned off it would lose the focus
       expect(button).toHaveFocus();
-      expect(screen.getByRole("button", { name: "Use" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Use" })).not.toHaveAttribute("aria-busy");
+      expect(screen.getByRole("button", { name: /^Use / })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /^Use / })).not.toHaveAttribute("aria-busy");
 
       going.give({});
       expect(await screen.findByRole("alert")).toHaveTextContent("Ollama did not answer.");
       expect(button).not.toHaveAttribute("aria-busy");
       expect(button).toHaveFocus();
-      expect(screen.getByRole("button", { name: "Use" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /^Use / })).toBeEnabled();
       expect(mocks.deleteModel).toHaveBeenCalledTimes(1);
     });
 
@@ -400,7 +400,7 @@ describe("ModelsTab", () => {
     const install = async (...events: string[]) => {
       vi.stubGlobal("fetch", vi.fn(async () => new Response(events.join(""), { headers: { "Content-Type": "text/event-stream" } })));
       render(<ToastProvider><ModelsTab /></ToastProvider>);
-      fireEvent.click(await screen.findByRole("button", { name: "Install" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Install / }));
     };
 
     it("is said to be done once the server says so, and the list is read again", async () => {
@@ -417,7 +417,7 @@ describe("ModelsTab", () => {
       await install(...events);
       expect(await screen.findByRole("alert")).toHaveTextContent(said);
       expect(screen.queryByText("Installed llama3.2:1b")).toBeNull();
-      expect(screen.getByRole("button", { name: "Install" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /^Install / })).toBeEnabled();
     });
   });
 });

@@ -9,6 +9,18 @@ import { useToast } from "@/components/ui/Toast";
 import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { refusedFields } from "@/components/auth/whyNot";
+
+const ERROR_ID = "password-error";
+
+/** Which of the two fields a refusal is about (src/auth/service.py): it is marked, and named by it. */
+function atFault(e: unknown): "current" | "new" | null {
+  const code = e instanceof ApiError ? e.code : "";
+  if (code === "invalid_credentials") return "current";
+  if (code === "password_blank" || code === "password_too_long") return "new";
+  if (code === "validation_error") return refusedFields(e).includes("current_password") ? "current" : "new";
+  return null;
+}
 
 /** The server's own words, except where they are not meant for people. */
 function problem(e: unknown): string {
@@ -32,11 +44,13 @@ export function ChangePassword() {
   const [shown, setShown] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [fault, setFault] = React.useState<"current" | "new" | null>(null);
 
   const submit: React.FormEventHandler = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setFault(null);
     try {
       await changePassword(current, next);
       setCurrent("");
@@ -45,6 +59,7 @@ export function ChangePassword() {
       toast("Password changed");
     } catch (err) {
       setError(problem(err));
+      setFault(atFault(err));
     } finally {
       setBusy(false);
     }
@@ -55,14 +70,14 @@ export function ChangePassword() {
     <Panel id="password" title="Change password" description="You stay signed in here. Everywhere else you will need the new password.">
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-          <Field label="Current password" htmlFor="current-password">
+          <Field label="Current password" htmlFor="current-password" wrongAs={fault === "current" && ERROR_ID}>
             <Input id="current-password" type={type} required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
           </Field>
-          <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
+          <Field label="New password" htmlFor="new-password" hint="At least 8 characters." wrongAs={fault === "new" && ERROR_ID}>
             <Input id="new-password" type={type} required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
           </Field>
         </div>
-        {error && <FormError>{error}</FormError>}
+        {error && <FormError id={ERROR_ID}>{error}</FormError>}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <Checkbox label="Show passwords" checked={shown} onChange={setShown} className="w-fit" />
           <Button type="submit" loading={busy}>Change password</Button>

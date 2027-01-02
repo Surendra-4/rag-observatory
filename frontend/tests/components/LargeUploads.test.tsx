@@ -65,7 +65,7 @@ async function choose(...files: File[]) {
   chooseMore(...files);
 }
 
-const chooseMore = (...files: File[]) => fireEvent.drop(screen.getByRole("button", { name: "Add files" }), { dataTransfer: { files } });
+const chooseMore = (...files: File[]) => fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } });
 const add = () => fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
 const offline = () => new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" });
 const replaceBox = () => screen.getByLabelText(/^Delete every file on this server first/);
@@ -200,7 +200,7 @@ describe("a batch on its way", () => {
     chooseMore(file("Boiler manual.pdf", 20 * MB));
     add();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Drop files here/ })).toBeNull();
 
     const readBefore = listDocuments.mock.calls.length;
     await act(async () => sent.settle(added(["Boiler manual.pdf"])));
@@ -262,7 +262,7 @@ describe("a size limit that did not come", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
     expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf is 40 MB. This site takes files up to 32 MB.");
     expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add files" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /^Drop files here/ })).toHaveFocus();
   });
 });
 

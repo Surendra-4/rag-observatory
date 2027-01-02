@@ -310,6 +310,18 @@ describe("a source", () => {
     expect(document.querySelector("#example article")).toBeNull();
   });
 
+  it("gives the keyboard back to what opened it when it is closed", async () => {
+    render(<HomePage />);
+    for (const opener of [references()[2], numbers()[0]]) {
+      opener.focus();
+      fireEvent.click(opener);
+      const close = within(document.querySelector("#example article") as HTMLElement).getByRole("button", { name: "Close" });
+      close.focus();
+      fireEvent.click(close);
+      expect(opener).toHaveFocus();
+    }
+  });
+
   it("closes, and nothing scrolls, when something else is asked", async () => {
     render(<HomePage />);
     fireEvent.click(numbers()[0]);

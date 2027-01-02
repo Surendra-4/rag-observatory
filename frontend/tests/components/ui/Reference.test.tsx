@@ -22,17 +22,29 @@ describe("a source", () => {
     const onOpen = vi.fn();
     render(<References layout={layout}>{SOURCES.map(([title, place], i) => <Reference key={title} n={i + 1} title={title} place={place} lit={i === 1} onOpen={() => onOpen(i + 1)} />)}</References>);
     const [first, second] = screen.getAllByRole("button");
-    expect(first).toHaveAccessibleName("From the Earth to the Moon");
+    // Named by all its line shows: one file is often named twice among the sources of an answer.
+    expect(first).toHaveAccessibleName("Source 1 From the Earth to the Moon passage 57");
+    expect(second).toHaveAccessibleName("Source 2 Apollo 11 Mission Report passage 5");
+    expect(screen.getByText("passage 57")).toHaveAttribute("aria-hidden", "true");
     expect(first).toHaveAttribute("aria-pressed", "false");
     expect(second).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(first);
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(1);
   });
 
+  it("says which one the reader asked to see, and can then be given the focus", () => {
+    render(<References><Reference n={1} title="Notes" /><Reference n={2} title="Report" asked /></References>);
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).not.toHaveAttribute("aria-current");
+    expect(second).toHaveAttribute("aria-current", "true");
+    second.focus();
+    expect(second).toHaveFocus();
+  });
+
   it("can be a link, and has room for what else can be done with it", () => {
     const onHide = vi.fn();
     render(<References><Reference n={3} title="Apollo 11 Mission Report" href="/files/a?passage=5" aside={<button type="button" onClick={onHide}>Hide</button>} /></References>);
-    expect(screen.getByRole("link", { name: "Apollo 11 Mission Report" })).toHaveAttribute("href", "/files/a?passage=5");
+    expect(screen.getByRole("link", { name: "Source 3 Apollo 11 Mission Report" })).toHaveAttribute("href", "/files/a?passage=5");
     fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(onHide).toHaveBeenCalledTimes(1);
   });

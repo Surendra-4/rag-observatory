@@ -18,6 +18,7 @@ import { WaitingWords } from "@/components/ui/WaitingWords";
 import { documentsApi, type DocumentSummary } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { peopleSignIn } from "@/lib/auth/peopleSignIn";
 import { FILE_STEPS, STEPS } from "@/lib/learn/steps";
 import { termOf } from "@/lib/learn/terms";
@@ -274,6 +275,12 @@ function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary
   const { refreshLibrary, setLookIn } = useAsk();
   const [confirming, setConfirming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const start = React.useRef<HTMLButtonElement>(null);
+  const keep = React.useRef<HTMLButtonElement>(null);
+  const questionId = React.useId();
+  const question = React.useRef<HTMLDivElement>(null);
+  // To the safe answer when it is asked, and back to the button when the question goes. The question is the name of the group.
+  useFocusFollows(confirming, keep, start);
   const words = ownOnly ? OWN_FILES : ALL_OF_IT;
   const others = onServer != null ? Math.max(0, onServer - files.length) : 0;
 
@@ -285,6 +292,9 @@ function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary
       await refreshLibrary();
       if (left > 0) toast(`${words.goneInPart} ${notCleaned(left, "their")}`, "problem");
       else toast(words.gone);
+      // With no file left this whole panel goes, and the focus with it. Unless the person has moved on meanwhile.
+      const at = document.activeElement;
+      if (!at || at === document.body || question.current?.contains(at)) document.getElementById("main")?.focus({ preventScroll: true });
     } catch (e) {
       toast(e instanceof Error ? e.message : "The files could not be deleted", "problem");
     } finally {
@@ -296,18 +306,21 @@ function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary
   return (
     <Panel
       id="delete-all" className="mt-16" title={words.title} description={words.description}
-      actions={!confirming && <Button variant="warn" size="sm" onClick={() => setConfirming(true)}>Delete all files</Button>}
+      actions={!confirming && <Button ref={start} variant="warn" size="sm" onClick={() => setConfirming(true)}>Delete all files</Button>}
     >
       {confirming && (
-        <div className="flex flex-wrap items-center gap-3">
-          {ownOnly ? <p className="w-full font-semibold">Delete your {plural(files.length, "file")}?</p> : (
-            <p className="w-full font-semibold">
+        <div
+          ref={question} role="group" aria-labelledby={questionId} className="flex flex-wrap items-center gap-3"
+          onKeyDown={(e) => { if (e.key === "Escape" && !deleting) { e.preventDefault(); setConfirming(false); } }}
+        >
+          {ownOnly ? <p id={questionId} className="w-full font-semibold">Delete your {plural(files.length, "file")}?</p> : (
+            <p id={questionId} className="w-full font-semibold">
               Delete {onServer != null ? `all ${plural(onServer, "file")} on this server` : "every file on this server"}?
               {others > 0 && <span className="font-normal text-fg-muted"> {plural(others, "file")} of those {others === 1 ? "belongs" : "belong"} to other people.</span>}
             </p>
           )}
           <Button variant="danger" onClick={deleteAll} loading={deleting}><TrashIcon />{words.confirm}</Button>
-          <Button variant="secondary" onClick={() => setConfirming(false)} disabled={deleting}>Keep them</Button>
+          <Button ref={keep} variant="secondary" onClick={() => setConfirming(false)} disabled={deleting}>Keep them</Button>
         </div>
       )}
     </Panel>

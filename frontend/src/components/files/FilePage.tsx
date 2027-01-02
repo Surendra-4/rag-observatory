@@ -78,7 +78,11 @@ export function FilePage({ id }: { id: string }) {
   const deleted = async (left: number) => {
     if (lookIn === id) setLookIn(null);
     await refreshLibrary(); // or the room would still show the file for a moment
-    if (here.current === id) router.replace("/files");
+    if (here.current === id) {
+      router.replace("/files");
+      // The button that was pressed goes with this page: the keyboard carries on from the page that takes its place.
+      document.getElementById("main")?.focus({ preventScroll: true });
+    }
     if (left > 0) toast(`Deleted from the library. ${notCleaned(left, "its")}`, "problem");
     else toast("File deleted");
   };

@@ -222,7 +222,7 @@ describe("a library without files", () => {
   it("says what to do and what will happen to a file, step by step", async () => {
     await open();
     expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add files" })).toHaveTextContent("Drop files here or click to browse");
+    expect(screen.getByRole("button", { name: /^Drop files here/ })).toHaveTextContent("Drop files here or click to browse");
     const steps = within(screen.getByRole("list", { name: "What happens to a file" })).getAllByRole("listitem");
     expect(steps.map((s) => within(s).getByRole("heading").textContent)).toEqual([STEPS.read.name, STEPS.cut.name, STEPS.embed.name, STEPS.store.name]);
     expect(steps[1]).toHaveTextContent(STEPS.cut.what);
@@ -245,7 +245,7 @@ describe("a library without files", () => {
     await open();
     expect(screen.getByText("Loading your files")).toBeInTheDocument();
     expect(screen.queryByText(ADD_A_FILE)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Drop files here|^Add files$/ })).toBeNull();
   });
 });
 
@@ -372,6 +372,26 @@ describe("deleting every file", () => {
       expect(screen.getByText("Your files were deleted")).toBeInTheDocument();
       expect(screen.getByTestId("app")).toHaveTextContent("Looks in all of 0");
       expect(screen.getByText(ADD_A_FILE)).toBeInTheDocument();
+    });
+
+    it("puts the question as the name of a group, the keyboard on the safe answer, and gives it back", async () => {
+      await open();
+      press("Delete all files");
+      expect(screen.getByRole("group", { name: "Delete your 2 files?" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Keep them" })).toHaveFocus();
+      fireEvent.keyDown(screen.getByRole("button", { name: "Keep them" }), { key: "Escape" });
+      expect(screen.queryByRole("group", { name: "Delete your 2 files?" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Delete all files" })).toHaveFocus();
+    });
+
+    it("leaves the keyboard on the page when the panel goes with the last file", async () => {
+      document.body.insertAdjacentHTML("afterbegin", '<main id="main" tabindex="-1"></main>');
+      await open();
+      press("Delete all files");
+      screen.getByRole("button", { name: "Delete them" }).focus();
+      await act(async () => press("Delete them"));
+      expect(document.getElementById("main")).toHaveFocus();
+      document.getElementById("main")!.remove();
     });
 
     it("says one file as one", async () => {

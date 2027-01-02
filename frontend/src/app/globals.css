@@ -132,9 +132,10 @@
   .field {
     @apply w-full rounded border border-border-strong bg-surface px-3.5 py-2.5 text-base text-fg transition-colors duration-150 placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-60;
   }
-  @media (hover: hover) { .field:hover:not(:disabled, :focus-visible, [aria-invalid="true"]) { @apply border-fg; } }
+  /* `data-unmarked`: wrong by what stands over its form (`wrongAs` of `Field`), which is told to a screen reader and looks as any. */
+  @media (hover: hover) { .field:hover:not(:disabled, :focus-visible, [aria-invalid="true"]:not([data-unmarked])) { @apply border-fg; } }
   .field:focus-visible { @apply border-accent; outline: 2px solid rgb(var(--accent)); outline-offset: -1px; }
-  .field[aria-invalid="true"] { @apply border-danger; outline-color: rgb(var(--danger)); }
+  .field[aria-invalid="true"]:not([data-unmarked]) { @apply border-danger; outline-color: rgb(var(--danger)); }
   /* A control that a press handed the focus to, as `quietIfPressed` marks it. */
   [data-handed]:focus-visible { outline: none; }
   /* iOS zooms the page into a field whose letters are under 16px, and leaves it zoomed. Small ones are that only for a mouse. */

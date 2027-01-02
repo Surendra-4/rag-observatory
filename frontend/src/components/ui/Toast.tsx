@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils/cn";
 interface Toast {
   id: number;
   text: string;
-  tone: "done" | "problem";
+  /** `heard`: only for a screen reader, of something that is plain to see. */
+  tone: "done" | "problem" | "heard";
   /** The outlet it is shown in, `PAGE` or that of a dialog. */
   outlet: string;
 }
@@ -31,7 +32,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const dismiss = React.useCallback((id: number) => setToasts((all) => all.filter((t) => t.id !== id)), []);
   const show = React.useCallback((text: string, tone: Toast["tone"] = "done") => {
     const outlet = outlets.current.at(-1) ?? PAGE;
-    setToasts((all) => [...all.slice(-2), { id: Date.now() + Math.random(), text, tone, outlet }]);
+    // Three at most of each kind: words for a screen reader alone push out no message that is in sight.
+    setToasts((all) => {
+      const alike = all.filter((t) => (t.tone === "heard") === (tone === "heard"));
+      const drop = alike.length > 2 ? alike[0].id : undefined;
+      return [...all.filter((t) => t.id !== drop), { id: Date.now() + Math.random(), text, tone, outlet }];
+    });
   }, []);
   const open = React.useCallback((outlet: string) => {
     outlets.current = [...outlets.current, outlet];
@@ -80,7 +86,7 @@ function Messages({ outlet, clear, className }: { outlet: string; /** Keeps them
       ref={list} role="status" aria-live="polite" data-place="center"
       className={cn("pointer-events-none flex flex-col items-center gap-2 data-[place=end]:items-end data-[place=start]:items-start", className)}
     >
-      {toasts.map((t) => <Message key={t.id} toast={t} onDismiss={shared.dismiss} />)}
+      {toasts.map((t) => (t.tone === "heard" ? <Heard key={t.id} toast={t} onDismiss={shared.dismiss} /> : <Message key={t.id} toast={t} onDismiss={shared.dismiss} />))}
     </div>
   );
 }
@@ -98,13 +104,21 @@ function keepClear(list: HTMLElement) {
   const others = [...document.querySelectorAll(TO_PRESS)].filter((element) => !list.contains(element)).map((element) => element.getBoundingClientRect());
   const covered = PLACES.map((place) => {
     list.dataset.place = place;
-    const messages = [...list.children].map((element) => element.getBoundingClientRect());
+    const messages = [...list.children].filter((element) => !element.classList.contains("sr-only")).map((element) => element.getBoundingClientRect());
     return others.filter((other) => messages.some((message) => (
       other.width > 0 && other.right > message.left - AROUND && other.left < message.right + AROUND
       && other.bottom > message.top - AROUND && other.top < message.bottom + AROUND
     ))).length;
   });
   list.dataset.place = PLACES[covered.indexOf(Math.min(...covered))];
+}
+
+function Heard({ toast: { id, text }, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => onDismiss(id), 4000);
+    return () => window.clearTimeout(timer);
+  }, [id, onDismiss]);
+  return <p className="sr-only">{text}</p>;
 }
 
 /** Stays while it is pointed at or holds the focus, so it can be read to the end. */
@@ -130,3 +144,9 @@ function Message({ toast: { id, text, tone }, onDismiss }: { toast: Toast; onDis
 }
 
 export const useToast = () => React.useContext(ToastContext);
+
+/** Says something to a screen reader alone: where what a press did is plain to see and its name does not tell it. */
+export function useSay(): (text: string) => void {
+  const show = React.useContext(ToastContext);
+  return React.useCallback((text: string) => show(text, "heard"), [show]);
+}

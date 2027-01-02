@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useMedia } from "@/components/ui/useMedia";
 import { cn } from "@/lib/utils/cn";
 
 const SUPPORTED_EXTENSIONS = [
@@ -16,11 +17,14 @@ export const DropZone = React.forwardRef<HTMLDivElement, { onFiles: (files: File
   { onFiles, quiet, className }, ref,
 ) {
   const [hover, setHover] = React.useState(false);
+  // Its name is the words that are in sight, which differ, so that whoever speaks them presses it.
+  const touch = useMedia("(pointer: coarse)");
+  const name = touch ? "Choose files" : quiet ? "Drop files here or click to browse" : "Drop files here or click to browse Add files";
   const inputRef = React.useRef<HTMLInputElement>(null);
   const take = (files: FileList | null) => { if (files?.length) onFiles(Array.from(files)); };
   return (
     <div
-      ref={ref} role="button" tabIndex={0} aria-label="Add files"
+      ref={ref} role="button" tabIndex={0} aria-label={name}
       onDragOver={(e) => { e.preventDefault(); setHover(true); }}
       onDragLeave={() => setHover(false)}
       onDrop={(e) => { e.preventDefault(); setHover(false); take(e.dataTransfer.files); }}
@@ -39,7 +43,8 @@ export const DropZone = React.forwardRef<HTMLDivElement, { onFiles: (files: File
     >
       {/* Under a finger there is nothing to drop and nothing to click. */}
       <p className={cn("[@media(pointer:coarse)]:hidden", quiet ? "text-fg-muted" : "font-display text-2xl leading-snug")}>Drop files here or click to browse</p>
-      {!quiet && <span className={cn(LIKE_A_BUTTON, "[@media(pointer:coarse)]:hidden")}>Add files</span>}
+      {/* The space parts the two in what is read of them; a flex column draws nothing for it. */}
+      {!quiet && <>{" "}<span className={cn(LIKE_A_BUTTON, "[@media(pointer:coarse)]:hidden")}>Add files</span></>}
       <p className={cn("hidden [@media(pointer:coarse)]:block", quiet ? "font-semibold" : LIKE_A_BUTTON)}>Choose files</p>
       <input
         ref={inputRef} type="file" multiple className="hidden" accept={SUPPORTED_EXTENSIONS.join(",")}

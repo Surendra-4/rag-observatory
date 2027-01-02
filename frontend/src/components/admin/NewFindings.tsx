@@ -139,7 +139,8 @@ function Actions({ issue, confirmed, mails, about, to }: { issue: AdminIssue; co
   }, [sending]);
 
   return (
-    <div ref={box} tabIndex={-1} className="mt-2.5 focus:outline-none">
+    // Named by its finding: a keyboard that is left here, once the sending is over, is told which row this is.
+    <div ref={box} tabIndex={-1} role="group" aria-labelledby={about} className="mt-2.5 focus:outline-none">
       {sending ? (
         <div className="max-w-[18rem]">
           <p role="status" className="mb-1.5 tabular-nums">Sent {formatNumber(sent)} of {formatNumber(total)}</p>
@@ -156,7 +157,7 @@ function Actions({ issue, confirmed, mails, about, to }: { issue: AdminIssue; co
           {state !== "sent" && left > 0 && (armed ? (
             <>
               <Button
-                size="sm" aria-describedby={about}
+                id={`${about}-yes`} size="sm" aria-describedby={about}
                 onClick={(e) => {
                   if (e.detail > 1) return; // the second half of a double click
                   setArmed(false);
@@ -165,7 +166,8 @@ function Actions({ issue, confirmed, mails, about, to }: { issue: AdminIssue; co
               >
                 Yes, send it to {people(left)}
               </Button>
-              <Button ref={no} size="sm" variant="secondary" onClick={() => setArmed(false)}>Cancel</Button>
+              {/* The focus comes here first: what is asked is said with it. */}
+              <Button ref={no} size="sm" variant="secondary" aria-describedby={`${about}-yes ${about}`} onClick={() => setArmed(false)}>Cancel</Button>
             </>
           ) : <Button ref={ask} size="sm" variant="secondary" disabled={busy} aria-describedby={about} onClick={() => setArmed(true)}>Send to {people(left)}</Button>)}
           {again && <Button size="sm" variant="secondary" disabled={busy} aria-describedby={about} onClick={() => mails.retry(issue)}>{again}</Button>}

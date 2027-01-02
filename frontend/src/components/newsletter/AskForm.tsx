@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { whyNot } from "@/components/auth/whyNot";
+import { NOT_AN_ADDRESS, whyNot } from "@/components/auth/whyNot";
 import { WRAP } from "@/components/layout/wrap";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
@@ -66,6 +66,7 @@ function Form({ className, within }: Look) {
   const [email, setEmail] = React.useState("");
   const [sent, setSent] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [badAddress, setBadAddress] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const going = React.useRef(false);
   const said = React.useRef<HTMLParagraphElement>(null);
@@ -78,14 +79,16 @@ function Form({ className, within }: Look) {
     going.current = true;
     setBusy(true);
     setError(null);
+    setBadAddress(false);
     try {
       await newsletterApi.ask(email);
       setSent(true);
     } catch (e) {
       // A browser takes some addresses that the server does not, such as one without a dot, and the server's words for
       // that are not meant for people.
+      setBadAddress(e instanceof ApiError && e.code === "validation_error");
       setError(e instanceof ApiError && e.code === "validation_error"
-        ? "That does not look like an email address. Check it and try again."
+        ? NOT_AN_ADDRESS
         : whyNot(e, "We can’t say whether your address arrived. Please try again."));
     } finally {
       going.current = false;
@@ -94,23 +97,24 @@ function Form({ className, within }: Look) {
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className={className}>
+    // Named otherwise than its title: the Privacy page has a part of that very name, and two landmarks of one name cannot be told apart.
+    <section aria-label="Sign up for new findings" className={className}>
       <div className={within}>
         <div className="max-w-[35rem]">
-          <h2 id={`${id}-title`} className="font-display text-2xl leading-tight tracking-[-0.01em]">New findings by mail</h2>
+          <h2 className="font-display text-2xl leading-tight tracking-[-0.01em]">New findings by mail</h2>
           {sent ? (
             <p ref={said} role="status" tabIndex={-1} className="mt-2 text-pretty focus:outline-none">{SENT}</p>
           ) : (
             <>
               <p className="mt-1.5 text-pretty text-fg-muted">When I publish a finding, I mail it to you. A few a month at most.</p>
               <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
-                <Field label="Your email address" htmlFor={`${id}-email`} className="min-w-0 flex-1 basis-60">
+                <Field label="Your email address" htmlFor={`${id}-email`} wrongAs={badAddress && `${id}-error`} className="min-w-0 flex-1 basis-60">
                   <Input id={`${id}-email`} type="email" name="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
                 {/* As high as the field beside it. */}
                 <Button type="submit" variant="secondary" loading={busy} className="min-h-[2.875rem] max-sm:w-full">Send me new findings</Button>
               </form>
-              {error && <div className="mt-3"><FormError>{error}</FormError></div>}
+              {error && <div className="mt-3"><FormError id={`${id}-error`}>{error}</FormError></div>}
               <p className="mt-3 text-pretty text-sm text-fg-muted">
                 For people of {NEWSLETTER_FROM_AGE} and over. Nothing is sent until you press the button in the first mail. Every mail has a link to stop them.{" "}
                 <Link href="/privacy#mail" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">Privacy</Link>

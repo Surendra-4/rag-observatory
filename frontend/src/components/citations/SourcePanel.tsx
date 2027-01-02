@@ -46,13 +46,18 @@ export function SourcePanel({ sources, reference, cited = [], showAll, focus }: 
     if (passage === undefined) return;
     if (tuckedAway) setMore(true);
     setLit(passage);
-    const frame = window.requestAnimationFrame(() => intoView(document.getElementById(`passage-${passage}`), "center"));
+    const frame = window.requestAnimationFrame(() => {
+      const asked = document.getElementById(`passage-${passage}`);
+      intoView(asked, "center");
+      // In a sheet (a phone) the panel covers the answer: the keyboard and a screen reader are taken to what was asked for.
+      if (asked?.closest("dialog")) asked.focus({ preventScroll: true });
+    });
     const timer = window.setTimeout(() => setLit(null), 2200);
     return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
   }, [passage, at, tuckedAway]);
 
   const entries = (some: typeof numbered, marks?: string) => some.map(({ source, n }) => (
-    <Source key={source.chunk_id ?? n} source={source} n={n} reference={marks} uncited={cited.length > 0 && !cited.includes(n)} lit={lit === n} />
+    <Source key={source.chunk_id ?? n} source={source} n={n} reference={marks} uncited={cited.length > 0 && !cited.includes(n)} lit={lit === n} asked={passage === n} />
   ));
   return (
     <>
@@ -73,9 +78,11 @@ export function SourcePanel({ sources, reference, cited = [], showAll, focus }: 
 /** The one that was asked for, for as long as the eye needs to find it. */
 const FOUND = "rounded-sm bg-accent-soft shadow-[0_0_0_0.5rem_rgb(var(--accent-soft))]";
 
-function Source({ source, n, reference, uncited, lit }: { source: RetrievalResult; n: number; reference?: string; uncited: boolean; lit: boolean }) {
+function Source({ source, n, reference, uncited, lit, asked }: { source: RetrievalResult; n: number; reference?: string; uncited: boolean; lit: boolean; asked: boolean }) {
   const [whole, setWhole] = React.useState(false);
-  const own = { n, uncited, id: `passage-${n}`, className: cn("scroll-my-6 [&_p[dir=auto]]:whitespace-pre-line transition-[background-color,box-shadow] duration-300", lit && FOUND) };
+  // "Show more" and "Details" stand under every passage: which passage each is of is said after its name.
+  const of = React.useId();
+  const own = { n, uncited, asked, id: `passage-${n}`, className: cn("scroll-my-6 [&_p[dir=auto]]:whitespace-pre-line transition-[background-color,box-shadow] duration-300", lit && FOUND) };
   if (isGone(source)) return <Reference {...own} title={ofItsOwnSet(source.chunk_id) ? "A pipeline made this passage, and its words were not kept with the answer. Ask again to see them." : "This passage is no longer in your files."} />;
 
   const { text, before, found } = withMark(source, reference);
@@ -84,19 +91,19 @@ function Source({ source, n, reference, uncited, lit }: { source: RetrievalResul
   const view = whole ? { before: found?.before ?? text, after: found?.after ?? "", cutBefore: false, cutAfter: false } : short;
   return (
     <Reference
-      {...own} title={<FileName name={source.document_name} />}
+      {...own} title={<span id={`${of}file`}><FileName name={source.document_name} /></span>}
       place={(
-        <>
+        <span id={`${of}place`}>
           {fileKind(source.document_name)}
           {source.page_number != null && <>, <span>page {source.page_number}</span></>}
           {source.chunk_index != null && <>, <span>passage {source.chunk_index + 1}</span></>}
-        </>
+        </span>
       )}
       // The two ellipses hold on to the word beside them, or one could stand alone on a line.
       before={`${before || view.cutBefore ? "…\u00a0" : ""}${view.before}`} quote={found?.marked} after={`${view.after}${view.cutAfter || cut ? "\u00a0…" : ""}`}
     >
       {source.cut_since && <p className="mb-2 max-w-[60ch] text-sm leading-5 text-fg-muted">This file was added again and is cut differently now. This is what stands at that place today.</p>}
-      <button type="button" aria-expanded={whole} onClick={() => setWhole(!whole)} className="link relative text-sm before:absolute before:-inset-x-3 before:-inset-y-2.5">
+      <button type="button" aria-expanded={whole} aria-describedby={`${of}file ${of}place`} onClick={() => setWhole(!whole)} className="link relative text-sm before:absolute before:-inset-x-3 before:-inset-y-2.5">
         {whole ? "Show less" : short.cutBefore || short.cutAfter ? "Show more" : "Details"}
       </button>
       {whole && (

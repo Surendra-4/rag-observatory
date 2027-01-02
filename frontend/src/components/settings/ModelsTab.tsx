@@ -276,8 +276,8 @@ function OfflineModels({
                     key={m.id} model={m} under={wentWrong(m.id)}
                     detail={[m.kind !== "chat" && m.kind, m.parameter_size, m.quantization, m.size_bytes != null && formatBytes(m.size_bytes)]}
                   >
-                    <Button size="sm" variant="secondary" disabled={!!doing} loading={doing?.what === "use" && doing.model === m.id} onClick={() => activate(m.id)}>Use</Button>
-                    <ConfirmButton disabled={!!doing} loading={doing?.what === "delete" && doing.model === m.id} confirm="Delete model" onConfirm={() => remove(m.id)}>Delete</ConfirmButton>
+                    <Button size="sm" variant="secondary" disabled={!!doing} loading={doing?.what === "use" && doing.model === m.id} aria-label={`Use ${m.id}`} onClick={() => activate(m.id)}>Use</Button>
+                    <ConfirmButton disabled={!!doing} loading={doing?.what === "delete" && doing.model === m.id} confirm="Delete model" about={m.id} onConfirm={() => remove(m.id)}>Delete</ConfirmButton>
                   </ModelLine>
                 ))}
               </ul>
@@ -292,7 +292,7 @@ function OfflineModels({
                   key={m.id} model={m} detail={[m.description, m.ram_estimate_bytes != null && `needs about ${formatBytes(m.ram_estimate_bytes)} of memory`]}
                   under={installName === m.id ? <div className="pb-3 pt-1"><ProgressBar value={installPct} label={`Installing ${installName}: ${installMsg}`} /></div> : wentWrong(m.id)}
                 >
-                  <Button size="sm" variant="secondary" disabled={!!installName} loading={installName === m.id} onClick={() => install(m.id)}>Install</Button>
+                  <Button size="sm" variant="secondary" disabled={!!installName} loading={installName === m.id} aria-label={`Install ${m.id}`} onClick={() => install(m.id)}>Install</Button>
                 </ModelLine>
               ))}
             </ul>

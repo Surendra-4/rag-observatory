@@ -205,6 +205,16 @@ describe("deleting a file", () => {
     expect(screen.getByText("Looking in all files")).toBeInTheDocument();
   });
 
+  it("leaves the keyboard on the page that takes its place, not nowhere", async () => {
+    document.body.insertAdjacentHTML("afterbegin", '<main id="main" tabindex="-1"></main>');
+    await open();
+    await press("Delete");
+    button("Delete file").focus();
+    await press("Delete file");
+    expect(document.getElementById("main")).toHaveFocus();
+    document.getElementById("main")!.remove();
+  });
+
   it.each([[1, "1 place"], [2, "2 places"]])("says so when %i places on the server may still hold its text", async (left, those) => {
     server.notCleaned = left;
     await open();

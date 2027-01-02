@@ -12,7 +12,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { TermPill } from "@/components/ui/Term";
-import { useToast } from "@/components/ui/Toast";
+import { useSay, useToast } from "@/components/ui/Toast";
 import { applying, checkParams, FAMILIES, recipeFor } from "@/lib/lab/recipes";
 import type { IndexKind, ParamSpec } from "@/lib/lab/types";
 import { FAMILY_WORDS } from "@/lib/learn/indexes";
@@ -45,7 +45,9 @@ export function StressTest({ holdsUp = false }: { holdsUp?: boolean }) {
   const running = newest !== undefined && newest.ending === null;
   useEndWithPage(running, stop);
   const toast = useToast();
+  const say = useSay();
   const begin = async (size: Size, choices: Choice[]) => {
+    say("The stress test has started."); // what it does is drawn, and a screen reader is told of the start and of the end
     if ((await start(size, choices)) !== "finished") return;
     toast("The stress test is finished");
     count("stress_run", { n: size.count });
@@ -119,6 +121,7 @@ function Setup({ running, holdsUp, onStart, onStop }: {
   /** Whether a phone has no room for this one, at a size it could do with others. */
   const noRoom = (kind: IndexKind) => tooLarge(size, phone, [asSet(kind)]);
   const choices = CHOICES.filter((kind) => picked.includes(kind) && !noRoom(kind)).map(asSet);
+  const startButton = React.useRef<HTMLButtonElement>(null);
   const objections = choices.flatMap((choice) => objection(choice, size) ?? []);
 
   return (
@@ -151,8 +154,9 @@ function Setup({ running, holdsUp, onStart, onStop }: {
             </Note>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" loading={!!running} disabled={!choices.length || objections.length > 0} onClick={() => onStart(size, choices)}>Start the stress test</Button>
-            {running && <Button variant="secondary" onClick={onStop}>Stop</Button>}
+            <Button ref={startButton} variant="secondary" loading={!!running} disabled={!choices.length || objections.length > 0} onClick={() => onStart(size, choices)}>Start the stress test</Button>
+            {/* It goes with the run it stops: the keyboard goes back to where the run was started. */}
+            {running && <Button variant="secondary" onClick={() => { onStop(); startButton.current?.focus(); }}>Stop</Button>}
           </div>
           {!choices.length && <p className="mt-3 text-sm text-fg-muted">Choose at least one index beside the exact scan.</p>}
           {objections.map((why) => <p key={why} className="mt-3 text-sm text-fg-muted">{why}</p>)}

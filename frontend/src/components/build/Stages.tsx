@@ -109,8 +109,9 @@ function Beside({ open, onOpen, onGo }: { open: string; onOpen: (id: string) => 
         ))}
       </div>
       <div role="tabpanel" id={`panel-${open}`} aria-labelledby={`tab-${open}`} className="min-w-0">
-        <div id={anchorOf(open)} tabIndex={-1} className="mb-7 rounded">
-          <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-[1.75rem] font-normal leading-tight tracking-[-0.012em]">{words.name}<TermPill term={words.term} className="font-sans" /></h3>
+        {/* The keyboard is brought here by "Next": it is then told the name of the stage, not all that stands in it. */}
+        <div id={anchorOf(open)} tabIndex={-1} role="group" aria-labelledby={`${anchorOf(open)}-name`} className="mb-7 rounded">
+          <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-[1.75rem] font-normal leading-tight tracking-[-0.012em]"><span id={`${anchorOf(open)}-name`}>{words.name}</span><TermPill term={words.term} className="font-sans" /></h3>
           <p className="mt-1.5 max-w-[58ch] text-fg-muted">{words.what}</p>
         </div>
         <StagePanel key={open} id={open} level={4} onGo={onGo} />

@@ -37,7 +37,7 @@ export function TryCut() {
       </form>
       {cut?.error && <ErrorBox title="The cut could not be tried" error={cut.error} onRetry={() => void room.tryCut(cut.with.doc)} className="max-w-[44rem]" />}
       {cut?.answer && !holds && !cut.going && <Note className="max-w-[44rem]">This was cut before your last change. Press “Show the cuts” to see it as it is now.</Note>}
-      {cut?.answer && <div className={cn("transition-opacity", !holds && "opacity-60")}><Drawing cut={cut.answer} file={files.find((file) => file.doc_id === cut.with.doc)} /></div>}
+      {cut?.answer && <div className={cn("transition-opacity", !holds && "opacity-80")}><Drawing cut={cut.answer} file={files.find((file) => file.doc_id === cut.with.doc)} /></div>}
     </div>
   );
 }

@@ -64,7 +64,7 @@ function QuestionSheet({ open, question, onClose }: { open: boolean; question: T
       footer={files.length > 0 && (
         <>
           <NotSaved onSaved={() => done(false)} />
-          {refusal && <div className="mb-4"><FormError>{refusal}</FormError></div>}
+          {refusal && <div className="mb-4"><FormError id="question-refusal">{refusal}</FormError></div>}
           <div className="flex flex-wrap items-center gap-3">
             <Button loading={saving} onClick={() => void save(false)}>Save question</Button>
             {!question && <Button variant="secondary" disabled={saving} onClick={() => void save(true)}>Save and write another</Button>}
@@ -73,7 +73,7 @@ function QuestionSheet({ open, question, onClose }: { open: boolean; question: T
         </>
       )}
     >
-      {open && (files.length ? <div ref={top}><QuestionForm draft={draft} onDraft={change} files={files} firstField={firstField} /></div> : <NoFiles />)}
+      {open && (files.length ? <div ref={top}><QuestionForm draft={draft} onDraft={change} files={files} firstField={firstField} noQuestion={!!refusal && !draft.question.trim() && "question-refusal"} /></div> : <NoFiles />)}
     </Sheet>
   );
 }

@@ -10,7 +10,7 @@ import { Waiting } from "@/components/ui/Section";
 import type { AccountsQuery } from "@/lib/api/admin";
 import type { AdminAccount, AdminSort, SignInWay } from "@/lib/api/types";
 import { cn } from "@/lib/utils/cn";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, plural } from "@/lib/utils/format";
 import { accountsKey, type Live } from "./useLive";
 import { ACCOUNTS_ID, dateOf, exact, known, NOT_KNOWN, since } from "./words";
 
@@ -76,11 +76,13 @@ export function Accounts({ live: { accounts, problems }, query, onQuery, me }: {
           : <div className="mt-5"><Waiting label="Loading the accounts" /></div>
       ) : (
         <div aria-busy={stale} className={cn("mt-5 transition-opacity", stale && "opacity-60")}>
+          {/* What a search brought, said to a screen reader too: the list that it changed is elsewhere on the page. */}
+          <p role="status" className="sr-only">{query.q && !stale && (page.matching ? `${plural(page.matching, "account")} found` : `No account matches “${query.q}”.`)}</p>
           {page.accounts.length === 0 ? (
             <p className="border-b border-t border-border border-t-accent py-6 text-fg-muted">{query.q ? `No account matches “${query.q}”.` : "No account yet."}</p>
           ) : (
             <DataTable
-              caption="Everyone with an account" head={HEAD} compact pinFirst
+              caption="Everyone with an account" regionName="The table of accounts" head={HEAD} compact pinFirst
               sort={{ by: query.sort, down: query.order === "desc" }}
               onSort={({ by, down }) => onQuery((was) => ({ ...was, sort: by as AdminSort, order: down ? "desc" : "asc", offset: 0 }))}
             >

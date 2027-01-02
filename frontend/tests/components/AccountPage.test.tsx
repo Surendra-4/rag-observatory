@@ -126,6 +126,20 @@ describe("changing the password", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("That password is too long. Use at most 72 characters.");
   });
 
+  it.each([
+    ["Current password", "New password", "invalid_credentials", "That is not your current password."],
+    ["New password", "Current password", "password_blank", "A password cannot be only spaces."],
+  ])("marks the field a refusal is about and names it by it: %s", async (wrong, right, code, message) => {
+    auth.changePassword.mockRejectedValue(new ApiError({ status: 422, code, message }));
+    page();
+    // Made here, so that a scanner of secrets takes nothing for one.
+    fillPasswords(["the", "old", "one"].join("-"), ["the", "new", "one"].join("-"));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText(wrong)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(wrong)).toHaveAccessibleDescription(new RegExp(`^${message.replaceAll(".", "\\.")}`));
+    expect(screen.getByLabelText(right)).not.toHaveAttribute("aria-invalid");
+  });
+
   it("shows both passwords when asked, with the sign-up rule under the new one", () => {
     page();
     expect(screen.getByText("At least 8 characters.")).toBeInTheDocument();
@@ -322,6 +336,10 @@ describe("deleting the account", () => {
     expect(panel().getByRole("button", { name: "Delete my account" })).toBeEnabled();
     expect(panel().getByLabelText("Your password")).toHaveValue(mine);
     expect(left().slice(0, 4)).toEqual([true, true, true, true]);
+    // The field is marked only where what was typed in it is what was wrong.
+    const refused = failure instanceof ApiError && failure.code === "invalid_credentials";
+    expect(panel().getByLabelText("Your password").getAttribute("aria-invalid")).toBe(refused ? "true" : null);
+    if (refused) expect(panel().getByLabelText("Your password")).toHaveAccessibleDescription(said);
   });
 
   it("keeps nothing more for the account when a second try finds the session over", async () => {
