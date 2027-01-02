@@ -51,7 +51,7 @@ export function AnotherCut({ doc, beginning: start, loading: coming, problem, on
     // Beside the sliders on a wide screen, and right under them on a phone: what they change.
     <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
       <div className="min-w-0 space-y-4">
-        <p className={LINE}>This is a trial. The stored file does not change, and nothing you write here is kept.</p>
+        <p className={LINE}>A preview only. Your file doesn’t change and nothing is saved.</p>
         <Slider
           label="Passage size" aside={<TermPill {...termOf("chunk-size")} />}
           value={chunkSize} min={CUT_LIMITS.minSize} max={CUT_LIMITS.maxSize} step={stepTo(sizes.chunk_size, [50, 10])}
@@ -64,18 +64,18 @@ export function AnotherCut({ doc, beginning: start, loading: coming, problem, on
         />
       </div>
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        {nothing && problem ? <ErrorBox title="The beginning of this file could not be loaded" error={problem} onRetry={onRetry} />
+        {nothing && problem ? <ErrorBox title="Couldn’t load the start of this file" error={problem} onRetry={onRetry} />
           : nothing && coming ? <Waiting label="Loading the beginning of this file" />
-          : error ? <ErrorBox title="This cut could not be tried" error={error} onRetry={retry} />
+          : error ? <ErrorBox title="Couldn’t split this text" error={error} onRetry={retry} />
           : preview ? <div aria-busy={loading} className={cn("transition-opacity", loading && "opacity-60")}><CutText text={text} format={doc.format} preview={preview} why={typed === null ? whyOther(doc, start, preview) : null} /></div>
           : loading ? <Waiting label="Cutting the text" />
-          : !tooLong && <p className="text-fg-muted">Write or paste a text to see how it would be cut.</p>}
+          : !tooLong && <p className="text-fg-muted">Type or paste some text to see how it splits.</p>}
       </div>
       <Field
         label="Text to cut" htmlFor={textId} className="min-w-0"
         aside={typed !== null && beginning && <button type="button" onClick={() => setTyped(null)} className="link relative text-sm before:absolute before:-inset-x-2 before:-inset-y-3">Use this file again</button>}
-        hint={typed === null && beginning ? "The beginning of this file. Change it, or paste another text." : undefined}
-        error={tooLong && `This text has ${characters(text.length)}. The most that can be tried is ${formatNumber(CUT_LIMITS.chars)}.`}
+        hint={typed === null && beginning ? "The start of this file. Edit it, or paste something else." : undefined}
+        error={tooLong && `This text has ${characters(text.length)}. The limit is ${formatNumber(CUT_LIMITS.chars)}.`}
       >
         <Textarea id={textId} rows={7} dir="auto" value={text} onChange={(e) => setTyped(e.target.value)} />
       </Field>
@@ -115,7 +115,7 @@ const CutText = React.memo(function CutText({ text, format, preview: { passages,
       {why && <p className={cn("mt-1 text-sm", LINE)}>{why}</p>}
       <p className={cn("mt-1 text-sm text-fg-muted", LINE)}>
         Each number marks a cut.
-        {overlap > 0 && count > 1 && <> <span className={SHARED}>Shaded text</span> is in two passages, at the end of one and at the start of the next.</>}
+        {overlap > 0 && count > 1 && <> <span className={SHARED}>Shaded text</span> is in two neighbouring passages.</>}
       </p>
       <div role="group" aria-label="The text with its cuts" className="mt-3 border-y border-border py-4">
         <p dir="auto" className="whitespace-pre-wrap break-words leading-7">

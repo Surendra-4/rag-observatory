@@ -107,8 +107,7 @@ export function createLab(): Lab {
 type Loaded = { vectors: Vectors | MadeUp; exact: Host; ready: Promise<unknown> };
 type Held = { host: Host; recipe: Recipe; index: LabIndex | null };
 
-const NO_WORKER = "The part of this page that builds indexes in the background did not start. They are built on the page itself instead, "
-  + "so it will not respond while a large one is built. Reloading the page may help.";
+const NO_WORKER = "Background building didn’t start. Large builds will freeze the page. Reloading may help.";
 
 class BrowserLab implements Lab {
   onPageThread = false;
@@ -122,7 +121,7 @@ class BrowserLab implements Lab {
     this.close();
     if (vectors.count < 1) throw new Error("There are no passages to build an index over.");
     // A passage with a number missing would be in every index, and no search could ever find it.
-    if (vectors.data.length < vectors.count * vectors.dim || vectors.data.some(Number.isNaN)) throw new Error("The vectors of your passages did not arrive whole. Load them again.");
+    if (vectors.data.length < vectors.count * vectors.dim || vectors.data.some(Number.isNaN)) throw new Error("Some vectors didn’t load. Reload them.");
     await this.take(vectors).ready;
   }
 
@@ -399,5 +398,5 @@ function accept(numbers: number, dim: number, k: number): void {
 function inPlainWords(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   if (/allocation|memory/i.test(message)) return new Error("This device does not have enough memory for that. Try fewer passages or smaller settings.");
-  return new Error(`The lab could not finish this: ${message.replace(/\.$/, "")}.`);
+  return new Error(`Couldn’t finish: ${message.replace(/\.$/, "")}.`);
 }

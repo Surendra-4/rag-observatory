@@ -12,7 +12,7 @@ export function CutApart({ run }: { run: Pick<WholeRun, "questions" | "results">
   if (!apart.length) return null;
   return (
     <Note title={`${formatNumber(apart.length)} of ${plural(marks, "mark")} ${apart.length === 1 ? "was" : "were"} cut apart`} className="mt-8 [&>div]:max-w-[68ch]">
-      <p>No passage of this pipeline holds {apart.length === 1 ? "it" : "them"} whole, so no search could find {apart.length === 1 ? "it" : "them"} in one piece. {apart.length === 1 ? "It counts" : "They count"} as not found. That says something about how the files were cut, and nothing about the search.</p>
+      <p>No passage holds {apart.length === 1 ? "it" : "them"} whole, so no search can find {apart.length === 1 ? "it" : "them"}. {apart.length === 1 ? "It counts" : "They count"} as missed. The cause is how the files were cut.</p>
       <ul className="mt-3 space-y-2.5 text-fg">
         {apart.map(({ question, mark }, i) => (
           <li key={i} className="text-[0.9375rem]">

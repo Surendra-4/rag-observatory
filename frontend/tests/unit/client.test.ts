@@ -78,9 +78,9 @@ describe("apiFetch", () => {
 
   it("says what to do where the host has only a page or the name of a status for it", async () => {
     for (const [status, says] of [
-      [500, "The server could not answer right now. Try again in a minute."], [502, "The server could not answer right now. Try again in a minute."],
-      [503, "The server could not answer right now. Try again in a minute."], [429, "Too many requests came at once. Wait a minute, then try again."],
-      [404, "The server did not take the request (status 404). Reload the page and try again."],
+      [500, "The server had a problem. Try again in a minute."], [502, "The server had a problem. Try again in a minute."],
+      [503, "The server had a problem. Try again in a minute."], [429, "Too many requests. Wait a minute and try again."],
+      [404, "The request failed (status 404). Reload and try again."],
     ] as const) {
       fetchMock.mockResolvedValue(new Response("<h1>Service Unavailable</h1>", { status, statusText: "Service Unavailable" }));
       await expect(apiFetch("/api/v1/documents")).rejects.toMatchObject({ status, code: `http_${status}`, message: says });
@@ -160,7 +160,7 @@ describe("apiFetch", () => {
     await expect(apiFetch("/api/v1/x")).rejects.toMatchObject({
       status: 0,
       code: "network_error",
-      message: "The server could not be reached. Check your connection and try again.",
+      message: "Couldn’t reach the server. Check your connection and try again.",
     });
   });
 
@@ -176,7 +176,7 @@ describe("apiFetch", () => {
       fetchMock.mockResolvedValue(new Response(cut, { status: 200 }));
       await expect(apiFetch("/api/v1/x")).rejects.toMatchObject({
         name: "ApiError", status: 0, code: "network_error", unanswered: true,
-        message: "The connection broke before everything arrived. Check it, then try again.",
+        message: "The connection dropped partway. Check it and try again.",
       });
     }
   });

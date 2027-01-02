@@ -83,8 +83,8 @@ class ConfirmNewsletter:
     title = "Confirm your sign-up"
     someone = "Someone asked for new findings from the RAG Observatory at this address. If that was you, press the button."
     button = "Yes, send me new findings"
-    how_often = "I mail you when I publish a finding, a few a month at most. Every mail has a link to stop them."
-    nothing = "If it wasn't you, do nothing. Nothing more is sent, and the address is deleted after {days} days."
+    how_often = "I'll email you when I publish a finding, a few a month at most. Every email has an unsubscribe link."
+    nothing = "If it wasn't you, just ignore this. Nothing else will be sent, and the address is deleted after {days} days."
     #: After how many days an unconfirmed sign-up goes, where the newsletter's settings do not say.
     days = 7
 

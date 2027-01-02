@@ -145,13 +145,13 @@ describe("what the map cannot draw", () => {
   it("is said, for the part of a way that nobody knows", () => {
     show({ question, found: exact, index: { ...graph, steps: [{ type: "layer", level: 0, entered: 4, left: 5, visited: [5, 7] }] } });
     expect(document.querySelector("[data-gap]")).toHaveAttribute("data-gap", "4 5");
-    expect(screen.getByText("Part of the way that is not known")).toBeInTheDocument();
+    expect(screen.getByText("Unknown part of the path")).toBeInTheDocument();
   });
 
   it("is said, when the browser gives no canvas for the dots", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     show();
-    expect(screen.getByText("This browser cannot draw the dots of this map. What they show is said in words below it.")).toBeInTheDocument();
+    expect(screen.getByText("This browser can’t draw the map. There’s a text summary below.")).toBeInTheDocument();
   });
 });
 
@@ -182,10 +182,10 @@ describe("what the map says", () => {
 
   it("has a key for every sign on it, in the words the explanations use", () => {
     const { unmount } = show({ question, found, exact, index: cells });
-    expect(inTheKey()).toEqual(["Your question", "Found, in order", "Missed by the index", "Returned instead of a closer one", "Center of a cell it opened", "Cell left closed"]);
+    expect(inTheKey()).toEqual(["Your question", "Found, in order", "Missed by the index", "Returned instead of a closer one", "Centre of a cell it opened", "Cell left closed"]);
     unmount();
     show({ index: graph });
-    expect(inTheKey()).toEqual(expect.arrayContaining(["Link to a neighbor", "Also on an upper layer", "The way it took"]));
+    expect(inTheKey()).toEqual(expect.arrayContaining(["Link to a neighbour", "Also on an upper layer", "Path taken"]));
   });
 
   it("does not call a question yours that you did not ask", () => {
@@ -787,9 +787,9 @@ describe("the trees of an index", () => {
 describe("a search, step by step", () => {
   it("keeps the room its longest words need, so that nothing moves while it plays", () => {
     show({ question, found, exact, index: cells });
-    const words = screen.getAllByText(/cell centers? compared|cells? opened/).filter((element) => element.tagName === "SPAN");
+    const words = screen.getAllByText(/cell centres? compared|cells? opened/).filter((element) => element.tagName === "SPAN");
     expect(words.map((element) => [element.textContent, element.getAttribute("aria-hidden")])).toEqual([
-      ["3 cell centers compared, to choose the nearest", "true"], ["1 of 1 cell opened: 3 of 12 passages compared", "true"], ["1 of 1 cell opened: 3 of 12 passages compared", null],
+      ["3 cell centres compared, to choose the nearest", "true"], ["1 of 1 cell opened: 3 of 12 passages compared", "true"], ["1 of 1 cell opened: 3 of 12 passages compared", null],
     ]);
     for (const element of words.slice(0, 2)) expect(element).toHaveClass("invisible");
   });
@@ -840,7 +840,7 @@ describe("a search, step by step", () => {
     show({ question, found, exact, index: cells });
     expect(slider()).toHaveAttribute("aria-valuetext", "1 of 1 cell opened: 3 of 12 passages compared");
     press("One step back");
-    expect(slider()).toHaveAttribute("aria-valuetext", "3 cell centers compared, to choose the nearest");
+    expect(slider()).toHaveAttribute("aria-valuetext", "3 cell centres compared, to choose the nearest");
   });
 
   it("starts over, shown whole, when another question is asked", () => {

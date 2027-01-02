@@ -18,7 +18,7 @@ describe("cells", () => {
   it("are counted as the search opens them, after it compared their centers", () => {
     const { length, progress } = read([1, 0]);
     expect([0, 1, 2].map(progress)).toEqual([
-      "2,000 cell centers compared, to choose the nearest",
+      "2,000 cell centres compared, to choose the nearest",
       "1 of 2 cells opened: 2 of 8 passages compared",
       "2 of 2 cells opened: 5 of 8 passages compared",
     ]);
@@ -40,15 +40,15 @@ describe("cells", () => {
 
   it("have a key for the signs that are on the map, and no others", () => {
     const words = (opened: number[] | null, more = {}) => read(opened, more).key.map((item) => item.words);
-    expect(words(null)).toEqual(["Center of a cell"]);
-    expect(words([1])).toEqual(["Center of a cell it opened", "Cell left closed"]);
-    expect(words([0, 1, 2, 1999])).toEqual(["Center of a cell it opened"]);
+    expect(words(null)).toEqual(["Centre of a cell"]);
+    expect(words([1])).toEqual(["Centre of a cell it opened", "Cell left closed"]);
+    expect(words([0, 1, 2, 1999])).toEqual(["Centre of a cell it opened"]);
     expect(words(null, { centred: false })).toEqual(["Middle of a cell"]);
     // Of hundreds of cells, only those that were opened are marked.
     const many = Int32Array.from({ length: 1000 }, (_, i) => i >> 1);
     const crowded = cellsOf(new Float32Array(2000), many, 500);
     const wordsOf = (opened: number[] | null) => readCells("passages", { ...inside, cellOf: many, nlist: 500 }, crowded, opened).key.map((item) => item.words);
-    expect([wordsOf(null), wordsOf([3])]).toEqual([[], ["Center of a cell it opened"]]);
+    expect([wordsOf(null), wordsOf([3])]).toEqual([[], ["Centre of a cell it opened"]]);
   });
 
   it("take their time one by one, but hundreds of them no more than eight seconds together", () => {

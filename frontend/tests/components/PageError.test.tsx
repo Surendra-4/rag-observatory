@@ -43,7 +43,7 @@ it("hands the error on, to be told to the server without its text", () => {
 
 it("says at once that the page changed, and puts the keys on the way out", () => {
   show("/ask");
-  expect(screen.getByRole("alert")).toHaveTextContent("This page stopped working. Your files are safe.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Something broke on this page. Your files are safe.");
   expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 });
 

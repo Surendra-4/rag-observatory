@@ -61,7 +61,7 @@ describe("before a question", () => {
     expect(screen.getByText("Reading your passages")).toBeInTheDocument();
     await ready();
     expect(screen.queryByText("Reading your passages")).not.toBeInTheDocument();
-    expect(field()).toHaveAccessibleDescription(/^A new question counts as one search toward your limit\./);
+    expect(field()).toHaveAccessibleDescription(/^A new question uses one search\./);
   });
 
   it("says when a question is longer than the server takes, and neither cuts nor sends it", async () => {
@@ -69,7 +69,7 @@ describe("before a question", () => {
     await open();
     await ask("a".repeat(2001));
     expect(field()).toHaveValue("a".repeat(2001));
-    expect(field()).toHaveAccessibleDescription(/^A question can have at most 2,000 characters\. Shorten it to ask it\. 2,001 of 2,000 characters/);
+    expect(field()).toHaveAccessibleDescription(/^Questions can be up to 2,000 characters\. Shorten yours\. 2,001 of 2,000 characters/);
     expect(embedded(server)).toEqual([]);
   });
 
@@ -173,7 +173,7 @@ describe("a question in an index", () => {
     const steps = () => within(screen.getByRole("list", { name: "What this index did" })).getAllByRole("listitem").map((step) => [step.querySelector("h4")!.textContent, step.querySelector("p")!.textContent]);
     await says(/^Your own: rotated \+ two-part clusters \+ rounded found/);
     expect(steps()).toEqual([
-      ["Change the question", "Turned like the vectors"], ["Compare each half with its centers", expect.stringMatching(/^\d+ centers compared$/)], ["Pick the nearest cells", expect.stringMatching(/^(Cells? \d|All)/)],
+      ["Change the question", "Turned like the vectors"], ["Compare each half with its centres", expect.stringMatching(/^\d+ centers compared$/)], ["Pick the nearest cells", expect.stringMatching(/^(Cells? \d|All)/)],
       ["Score the rounded vectors in them", expect.stringMatching(/^\d+ rounded vectors? scored$/)], ["Re-check the best", expect.stringMatching(/^\d+ passages compared again in full, 5 returned$/)],
     ]);
     // Its idea is to be put together, which says nothing about this one.
@@ -411,7 +411,7 @@ describe("when it goes wrong", () => {
     await open();
     server.onEmbed = (texts) => json(vectorsFor(texts, "another-model"));
     await ask(QUESTION);
-    expect(screen.getByRole("alert")).toHaveTextContent(/They have to be read again first\./);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Reload your passages first\./);
     const reads = () => server.sent.filter(({ path }) => path === "/api/v1/lab/vectors").length;
     expect(reads()).toBe(1);
     await press("Try again");

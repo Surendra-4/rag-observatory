@@ -118,6 +118,6 @@ describe.each<[string, (signal?: AbortSignal) => Promise<unknown>]>([
 
   it("fails when the answer breaks off, instead of handing over nothing", async () => {
     standInForFetch(() => new Response('{"total": 3, "pas', { status: 200, headers: { "Content-Type": "application/json" } }));
-    await expect(ask()).rejects.toMatchObject({ name: "ApiError", message: expect.stringContaining("The connection broke") });
+    await expect(ask()).rejects.toMatchObject({ name: "ApiError", message: expect.stringContaining("The connection dropped") });
   });
 });

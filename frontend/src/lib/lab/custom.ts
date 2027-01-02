@@ -54,7 +54,7 @@ const START: Readonly<Record<Station, number>> = { change: 0, sort: 1, keep: 1, 
 /** What each station is called as a setting, and the choice that does nothing there. */
 const WORDS: Readonly<Record<Station, { label: string; plain: string; term?: string }>> = {
   change: { label: "Change", plain: "Leave as they are" },
-  sort: { label: "Sorting", plain: "One pile" },
+  sort: { label: "Sorting", plain: "No grouping" },
   keep: { label: "Short form", plain: "Whole vectors", term: "Flat" },
   visit: { label: "Visit", plain: "Every vector of the chosen part" },
 };

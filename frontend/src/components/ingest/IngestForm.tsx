@@ -152,7 +152,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           {/* Only with files chosen: before that there is nothing the limit could be about. */}
           {files.length > 0 && !status && (
             <ErrorBox
-              title="The size limit could not be loaded, so a file that is too large is refused only after it was sent"
+              title="Couldn’t load the size limit. A file that’s too big is only refused after upload."
               error={noStatus}
               onRetry={() => {
                 askForStatus();
@@ -168,7 +168,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           {/\n\s*\n/.test(text.trim()) && <Checkbox checked={split} onChange={setSplit} disabled={busy} label="Save each paragraph as its own file" />}
         </div>
       ) : (
-        <Field label="Paths on the server" htmlFor="server-paths" hint="One on each line. The server reads the files where they are." className={wide ? "max-w-[44rem]" : undefined}>
+        <Field label="Paths on the server" htmlFor="server-paths" hint="One per line. The server reads them where they are." className={wide ? "max-w-[44rem]" : undefined}>
           <Textarea id="server-paths" rows={5} value={paths} onChange={(e) => setPaths(e.target.value)} disabled={busy} spellCheck={false} autoCapitalize="none" autoFocus className="font-mono text-sm" />
         </Field>
       )}
@@ -182,13 +182,13 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           </details>
         </div>
       )}
-      <ErrorBox title="Adding it did not finish" error={error} />
+      <ErrorBox title="Couldn’t add it" error={error} />
       {result && <IngestSummary result={result} />}
 
       {hasSomething && (
         <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className={wide ? "max-sm:w-full" : "w-full"}>
           {isAdmin && replace && <TrashIcon />}
-          {busy ? "Adding" : isAdmin && replace ? (ownOnly ? "Delete your files and add" : "Delete everything and add") : "Add to the library"}
+          {busy ? "Adding" : isAdmin && replace ? (ownOnly ? "Delete your files and add" : "Delete everything and add") : "Add"}
         </Button>
       )}
 
@@ -204,7 +204,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
         {way !== "text" && (
           <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.</p>
         )}
-        <p className="text-sm">When you ask about a file, the passages that fit go to the chat model. <Link href="/privacy" className="link">What is kept and sent</Link></p>
+        <p className="text-sm">Matching passages are sent to the chat model when you ask. <Link href="/privacy" className="link">Privacy</Link></p>
       </div>
     </div>
   );

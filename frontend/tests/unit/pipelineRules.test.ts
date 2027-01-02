@@ -149,7 +149,7 @@ describe("a pipeline in words", () => {
   });
 
   it("says what it changes, and nothing of a change that does nothing", () => {
-    expect(changesInWords(DEFAULTS, having({ "cutting.size": 300, "sent.neighbours": 1 }))).toEqual(["Whole sentences of 300 characters", "One neighbor on each side sent too"]);
+    expect(changesInWords(DEFAULTS, having({ "cutting.size": 300, "sent.neighbours": 1 }))).toEqual(["Whole sentences of 300 characters", "One neighbour on each side sent too"]);
     expect(changesInWords(DEFAULTS, having({ "cutting.jump": 90, "searching.scale": "spread" }))).toEqual([]);
     expect(changesInWords(DEFAULTS, DEFAULTS)).toEqual([]);
   });
@@ -185,7 +185,7 @@ describe("a pipeline in words", () => {
 
 describe("the presets", () => {
   it("are four, the first of them the site itself", () => {
-    expect(PRESETS.map(({ name }) => name)).toEqual(["As the site does it", "Facts", "Long documents", "Careful"]);
+    expect(PRESETS.map(({ name }) => name)).toEqual(["Default", "Facts", "Long documents", "Careful"]);
     expect(pipelineOf(PRESETS[0], DEFAULTS, { offered: EVERYTHING })).toEqual(DEFAULTS);
   });
 
@@ -201,8 +201,8 @@ describe("the presets", () => {
   it("leave a setting alone that the chat model does not take, and list no line for it", () => {
     const careful = PRESETS.find(({ id }) => id === "careful")!;
     const lines = (server: { offered: ReadonlySet<string> }) => changesInWords(DEFAULTS, pipelineOf(careful, DEFAULTS, server));
-    expect(lines({ offered: EVERYTHING })).toContain("Room for chance 0.2");
-    expect(lines(NEITHER)).toEqual(lines({ offered: EVERYTHING }).filter((line) => line !== "Room for chance 0.2"));
+    expect(lines({ offered: EVERYTHING })).toContain("Temperature 0.2");
+    expect(lines(NEITHER)).toEqual(lines({ offered: EVERYTHING }).filter((line) => line !== "Temperature 0.2"));
     expect(pipelineOf(careful, DEFAULTS, NEITHER).answer).toEqual({ ...DEFAULTS.answer, say_where_from: true });
   });
 

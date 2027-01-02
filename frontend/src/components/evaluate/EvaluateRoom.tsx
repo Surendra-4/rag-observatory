@@ -30,7 +30,7 @@ export function EvaluateRoom() {
     <>
       <PageHeader
         title="Evaluate"
-        description="Ask your pipeline questions whose answers you know, and see what it finds, what it misses and what it takes."
+        description="Test your pipeline with questions you already know the answers to."
         actions={<MainAction onWrite={() => make("by_hand")} />}
       />
       <p role="status" className="sr-only">{said}</p>

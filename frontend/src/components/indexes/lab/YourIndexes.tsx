@@ -183,7 +183,7 @@ function BuildThread({ index }: { index: RoomIndex }) {
       <Thread level={3} title="The build, step by step" titleHidden>
         {buildSteps(index, anatomy).map(({ name, result }, i) => <ThreadStep key={name} id={name} n={i + 1} name={name} result={result} />)}
       </Thread>
-      <ErrorBox className="mt-3" title="What it holds could not be read" error={error} />
+      <ErrorBox className="mt-3" title="Couldn’t read what’s in it" error={error} />
     </div>
   );
 }

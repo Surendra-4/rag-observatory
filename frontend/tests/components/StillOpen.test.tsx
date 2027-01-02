@@ -8,7 +8,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => now.auth }));
 import { AppFrame } from "@/components/layout/AppFrame";
 
 const SAID = "You are signed out here, but your session is still open on the server";
-const why = new Error("The server could not be reached. Check your connection and try again.");
+const why = new Error("Couldn’t reach the server. Check your connection and try again.");
 const end = vi.fn();
 const nobody = { status: "anonymous", ready: true, user: null, stillOpen: { why, end } };
 
@@ -39,9 +39,9 @@ it.each([["/files", "Opening your account"], ["/learn", "the page"]])("%s says w
   now.auth = { status: "loading", ready: false, user: null, noAnswer: null };
   const { rerender } = render(<AppFrame>the page</AppFrame>);
   expect(screen.getByText(there)).toBeInTheDocument();
-  expect(screen.queryByText(/could not be reached/)).toBeNull();
+  expect(screen.queryByText(/Couldn’t reach/)).toBeNull();
   now.auth = { status: "loading", ready: true, user: null, noAnswer: why };
   rerender(<AppFrame>the page</AppFrame>);
   expect(screen.getByText(there)).toBeInTheDocument();
-  expect(screen.getByText(/could not be reached/)).toHaveTextContent("The server could not be reached. Check your connection and try again. This page keeps trying by itself.");
+  expect(screen.getByText(/Couldn’t reach/)).toHaveTextContent("Couldn’t reach the server. Check your connection and try again. Retrying.");
 });

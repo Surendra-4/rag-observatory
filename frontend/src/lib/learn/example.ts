@@ -16,7 +16,7 @@ export const EXAMPLE_WHAT: Partial<Record<StepId, string>> = {
 };
 
 /** What to look at in the answer. */
-export const EXAMPLE_ANSWER_LOOK = "Here no model wrote it: the answer was written in advance, from the passages in the prompt. Check whether its numbers lead to what it says.";
+export const EXAMPLE_ANSWER_LOOK = "This answer was written in advance, without a model. Press a number to check it against its passage.";
 
 /**
  * What three of the steps say while they are closed. In Ask those lines speak to the person who asked; here nobody did.
@@ -34,10 +34,10 @@ export function exampleLines({ sent_on, prompt }: Pick<AnswerSteps, "sent_on" | 
 /** Only what is switched off reads differently: the example leaves out nothing for lack of a model. */
 export const EXAMPLE_NOT_RUN: Readonly<Record<keyof typeof NOT_RUN, string>> = {
   ...NOT_RUN,
-  switched_off: "It is switched off in this example, as it is on a new server.",
+  switched_off: "It’s off here, as on a new server.",
 };
 
 export const EXAMPLE_LIBRARY_NOTE = {
   title: SMALL_LIBRARY_NOTE.title,
-  text: `An exact scan of a few hundred passages, as in this example, is already instant: ${MEASURED.scanOfFew} No index here will feel faster. Build them to see what each one saves, and what it misses in return.`,
+  text: `An exact scan of a few hundred passages, as in this example, is already instant: ${MEASURED.scanOfFew} No index here will feel faster. Build them anyway to see the trade-offs.`,
 } as const;

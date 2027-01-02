@@ -42,7 +42,7 @@ export function ImportForm({ open, onClose }: { open: boolean; onClose: () => vo
       setName(file.name);
       setRefusal(null);
     } catch {
-      setRefusal(`“${file.name}” could not be read.`);
+      setRefusal(`Couldn’t read “${file.name}”.`);
     }
   };
   const send = async () => {
@@ -70,10 +70,10 @@ export function ImportForm({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
           {name ? (
             <div>
-              <p className="mb-1.5 font-semibold">How it begins</p>
+              <p className="mb-1.5 font-semibold">Preview</p>
               {/* As it is written: a cell that looks like a formula is only text here, and on the server too. */}
               <pre dir="auto" className="overflow-x-auto rounded border border-border bg-surface px-3.5 py-3 font-mono text-sm leading-relaxed">{lines.slice(0, LINES).join("\n")}{lines.length > LINES && "\n…"}</pre>
-              <p className="mt-1.5 text-sm text-fg-muted">Read as {formOf(name, text) === "csv" ? "CSV" : "JSON Lines"}. Nothing in it is worked out: a cell that begins with =, +, - or @ stays the text it is.</p>
+              <p className="mt-1.5 text-sm text-fg-muted">Read as {formOf(name, text) === "csv" ? "CSV" : "JSON Lines"}. Formulas don’t run. Cells starting with =, +, - or @ stay text.</p>
             </div>
           ) : (
             <Field label="Or paste the lines" htmlFor={id} wrongAs={!!refusal && !!text && "import-refusal"}>
@@ -102,7 +102,7 @@ function Shape() {
 function Outcome({ came: { added, problems }, onAgain }: { came: Imported; onAgain: () => void }) {
   return (
     <>
-      <Note tone={added ? "success" : "warning"} title={added ? `${plural(added, "question")} added` : "No question was added"}>{problems.length ? `${plural(problems.length, "line")} did not fit and ${problems.length === 1 ? "was" : "were"} left out.` : "Every line fitted."}</Note>
+      <Note tone={added ? "success" : "warning"} title={added ? `${plural(added, "question")} added` : "No question was added"}>{problems.length ? `${plural(problems.length, "line")} skipped.` : "All lines imported."}</Note>
       {problems.length > 0 && (
         <table className="mt-6 w-full text-[0.9375rem]">
           <caption className="sr-only">The lines that did not fit, with the reason</caption>

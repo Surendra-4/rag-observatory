@@ -94,7 +94,7 @@ describe("the map in meaning search", () => {
   it("says so when the map does not arrive, and tries again when asked", async () => {
     drawn.arrives = false;
     open();
-    expect(await alert()).toHaveTextContent("The map could not be drawn" + "The map did not arrive. Check your connection and try again. If that does not help, load the page again.");
+    expect(await alert()).toHaveTextContent("Couldn’t draw the map" + "The map did not arrive. Check your connection and try again. If that does not help, load the page again.");
     drawn.arrives = true;
     fireEvent.click(within(await alert()).getByRole("button", { name: "Try again" }));
     await theMap();
@@ -199,7 +199,7 @@ describe("the map in meaning search", () => {
   it("says why the passages could not be read, and reads them again when asked", async () => {
     instead = () => json({ code: "service_unavailable", message: "The database is asleep." }, 503);
     open();
-    expect(await alert()).toHaveTextContent("Your passages could not be loaded" + "The database is asleep.");
+    expect(await alert()).toHaveTextContent("Couldn’t load your passages" + "The database is asleep.");
     instead = null;
     fireEvent.click(within(await alert()).getByRole("button", { name: "Try again" }));
     expect(document.activeElement).toContainElement(screen.getByRole("status")); // the button is gone, the keyboard is still here
@@ -210,7 +210,7 @@ describe("the map in meaning search", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     ChannelWorker.mood = "does not load";
     open();
-    expect(await alert()).toHaveTextContent("The map could not be drawn" + "It is worked out in the background, and that did not start in this browser.");
+    expect(await alert()).toHaveTextContent("Couldn’t draw the map" + "It is worked out in the background, and that did not start in this browser.");
     ChannelWorker.mood = "works";
     fireEvent.click(within(await alert()).getByRole("button", { name: "Try again" }));
     await theMap();
@@ -220,7 +220,7 @@ describe("the map in meaning search", () => {
     const { question_vector } = followUp.meaning_search;
     const OTHER_MODEL = "Your question and your passages have vectors from two different models, and those cannot be compared. Load the page again and ask once more.";
     it.each<[string, Partial<MeaningSearchStep>, string]>([
-      ["the question came without its vector", { question_vector: null }, "This question came without its vector, so nobody can say where it belongs on the map."],
+      ["the question came without its vector", { question_vector: null }, "This question isn’t on the map because no vector came back."],
       ["the question was turned into a vector by another model", { question_vector: { ...question_vector!, model: "BAAI/bge-small-en-v1.5" } }, OTHER_MODEL],
       ["its vector is longer than those of the passages", { question_vector: { ...question_vector!, dimension: 8, vectors_b64: packed([Array(8).fill(0.35)]) } }, OTHER_MODEL],
     ])("says so when %s", async (_, change, words) => {
@@ -234,7 +234,7 @@ describe("the map in meaning search", () => {
       stored = ROWS.filter((id) => id !== CAMELS);
       room.library = filesOf(stored);
       open();
-      await says("Your files have changed since you asked, and not all that was found is still there. Ask again to see it on the map.");
+      await says("Your files changed since you asked. Ask again to see the map.");
     });
 
     it("says so when there are too few passages for a map", async () => {

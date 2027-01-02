@@ -38,10 +38,10 @@ export function SharedPipeline() {
   const pipeline = React.useMemo(() => (hash ? pipelineIn(hash) : null), [hash]);
   if (hash === null) return <Waiting label="Opening the link" />;
   if (!hash || hash === "#") {
-    return <PageHeader title="There is no pipeline in this address" description="A shared pipeline stands behind the # of its link. Open the whole link again, as it was sent to you." />;
+    return <PageHeader title="There is no pipeline in this address" description="The pipeline is the part after #. Open the full link you were sent." />;
   }
   if (!pipeline) {
-    return <PageHeader title="This link is damaged" description="A part of it is missing, or it was changed on its way. Ask for it again, and copy the whole address." />;
+    return <PageHeader title="This link is damaged" description="Part of it is missing or changed. Ask for the link again and copy all of it." />;
   }
   return <Shown key={hash} hash={hash} pipeline={pipeline} />;
 }
@@ -53,16 +53,16 @@ function Shown({ hash, pipeline }: { hash: string; pipeline: Pipeline }) {
     <>
       <PageHeader
         title="A shared pipeline"
-        description="Somebody chose how files are cut and searched, and what an answer is made from. It holds none of their files, and the site does not know who made it."
+        description="Someone’s choice of how to split, search and answer. It has none of their files, and the site doesn’t know who made it."
       />
-      <Section title="What it does its own way" className="mt-2">
+      <Section title="Changes from the default" className="mt-2">
         {changes.length
           ? <ul className="max-w-[44rem] divide-y divide-border border-y border-border">{changes.map((change) => <li key={change} className="py-3 [overflow-wrap:anywhere]"><bdi>{change}</bdi></li>)}</ul>
-          : <p className="max-w-[54ch]">{typed.length ? "But for the words below, it" : "It"} does everything as the site does it.</p>}
-        {changes.length > 0 && <p className="mt-4 max-w-[54ch] text-fg-muted">Everything else is as the site does it.</p>}
+          : <p className="max-w-[54ch]">{typed.length ? "Apart from the text below, it’s all default." : "It’s all default."}</p>}
+        {changes.length > 0 && <p className="mt-4 max-w-[54ch] text-fg-muted">The rest is default.</p>}
       </Section>
       {typed.length > 0 && (
-        <Section title="Written by whoever made this link" description="These are their words and not the site’s. Read them before you take the pipeline: what stands under “Added instructions” goes to the chat model with each of your questions and with passages of your files.">
+        <Section title="Written by whoever made this link" description="Whoever made the link wrote this. Read it before you copy the pipeline. “Added instructions” goes to the model with your questions and passages.">
           <TypedWords typed={typed} />
         </Section>
       )}
@@ -77,7 +77,7 @@ function Take({ hash, pipeline }: { hash: string; pipeline: Pipeline }) {
   if (status === "loading") return null;
   const remember = () => { lookedAt = hash; };
   return (
-    <Section title="Use it on your own files" description="It takes an account. The site is not told what is in this link, so if you come back to an empty page, open the link again.">
+    <Section title="Use it on your own files" description="You need an account. If you come back to a blank page, reopen the link.">
       <div className="flex flex-wrap gap-3">
         <Link href="/signup?next=%2Fp" onClick={remember} className={buttonClass()}>Create an account</Link>
         <Link href="/login?next=%2Fp" onClick={remember} className={buttonClass({ variant: "secondary" })}>Sign in</Link>
@@ -112,8 +112,8 @@ function TakeIt({ pipeline }: { pipeline: Pipeline }) {
   if (state === "taken") {
     return (
       <Section title="Use it on your own files">
-        <Note tone="success" title={`“${name.trim()}” is with your pipelines now`} action={<Link ref={next} href="/build" className={buttonClass()}>Open Build</Link>}>
-          In Build you can change it, make its passages and use it in Ask.
+        <Note tone="success" title={`Added “${name.trim()}” to your pipelines`} action={<Link ref={next} href="/build" className={buttonClass()}>Open Build</Link>}>
+          In Build you can change it, build its passages and use it in Ask.
         </Note>
       </Section>
     );
@@ -124,9 +124,9 @@ function TakeIt({ pipeline }: { pipeline: Pipeline }) {
         <Field label="Name it" htmlFor={id} className="min-w-0 flex-1 basis-64">
           <Input id={id} dir="auto" value={name} maxLength={NAME_CHARS} autoComplete="off" required onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Button type="submit" loading={state === "going"}>Take this pipeline</Button>
+        <Button type="submit" loading={state === "going"}>Copy this pipeline</Button>
       </form>
-      <ErrorBox error={error} title="It was not taken" className="mt-5 max-w-[44rem]" />
+      <ErrorBox error={error} title="Couldn’t copy it" className="mt-5 max-w-[44rem]" />
     </Section>
   );
 }

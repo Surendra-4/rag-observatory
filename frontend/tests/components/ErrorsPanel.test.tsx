@@ -81,18 +81,18 @@ describe("the Errors tab", () => {
   });
 
   it.each([
-    [true, "The first of a kind on a day is also sent by email to whoever runs the site."],
-    [false, "No email is sent about it. Whoever runs the server can turn that on with the setting RAG_ALERTS__TO."],
+    [true, "The first of each kind each day is also emailed to whoever runs the site."],
+    [false, "No email is sent about these. To turn that on, set RAG_ALERTS__TO on the server."],
   ])("says whether somebody is told by mail (%s)", async (mails, said) => {
     answer = () => ({ days: 30, mails, errors: [] });
     render(<MetricsPanel />);
-    expect(await screen.findByText(/^This counts requests that the server answered with an error/)).toHaveTextContent(said);
+    expect(await screen.findByText(/^Counts 5xx responses/)).toHaveTextContent(said);
   });
 
   it("says so when it cannot be loaded, and asks again", async () => {
     answer = () => json({ code: "service_unavailable", message: "Not now.", request_id: "r" }, 503);
     render(<MetricsPanel />);
-    expect(await screen.findByText("What failed could not be loaded")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load the errors")).toBeInTheDocument();
     answer = () => ({ days: 30, mails: false, errors: [] });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Nothing failed in the last 30 days.")).toBeInTheDocument();

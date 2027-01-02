@@ -66,7 +66,7 @@ async function choose(...files: File[]) {
 }
 
 const chooseMore = (...files: File[]) => fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } });
-const add = () => fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
+const add = () => fireEvent.click(screen.getByRole("button", { name: "Add" }));
 const offline = () => new ApiError({ status: 0, code: "network_error", message: "Network error: Failed to fetch" });
 const replaceBox = () => screen.getByLabelText(/^Delete every file on this server first/);
 const chosen = () => screen.queryAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label"));
@@ -140,11 +140,11 @@ describe("adding large files to the hosted site", () => {
   it("refuses a file over the server's limit, by name, until it is removed", async () => {
     await choose(file("Boiler manual.pdf", 41 * MB), file("a.txt", 1024));
     expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf is 41 MB. This site takes files up to 32 MB.");
-    expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Boiler manual.pdf" }));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add to the library" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
   });
 
   it("stops at a failed request, keeps what was added, and tries again only what is left", async () => {
@@ -255,13 +255,13 @@ describe("a size limit that did not come", () => {
     await choose();
     expect(screen.queryByRole("alert")).toBeNull();
     chooseMore(file("Boiler manual.pdf", 40 * MB));
-    expect(screen.getByRole("alert")).toHaveTextContent("The size limit could not be loaded, so a file that is too large is refused only after it was sent");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load the size limit. A file that’s too big is only refused after upload.");
     expect(screen.getByRole("alert")).toHaveTextContent("The server is starting.");
 
     getStatus.mockResolvedValue({ hosted: true, max_upload_bytes: 32 * MB } as StatusResponse);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
     expect(screen.getByRole("alert")).toHaveTextContent("Boiler manual.pdf is 40 MB. This site takes files up to 32 MB.");
-    expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Drop files here/ })).toHaveFocus();
   });
 });

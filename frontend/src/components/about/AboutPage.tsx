@@ -6,7 +6,7 @@ import { MAKER, SITE_NAME_IN_A_SENTENCE, handleOf } from "@/lib/site";
 import { SUPPORT, waysToGive } from "@/lib/support";
 
 /** The first sentence of the page, and of what a search result says of it. */
-export const WHO = `I am ${MAKER.name}, and I make ${SITE_NAME_IN_A_SENTENCE}, a study platform for retrieval-augmented generation (RAG).`;
+export const WHO = `I’m ${MAKER.name}. I built ${SITE_NAME_IN_A_SENTENCE} to teach retrieval-augmented generation (RAG).`;
 
 /**
  * Who makes the site, in their own words, and what it is. What it says of the site is what the README and the code say; of
@@ -18,35 +18,35 @@ export function AboutPage({ contact }: { contact?: string | null }) {
   return (
     <>
       <PageHeader title="About" description={WHO} />
-      <Part id="what" title="What it is, and for whom">
+      <Part id="what" title="What this is">
         <p>
           In RAG, a program finds the passages that fit a question, and a language model answers from them.
-          Here you add your own files, ask them questions, and can open every step between a question and its answer.
-          You can also build your own indexes and measure them.
+          Here you can add your own files, ask about them and see every step from question to answer.
+          You can also build indexes and measure them.
         </p>
         <p>
-          It is for people who want to understand RAG by using it: students, developers, anyone curious.
-          You do not need to know the vocabulary to start. <Link href="/learn" className="link">How it works</Link> and <Link href="/findings" className="link">Findings</Link> are open to everyone.
-          For files of your own you make an account.
+          It’s for anyone who wants to learn RAG by using it.
+          You don’t need to know the terms first. <Link href="/learn" className="link">How it works</Link> and <Link href="/findings" className="link">Findings</Link> are open to everyone.
+          You need an account to add your own files.
         </p>
         {waysToGive() && <p>The site is free to use, and if you want to give something, <Link href={SUPPORT} className="link">Support</Link> says how.</p>}
       </Part>
       <Part id="findings" title="How the findings are made">
         <p>
-          Each finding answers one question about retrieval with an experiment on this site’s own pipeline.
-          A script runs the experiment and writes what it measured to a results file, and every number in the post comes from that file.
-          Each post says how it was measured and where it could be wrong.
+          Each post answers one question about retrieval with an experiment on this site’s own pipeline.
+          A script runs it and writes a results file, and every number in the post comes from there.
+          The post also says how it was measured and where it could be wrong.
         </p>
-        <p>The <a href={`${REPO}/tree/main/scripts/findings`} className="link">scripts</a> and the results files are public, so you can run an experiment again and compare.</p>
+        <p><a href={`${REPO}/tree/main/scripts/findings`} className="link">Scripts</a> and results are public. Rerun one and compare.</p>
       </Part>
       <Part id="code" title="The code is public">
         <p>
-          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the <a href={`${REPO}/blob/main/LICENSE`} className="link">MITNC-1.1 license</a>.
-          You can read it, change it, and run all of it on your own computer.
+          The code of the site and its server is at <a href={REPO} className="link inline-block max-w-full [overflow-wrap:anywhere]">{REPO.replace("https://", "")}</a>, under the <a href={`${REPO}/blob/main/LICENSE`} className="link">MITNC-1.1 licence</a>.
+          Read it, or run your own copy and change it.
         </p>
       </Part>
       <Part id="reach" title="How to reach me">
-        <p>I am <a href={MAKER.github} rel="me" className="link">{handleOf(MAKER.github)}</a> on GitHub and <a href={MAKER.x} rel="me" className="link">@{handleOf(MAKER.x)}</a> on X.</p>
+        <p>I’m <a href={MAKER.github} rel="me" className="link">{handleOf(MAKER.github)}</a> on GitHub and <a href={MAKER.x} rel="me" className="link">@{handleOf(MAKER.x)}</a> on X.</p>
         <p>
           If you find a mistake in a post or on the site, please <a href={`${REPO}/issues`} className="link">open an issue</a> in the repository. You need a GitHub account for that.
           {email && <> The contact address of this site is <a href={`mailto:${email}`} className="link [overflow-wrap:anywhere]">{email}</a>.</>}

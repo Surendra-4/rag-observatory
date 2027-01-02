@@ -78,11 +78,11 @@ export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div>
-      {active && cannotAnswer ? <StateLine title state="stopped" name={<Names text={active.model} />}>cannot answer now, so a question only brings up passages.</StateLine>
+      {active && cannotAnswer ? <StateLine title state="stopped" name={<Names text={active.model} />}>can’t answer right now, so you only get passages.</StateLine>
         : active ? <StateLine title state="answers" name={<Names text={active.model} />}>writes every answer, through {labelOf(active.provider)}.</StateLine>
         : notInUse ? <StateLine title state="stopped" name="The chosen model is not in use">No answer can be written until that is put right.</StateLine>
         : <StateLine title state="none" name="No chat model yet">Answers need one. Choose a provider, add its key, then pick a model.</StateLine>}
-      <ErrorBox title="What stands here could not be updated" error={error} onRetry={load} className="mt-4" />
+      <ErrorBox title="Couldn’t refresh" error={error} onRetry={load} className="mt-4" />
       {/* Where unread keys are why the model is not in use, the first says that too. */}
       {(notInUse || (keysUnread && !fixed)) && <Note tone="warning" className="mt-4"><Names text={notInUse ?? keysUnread ?? ""} /></Note>}
       {cannotAnswer && cannotAnswer !== keysUnread && <Note tone="warning" className="mt-4"><Names text={cannotAnswer} /></Note>}
@@ -98,7 +98,7 @@ export function ModelsTab({ onChanged }: { onChanged?: () => void }) {
               </FieldLine>
               {current && current.location !== "offline" && (keysUnread ? (
                 // Nothing of an online provider works without its key: the server refuses to list its models, and to save another.
-                <p className="py-4 text-fg-muted">It is not known whether a key for {current.label} is saved. Its key and model can be changed here once the saved keys can be read.</p>
+                <p className="py-4 text-fg-muted">Couldn’t check whether a {current.label} key is saved. You can change it once that works.</p>
               ) : (
                 <OnlineModels key={current.name} provider={current} onActivated={changed} onKeyChange={changed} />
               ))}
@@ -129,7 +129,7 @@ function FixedModel({ active, label }: { active: ActiveModelResponse; label: str
   return (
     <Panel
       title="The chat model of this server"
-      description="Whoever runs this server has set the chat model and its key, so they cannot be changed here."
+      description="The model and key come from the server config and can’t be changed here."
       actions={<Button size="sm" variant="secondary" loading={testing} onClick={test}>Test connection</Button>}
     >
       <dl className={LINES}>
@@ -259,10 +259,10 @@ function OfflineModels({
   return (
     <Panel
       title="Models on this computer"
-      description={inUse ? "Answers are written here, so no question or passage goes to a chat model elsewhere." : "If you use one of these, answers are written here, and no question or passage goes to a chat model elsewhere."}
+      description={inUse ? "The server writes answers itself. No question or passage goes to an outside model." : "With one of these, the server writes answers itself and nothing goes to an outside model."}
     >
       {!installed ? (
-        unlisted ? <ErrorBox title="The models could not be listed. Is Ollama running?" error={unlisted} onRetry={load} /> : <Waiting label="Loading the models" />
+        unlisted ? <ErrorBox title="Couldn’t list the models. Is Ollama running?" error={unlisted} onRetry={load} /> : <Waiting label="Loading the models" />
       ) : (
         <div className="space-y-8">
           <div>
@@ -459,7 +459,7 @@ function OnlineModels({
       )}
       <FieldLine
         label="Model" htmlFor="online-model"
-        hint={provider.key_configured ? models.find((m) => m.id === selected)?.description : "Save the key first. Then every model your key can use is listed here."}
+        hint={provider.key_configured ? models.find((m) => m.id === selected)?.description : "Save a key to list the models it can use."}
       >
         <div className="flex flex-wrap gap-2">
           <div className="min-w-[13rem] flex-1">

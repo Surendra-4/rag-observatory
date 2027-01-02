@@ -10,9 +10,9 @@ import { useAskAgain } from "./askAgain";
 export function AskAgain({ turn }: { turn?: number }) {
   const { asked, fileGone } = useAsk();
   const askAgain = useAskAgain();
-  if (fileGone) return <p className="text-[0.9375rem] text-fg-muted">The file it looked in has been deleted, so it can’t be asked again.</p>;
+  if (fileGone) return <p className="text-[0.9375rem] text-fg-muted">You can’t ask this again because its file was deleted.</p>;
   // Only from before the page had this limit: the server would refuse it every time.
-  if (asked && roomFor("question", asked.question).refusal) return <p className="text-[0.9375rem] text-fg-muted">A question can have at most {formatNumber(QUESTION_CHARS)} characters, so this one can’t be asked again as it is.</p>;
+  if (asked && roomFor("question", asked.question).refusal) return <p className="text-[0.9375rem] text-fg-muted">This is over {formatNumber(QUESTION_CHARS)} characters and can’t be sent again as it is.</p>;
   return askAgain && <Button variant="secondary" onClick={() => askAgain(turn)}>Ask again</Button>;
 }
 

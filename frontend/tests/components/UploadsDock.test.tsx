@@ -66,7 +66,7 @@ async function openApp() {
 
 function addFiles(...files: File[]) {
   fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } });
-  fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
 }
 
 /** Whether leaving the page now would ask first. */
@@ -153,10 +153,10 @@ describe("a file whose text is in the library already", () => {
     addFiles(file("Copy.txt", 60));
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Nothing new to add" })).toBeInTheDocument());
-    expect(dock().getByText(/in the library already/)).toHaveTextContent("Its text is in the library already, as Tides.txt.");
+    expect(dock().getByText(/already in your files/)).toHaveTextContent("Its text is already in your files, as Tides.txt.");
     expect(dock().getByRole("link", { name: "Tides.txt" })).toHaveAttribute("href", "/files/doc_7");
     expect(dock().queryByText(/Added|No new text/)).toBeNull();
-    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Copy.txt: The text of 1 file is in the library already."));
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Copy.txt: The text of 1 file is already in your files."));
   });
 
   it("is named where others were added with it", async () => {
@@ -166,8 +166,8 @@ describe("a file whose text is in the library already", () => {
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Files added" })).toBeInTheDocument());
     expect(dock().getByText("Added 1 file, 1 passage.")).toBeInTheDocument();
-    expect(dock().getAllByText(/in the library already/).map((line) => line.textContent)).toEqual([
-      "Copy.txt: its text is in the library already, as Tides.txt.", "Tides.txt is in the library already.",
+    expect(dock().getAllByText(/already in your files/).map((line) => line.textContent)).toEqual([
+      "Copy.txt: its text is already in your files, as Tides.txt.", "Tides.txt is already in your files.",
     ]);
   });
 });
@@ -182,8 +182,8 @@ describe("a file that could not be read whole", () => {
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Not everything was added" })).toBeInTheDocument());
     expect(dock().getByText("Added 1 file, 40 passages.")).toBeInTheDocument();
-    expect(dock().getByText(/was added, but not whole\./)).toHaveTextContent("Lease.pdf was added, but not whole.Pages 2, 3 of 9 could not be read, so they are missing.");
-    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Lease.pdf: Added 1 file, 40 passages. 1 file was added, but not whole."));
+    expect(dock().getByText(/was only partly added\./)).toHaveTextContent("Lease.pdf was only partly added.Pages 2, 3 of 9 could not be read, so they are missing.");
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Lease.pdf: Added 1 file, 40 passages. 1 file was only partly added."));
   });
 
   it("is named too when the files after it did not get here", async () => {
@@ -194,12 +194,12 @@ describe("a file that could not be read whole", () => {
     addFiles(file("Lease.pdf", 1024), file("Big.pdf", 6 * MB));
 
     await waitFor(() => expect(dock().getByText(/Something went wrong\./)).toBeInTheDocument());
-    expect(dock().getByText(/was added, but not whole\./)).toBeInTheDocument();
+    expect(dock().getByText(/was only partly added\./)).toBeInTheDocument();
   });
 });
 
 describe("a library that was emptied first and is not all gone", () => {
-  const LEFT = "The old library was replaced. 2 places on the server could not be cleaned and may still hold its text. The server’s log says which.";
+  const LEFT = "The old files were replaced. 2 places on the server couldn’t be cleaned and may still hold its text. The server log says which.";
   const result: IngestionResponse = { ...added(["Lease.pdf"], 40), not_cleaned: 2 };
 
   it("is said to be so, on the screen and to a screen reader, though every file was added", async () => {
@@ -228,7 +228,7 @@ describe("a library that was emptied first and is not all gone", () => {
 
 describe("a file that was in the library before", () => {
   const again = (): IngestionResponse => ({ ...added(["Lease.pdf"], 119), chunks_replaced: 59 });
-  const OLDER = "They take the place of 59 older ones, because the file is now cut differently.";
+  const OLDER = "They replace 59 older passages, since the file is now split differently.";
 
   it("says what its new passages take the place of, on the screen and to a screen reader", async () => {
     vi.spyOn(ingestApi, "ingestFiles").mockResolvedValue(again());
@@ -339,7 +339,7 @@ describe("after a reload", () => {
   });
 
   it("says once that an outcome may come up again, where the browser stores nothing, and only there", async () => {
-    const LINE = "This browser stores nothing for this site, so this may show again after a reload.";
+    const LINE = "This browser isn’t saving data for this site. This may come back after a reload.";
     const jobs = [1, 2].map((n) => job({ job_id: `job_${n}`, status: "failed", files: [`${n}.pdf`], error: "The library is full.", finished_at: 2 }));
     listJobs.mockResolvedValue({ jobs, request_id: "r" });
     await openApp();

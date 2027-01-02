@@ -31,11 +31,11 @@ export function BuildRoom() {
     <div ref={stays}>
       <PageHeader
         title="Build"
-        description="Choose how your files are cut and searched, try each choice on them, and then ask through it."
+        description="Change how your files are split and searched, and test it before using it in Ask."
         actions={opened && <ExportButtons id={opened.id} pipeline={opened.draft} saved={opened.id !== null && !room.unsaved()} names={Object.fromEntries((library ?? []).map((file) => [file.doc_id, file.document_name ?? ""]))} />}
       />
       <p role="status" className="sr-only">{said}</p>
-      {error && <ErrorBox title={answer ? "Your pipelines could not be updated" : "Your pipelines did not load"} error={error} onRetry={() => void room.load()} className="mb-8 max-w-[44rem]" />}
+      {error && <ErrorBox title={answer ? "Couldn’t refresh your pipelines" : "Couldn’t load your pipelines"} error={error} onRetry={() => void room.load()} className="mb-8 max-w-[44rem]" />}
       {answer && opened ? <Room /> : loading && <Waiting label="Loading your pipelines" />}
     </div>
   );
@@ -47,7 +47,7 @@ function Room() {
       <InUse />
       <YourPipelines />
       <Presets />
-      <Section title="Stage by stage" description="Twelve stages, in the order of the work. The first five make the passages of your files, and the others find and use them." actions={<Name />}>
+      <Section title="Stage by stage" description="Twelve stages. The first five prepare your files. The rest search them and write the answer." actions={<Name />}>
         <Stages />
       </Section>
       <FootBar />

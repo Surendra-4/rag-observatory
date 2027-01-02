@@ -35,7 +35,7 @@ export function Method({ made: { script, on, commit, seconds, data, models, sett
         <summary className="flex w-full justify-between gap-4">
           <span>
             <h2 className={SMALL_TITLE}>{METHOD.title}</h2>
-            <span className="mt-1 block text-[0.9375rem] text-fg-muted group-open:hidden">The script, the data and its license, the settings, and the time it took.</span>
+            <span className="mt-1 block text-[0.9375rem] text-fg-muted group-open:hidden">The script, the data and its licence, the settings, and the time it took.</span>
           </span>
           <ChevronIcon className="shrink-0 text-xl text-fg-muted" />
         </summary>
@@ -56,7 +56,7 @@ export function Method({ made: { script, on, commit, seconds, data, models, sett
             <li key={name} className="py-3 [overflow-wrap:anywhere]">
               <p><a href={source} className="link">{name}</a>{version && <span className="text-fg-muted">, version {version}</span>}</p>
               <p className="mt-1">{withCommas(what)}</p>
-              <p className="mt-1 text-[0.9375rem] text-fg-muted">License: {license}</p>
+              <p className="mt-1 text-[0.9375rem] text-fg-muted">Licence: {license}</p>
             </li>
           ))}
         </ul>

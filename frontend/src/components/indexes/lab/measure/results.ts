@@ -117,8 +117,8 @@ export function whatMoved(index: Pick<RoomIndex, "kind" | "params" | "count">, [
     + `${isSame ? `is ${SAME} (${time(before)}, then ${time(now)})` : from(time(now), time(before))}, and passages compared ${from(comparedIn(now, index), comparedIn(before, index), "are still")}.`;
   // With two settings changed, one kind of work may have taken the place of another, and fewer comparisons can take longer.
   const late = changed.length === 1 ? heldUp(now, before) : null;
-  return late ? `${moved} Fewer comparisons should take less time, so this device was busy with something else in the run with `
-    + `${formatNumber(late.settings[changed[0].key])}. Measure that one again.` : moved;
+  return late ? `${moved} Fewer comparisons should take less time. This device was busy during the `
+    + `${formatNumber(late.settings[changed[0].key])} run. Measure it again.` : moved;
 }
 
 /** The clock alone can be off by a tenth of the time. */

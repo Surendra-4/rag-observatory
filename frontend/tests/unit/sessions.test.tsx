@@ -79,7 +79,7 @@ describe("signing out", () => {
   });
 
   it.each([
-    ["it cannot be reached", () => { throw new TypeError("Failed to fetch"); }, /could not be reached/],
+    ["it cannot be reached", () => { throw new TypeError("Failed to fetch"); }, /Couldn’t reach the server/],
     ["it fails", () => reply(500, { code: "internal_error", message: "Something went wrong on the server." }), /^Something went wrong on the server\.$/],
   ])("says that the server still has the session when %s, and can end it afterwards", async (_, answer, why) => {
     routes["/api/v1/auth/logout"] = answer as () => Response;

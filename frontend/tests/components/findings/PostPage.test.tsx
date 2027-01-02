@@ -107,7 +107,7 @@ describe("how it was measured", () => {
     expect(details).not.toHaveAttribute("open");
     expect(details).toHaveTextContent("14 min 3 s");
     expect(details).toHaveTextContent("8 virtual processors, 16 GB of memory, no graphics card");
-    expect(details).toHaveTextContent(/Invented papers, development set, version 0\.3.*License: CC BY 4\.0/);
+    expect(details).toHaveTextContent(/Invented papers, development set, version 0\.3.*Licence: CC BY 4\.0/);
     // A name from the code is set as code, and words are words.
     expect(details).toHaveTextContent("Stemmingon");
     expect(details).toHaveTextContent("Draws for an interval10,000Random seed20261224");

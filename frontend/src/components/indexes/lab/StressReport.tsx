@@ -126,7 +126,7 @@ export function Results({ run }: { run: StressRun }) {
   return (
     <section aria-label={title} className="min-w-0">
       <h3 className="font-display text-[1.375rem] leading-tight">{title}</h3>
-      {ending === "failed" && <ErrorBox className="mt-3" title="The vectors could not be made" error={error ? new Error(error) : null} />}
+      {ending === "failed" && <ErrorBox className="mt-3" title="Couldn’t make the vectors" error={error ? new Error(error) : null} />}
       {sentence ? (
         <>
           {/* The number and its unit stay in one line. */}

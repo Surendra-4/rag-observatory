@@ -36,7 +36,7 @@ export function FoundPassages({ question, result, k, texts, leftOut = false }: {
         <ol aria-label={which === "sent" ? "The passages that were sent, in the order of the prompt" : "The passages that were found, the best first"} className="divide-y divide-border border-y border-border">
           {list.map((passage, i) => (
             <React.Fragment key={`${keyOf(passage)} ${i}`}>
-              {which === "found" && i === k && list.length > k && <li className="py-1.5 text-sm text-fg-muted">From here on they do not count: the first {k} do.</li>}
+              {which === "found" && i === k && list.length > k && <li className="py-1.5 text-sm text-fg-muted">Only the first {k} count.</li>}
               <Passage n={i + 1} passage={passage} question={question} text={texts[keyOf(passage)]} leftOut={leftOut} whole={whole} counts={which === "sent" || i < k} />
             </React.Fragment>
           ))}
@@ -66,7 +66,7 @@ function Passage({ n, passage, question, text, leftOut, whole, counts }: { n: nu
             : part.whole ? <mark key={i} className="marked">{part.text}</mark>
               : <span key={i} className="underline decoration-accent decoration-dotted decoration-1 underline-offset-4" title="A part of a mark: the cut went through it">{part.text}</span>)) : shortened(text!.text!)}
         </p>
-      ) : <p className="mt-1 ps-7 text-[0.9375rem] text-fg-muted">{text ? "The file is gone, and its words with it." : leftOut ? "Its words are not shown: this run has more of them than the server sends at once." : "Its words come when the run is read again."}</p>}
+      ) : <p className="mt-1 ps-7 text-[0.9375rem] text-fg-muted">{text ? "The file is gone, and its words with it." : leftOut ? "Its text isn’t shown. This run has more text than the server sends at once." : "Its words come when the run is read again."}</p>}
     </li>
   );
 }

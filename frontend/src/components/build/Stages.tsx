@@ -19,8 +19,8 @@ import "./build.css";
 
 /** The two sides of the work, with a line between them: it decides how long a change takes. */
 const SIDES = [
-  { side: "files", name: "Works on your files", what: "A change here has their passages made anew." },
-  { side: "question", name: "Works on the question", what: "A change here works at once." },
+  { side: "files", name: "Works on your files", what: "Changes rebuild passages." },
+  { side: "question", name: "Works on the question", what: "Changes apply at once." },
 ] as const;
 
 /** The stage that is open is in the address, so that a reload and the way back find it. Nothing is kept in the browser. */

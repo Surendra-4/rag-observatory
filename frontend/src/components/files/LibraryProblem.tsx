@@ -12,5 +12,5 @@ export function LibraryProblem({ problem, className }: { problem?: string | null
   if (!problem) return null;
   // The admin gets the server's reason under a heading. Anyone else gets one
   // sentence that already says it all, so a heading would only repeat it.
-  return <ErrorBox title={isAdmin ? "The stored files could not be opened" : undefined} error={new Error(problem)} className={className} />;
+  return <ErrorBox title={isAdmin ? "Couldn’t open the stored files" : undefined} error={new Error(problem)} className={className} />;
 }

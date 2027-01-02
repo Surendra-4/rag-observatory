@@ -60,7 +60,7 @@ function QuestionSheet({ open, question, onClose }: { open: boolean; question: T
 
   return (
     <Sheet
-      open={open} onClose={onClose} title={question ? "Change this question" : "A test question"} description="A question whose answer you know, and the words that hold it."
+      open={open} onClose={onClose} title={question ? "Change this question" : "A test question"} description="A question you know the answer to, and the text that answers it."
       footer={files.length > 0 && (
         <>
           <NotSaved onSaved={() => done(false)} />
@@ -68,7 +68,7 @@ function QuestionSheet({ open, question, onClose }: { open: boolean; question: T
           <div className="flex flex-wrap items-center gap-3">
             <Button loading={saving} onClick={() => void save(false)}>Save question</Button>
             {!question && <Button variant="secondary" disabled={saving} onClick={() => void save(true)}>Save and write another</Button>}
-            {!isEmpty(draft) && drafts[key] && <Button variant="ghost" disabled={saving} onClick={() => { forget(); setRefusal(null); }}>{question ? "Take back my changes" : "Start over"}</Button>}
+            {!isEmpty(draft) && drafts[key] && <Button variant="ghost" disabled={saving} onClick={() => { forget(); setRefusal(null); }}>{question ? "Discard changes" : "Start over"}</Button>}
           </div>
         </>
       )}

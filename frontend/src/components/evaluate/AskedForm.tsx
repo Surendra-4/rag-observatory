@@ -41,8 +41,8 @@ export function AskedForm({ open, onClose }: { open: boolean; onClose: () => voi
   };
   return (
     <Sheet
-      open={open} onClose={onClose} title="Questions you have asked" description="Tick the ones to measure with, and the words that really answer them."
-      footer={asked.length > 0 && <><NotSaved onSaved={done} /><Button loading={saving} disabled={!chosen.length} onClick={() => void save()}>{chosen.length ? `Take ${plural(chosen.length, "question")}` : "Take them"}</Button></>}
+      open={open} onClose={onClose} title="Questions you have asked" description="Tick the questions to test with, and mark the words that answer them."
+      footer={asked.length > 0 && <><NotSaved onSaved={done} /><Button loading={saving} disabled={!chosen.length} onClick={() => void save()}>{chosen.length ? `Add ${plural(chosen.length, "question")}` : "Add them"}</Button></>}
     >
       {asked.length ? (
         <ul className="-mt-3 divide-y divide-border">
@@ -75,7 +75,7 @@ function One({ asked: { question, at, answer, cited, words }, there, taken, onTa
               label={<span dir="auto" className="text-[0.9375rem]"><mark className="box-decoration-clone rounded-[2px] px-[0.15em] py-[0.05em]">{quote}</mark></span>} description={<cite className="font-display italic"><FileName name={document_name} /></cite>}
             />
           ))}
-          <Checkbox checked={taken.answer} onChange={(on) => onTake({ ...taken, answer: on })} label={<span className="text-[0.9375rem]">The answer it got is right: keep it as the right answer</span>} description={<span className="line-clamp-3">{withoutCitations(answer)}</span>} />
+          <Checkbox checked={taken.answer} onChange={(on) => onTake({ ...taken, answer: on })} label={<span className="text-[0.9375rem]">Save this as the right answer</span>} description={<span className="line-clamp-3">{withoutCitations(answer)}</span>} />
         </div>
       )}
     </li>

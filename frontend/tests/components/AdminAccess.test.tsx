@@ -37,7 +37,7 @@ async function ingestText({ replace = false, share = false } = {}) {
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "First paragraph.\n\nSecond one." } });
   if (share) fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
   if (replace) fireEvent.click(screen.getByLabelText(/^Delete every file on this server first/));
-  fireEvent.click(screen.getByRole("button", { name: replace ? "Delete everything and add" : "Add to the library" }));
+  fireEvent.click(screen.getByRole("button", { name: replace ? "Delete everything and add" : "Add" }));
   await waitFor(() => expect(spy).toHaveBeenCalled());
   return spy.mock.calls[0][0];
 }

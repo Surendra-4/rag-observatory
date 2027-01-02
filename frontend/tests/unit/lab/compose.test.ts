@@ -222,7 +222,7 @@ describe("the settings of a plan", () => {
 
 describe("a plan that makes no sense is refused", () => {
   it("when a graph is to visit cells", () => {
-    const message = "A graph links all passages in one pile, so it cannot be combined with cells. Leave out the cells, or leave out the graph.";
+    const message = "A graph links all the passages together and can’t be combined with cells. Drop one.";
     expect(() => build({ sort: "ivf", visit: "graph" })).toThrow(message);
     expect(problemsOf(planOf({ sort: "imi", visit: "graph" }), standIns, {}, 24)).toEqual([{ key: "sort", message }]);
   });
@@ -304,11 +304,11 @@ describe("the same index in FAISS", () => {
   it.each(named(everyPlan))("%s", (_, plan) => {
     const found = inFaiss(plan, standIns, settings, 24);
     if (plan.sort && plan.visit === "graph") {
-      expect(found).toEqual({ factory: null, why: expect.stringContaining("cannot be combined with cells") });
+      expect(found).toEqual({ factory: null, why: expect.stringContaining("can’t be combined with cells") });
     } else if (plan.keep === "lsh" && plan.sort) {
-      expect(found).toEqual({ factory: null, why: "FAISS keeps signatures of this kind only in one pile, not behind cells." });
+      expect(found).toEqual({ factory: null, why: "FAISS can’t put signatures of this kind behind cells." });
     } else if (plan.keep === "lsh" && plan.visit === "graph") {
-      expect(found).toEqual({ factory: null, why: "FAISS keeps signatures of this kind only in one pile, not behind a graph." });
+      expect(found).toEqual({ factory: null, why: "FAISS can’t put signatures of this kind behind a graph." });
     } else {
       const string = inOrder(plan).map((part) => written[part]).join(",");
       expect(found).toEqual({ factory: string, why: null });

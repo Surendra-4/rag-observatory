@@ -31,7 +31,7 @@ export function ExportRun({ id }: { id: string }) {
       <div className="flex flex-wrap gap-2">
         {FORMS.map(({ as, name }) => <Button key={as} size="sm" variant="secondary" loading={making === as} disabled={making !== null} onClick={() => void keep(as)}>{name}</Button>)}
       </div>
-      <ErrorBox error={error} title="It could not be made" className="mt-3" />
+      <ErrorBox error={error} title="Couldn’t make it" className="mt-3" />
     </div>
   );
 }

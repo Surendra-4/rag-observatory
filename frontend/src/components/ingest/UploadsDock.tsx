@@ -23,7 +23,7 @@ function problemsOf({ result }: Batch) {
   if (!result) return [];
   return [
     ...result.failures.map((file) => ({ ...file, what: "wasn’t added", said: saidOf(result, file.path) })),
-    ...(result.incomplete ?? []).map((file) => ({ ...file, what: "was added, but not whole" })),
+    ...(result.incomplete ?? []).map((file) => ({ ...file, what: "was only partly added" })),
   ];
 }
 
@@ -63,7 +63,7 @@ function sentence(b: Batch): string {
   }
   const [lacking, partly, copies] = [b.result?.failures.length, b.result?.incomplete?.length, copiesOf(b).length];
   const news = [
-    outcome(b), copies && `${copies === 1 ? "The text of 1 file is" : `The texts of ${plural(copies, "file")} are`} in the library already.`,
+    outcome(b), copies && `${copies === 1 ? "The text of 1 file is" : `The texts of ${plural(copies, "file")} are`} already in your files.`,
     lacking && `${notAdded(lacking)}.`, partly && `${notWhole(partly)}.`,
   ];
   return `${title}: ${news.filter(Boolean).join(" ")}${left}`;
@@ -156,7 +156,7 @@ export function UploadsDock() {
               ))}
             </ul>
             {open && uploads.forgetful && (
-              <p className="border-t border-border px-4 py-2.5 text-sm text-fg-muted">This browser stores nothing for this site, so this may show again after a reload.</p>
+              <p className="border-t border-border px-4 py-2.5 text-sm text-fg-muted">This browser isn’t saving data for this site. This may come back after a reload.</p>
             )}
           </div>
         </section>
@@ -179,7 +179,7 @@ function BatchRow({ batch: b, onRetry, onDismiss, stuck }: { batch: Batch; onRet
           {b.names.length > 1 && <span className="shrink-0 whitespace-pre not-italic"> and {plural(b.names.length - 1, "more file")}</span>}
         </p>
         {b.status === "waiting" && (
-          <p className="text-sm text-fg-muted">{stuck ? "Waiting for the files above: try them again or dismiss them." : "Waiting to start"}</p>
+          <p className="text-sm text-fg-muted">{stuck ? "Waiting on the files above. Retry or dismiss them." : "Waiting to start"}</p>
         )}
         {(b.status === "sending" || b.status === "reading") && <Progress batch={b} />}
         {sum && <p className="text-sm text-fg-muted">{sum}</p>}

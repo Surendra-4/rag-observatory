@@ -32,7 +32,7 @@ function keep(key: string, choices: Choices) {
   }
 }
 
-/** A step that can open, as the thread sees it: for "Open every step". */
+/** A step that can open, as the thread sees it: for "Expand all steps". */
 interface Openable {
   open: boolean;
   set: (open: boolean) => void;
@@ -117,7 +117,7 @@ export function Thread({ title, titleHidden, labelledBy, large, description, eac
             variant="ghost" size="sm" onClick={() => steps.forEach((step) => step.set(!allOpen))}
             className={cn("order-last -me-4 ms-auto [@container(min-width:26rem)]:order-none", steps.size < 2 && "invisible")}
           >
-            <Swap end show={allOpen ? "close" : "open"} labels={{ open: `Open every ${each}`, close: `Close every ${each}` }} />
+            <Swap end show={allOpen ? "close" : "open"} labels={{ open: `Expand all ${each}s`, close: `Collapse all ${each}s` }} />
           </Button>
         )}
         {description && <div className="basis-full"><p className="mb-3 max-w-[50ch] text-fg-muted">{description}</p></div>}
@@ -193,7 +193,7 @@ export function ThreadStep({ id, anchor, n, name, term, explanation, result, sta
   };
   const latestSet = React.useRef(set);
   React.useLayoutEffect(() => { latestSet.current = set; });
-  // Before the first paint, so that "Open every step" cannot come late and push the steps down.
+  // Before the first paint, so that "Expand all steps" cannot come late and push the steps down.
   React.useLayoutEffect(() => (opens ? join(id, { open, set: (next) => latestSet.current(next) }) : undefined), [id, opens, open, join]);
 
   const Name = `h${level + 1}` as "h3" | "h4";

@@ -58,17 +58,17 @@ export function Averages({ run, about, onAbout, caption }: { run: Pick<WholeRun,
                     <span className={cn("block h-full forced-colors:bg-[CanvasText]", lit ? "bg-accent" : "bg-ink")} style={{ width: value > 0 ? `max(${Math.min(1, value) * 100}%, 2px)` : 0 }} />
                   </span>
                 )}
-                {times && values.length > 1 && <span className="text-sm text-fg-muted">The middle one {written(unit, times.middle)}, the slowest {written(unit, times.slowest)}</span>}
+                {times && values.length > 1 && <span className="text-sm text-fg-muted">Median {written(unit, times.middle)}, slowest {written(unit, times.slowest)}</span>}
                 {value === null && <span className="text-sm text-fg-muted">{entry.state === "done" ? "It says nothing about any of these questions." : "No question has a value yet."}</span>}
               </span>
             </li>
           );
         })}
       </ul>
-      {partial && <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">Under a value, “{partial} of {results.length}” says how many questions it is the average of. The metric says nothing about the others, which is not the same as 0.</p>}
+      {partial && <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">“{partial} of {results.length}” under a value means it averages only those questions. The others have no score, which isn’t 0.</p>}
       {places.length > 0 && (
         <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">
-          The first right passage stood {places.map(([place, n], i) => `${i ? (i === places.length - 1 ? " and " : ", ") : ""}${place === null ? "nowhere" : `in ${formatPlace(place)} place`} for ${plural(n, "question")}`).join("")}.
+          The first right passage was {places.map(([place, n], i) => `${i ? (i === places.length - 1 ? " and " : ", ") : ""}${place === null ? "nowhere" : `in ${formatPlace(place)} place`} for ${plural(n, "question")}`).join("")}.
         </p>
       )}
     </Figure>

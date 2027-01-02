@@ -61,7 +61,7 @@ function chooseAndAdd(where: HTMLElement) {
   fireEvent.drop(within(where).getByRole("button", { name: /^Drop files here/ }), {
     dataTransfer: { files: [file("Gas bill.txt", 1024), file("Boiler manual.pdf", 20 * MB)] },
   });
-  fireEvent.click(within(where).getByRole("button", { name: "Add to the library" }));
+  fireEvent.click(within(where).getByRole("button", { name: "Add" }));
 }
 
 /** The uploads dock, by its title: once there are files, "Delete all files" is a region of the page too. */

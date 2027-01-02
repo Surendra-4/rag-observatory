@@ -37,7 +37,7 @@ export function UsagePanel() {
     <>
       <div className="mb-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <p className="max-w-[50ch] text-fg-muted">
-          What all accounts but the admin’s did here, added up, for days that are over. A number with fewer than 3 accounts behind it is not given.
+          Totals for all non-admin accounts, past days only. Counts from fewer than 3 accounts are hidden.
         </p>
         {report?.on !== false && (
           <SegmentedControl
@@ -46,7 +46,7 @@ export function UsagePanel() {
           />
         )}
       </div>
-      {error ? <ErrorBox title="How the site is used could not be loaded" error={error} onRetry={retry} />
+      {error ? <ErrorBox title="Couldn’t load usage" error={error} onRetry={retry} />
         : !report ? <Waiting label="Loading how the site is used" />
           : !report.on ? (
             <Note title="Counting is off on this server">
@@ -72,7 +72,7 @@ function Report({ report: { days, active, features, path, public: pages, not_cou
           : <p className="mt-2">On each of these days fewer than 3 accounts used the site.</p>}
       </Block>
 
-      <Block title="What was done" description="How often, and how it went from day to day. All rows have one scale. A row leaves out the days on which fewer than 3 accounts did it.">
+      <Block title="What was done" description="Daily counts on one scale. Days with under 3 accounts are left out.">
         {told.length > 0 && <Rows rows={told} days={days} />}
         {untold.length > 0 && (
           <p className={cn("max-w-[50ch] text-fg-muted", told.length ? "mt-4" : "mt-2")}>
@@ -81,7 +81,7 @@ function Report({ report: { days, active, features, path, public: pages, not_cou
         )}
       </Block>
 
-      <Block title="From signing up to building an index" description="The accounts made in this time, and how many of those have done each of the others at least once.">
+      <Block title="From signing up to building an index" description="New accounts in this period, and how many did each step.">
         <ol className="mt-4 divide-y divide-border border-b border-t border-border border-t-accent">
           {steps.map(({ key, name, count }) => (
             <li key={key} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)]">
@@ -92,7 +92,7 @@ function Report({ report: { days, active, features, path, public: pages, not_cou
         </ol>
       </Block>
 
-      <Block title="Pages opened by visitors who are not signed in" description="One number for each page and day. Nothing tells one visitor from another, so these are visits and not people.">
+      <Block title="Pages opened by visitors who are not signed in" description="Views of each page per day. These are visits, since visitors aren’t told apart.">
         <Rows rows={read} days={days} />
       </Block>
 

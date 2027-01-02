@@ -48,7 +48,7 @@ export function RunIt({ onWrite }: { onWrite: () => void }) {
     <RoomPart id="run" description={<>Every question of “{open.answer!.entry.name}” goes through the pipeline, and the {plural(chosen.length, "metric")} you ticked {chosen.length === 1 ? "is" : "are"} worked out.</>}>
       <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 max-w-[34rem] space-y-7">
-          <Field label="Pipeline" htmlFor={pipelineId} hint={<>What you save in <Link href="/build" className="link">Build</Link> stands here too.</>}>
+          <Field label="Pipeline" htmlFor={pipelineId} hint={<>What you save in <Link href="/build" className="link">Build</Link> shows up here too.</>}>
             <Select
               id={pipelineId} value={pipeline ?? ""} onChange={(e) => room.setPipeline(e.target.value || null)}
               options={[{ value: "", label: pipelineName(null) }, ...(pipelines ?? []).map(({ id, name }) => ({ value: id, label: name }))]}
@@ -56,7 +56,7 @@ export function RunIt({ onWrite }: { onWrite: () => void }) {
           </Field>
           <Slider
             label="How many passages count" value={k} min={1} max={MOST_K} onChange={room.setK} format={(value) => (value === 1 ? "the first" : `the first ${value}`)}
-            aside={<span className="text-sm text-fg-muted">K</span>} description="For the metrics that look at the top of what was found. Compare two runs with the same number."
+            aside={<span className="text-sm text-fg-muted">K</span>} description="For top-k metrics. Use the same k when comparing runs."
           />
           {judges && (
             <Slider
@@ -81,7 +81,7 @@ export function RunIt({ onWrite }: { onWrite: () => void }) {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <Button loading={preparing} disabled={!chosen.length} onClick={() => void room.prepare()}>Measure {plural(n, "question")}</Button>
             <p className="max-w-[46ch] text-pretty text-[0.9375rem] text-fg-muted">
-              {chosen.length ? `This takes ${plural(n, "search", "searches")}, one for each question. If it needs the chat model too, you are told how many calls and how long that takes before anything starts.` : <>Nothing is ticked. <button type="button" onClick={() => goTo("measure")} className="link">Choose what to measure</button></>}
+              {chosen.length ? `Uses ${plural(n, "search", "searches")}, one per question. If it needs the chat model too, you’ll see the calls and time before it starts.` : <>Nothing is ticked. <button type="button" onClick={() => goTo("measure")} className="link">Choose what to measure</button></>}
             </p>
           </div>
         )}
@@ -150,7 +150,7 @@ function Progress() {
         : (
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Button variant="secondary" size="sm" onClick={room.stop}>Stop here</Button>
-            <p className="max-w-[50ch] text-pretty text-sm text-fg-muted">The run keeps its place. You can close this page and go on another time.</p>
+            <p className="max-w-[50ch] text-pretty text-sm text-fg-muted">Progress is saved. You can close this page and resume later.</p>
           </div>
         )}
       {going.state === "failed" && <p className="mt-3 text-sm text-fg-muted">What was measured so far is kept.</p>}
@@ -165,7 +165,7 @@ function Waits({ until, why }: { until: number; why?: string | null }) {
   return (
     <Note className="mt-5" title={long ? `It goes on ${clock(until)}` : `It goes on in ${longFor(left)}`}>
       {why && <p>{why}</p>}
-      <p>{long ? "It goes on by itself if this page is open then. If not, press “Go on” when you come back." : "It goes on by itself while this page is open."}</p>
+      <p>{long ? "It resumes on its own if this page is open then. If not, press “Resume”." : "It keeps going while this page is open."}</p>
     </Note>
   );
 }
@@ -194,7 +194,7 @@ function Unfinished({ runs }: { runs: readonly RunEntry[] }) {
         {left.map(({ id, pipeline_name, test_set_name, done, of, goes_on_at, why }) => (
           <li key={id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5">
             <p className="min-w-0"><cite className="font-display text-[1.0625rem] italic"><bdi>{pipelineName(pipeline_name)}</bdi></cite> <span className="text-[0.9375rem] text-fg-muted">on “{test_set_name}”, {formatNumber(done)} of {plural(of, "question")}{goes_on_at !== null && goes_on_at * 1000 > Date.now() && <>. It can go on {clock(goes_on_at * 1000)}{why ? <>: {why}</> : "."}</>}</span></p>
-            <Button size="sm" variant="secondary" aria-label={`Go on with ${pipelineName(pipeline_name)} on ${test_set_name}`} onClick={() => { void room.openRun(id); void room.go(id); }}>Go on</Button>
+            <Button size="sm" variant="secondary" aria-label={`Resume ${pipelineName(pipeline_name)} on ${test_set_name}`} onClick={() => { void room.openRun(id); void room.go(id); }}>Resume</Button>
           </li>
         ))}
       </ul>

@@ -62,7 +62,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
     <>
       <PageHeader
         title="Files" plate={plate}
-        description={empty ? "Add a file. You can then watch it being read, cut into passages and turned into vectors." : files && describe(files)}
+        description={empty ? "Add a file and watch it get ready for search." : files && describe(files)}
         actions={!!files?.length && <Button onClick={() => setAdding(true)}><PlusIcon />Add files</Button>}
       />
       <LibraryProblem problem={status?.library_problem} className="mb-8" />
@@ -71,7 +71,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       {/* A server that could not open its stored files has an empty list too. One problem is enough: the list has its own. */}
       {files && !error && (
         <ErrorBox
-          title="The library could not be checked, so files may be missing here"
+          title="Couldn’t refresh your files, so some may be missing"
           error={unchecked}
           onRetry={() => {
             check();
@@ -87,7 +87,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       {/* Everyone who signs in deletes their own. Where nobody signs in, whoever does is the admin, and all of it goes. */}
       {!!files?.length && !!user && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
 
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, cut into passages and turned into vectors. Then you can ask about them.">
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They get split into passages and indexed. Then ask about them.">
         {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
         <IngestForm onAdded={refreshLibrary} onPartlyAdded={refreshLibrary} onQueued={() => setAdding(false)} />
       </Sheet>
@@ -259,13 +259,13 @@ function WhoCan({ shared }: { shared: boolean | undefined }) {
 
 /** What the admin's panel says where nobody signs in: everything on the server goes. */
 const ALL_OF_IT = {
-  title: "Delete every file", description: "Removes every file on this server, other people’s too. This can’t be undone.",
-  confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file was deleted from the library.",
+  title: "Delete every file", description: "Deletes every file on this server, including other people’s. This can’t be undone.",
+  confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file on the server was deleted.",
 };
 
 /** And where people sign in: only their own files go, which is all the list holds, the admin's as anyone else's. */
 const OWN_FILES = {
-  title: "Delete all files", description: "Removes every file of yours. Other people’s files stay. This can’t be undone.",
+  title: "Delete all files", description: "Deletes all your files. Other people’s stay. This can’t be undone.",
   confirm: "Delete them", gone: "Your files were deleted", goneInPart: "Your files were deleted.",
 };
 
@@ -296,7 +296,7 @@ function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary
       const at = document.activeElement;
       if (!at || at === document.body || question.current?.contains(at)) document.getElementById("main")?.focus({ preventScroll: true });
     } catch (e) {
-      toast(e instanceof Error ? e.message : "The files could not be deleted", "problem");
+      toast(e instanceof Error ? e.message : "Couldn’t delete the files", "problem");
     } finally {
       setDeleting(false);
       setConfirming(false);

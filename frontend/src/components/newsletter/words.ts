@@ -2,4 +2,4 @@
 // server can draw them before it does.
 
 export const CONFIRM_TITLE = "Confirm your sign-up";
-export const STOP_TITLE = "Stop the mails about new findings?";
+export const STOP_TITLE = "Stop emails about new findings?";

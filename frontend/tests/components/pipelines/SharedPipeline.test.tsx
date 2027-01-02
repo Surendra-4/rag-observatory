@@ -89,7 +89,7 @@ describe("what a stranger wrote", () => {
   it("is set apart from what the site says, with what it would do", async () => {
     open(theirs);
     const part = (await screen.findByRole("heading", { name: "Written by whoever made this link" })).closest("section")!;
-    expect(within(part).getByText(/goes to the chat model with each of your questions and with passages of your files/)).toBeInTheDocument();
+    expect(within(part).getByText(/goes to the model with your questions and passages/)).toBeInTheDocument();
     expect(within(part).getByText(HOSTILE).tagName).toBe("BLOCKQUOTE");
   });
 
@@ -118,7 +118,7 @@ describe("taking it", () => {
 
   it("says so where nothing differs", async () => {
     open(byHand({}));
-    expect(await screen.findByText(/does everything as the site does it/)).toBeInTheDocument();
+    expect(await screen.findByText(/It’s all default/)).toBeInTheDocument();
   });
 
   it("is for someone with an account: a visitor finds the way in, and the pipeline does not go along in the address", async () => {
@@ -128,7 +128,7 @@ describe("taking it", () => {
     const ways = screen.getAllByRole("link").map((one) => one.getAttribute("href"));
     expect(ways).toEqual(expect.arrayContaining(["/signup?next=%2Fp", "/login?next=%2Fp"]));
     expect(ways.join()).not.toContain(link.slice(3, 20));
-    expect(screen.getByText(/open the link again/)).toBeInTheDocument();
+    expect(screen.getByText(/reopen the link/)).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 
@@ -147,21 +147,21 @@ describe("taking it", () => {
     open(link);
     fireEvent.change(await screen.findByLabelText("Name it"), { target: { value: "From Ben" } });
     expect(sent).toEqual([]);
-    fireEvent.click(button("Take this pipeline"));
-    expect(await screen.findByText(/is with your pipelines now/)).toBeInTheDocument();
+    fireEvent.click(button("Copy this pipeline"));
+    expect(await screen.findByText(/^Added “From Ben” to your pipelines$/)).toBeInTheDocument();
     expect(sent.map(({ method, path }) => `${method} ${path}`)).toEqual(["POST /api/v1/pipelines"]);
     expect(sent[0].body).toEqual({ name: "From Ben", pipeline: { ...DEFAULTS, cutting: { ...DEFAULTS.cutting, by: "headings" }, sent: { ...DEFAULTS.sent, count: 5 } } });
     await waitFor(() => expect(screen.getByRole("link", { name: "Open Build" })).toHaveFocus());
-    expect(screen.queryByRole("button", { name: "Take this pipeline" })).toBeNull(); // not a second time by mistake
+    expect(screen.queryByRole("button", { name: "Copy this pipeline" })).toBeNull(); // not a second time by mistake
   });
 
   it("says what the server says when it does not take it, and lets one try again", async () => {
     signIn();
     answer = () => json({ code: "too_many_pipelines", message: "An account can have up to 5 pipelines. Delete one first, or change one that you have." }, 409);
     open(link);
-    fireEvent.click(await screen.findByRole("button", { name: "Take this pipeline" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy this pipeline" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("An account can have up to 5 pipelines.");
-    expect(button("Take this pipeline")).toBeEnabled();
+    expect(button("Copy this pipeline")).toBeEnabled();
   });
 
   it("follows the address when another link is opened in its place", async () => {

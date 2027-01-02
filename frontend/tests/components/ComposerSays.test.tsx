@@ -33,7 +33,7 @@ describe("what is said by the question box", () => {
   it("is that an AI answers and no person, that it can be wrong and to check the passages, whatever is chosen", async () => {
     await act(async () => { render(<UploadsProvider account="asha"><AskProvider><main id="main" tabIndex={-1}><Room /></main></AskProvider></UploadsProvider>); });
     const form = screen.getByRole("textbox", { name: "Question" }).closest("form")!;
-    const said = () => within(form).getByText("AI answers, not a person. It can be wrong: check the passages.");
+    const said = () => within(form).getByText("Answers are written by AI and can be wrong. Check the passages.");
     expect(said()).toBeInTheDocument();
     // It neither comes nor goes, so the box does not move.
     await act(async () => ctx.setMode("passages"));

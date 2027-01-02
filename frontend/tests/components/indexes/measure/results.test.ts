@@ -173,7 +173,7 @@ describe("a setting in words", () => {
   it("says which run the device was busy in, when fewer comparisons took clearly longer", () => {
     const run = (nprobe: number, median: number, compared: number) => benchmarkOf({ settings: { nprobe }, median, compared });
     const moved = (now: Benchmark, before: Benchmark) => whatMoved(CLUSTERS, [now, before]);
-    const busy = "Fewer comparisons should take less time, so this device was busy with something else in the run with 2. Measure that one again.";
+    const busy = "Fewer comparisons should take less time. This device was busy during the 2 run. Measure it again.";
     expect(moved(run(7, 0.63, 132), run(2, 0.76, 52))).toContain(busy);
     expect(moved(run(2, 0.76, 52), run(7, 0.63, 132))).toContain(busy);
     expect(moved(run(7, 0.7, 132), run(2, 0.76, 52))).not.toContain("busy");

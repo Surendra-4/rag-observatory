@@ -101,7 +101,7 @@ class RecipeSpec:
 
 # Each has the name the interface gives it, and in brackets the one FAISS or this API does.
 _P_M = RecipeParam("M", "Links per passage (M)", "int", 32, 4, 128,
-                   "How many neighbors a new passage is linked to. More links find more and take more "
+                   "How many neighbours a new passage is linked to. More links find more and take more "
                    "memory.", "hnsw")
 _P_EFC = RecipeParam("efConstruction", "Candidates while building (efConstruction)", "int", 200, 8, 1000,
                      "How many near passages are considered before a new one gets its links. More make "
@@ -186,7 +186,7 @@ RECIPES: Dict[str, RecipeSpec] = {
     ),
     "hnsw": RecipeSpec(
         "hnsw", "Graph (HNSW)", IndexMode.BASIC, False,
-        "Links each vector to others near it, and follows the links toward the "
+        "Links each vector to others near it, and follows the links towards the "
         "question. Fast, finds nearly everything and needs no training. The links "
         "take memory on top of the vectors.",
         params=[_P_M, _P_EFC, _P_EFS],
@@ -218,7 +218,7 @@ RECIPES: Dict[str, RecipeSpec] = {
     "ivf_hnsw": RecipeSpec(
         "ivf_hnsw", "Clusters with a graph (IVF-HNSW)", IndexMode.ADVANCED, True,
         "Clusters that finds the nearest cells by following a graph, instead of "
-        "comparing the question with the center of every cell. That saves time "
+        "comparing the question with the centre of every cell. That saves time "
         "with many thousands of cells, and gains nothing with few.",
         params=[_P_NLIST, _P_NPROBE, _P_M],
         latency_class=LatencyClass.FAST, training_cost=TrainingCost.MODERATE,

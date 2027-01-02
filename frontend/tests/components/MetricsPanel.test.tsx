@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MetricsPanel } from "@/components/dashboard/MetricsPanel";
-import { isCheck, nameOf } from "@/components/dashboard/requests";
+import { isCheck, isKnown } from "@/components/dashboard/requests";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ user: { is_admin: true } }) }));
 
@@ -43,7 +43,7 @@ describe("MetricsPanel", () => {
   it("says what did not load, and that the page keeps trying", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ code: "internal_error", message: "Something went wrong on the server." }), { status: 500, headers: { "Content-Type": "application/json" } }));
     render(<MetricsPanel />);
-    expect(await screen.findByText("The numbers did not load. This page keeps trying by itself.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load the numbers. Retrying.")).toBeInTheDocument();
   });
 
   it("renders counters and histograms when data arrives", async () => {
@@ -80,7 +80,7 @@ describe("MetricsPanel", () => {
     );
 
     render(<MetricsPanel />);
-    expect(await screen.findByText("Counted since it started, 12s ago. Updates every 5 seconds.")).toBeInTheDocument();
+    expect(await screen.findByText("Counted since the last restart, 12s ago. Updates every 5 seconds.")).toBeInTheDocument();
     expect(screen.getByText("Searches").nextSibling).toHaveTextContent(/^42$/);
     expect(screen.getByText("Searches with a second reading").nextSibling).toHaveTextContent("5");
     // No share of all searches: the app's own can never be answered from the cache.
@@ -95,10 +95,10 @@ describe("MetricsPanel", () => {
       "Answering a question1 time in the last 5 minutesTypical2 sSlow2 sSlowest 1%2 s",
     ]);
     // Told apart by their lengths: which of them is the dark one depends on the theme.
-    expect(screen.getByText(/^Half of all runs/)).toHaveTextContent("the typical time (the shorter bar), and 19 in 20 within the slow one (the longer bar).");
+    expect(screen.getByText(/^Short bar is the median/)).toHaveTextContent("long bar the 95th percentile.");
 
     fireEvent.click(screen.getByRole("tab", { name: "Requests" }));
-    expect(screen.getByRole("row", { name: /^Searches/ })).toHaveTextContent(/^Searches\/search42$/);
+    expect(screen.getByRole("row", { name: /\/search/ })).toHaveTextContent(/^\/search42$/);
   });
 
   it("speaks of the timings that the server keeps", () => {
@@ -161,8 +161,8 @@ describe("MetricsPanel", () => {
     expect((await screen.findByText("Errors", { selector: "dt" })).parentElement).toHaveTextContent(/^Errors1From the chat model$/);
     fireEvent.click(screen.getByRole("tab", { name: "Requests" }));
     expect(screen.getByText("2 requests. None failed.")).toBeInTheDocument();
-    expect(screen.getByText(/^What the site and other programs asked/)).toHaveTextContent(
-      "A request failed if the server answered it with an error, 500 or higher. An answer that the chat model broke off, or a file that could not be read, can belong to a request that did not fail: Overview counts those under Errors.",
+    expect(screen.getByText(/^Requests from the site and API clients/)).toHaveTextContent(
+      "Failed means a 5xx. A cut-off answer or unreadable file may not fail the request, but Overview counts it under Errors.",
     );
   });
 
@@ -180,7 +180,7 @@ describe("MetricsPanel", () => {
       window.history.replaceState(null, "", "/dashboard?tab=requests");
       fetchMock.mockResolvedValue(snapshotResponse({ uptime_s: 1, labeled_counters: { requests_total: requests(...counts) } }));
       render(<MetricsPanel />);
-      await screen.findByText(/^What the site and other programs asked/);
+      await screen.findByText(/^Requests from the site and API clients/);
     };
     const lines = () => screen.getAllByRole("row").slice(1).map((row) => row.textContent);
 
@@ -192,16 +192,16 @@ describe("MetricsPanel", () => {
       );
       expect(screen.getByText("114 requests. 3 failed, 6 were refused.")).toBeInTheDocument();
       expect(lines()).toEqual([
-        "Checks of the serverFailed, 503/status2", "QuestionsFailed, 500/ask1",
-        "Addresses that do not existRefused, 404/wp-login.php5", "Sign-insRefused, 401/auth/login1",
-        "The list of files/documents93", "Questions/ask12",
+        "Server checksFailed, 503/status2", "Failed, 500/ask1",
+        "Addresses that don’t existRefused, 404/wp-login.php5", "Refused, 401/auth/login1",
+        "/documents93", "/ask12",
       ]);
     });
 
     it("are said to be refused where none failed", async () => {
       await open(["/documents", "200", 9], ["/documents/{doc_id}", "404", 1]);
       expect(screen.getByText("10 requests. None failed, 1 was refused.")).toBeInTheDocument();
-      expect(lines()[0]).toBe("One fileRefused, 404/documents/{doc_id}1"); // an address that is there, though the file is not
+      expect(lines()[0]).toBe("Refused, 404/documents/{doc_id}1"); // an address that is there, though the file is not
     });
 
     it("show ten kinds, and the rest when asked", async () => {
@@ -213,11 +213,11 @@ describe("MetricsPanel", () => {
       expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
     });
 
-    it("have a plain name for every address that the server has", () => {
+    it("knows every address that the server has", () => {
       expect(Object.keys(ROUTES).length).toBeGreaterThan(50);
       // On a second router of its file: the reading above has to see those too.
       expect(Object.keys(ROUTES)).toContain("/newsletter/stop");
-      expect(Object.keys(ROUTES).filter((address) => !nameOf(address) && !isCheck(address))).toEqual([]);
+      expect(Object.keys(ROUTES).filter((address) => !isKnown(address) && !isCheck(address))).toEqual([]);
     });
   });
 

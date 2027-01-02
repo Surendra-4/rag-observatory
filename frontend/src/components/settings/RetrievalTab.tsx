@@ -27,19 +27,19 @@ import { Line, LINES } from "./Lines";
  */
 
 const SWITCHES = [
-  { key: "reranker_enabled", step: "second_reading", id: "reranker", hint: "A second model reads the best passages again and puts them in a better order, which takes a little longer." },
-  { key: "expansion_enabled", step: "question_rewriting", id: "query-expansion", hint: "The chat model puts the question in other ways, which finds more but makes every search wait for it." },
+  { key: "reranker_enabled", step: "second_reading", id: "reranker", hint: "Reranks the best passages with a second model. A bit slower." },
+  { key: "expansion_enabled", step: "question_rewriting", id: "query-expansion", hint: "Rephrases the question with the chat model. Finds more, but slower." },
 ] as const satisfies readonly { key: string; step: SetupStep; id: GlossaryId; hint: string }[];
 
 /** How the chat model can reword a question. `count` is how many it writes, `most` what the server takes. */
 const METHODS = [
   {
     method: "multi_query", id: "multi-query", count: "expansion_multi_query_count", label: "How many other wordings", most: 10,
-    hint: "Finds passages that put things in other words than the question, but a wording can stray from what was meant.",
+    hint: "Finds passages worded differently, but can drift from what you meant.",
   },
   {
     method: "hyde", id: "hyde", count: "expansion_hyde_count", label: "How many imagined answers", most: 5,
-    hint: "Finds passages that are like an answer the chat model makes up, but a wrong guess leads astray.",
+    hint: "Searches with a draft answer from the chat model. A wrong draft pulls results off course.",
   },
 ] as const satisfies readonly { method: RewordingMethod; id: GlossaryId; count: string; label: string; most: number; hint: string }[];
 
@@ -103,13 +103,13 @@ export function RetrievalTab({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-6">
-      <ErrorBox title="The search settings did not load" error={unread} onRetry={load} />
+      <ErrorBox title="Couldn’t load the search settings" error={unread} onRetry={load} />
       {/* Without it nothing here says why the server would refuse a switch. */}
-      <ErrorBox title="What this server leaves out could not be loaded, so it may refuse a switch here." error={unknown} onRetry={reload} />
+      <ErrorBox title="Couldn’t load what’s off on this server, so it may refuse a switch here." error={unknown} onRetry={reload} />
       {saved?.problem && <Note tone="warning">{saved.problem}</Note>}
       {live && (
         <>
-          <Panel title="How files are searched" description="A change counts from the next search on. Nothing needs rebuilding.">
+          <Panel title="How files are searched" description="Applies from the next search. No rebuild.">
             <ul className={LINES}>
               {SWITCHES.map(({ key, step, id, hint }) => {
                 const left = setup?.left_out.find((one) => one.step === step);
@@ -128,7 +128,7 @@ export function RetrievalTab({ onChanged }: { onChanged?: () => void }) {
           </Panel>
           {/* Off, there is nothing for these to steer. */}
           {!!live.expansion_enabled && <Rewording live={live} saving={saving} />}
-          <Panel title="Shortlist and merging" description="A number is saved when you leave its field.">
+          <Panel title="Shortlist and merging" description="Numbers save when you leave the field.">
             <ul className={LINES}>
               {NUMBERS.map(({ key, id, hint, min, max }) => (
                 <NumberLine key={key} of={key} id={id} label={termOf(id).name} term={<TermPill {...explained(id, hint)} />} min={min} max={max} value={Number(live[key])} saving={saving} />
@@ -153,7 +153,7 @@ function Rewording({ live, saving }: { live: Live; saving: Saving }) {
     saving.save("expansion_strategies", METHODS.map((one) => one.method).filter((one) => (one === method ? on : used.includes(one))));
   };
   return (
-    <Panel title="How a question is reworded" description="A number is saved when you leave its field.">
+    <Panel title="How a question is reworded" description="Numbers save when you leave the field.">
       <ul className={LINES}>
         {METHODS.map(({ method, id, count, label, most, hint }) => {
           const on = used.includes(method);
@@ -260,7 +260,7 @@ function Failed({ change, of }: { change: Change | null; of: string }) {
 function LeftOut({ children }: { children: React.ReactNode }) {
   return (
     <p className="max-w-[62ch] pb-2 text-sm text-fg-muted">
-      <span className="me-2 inline-flex items-center gap-1.5 font-semibold text-fg"><MinusIcon />Left out</span>
+      <span className="me-2 inline-flex items-center gap-1.5 font-semibold text-fg"><MinusIcon />Not available</span>
       {children}
     </p>
   );

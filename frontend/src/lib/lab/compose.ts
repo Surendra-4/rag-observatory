@@ -71,7 +71,7 @@ export function numbersFor({ key }: ParamSpec, plan: Plan, parts: Parts, setting
   return ofChange ? dim : numbersLeft(plan, parts, settings, dim);
 }
 
-const CELLS_AND_GRAPH = "A graph links all passages in one pile, so it cannot be combined with cells. Leave out the cells, or leave out the graph.";
+const CELLS_AND_GRAPH = "A graph links all the passages together and can’t be combined with cells. Drop one.";
 
 /**
  * What makes no sense about a plan with these settings, for vectors of `dim` numbers, in words for the person who chose
@@ -114,7 +114,7 @@ export function inFaiss(plan: Plan, parts: Parts, settings: Settings, dim: numbe
   const { change, sort, keep, visit } = partsOf(plan, parts);
   const none = (why: string): InFaiss => ({ factory: null, why });
   if (sort && visit) return none(CELLS_AND_GRAPH);
-  if (plan.keep === "lsh" && (sort || visit)) return none(`FAISS keeps signatures of this kind only in one pile, not behind ${sort ? "cells" : "a graph"}.`);
+  if (plan.keep === "lsh" && (sort || visit)) return none(`FAISS can’t put signatures of this kind behind ${sort ? "cells" : "a graph"}.`);
   const left = numbersLeft(plan, parts, settings, dim);
   const cuts = [...(plan.sort === "imi" ? [2] : []), ...(plan.change === "opq" || plan.keep === "pq" ? [settings.m] : [])];
   const uneven = cuts.find((pieces) => left % pieces !== 0);

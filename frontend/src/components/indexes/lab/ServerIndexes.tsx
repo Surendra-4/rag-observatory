@@ -24,7 +24,7 @@ function ForEveryone() {
     <RoomSection
       id="server-indexes"
       title="Server indexes"
-      description="This server also has indexes of its own, and only the admin can build them and choose the one that answers questions."
+      description="The server has its own indexes too, managed by the admin."
     />
   );
 }

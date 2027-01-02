@@ -42,7 +42,7 @@ export function IndexesRoom({ plate }: { /** The engraving beside its title. */ 
     <LabRoomProvider>
       <Builds>
         <PageHeader
-          title="Indexes" description="Build your own indexes over your passages, measure them, and see what each one saves and what it misses." plate={plate}
+          title="Indexes" description="Try different indexes on your passages and compare speed and accuracy." plate={plate}
           actions={<MainAction />}
         />
         {/* The list is narrower than on the reading pages, and leaves the table of indexes the width it needs for its columns. */}

@@ -64,7 +64,7 @@ function whatHappened({ count, files, picked, question, nearest, marks, checked,
   const searched = (first: string, comparedWith: string) => `; the search ${inARow([first, `compared ${question} with ${comparedWith}`, ...outcome])}`;
   switch (index?.kind) {
     case "cells":
-      if (index.opened === null) return `; each line ties a dot to the ${index.centred ? "center" : "middle"} of its cell`;
+      if (index.opened === null) return `; each line ties a dot to the ${index.centred ? "centre" : "middle"} of its cell`;
       return searched(`opened ${formatNumber(index.opened)} of them`, inShort(index.compared, thing, index.keep));
     case "leaves":
       if (index.opened === null) return "; each line ties a dot to the middle of its leaf";

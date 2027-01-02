@@ -70,7 +70,7 @@ describe("what is said of an answer while it comes", () => {
     await come({ type: "done", request_id: "r", answer, metrics: METRICS });
     expect(heard).toEqual([
       "Looking through your files.", "Writing the answer.", "Guests may stay three weeks.",
-      "Pets need consent.", "That is the whole answer. It cites 2 passages.",
+      "Pets need consent.", "Answer complete. It cites 2 passages.",
     ]);
   });
 

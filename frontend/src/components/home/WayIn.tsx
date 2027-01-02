@@ -28,7 +28,7 @@ export function RoomLink({ room, ...rest }: { room: string } & Omit<React.Compon
 }
 
 /** The one thing to do first: the example is on this page, and asks for no account. */
-export const StartWithExample = () => <a href="#example" className={buttonClass({ size: "lg" })}>Start with the example</a>;
+export const StartWithExample = () => <a href="#example" className={buttonClass({ size: "lg" })}>Try the example</a>;
 
 /** Of no use to someone who has an account. */
 export const SigningUp = ({ className }: { className?: string }) => (useSignedIn() ? null : <p className={className}>Signing up costs nothing.</p>);

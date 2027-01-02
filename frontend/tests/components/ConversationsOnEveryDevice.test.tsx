@@ -125,7 +125,7 @@ describe("conversations on every device", () => {
     await press(/^How long can guests stay\?/);
     const earlier = within(screen.getByRole("region", { name: "Earlier in this conversation" }));
     expect(earlier.getByRole("button", { name: "Passage 1, from File 1" })).toBeInTheDocument();
-    expect(earlier.getByText("Its steps were not kept.")).toBeInTheDocument();
+    expect(earlier.getByText("Steps weren’t saved.")).toBeInTheDocument();
     await act(async () => { fireEvent.click(earlier.getByRole("button", { name: "Passage 1, from File 1" })); });
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Guests may stay for up to three weeks in a row.");
 
@@ -136,13 +136,13 @@ describe("conversations on every device", () => {
     await press(/^How long can guests stay\?/);
     const then = within(screen.getByRole("region", { name: "Earlier in this conversation" }));
     expect(then.queryByRole("button", { name: /^Passage 1/ })).toBeNull();
-    expect(then.getByText("Its sources and steps were not kept.")).toBeInTheDocument();
+    expect(then.getByText("Sources and steps weren’t saved.")).toBeInTheDocument();
     await act(async () => { fireEvent.click(then.getByRole("button", { name: "Why?" })); });
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Its sources are gone too.");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Sources are gone too.");
   });
 
   it("says on the other device too that an answer stops early", async () => {
-    const ROOM = /^The model ran out of room, so this answer stops early\./;
+    const ROOM = /^This stops early because the model hit its length limit\./;
     await open();
     answerWith("Three weeks, and pets", false, true);
     await ask("What does the lease say?");
@@ -219,12 +219,12 @@ describe("conversations on every device", () => {
     await open();
     await ask("And what do they eat?");
     expect(server.questions("alice")).toEqual([["And what do they eat?"]]);
-    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, 4 after merging, 2 to the model")).toBeInTheDocument();
 
     await conversationsApi.syncConversations({ have: {}, changed: [{ id: "phone", at: 1, look_in: null, turns: [{ id: "t", question: "Asked on the phone?", mode: "answer", answer: "Yes.", state: "done", sources: [], before: null }] }] });
     await comeBack(60);
     expect(ctx.conversations).toHaveLength(2);
-    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, merged 4, sent on 2")).toBeInTheDocument();
+    expect(screen.getByText("Searched 2 passages: 4 by meaning + 3 by words, 4 after merging, 2 to the model")).toBeInTheDocument();
   });
 
   it("closes a conversation that was deleted on another device", async () => {
@@ -358,7 +358,7 @@ describe("conversations on every device", () => {
   });
 
   describe("when it does not work", () => {
-    const LATE = "This list couldn’t be brought up to date, so it may differ from your other devices.";
+    const LATE = "Couldn’t sync this list. Other devices may differ.";
 
     it("says so, tries again by itself a few times, and goes on when the server is back", async () => {
       await open();

@@ -78,7 +78,7 @@ describe("a wait", () => {
     act(() => { vi.advanceTimersByTime(14_000); });
     expect(status).toHaveTextContent(/^Loading your files$/);
     act(() => { vi.advanceTimersByTime(1_000); });
-    expect(status).toHaveTextContent("Loading your files. This takes longer than usual. If nothing comes, load the page again.");
+    expect(status).toHaveTextContent("Loading your files. Taking longer than usual. If nothing shows, reload.");
   });
 
   it("says so in the place of a map too, and begins anew with every step that is made", () => {
@@ -89,7 +89,7 @@ describe("a wait", () => {
     act(() => { vi.advanceTimersByTime(14_000); });
     expect(screen.getByRole("status")).toHaveTextContent(/^Reading your passages: 200 of 300$/);
     act(() => { vi.advanceTimersByTime(1_000); });
-    expect(screen.getByRole("status")).toHaveTextContent("This takes longer than usual. If nothing comes, load the page again.");
+    expect(screen.getByRole("status")).toHaveTextContent("Taking longer than usual. If nothing shows, reload.");
   });
 });
 

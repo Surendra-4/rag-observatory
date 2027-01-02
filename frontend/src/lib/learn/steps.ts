@@ -296,7 +296,7 @@ export const STEPS = stepsFor(HAS_ROOMS);
 
 /** Why a step did not run, for each `reason` a step can come with. */
 export const NOT_RUN = {
-  switched_off: "It is switched off. The admin can turn it on in Settings.",
+  switched_off: "Off. An admin can turn it on in Settings.",
   not_installed: "This server does not have the model that this step needs.",
   first_question: "There was no question before this one.",
   no_chat_model: "This server has no chat model.",
@@ -304,10 +304,10 @@ export const NOT_RUN = {
   not_offered_here: "The chat model is not offered where you are.",
   nothing_to_read: "There was no file to search: none that you may read, or none among those chosen.",
   nothing_found: "The searches found no passage to go on with.",
-  not_sent: "The chat model could not be asked.",
+  not_sent: "The chat model couldn’t be asked.",
   not_chosen: "This pipeline does not use it.",
 } as const;
 
 /** Said in place of the times when a server keeps them back. */
 export const TIMINGS_WITHHELD =
-  "This server does not say how long each step took. A search takes a little longer when more is stored, so exact times could hint at how much other people have added.";
+  "Step times are hidden, since they could hint at how much others have added.";

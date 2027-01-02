@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 it.each([
-  ["together", "Its log says why."],
+  ["together", "See the log."],
   ["off", "RAG_INGESTION__READ_APART is off"],
 ] as const)("tells the admin that the server reads files itself, and why (%s)", async (state, why) => {
   await show(state);

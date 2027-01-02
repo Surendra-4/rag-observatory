@@ -59,7 +59,7 @@ group("the map in one sentence", () => {
 
   it("says what the lines are while there is no search", () => {
     const none = { opened: null, compared: 0 };
-    expect(describe({ ...plain, index: { ...cells, ...none } })).toMatch(/sorted into 16 cells; each line ties a dot to the center of its cell\.$/);
+    expect(describe({ ...plain, index: { ...cells, ...none } })).toMatch(/sorted into 16 cells; each line ties a dot to the centre of its cell\.$/);
     expect(describe({ ...plain, index: { ...cells, ...none, centred: false } })).toMatch(/; each line ties a dot to the middle of its cell\.$/);
     expect(describe({ ...plain, index: { ...leaves, ...none, elsewhere: 0 } })).toMatch(/sorted into 26 leaves by tree 1 of 8; each line ties a dot to the middle of its leaf\.$/);
   });

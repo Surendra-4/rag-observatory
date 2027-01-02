@@ -77,10 +77,10 @@ describe("Thread", () => {
 
   it("opens and closes every step at once", () => {
     render(<Answer />);
-    fireEvent.click(step("Open every step"));
+    fireEvent.click(step("Expand all steps"));
     expect(step("Word search")).toHaveAttribute("aria-expanded", "true");
     expect(step("Meaning search")).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(step("Close every step"));
+    fireEvent.click(step("Collapse all steps"));
     expect(step("Word search")).toHaveAttribute("aria-expanded", "false");
     expect(step("Meaning search")).toHaveAttribute("aria-expanded", "false");
   });
@@ -96,14 +96,14 @@ describe("what opens every step", () => {
 
   it("has its room before the steps can be opened, so that it moves nothing when it comes", () => {
     const { rerender } = render(answer());
-    expect(step("Open every step")).toHaveClass("invisible");
+    expect(step("Expand all steps")).toHaveClass("invisible");
     rerender(answer("Compares the words."));
-    expect(step("Open every step")).not.toHaveClass("invisible");
+    expect(step("Expand all steps")).not.toHaveClass("invisible");
   });
 
   it("is not there for a single step", () => {
     render(<Thread title="How it was read"><ThreadStep id="read" n={1} name="Read" about="As plain text." /></Thread>);
-    expect(screen.queryByRole("button", { name: "Open every step" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand all steps" })).toBeNull();
   });
 
   it("leaves no empty line over a thread without a title of its own, unless its steps open", () => {
@@ -114,16 +114,16 @@ describe("what opens every step", () => {
       </Thread>
     );
     const { rerender } = render(build());
-    expect(screen.queryByRole("button", { name: "Open every step" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand all steps" })).toBeNull();
     rerender(build("What the step does."));
-    expect(step("Open every step")).not.toHaveClass("invisible");
+    expect(step("Expand all steps")).not.toHaveClass("invisible");
   });
 });
 
 describe("Thread, remembered", () => {
   it("opens the same steps on the next visit, every one of them", () => {
     const { unmount } = render(<Answer remember="answer" />);
-    fireEvent.click(step("Open every step"));
+    fireEvent.click(step("Expand all steps"));
     unmount();
     render(<Answer remember="answer" />);
     expect(step("Word search")).toHaveAttribute("aria-expanded", "true");

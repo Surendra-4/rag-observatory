@@ -55,8 +55,8 @@ async function arrive(answer: string, Around: React.ElementType = React.Fragment
 }
 
 function refused(link: [name: string, to: string]) {
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This sign-in was not used");
-  expect(screen.getByRole("alert")).toHaveTextContent(/^It did not start in this tab, so it could belong to someone else\./);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign-in not used");
+  expect(screen.getByRole("alert")).toHaveTextContent(/^It didn’t start in this tab, so it could be someone else’s\./);
   expect(screen.getByRole("link", { name: link[0] })).toHaveAttribute("href", link[1]);
   expect(mocks.replace).not.toHaveBeenCalled();
 }

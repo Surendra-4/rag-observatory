@@ -63,7 +63,7 @@ function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boo
       {(sources.length > 0 || busy) && (
         <section aria-labelledby="sources">
           <h2 id="sources" className={TITLE}>{about.title}</h2>
-          {busy ? <div className="mt-4 border-t border-border pt-5"><Waiting patient unsaid label={sources.length ? "Found. They stand here once the answer is written" : "Looking for the passages"} /></div> : (
+          {busy ? <div className="mt-4 border-t border-border pt-5"><Waiting patient unsaid label={sources.length ? "Found. They’ll show when the answer’s done" : "Looking for the passages"} /></div> : (
             <>
               <p className="mb-4 mt-1 text-sm leading-5 text-fg-muted">{about.about}</p>
               <SourcePanel sources={sources} showAll={mode === "passages"} reference={reference} focus={focus} cited={cited} />
@@ -71,7 +71,7 @@ function Passages({ exchange, latest, focus }: { exchange: Exchange; latest: boo
           )}
         </section>
       )}
-      {!busy && !sources.length && <p className="text-[0.9375rem] text-fg-muted">{latest ? "There are no passages to show for this question." : "The passages of this answer are no longer kept."}</p>}
+      {!busy && !sources.length && <p className="text-[0.9375rem] text-fg-muted">{latest ? "There are no passages to show for this question." : "The passages for this answer are gone."}</p>}
       {latest && <LookedIn exchange={exchange} />}
     </>
   );
@@ -93,7 +93,7 @@ function LookedIn({ exchange }: { exchange: Exchange }) {
   return (
     <section aria-labelledby="looked" className="mt-8">
       <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2">
-        <h2 id="looked" className="font-display text-lg">{all || asked?.lookIn ? "Files it looked in" : "Files it found something in"}</h2>
+        <h2 id="looked" className="font-display text-lg">{all || asked?.lookIn ? "Files searched" : "Files with matches"}</h2>
         {library.length > 0 && <SeeAll n={library.length} />}
       </div>
       <ul className="divide-y divide-border text-sm text-fg-muted">

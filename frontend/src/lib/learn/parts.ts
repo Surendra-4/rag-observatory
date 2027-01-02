@@ -40,7 +40,7 @@ export const PART_WORDS: { readonly [At in Station]: Readonly<Record<Choice<At>,
     pca: "Each vector keeps only what it has along the directions in which the vectors differ most. The parts after this have less to read, but what is cut off is lost.",
   },
   sort: {
-    none: "All vectors stay in one pile. A search goes through all of them, unless it follows a graph.",
+    none: "Vectors aren’t grouped. A search reads them all, unless it follows a graph.",
     ivf: "Vectors that are alike share a cell, and a search looks only into the nearest cells. It misses what lies in the others.",
     ivfhnsw: "Like Clusters, but with many more cells and a graph that finds the nearest of them. It pays only with very many vectors, because so many cells take long to make.",
     imi: "Each half of a vector is sorted by itself, so a few centers make very many small cells. They are quickly made, but a search has to look into many of them.",

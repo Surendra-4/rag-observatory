@@ -63,7 +63,6 @@ describe("a member", () => {
     await act(async () => { render(<DashboardPage />); });
     await waitFor(() => expect(screen.getByText("Questions asked").nextSibling).toHaveTextContent("2"));
     expect(screen.getByText("Your activity")).toBeInTheDocument();
-    expect(screen.getByText("What you have done here.")).toBeInTheDocument();
     expect(screen.queryByText("This server")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked().some((url) => url.endsWith("/api/v1/auth/me/stats"))).toBe(true);
@@ -88,9 +87,9 @@ describe("the admin", () => {
   it("still sees how the server is doing on the dashboard", async () => {
     auth.path = "/dashboard";
     await act(async () => { render(<DashboardPage />); });
-    expect(await screen.findByText(/^Counted since it started, 1m 0s ago\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Counted since the last restart, 1m 0s ago\./)).toBeInTheDocument();
     expect(screen.getByText("This server")).toBeInTheDocument();
-    expect(screen.getByText("What you have done here, and how the server is doing.")).toBeInTheDocument();
+    expect(screen.getByText("Your activity and server stats.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked().some((url) => url.endsWith("/api/v1/metrics/snapshot"))).toBe(true);
   });

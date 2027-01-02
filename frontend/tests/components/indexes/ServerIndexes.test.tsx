@@ -57,7 +57,7 @@ describe("who gets the server's indexes", () => {
     who.is_admin = false;
     show();
     const section = await screen.findByRole("region", { name: "Server indexes" });
-    expect(section).toHaveTextContent("This server also has indexes of its own, and only the admin can build them and choose the one that answers questions.");
+    expect(section).toHaveTextContent("The server has its own indexes too, managed by the admin.");
     expect(section).toHaveAttribute("id", "server-indexes");
     expect(within(section).queryByRole("button")).toBeNull();
     expect(server.sent.map(({ path }) => path)).toEqual(["/api/v1/study/setup"]);
@@ -83,7 +83,7 @@ describe("who gets the server's indexes", () => {
     expect(screen.getByRole("region", { name: "Server indexes" })).toContainElement(problem);
     server.instead.clear();
     fireEvent.click(within(problem).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(/^This server also has indexes of its own/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The server has its own indexes too/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -139,7 +139,7 @@ describe("the index that answers questions", () => {
   it("comes with what switching does not change, and how long it lasts", async () => {
     await open();
     const section = screen.getByRole("region", { name: "Server indexes" });
-    expect(section).toHaveTextContent("So clusters and graphs change nothing in their answers.");
+    expect(section).toHaveTextContent("so clusters and graphs don’t change their answers.");
     expect(section).toHaveTextContent("A restart, or any change to the files, brings the default index back.");
   });
 });
@@ -168,7 +168,7 @@ describe("one of the server's indexes", () => {
     }));
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Use small" }));
-    expect(await row("small").findByText("small does not fit this server any more")).toBeInTheDocument();
+    expect(await row("small").findByText("small no longer matches them")).toBeInTheDocument();
     expect(row("small").getByText(issue)).toBeInTheDocument();
     expect(row("quick").queryByText(issue)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -188,7 +188,7 @@ describe("one of the server's indexes", () => {
     server.instead.set("GET /indexes/small/compatibility", () => json({ report: { index_name: "small", compatible: true, action: "reuse", message: "x", issues: [] } }));
     await open();
     fireEvent.click(row("small").getByRole("button", { name: /^Check if it still fits/ }));
-    expect(await row("small").findByText("small still fits: it holds the passages on this server now")).toBeInTheDocument();
+    expect(await row("small").findByText("small matches the passages on this server")).toBeInTheDocument();
     expect(server.asked("POST", "/switch")).toHaveLength(0);
   });
 
@@ -209,12 +209,12 @@ describe("one of the server's indexes", () => {
     await open();
     fireEvent.click(row("small").getByRole("button", { name: /^Delete (?!index)/ }));
     fireEvent.click(row("small").getByRole("button", { name: /^Delete index / }));
-    expect(await screen.findByText("small is off the list, but its files could not be removed and may still hold text. The server’s log says where.")).toBeInTheDocument();
+    expect(await screen.findByText("small is off the list, but its files couldn’t be removed and may still hold text. The server log says where.")).toBeInTheDocument();
     expect(screen.queryByText("Deleted small")).toBeNull();
   });
 
   it("are not said never to have been there when their list could not be read", async () => {
-    server.problem = "The list of the indexes built earlier could not be read, so they are missing here. Build them again.";
+    server.problem = "The list of the indexes built earlier could not be read, so they are missing here. Rebuild.";
     await open();
     expect(screen.getByText(server.problem)).toBeInTheDocument();
     expect(screen.queryByText(/^There are none yet\./)).toBeNull();
@@ -362,22 +362,22 @@ describe("a new index", () => {
     await screen.findByRole("progressbar", { name: "Building small" });
     server.instead.set("GET /jobs/job_1", () => Promise.reject(new TypeError("network error")));
     await later(700);
-    expect(await screen.findByText("The server does not answer. It is asked again until it does.")).toBeInTheDocument();
+    expect(await screen.findByText("Server not responding. Retrying.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     await later(700);
     server.instead.clear();
     server.jobs[0] = { ...server.jobs[0], progress: 90 };
     await later(700);
     expect(screen.getByRole("progressbar", { name: "Building small" })).toHaveAttribute("aria-valuenow", "90");
-    expect(screen.queryByText("The server does not answer. It is asked again until it does.")).toBeNull();
+    expect(screen.queryByText("Server not responding. Retrying.")).toBeNull();
   });
 
   it("is asked for again when the server did not say whether there is one, and until then that is said", async () => {
     server.job("index_build", "Build index small", { progress: 40 });
     server.instead.set("GET /jobs", refused(503, "service_unavailable", "The server is busy."));
     await open();
-    expect(await screen.findByText("The server did not say whether it is building one now. It is asked again until it does.")).toBeInTheDocument();
-    expect(screen.getByText("The server did not say whether a comparison is running. It is asked again until it does.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t check whether one is building. Retrying.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t check whether a comparison is running. Retrying.")).toBeInTheDocument();
     server.instead.clear();
     await later(5000);
     expect(await screen.findByRole("progressbar", { name: "Building small" })).toBeInTheDocument();
@@ -391,7 +391,7 @@ describe("a new index", () => {
     server.instead.set("GET /jobs/job_1", refused(status, "refused", message));
     await later(700);
     const problem = await screen.findByRole("alert");
-    expect(problem).toHaveTextContent(`The server does not say how far small is${message}`);
+    expect(problem).toHaveTextContent(`Can’t tell how far small is${message}`);
     expect(screen.queryByText(/It is asked again until it does\./)).toBeNull();
     const asked = server.asked("GET", "/jobs/job_1").length;
     await later(10_000);
@@ -410,8 +410,8 @@ describe("a new index", () => {
     server.instead.set("GET /jobs", refused(500, "internal_error", "Something went wrong on the server."));
     await open();
     const [building, comparing] = await screen.findAllByRole("alert");
-    expect(building).toHaveTextContent("The server did not say whether it is building one now" + "Something went wrong on the server.");
-    expect(comparing).toHaveTextContent("The server did not say whether a comparison is running" + "Something went wrong on the server.");
+    expect(building).toHaveTextContent("Couldn’t check whether one is building" + "Something went wrong on the server.");
+    expect(comparing).toHaveTextContent("Couldn’t check whether a comparison is running" + "Something went wrong on the server.");
     const asked = server.asked("GET", "/jobs").length;
     await later(12_000);
     expect(server.asked("GET", "/jobs")).toHaveLength(asked);
@@ -502,7 +502,7 @@ describe("the sheet for a new index", () => {
     server.indexes = [profile("small", "ivf_pq")];
     const sheet = await openSheet();
     const name = sheet.getByLabelText("Name");
-    for (const [typed, problem] of [["small", "There is already an index called small."], ["Small", "There is already an index called small."], ["-x", "start with a letter or a digit"], ["", "Use letters from a to z"], ["my index", "Use letters from a to z"]]) {
+    for (const [typed, problem] of [["small", "There is already an index called small."], ["Small", "There is already an index called small."], ["-x", "starting with a letter or number"], ["", "Use a-z, 0-9"], ["my index", "Use a-z, 0-9"]]) {
       fireEvent.change(name, { target: { value: typed } });
       expect(name).toHaveAccessibleDescription(expect.stringContaining(problem));
       expect(sheet.getByRole("button", { name: "Build" })).toBeDisabled();
@@ -553,7 +553,7 @@ describe("the sheet for a new index", () => {
     fireEvent.change(links, { target: { value: "48" } });
     await later(300);
     expect(await sheet.findByRole("alert")).toHaveTextContent("The server did not work this out" + "The server is busy.");
-    expect(sheet.getByText("You can build all the same: the server checks the settings again first.")).toBeInTheDocument();
+    expect(sheet.getByText("You can still build. The server checks the settings first.")).toBeInTheDocument();
     expect(sheet.queryByText("5.0 MB")).toBeNull(); // that was for other settings
     expect(sheet.getByRole("button", { name: "Build" })).toBeEnabled();
     const asked = server.asked("POST", "/validate").length;
@@ -566,7 +566,7 @@ describe("the sheet for a new index", () => {
     server.instead.set("POST /indexes/recipes/validate", () => Promise.reject(new TypeError("network error")));
     fireEvent.change(links, { target: { value: "64" } });
     await later(300);
-    expect(await sheet.findByRole("alert")).toHaveTextContent("The server could not be reached.");
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Couldn’t reach the server.");
   });
 
   it("builds nothing over no passages", async () => {
@@ -625,7 +625,7 @@ describe("the comparison", () => {
     expect(cells("Exact scan")).toEqual(["Exact scanmade-of-flat", "best100%", "0.980", "1.000", "0.4 ms", "0.8 ms", "2,500", "1.5 s", "4.4 MB"]);
     expect(cells("Clusters + compressed")).toEqual(["Clusters + compressedmade-of-ivf_pq", "62%", "0.980", "1.000", "best0.031 ms", "0.062 ms", "32,258", "1.5 s", "best293 KB"]);
     expect(cells("HNSW-PQ (graph + compressed)")[0]).toBe("HNSW-PQ (graph + compressed)made-of-hnsw_pq");
-    expect(screen.getByText("1 recipe could not be measured")).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t measure 1 recipe")).toBeInTheDocument();
     // The server's reason, whole.
     expect(screen.getByText(comparison.skipped[0].reason, { exact: false }).closest("li")).toHaveTextContent(`Multi-D-ADC (IVF-PQ, ADC scan): ${comparison.skipped[0].reason}`);
     expect(screen.getByText(comparison.artifact)).toBeInTheDocument();
@@ -634,7 +634,7 @@ describe("the comparison", () => {
   it.each([["nothing", null], ["no rows", { ...comparison, results: undefined }], ["a row without its recall", { ...comparison, results: [{ ...comparison.results[0], recall_at_k: undefined }] }]])("says so when the results came in a form it does not know: %s", async (_, result) => {
     server.job("index_benchmark", "Benchmark recipes", { status: "succeeded", result: result as Record<string, unknown> | null });
     await open();
-    expect(await screen.findByRole("alert")).toHaveTextContent("The results cannot be shown" + "This page does not know the form they came in. Reload it: the server may have a newer one.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can’t show the results" + "This page can’t read these results. The server may have been updated. Reload.");
     expect(screen.queryByRole("table", { name: "The recipes compared" })).toBeNull();
   });
 

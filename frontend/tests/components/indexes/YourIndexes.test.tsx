@@ -153,9 +153,9 @@ describe("what the build did", () => {
   });
 
   it("says so when it cannot be read off the index any more", async () => {
-    const lab = { anatomy: () => Promise.reject(new Error("The lab could not finish this: its worker stopped.")) } as unknown as Lab;
+    const lab = { anatomy: () => Promise.reject(new Error("Couldn’t finish: its worker stopped.")) } as unknown as Lab;
     open([IVF], { lab });
-    expect(await line("Clusters").findByRole("alert")).toHaveTextContent("What it holds could not be read" + "The lab could not finish this: its worker stopped.");
+    expect(await line("Clusters").findByRole("alert")).toHaveTextContent("Couldn’t read what’s in it" + "Couldn’t finish: its worker stopped.");
   });
 });
 

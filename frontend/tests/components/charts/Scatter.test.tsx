@@ -432,7 +432,7 @@ describe("placing names", () => {
 describe("Scatter", () => {
   afterEach(() => vi.restoreAllMocks());
   const names = () => within(screen.getByRole("figure")).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-  const HINT = "Point at a mark, or press it, to read which index it is.";
+  const HINT = "Hover or tap a point to see which index it is.";
 
   it("is a named figure with a button for every index, and says which is the best trade", () => {
     render(<Scatter label="Recall against time" indexes={FIVE} />);

@@ -19,7 +19,7 @@ import { inALine, pipelineName } from "./Results";
 import { RoomPart } from "./RoomPart";
 import { useRoom } from "./useRoom";
 
-const DESCRIPTION = "The same questions through two pipelines. For each metric: both averages, how far they lie apart, and how sure that is.";
+const DESCRIPTION = "Runs the same questions on two pipelines and shows whether the difference is clear.";
 
 export function Compare() {
   const { runs } = useRoom();
@@ -81,7 +81,7 @@ function Compared({ metrics, a, b, questions }: { metrics: readonly ComparedMetr
         {metrics.map((metric) => <Line key={metric.id} metric={metric} k={b.k} most={partOfOne(metric.id) ? most : reachOf(metric) * 1.15 || 1} />)}
       </ul>
       <figcaption className="mt-4 max-w-[74ch] text-pretty font-display text-[1.0625rem] italic leading-normal text-fg-muted">
-        The dot is the difference, B less A. The line around it is where the difference lies in the middle 95% of 10,000 draws of the questions. If it crosses the upright line at 0, there is no clear difference.
+        The dot is B minus A. The line is the middle 95% from 10,000 resamples of the questions. If it crosses 0, there’s no clear difference.
       </figcaption>
     </figure>
   );

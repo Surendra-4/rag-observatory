@@ -46,10 +46,10 @@ export function ChatModelState({ className }: { className?: string }) {
   return (
     <div className={className}>
       {chat && !left ? <StateLine state="answers" name={chat.model}>writes every answer, through {chat.provider_label}.</StateLine>
-        : chat && left?.reason === "not_offered_here" ? <StateLine state="none" name={chat.model}>is not offered where you are, so a question only brings up passages.</StateLine>
-        : chat ? <StateLine state="stopped" name={chat.model}>cannot answer now, so a question only brings up passages.{why}</StateLine>
-        : left?.reason === "chat_model_not_in_use" ? <StateLine state="stopped" name="The chosen model is not in use">Until that is put right, a question only brings up passages.{why}</StateLine>
-        : <StateLine state="none" name="No chat model yet">Until there is one, a question only brings up passages.</StateLine>}
+        : chat && left?.reason === "not_offered_here" ? <StateLine state="none" name={chat.model}>isn’t available where you are, so you only get passages.</StateLine>
+        : chat ? <StateLine state="stopped" name={chat.model}>can’t answer right now, so you only get passages.{why}</StateLine>
+        : left?.reason === "chat_model_not_in_use" ? <StateLine state="stopped" name="The chosen model is not in use">Until it’s fixed, you only get passages.{why}</StateLine>
+        : <StateLine state="none" name="No chat model yet">Until then, you only get passages.</StateLine>}
     </div>
   );
 }

@@ -120,7 +120,7 @@ export function useNewsletter(admin: string): Mails {
         merge(batch);
         if (batch.done) break;
         if (batch.day_used_up) {
-          say(`The day’s mails are used up. Come back tomorrow: ${stillWaiting(batch.waiting)}`);
+          say(`Daily email limit reached. Send the other ${formatNumber(batch.waiting)} tomorrow.`);
           break;
         }
         if (nothingMoved(line, batch) || noneTaken(line, batch)) {

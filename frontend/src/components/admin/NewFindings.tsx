@@ -61,7 +61,7 @@ export function NewFindings() {
           )}
           <div ref={field} className="mt-5 max-w-[24rem]">
             <Field
-              label="Send tests to" htmlFor={fieldId} hint="Leave empty to use your account’s address. Nothing is kept of another one."
+              label="Send tests to" htmlFor={fieldId} hint="Leave it empty to use your own address. A different one isn’t saved."
               error={refused?.to === to ? refused.words : undefined}
             >
               <Input
@@ -75,13 +75,12 @@ export function NewFindings() {
           </DataTable>
           {data.issues.some(({ not_known }) => not_known > 0) && (
             <p className="mt-3 max-w-[62ch] text-sm text-fg-muted">
-              Not known: the server stopped in the middle of sending, so those people may or may not have the mail. After 15 minutes
-              they can be tried again, and may then get it twice.
+              The server stopped mid-send, so these people may or may not have got the mail. You can retry after 15 minutes, but some might get it twice.
             </p>
           )}
         </>
       ) : problem ? (
-        <Note tone="warning" title="The mails have not come yet" action={<Button size="sm" variant="secondary" onClick={mails.reload}>Try again</Button>}>{problem.message}</Note>
+        <Note tone="warning" title="Still loading emails" action={<Button size="sm" variant="secondary" onClick={mails.reload}>Try again</Button>}>{problem.message}</Note>
       ) : <Waiting label="Loading the mails" />}
     </Part>
   );

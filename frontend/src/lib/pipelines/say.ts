@@ -71,7 +71,7 @@ const PHRASES: ReadonlyArray<{ stage: string; main?: (p: Pipeline) => boolean; /
   },
   { stage: "copies", say: ({ copies }) => (copies.exact ? "exact copies searched once" : "exact copies searched each time") },
   { stage: "copies", say: ({ copies: { near } }) => (near === null ? "near copies searched each" : `passages that are ${near}% alike searched once`) },
-  { stage: "question", say: ({ question: { follow_up_turns: n } }) => (n ? `a follow-up restated from the last ${few(n, "question")}` : "a follow-up searched for as it stands") },
+  { stage: "question", say: ({ question: { follow_up_turns: n } }) => (n ? `a follow-up restated from the last ${few(n, "question")}` : "a follow-up searched as typed") },
   { stage: "question", say: ({ question }) => (question.clean_up ? "the question cleaned up" : "the question as it was typed") },
   { stage: "question", say: ({ question: { abbreviations } }) => { const n = Object.keys(abbreviations).length; return n ? `${few(n, "abbreviation")} written out` : "no abbreviations written out"; } },
   { stage: "question", say: ({ question: { wordings: n } }) => (n ? `${few(n, "other wording")}` : "no other wordings") },
@@ -98,13 +98,13 @@ const PHRASES: ReadonlyArray<{ stage: string; main?: (p: Pipeline) => boolean; /
   },
   { stage: "sent", say: ({ sent: { nothing_below: least } }) => (least ? `nothing below a similarity of ${least}` : "however unlike the question") },
   { stage: "sent", say: ({ sent: { variety, variety_among } }) => (variety === null ? "repeats sent too" : `varied, ${percent(variety)} by fit, among the best ${formatNumber(variety_among)}`) },
-  { stage: "sent", say: ({ sent: { neighbours: n } }) => (n ? `${few(n, "neighbor")} on each side sent too` : "no neighbors sent") },
+  { stage: "sent", say: ({ sent: { neighbours: n } }) => (n ? `${few(n, "neighbour")} on each side sent too` : "no neighbours sent") },
   { stage: "sent", say: ({ sent: { order } }) => ORDERS[order] },
   { stage: "answer", say: ({ answer }) => (answer.strict ? "from the passages alone" : "the chat model may add what it knows") },
   { stage: "answer", say: ({ answer }) => (answer.say_where_from ? "the chat model is told where each passage is from" : "the chat model is not told where a passage is from") },
   { stage: "answer", say: ({ answer }) => (answer.add.trim() ? "your own instructions" : "no instructions of your own") },
-  { stage: "answer", of: "answer.temperature", say: ({ answer }) => `room for chance ${answer.temperature}` },
-  { stage: "answer", of: "answer.max_tokens", say: ({ answer }) => `answers of up to ${plural(answer.max_tokens, "word piece")}` },
+  { stage: "answer", of: "answer.temperature", say: ({ answer }) => `temperature ${answer.temperature}` },
+  { stage: "answer", of: "answer.max_tokens", say: ({ answer }) => `answers of up to ${plural(answer.max_tokens, "token")}` },
   { stage: "steps", main: ({ steps }) => steps.mode !== "straight", say: ({ steps }) => MODES[steps.mode](steps) },
 ];
 
@@ -136,7 +136,7 @@ export function atStage(pipeline: Pipeline, id: string): string {
     case "copies": return chosen.length ? names(chosen) : "Searched each time";
     case "question": {
       const more = chosen.filter((one) => one !== "question.follow_up").length;
-      return `${question.follow_up_turns ? "Follow-ups restated" : "As it stands"}${more ? `, ${more} more` : ""}`;
+      return `${question.follow_up_turns ? "Follow-ups restated" : "As typed"}${more ? `, ${more} more` : ""}`;
     }
     case "searching": return `${raised(SEARCHES[searching.by])}${Object.values(searching.only).some((one) => (Array.isArray(one) ? one.length : one !== null)) ? ", in some files" : ""}`;
     case "second_reading": return second_reading.by === "off" ? "Off" : `${OPTION_WORDS[`second_reading.${second_reading.by}`].name}`;

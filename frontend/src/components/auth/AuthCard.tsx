@@ -168,7 +168,7 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
         </SocialButtons>
         {unsaid && (
           <p role="status" className="text-sm text-fg-muted">
-            We could not check whether you can use Google or GitHub here. <button type="button" onClick={askForProviders} className="link">Try again</button>
+            Couldn’t load Google and GitHub sign-in. <button type="button" onClick={askForProviders} className="link">Try again</button>
           </p>
         )}
 
@@ -210,7 +210,7 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
 function oauthErrorMessage(code: string): string {
   switch (code) {
     case "state_mismatch":
-      return "Sign-in expired or was tampered with. Please try again.";
+      return "Sign-in failed or expired. Please try again.";
     case "access_denied":
       return "Sign-in was cancelled.";
     case "too_many_attempts":
@@ -219,7 +219,7 @@ function oauthErrorMessage(code: string): string {
       return "That sign-in method isn't available right now.";
     // A first sign-in through Google or GitHub would have made an account where none are offered (src/where_offered.py).
     case "not_offered_here":
-      return "Accounts are not offered where you are. The pages to read are open.";
+      return "Accounts aren’t offered where you are. How it works and Findings are still open.";
     default:
       return "Sign-in failed. Please try again.";
   }

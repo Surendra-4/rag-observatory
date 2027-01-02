@@ -120,7 +120,7 @@ const listed = () => within(screen.getByRole("list", { name: "Passages found" })
 describe("before anyone wants it", () => {
   it("fetches nothing, neither its code nor the vectors, and says what it will do", async () => {
     render(<LabDemo />);
-    expect(screen.getByRole("heading", { name: "Try it here" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Build an index" })).toBeVisible();
     expect(screen.getByText(PROMISE)).toBeInTheDocument();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(code.fetched).toBe(0);
@@ -135,7 +135,7 @@ describe("while it loads", () => {
     code.arrives = false;
     render(<LabDemo />);
     comeNear();
-    expect(await alert()).toHaveTextContent("Something in the lab itself broke. Load the page again.");
+    expect(await alert()).toHaveTextContent("The demo crashed. Reload the page.");
     expect(logged()).toEqual([expect.objectContaining({ cause: expect.any(Error) })]);
     // The vectors did not wait for the code. On a slow line that would add a second.
     expect(requests).toEqual([libraryFile.vectors]);
@@ -148,14 +148,14 @@ describe("while it loads", () => {
 
   it("blames the connection only for a script that did not load, and then not alone", () => {
     const missing = Object.assign(new Error("Failed to load chunk /_next/static/chunks/a.js"), { name: "ChunkLoadError" });
-    expect(codeFailed(missing)).toMatchObject({ message: "The lab did not arrive. Check your connection and try again. If that does not help, load the page again.", cause: missing });
+    expect(codeFailed(missing)).toMatchObject({ message: "The demo didn’t load. Check your connection and try again.", cause: missing });
     const mistake = new TypeError("x is not a function");
-    expect(codeFailed(mistake)).toMatchObject({ message: "Something in the lab itself broke. Load the page again.", cause: mistake });
+    expect(codeFailed(mistake)).toMatchObject({ message: "The demo crashed. Reload the page.", cause: mistake });
   });
 
-  const CONNECTION = "The example did not arrive. Check your connection and try again.";
+  const CONNECTION = "Couldn’t load the example. Check your connection and try again.";
   it.each([
-    ["the server fails", () => ({ ok: false, status: 503, body: null }), "The server could not send the example. Try again in a moment, or load the page again.", "HTTP 503"],
+    ["the server fails", () => ({ ok: false, status: 503, body: null }), "Couldn’t load the example. Try again in a moment.", "HTTP 503"],
     ["another file is there", () => ({ ok: true, status: 200, body: inPieces(file.slice(0, 5000)) }), "The example on the server does not belong to this page any more. Load the page again.", `5000 bytes in place of ${file.length}`],
     ["a longer file is there", () => ({ ok: true, status: 200, body: inPieces(new Uint8Array(file.length + 4)) }), "The example on the server does not belong to this page any more. Load the page again.", `${file.length + 4} bytes in place of ${file.length}`],
     ["the connection cannot be made", () => { throw new TypeError("Failed to fetch"); }, CONNECTION, new TypeError("Failed to fetch")],
@@ -364,7 +364,7 @@ describe("building an index", () => {
     await waitFor(() => expect(built).toBe(2), SOON);
     press("Build Clusters");
     // It is said where its time would be.
-    expect(await alert()).toHaveTextContent("The exact scan could not be timedThe lab could not finish this: no room left.");
+    expect(await alert()).toHaveTextContent("Couldn’t time the exact scanCouldn’t finish: no room left.");
     const time = await says(/^Time per question of Clusters:/);
     expect(time.parentElement).toHaveTextContent(/ m?s$/); // and no time of the exact scan after it
     press("Try again");
@@ -428,7 +428,7 @@ describe("building an index", () => {
     await open();
     vi.spyOn(ivf, "build").mockImplementationOnce(() => { throw new Error("no room left"); });
     press("Build Clusters");
-    expect(await screen.findByRole("alert", undefined, SOON)).toHaveTextContent("The lab could not finish this: no room left.");
+    expect(await screen.findByRole("alert", undefined, SOON)).toHaveTextContent("Couldn’t finish: no room left.");
     press("Try again");
     await says(new RegExp(`^Built with ${CELLS} cells`));
     expect(screen.queryByRole("alert")).toBeNull();

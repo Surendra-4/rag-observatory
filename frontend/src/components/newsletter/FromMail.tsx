@@ -85,10 +85,10 @@ function Sheet({ title, intro, press, done, unusable, failed, after, send }: {
 export function ConfirmSignup() {
   return (
     <Sheet
-      title={CONFIRM_TITLE} intro="Press the button and I mail you each new finding." press="Yes, send me new findings"
-      done="Done. You get the next finding by mail."
-      unusable="This link does not work. Open it again from the mail, or ask for new findings again."
-      failed="We can’t say whether that arrived. Please press the button again."
+      title={CONFIRM_TITLE} intro="Press the button and I’ll email you each new finding." press="Yes, send me new findings"
+      done="Done. You’ll get the next finding by email."
+      unusable="This link doesn’t work. Open it again from the email, or sign up again."
+      failed="Not sure that went through. Please press the button again."
       after={{ done: TO_FINDINGS, unusable: TO_FINDINGS }}
       send={newsletterApi.confirm}
     />
@@ -98,10 +98,10 @@ export function ConfirmSignup() {
 export function StopMails() {
   return (
     <Sheet
-      title={STOP_TITLE} press="Stop them"
-      done="Done. You get no more of these mails. A code to sign up, or a link for a new password, still comes when you ask for one."
-      unusable="This link does not work. Use the link in one of the mails, or the switch on your Account page."
-      failed="We can’t say whether that arrived. Please press the button again."
+      title={STOP_TITLE} press="Unsubscribe"
+      done="Done. You won’t get these again. Sign-up codes and password links still come when you ask."
+      unusable="This link doesn’t work. Use the link in a findings email, or the switch on your Account page."
+      failed="Not sure that went through. Please press the button again."
       after={{ unusable: <Link href="/account" className="link py-1">Your account</Link> }}
       send={newsletterApi.stop}
     />

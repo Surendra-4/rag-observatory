@@ -33,7 +33,7 @@ describe("an address with no page", () => {
   it.each(["/no-such-page", "/files/one/two", "/ask/me", "/settingsx"])("such as %s says so to a visitor, under their header, and asks for no account", (address) => {
     now.path = address;
     render(<AppFrame><NotFound /></AppFrame>);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("There is no page here");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading", { level: 1 }));
     expect(now.replace).not.toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe("a page that broke", () => {
     now.path = "/learn";
     render(<><AppFrame><NotFound /></AppFrame>{broken()}</>);
     const [missing, error] = screen.getAllByRole("heading", { level: 1 });
-    expect(error).toHaveTextContent("This page stopped working");
+    expect(error).toHaveTextContent("Something broke on this page");
     expect(error.className).toBe(missing.className);
     expect(error.parentElement!.parentElement!.className).toBe(missing.parentElement!.parentElement!.className);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -80,7 +80,7 @@ describe("a page that broke", () => {
     now.path = address;
     render(broken());
     expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1 })).toHaveTextContent("This page stopped working");
+    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1 })).toHaveTextContent("Something broke on this page");
   });
 });
 

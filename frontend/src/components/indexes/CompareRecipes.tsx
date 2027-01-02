@@ -80,7 +80,7 @@ export function CompareRecipes({ recipes, passages, dim }: {
     <section aria-labelledby="compare-recipes" className="mt-12 border-t border-border pt-8">
       <h3 id="compare-recipes" className="font-display text-[1.375rem] font-normal leading-tight tracking-[-0.01em]">Compare recipes</h3>
       <p className="mt-0.5 max-w-[50ch] text-fg-muted">
-        Each recipe is built over the {plural(passages, "passage")} on this server, asked for the {K} nearest, and measured against an exact scan. None of them is kept.
+        Each recipe is built on the {plural(passages, "passage")} here. Its nearest {K} are checked against an exact scan, and nothing is kept.
       </p>
       <fieldset disabled={running} className="mt-4 min-w-0">
         <legend className="sr-only">Recipes to compare</legend>
@@ -100,16 +100,16 @@ export function CompareRecipes({ recipes, passages, dim }: {
       {running && (
         <div className="mt-5 max-w-3xl">
           <ProgressBar value={job.progress} label={job.message || "Waiting for its turn"} name="Comparing recipes" />
-          <p className="mt-2 text-sm text-fg-muted">{lost ? "The server does not answer. It is asked again until it does." : "The server goes on with it when you leave this page."}</p>
+          <p className="mt-2 text-sm text-fg-muted">{lost ? "Server not responding. Retrying." : "The server keeps going if you leave this page."}</p>
         </div>
       )}
-      {!job && lost && <p className="mt-4 text-sm text-fg-muted">The server did not say whether a comparison is running. It is asked again until it does.</p>}
-      <ErrorBox className="mt-4" title={job ? "The server does not say how far the comparison is" : "The server did not say whether a comparison is running"} error={refused} onRetry={again} />
-      <ErrorBox className="mt-4" title="The comparison did not start" error={error} />
-      {job?.status === "failed" && <ErrorBox className="mt-4" title="The comparison failed" error={new Error(job.error || "The server did not say why.")} />}
+      {!job && lost && <p className="mt-4 text-sm text-fg-muted">Couldn’t check whether a comparison is running. Retrying.</p>}
+      <ErrorBox className="mt-4" title={job ? "Can’t tell how far the comparison is" : "Couldn’t check whether a comparison is running"} error={refused} onRetry={again} />
+      <ErrorBox className="mt-4" title="Couldn’t start the comparison" error={error} />
+      {job?.status === "failed" && <ErrorBox className="mt-4" title="The comparison failed" error={new Error(job.error || "The server gave no reason.")} />}
       {job?.status === "succeeded" && (isComparison(job.result)
         ? <Compared comparison={job.result} recipes={recipes} />
-        : <ErrorBox className="mt-4" title="The results cannot be shown" error={new Error("This page does not know the form they came in. Reload it: the server may have a newer one.")} />)}
+        : <ErrorBox className="mt-4" title="Can’t show the results" error={new Error("This page can’t read these results. The server may have been updated. Reload.")} />)}
     </section>
   );
 }
@@ -189,7 +189,7 @@ function Compared({ comparison: { k, num_vectors, results, skipped, artifact }, 
         </dl>
       </Popover>
       {skipped.length > 0 && (
-        <Note tone="warning" className="mt-4" title={`${plural(skipped.length, "recipe")} could not be measured`}>
+        <Note tone="warning" className="mt-4" title={`Couldn’t measure ${plural(skipped.length, "recipe")}`}>
           <ul className="space-y-1">
             {skipped.map(({ recipe, reason }) => <li key={recipe}><span className="font-semibold">{recipeName(recipe, recipes)}:</span> {reason}</li>)}
           </ul>

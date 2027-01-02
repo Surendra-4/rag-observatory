@@ -29,7 +29,7 @@ export const GROUPS = [
 ] as const;
 
 /** Nobody changes these on a page, the admin included. */
-const FIXED = "Set where the server is started.";
+const FIXED = "Set in the server config.";
 
 /**
  * How this server is set up, for everyone who is signed in: what it does with a file and then with
@@ -40,8 +40,8 @@ export function ServerSetup({ onChange }: Change) {
   const { setup, error, reload } = useSetup();
   return (
     <div className="space-y-6">
-      <ErrorBox title="How this server is set up did not load" error={error} onRetry={reload} />
-      {setup ? <Groups setup={setup} onChange={onChange} /> : !error && <Waiting label="Loading how this server is set up" />}
+      <ErrorBox title="Couldn’t load the server setup" error={error} onRetry={reload} />
+      {setup ? <Groups setup={setup} onChange={onChange} /> : !error && <Waiting label="Loading server setup" />}
     </div>
   );
 }
@@ -75,7 +75,7 @@ function Groups({ setup, onChange }: Change & { setup: StudySetup }) {
       <Group id="answering" description={chat?.fixed ? "The chat model is set where the server is started." : !onChange && "The admin chooses the chat model."} actions={onChange && !chat?.fixed && <Button size="sm" variant="secondary" onClick={() => onChange("models")}>{chat || notInUse ? "Change the chat model" : "Choose a chat model"}</Button>}>
         {/* One that is chosen may still not be able to answer: the server says why. */}
         <Row term="chat-model" value={chat ? chat.model : notInUse ? "Not in use" : "None"} note={<>{chat && `Through ${chat.provider_label}.`} {left("answer")?.why}</>} />
-        <Row term="query-rewriting" value={search.question_rewriting.follow_ups ? "On" : "Left out"} note="The chat model does this." />
+        <Row term="query-rewriting" value={search.question_rewriting.follow_ups ? "On" : "Off"} note="The chat model does this." />
         <Row term="top-k" value={plural(search.passages_sent, "passage")} note="You can choose another number under the question box." />
       </Group>
 
@@ -85,11 +85,11 @@ function Groups({ setup, onChange }: Change & { setup: StudySetup }) {
         <Row name="Passages on the whole server" value={most(limits.passages_in_all)} />
       </Group>
 
-      <Group id="server" description={`${hosted ? "The hosted form of the RAG Observatory, which has no disk of its own." : "The full form of the RAG Observatory, which has a disk of its own."} ${FIXED}`}>
+      <Group id="server" description={`${hosted ? "Hosted version, no local disk." : "Full version, with a local disk."} ${FIXED}`}>
         <Row term="vector-store" value={hosted ? "In its database" : "On its own disk"} />
         <Row
           term="vector-index" name="The server’s own indexes"
-          value={left("server_indexes") ? "Left out" : "Yes"} note={left("server_indexes")?.why ?? "Only the admin can build them."}
+          value={left("server_indexes") ? "Not available" : "Yes"} note={left("server_indexes")?.why ?? "Only the admin can build them."}
         />
       </Group>
     </>
@@ -117,7 +117,7 @@ function Row({ term, name, value, note }: { term?: GlossaryId; name?: string; va
  */
 function Step({ term, left, on, off }: { term: GlossaryId; left?: StudySetup["left_out"][number]; on?: React.ReactNode; off?: React.ReactNode }) {
   if (!left) return <Row term={term} value="On" note={on} />;
-  return left.reason === "switched_off" ? <Row term={term} value="Off" note={off} /> : <Row term={term} value="Left out" note={left.why} />;
+  return left.reason === "switched_off" ? <Row term={term} value="Off" note={off} /> : <Row term={term} value="Not available" note={left.why} />;
 }
 
 /** The name of a model, in one piece. */

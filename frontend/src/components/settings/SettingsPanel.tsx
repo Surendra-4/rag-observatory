@@ -35,13 +35,13 @@ const ENCRYPTION: Record<NonNullable<StatusResponse["passages_encrypted"]>, [con
 
 /** Where the server reads files itself: what that means for everyone, and why it does. */
 const READS_ITSELF: Partial<Record<NonNullable<StatusResponse["files_read"]>, React.ReactNode>> = {
-  together: "It reads files itself, because it could not start a separate process for that. Its log says why.",
-  off: <>It reads files itself, because RAG_INGESTION__<wbr />READ_APART is off. With it on, each file is read by a process that is stopped when it takes too long.</>,
+  together: "A separate parser process didn’t start and files are read in the main one. See the log.",
+  off: <>Files are read in the main process because RAG_INGESTION__<wbr />READ_APART is off. With it on, each file is read by a process that is stopped when it takes too long.</>,
 };
 
 /** What the cache is good for. A search that is asked for its steps, as all of the app's are, is never answered from it. */
 const keptIn = (backend: string) =>
-  `Kept in ${backend === "redis" ? "Redis" : "memory"} for a while: the numbers made from texts, other wordings of questions, and search results. The app uses the first two again. Its searches still run in full, because it shows every step of them, so only other programs get a kept result.`;
+  `${backend === "redis" ? "Redis" : "Memory"} holds embeddings, rephrasings and search results for a while. The app reuses the first two but reruns every search to show its steps, so only API clients get cached results.`;
 
 /** Server status, cache and, closed, what only a developer needs: the library's fingerprint, and a backend address kept in this browser. */
 export function SettingsPanel() {
@@ -87,7 +87,7 @@ export function SettingsPanel() {
       }
       setSavedHint("Saved. Reload the page to use it everywhere.");
     } catch (e) {
-      setSavedHint(`Could not save: ${(e as Error).message}`);
+      setSavedHint(`Couldn’t save: ${(e as Error).message}`);
     }
   };
 
@@ -109,7 +109,7 @@ export function SettingsPanel() {
   return (
     <div className="space-y-6">
       <LibraryProblem problem={status?.library_problem} />
-      <ErrorBox title="The state of the server did not load" error={error} onRetry={load} />
+      <ErrorBox title="Couldn’t load the server status" error={error} onRetry={load} />
       {status && (
         <Panel
           title="Server" actions={<StatusBadge />}
@@ -130,8 +130,8 @@ export function SettingsPanel() {
         <Panel title="Cache" actions={<><Help title="Cache" className="me-2">{keptIn(cache.backend)}</Help><Button size="sm" variant="secondary" onClick={clearCache}>Clear cache</Button></>}>
           <ErrorBox title="Clearing the cache did not finish" error={notCleared} onRetry={clearCache} className="mb-4" />
           <dl className={LINES}>
-            <Fact name="Found there" value={formatShare(cache.hit_ratio)} note={`${formatNumber(cache.hits)} of ${formatNumber(cache.hits + cache.misses)} look-ups`} />
-            <Fact name="Not there" value={formatNumber(cache.misses)} />
+            <Fact name="Hit rate" value={formatShare(cache.hit_ratio)} note={`${formatNumber(cache.hits)} of ${formatNumber(cache.hits + cache.misses)} lookups`} />
+            <Fact name="Misses" value={formatNumber(cache.misses)} />
             <Fact name="Saved" value={formatNumber(cache.sets)} />
             <Fact name="Errors" value={formatNumber(cache.errors)} />
           </dl>

@@ -596,7 +596,7 @@ export const NOTE_LIMITS = { title: 40, paragraphs: 330 } as const;
 export const SMALL_LIBRARY_NOTE: Readonly<{ title: string; paragraphs: readonly string[] }> = {
   title: "What these indexes are for",
   paragraphs: [
-    `An exact scan of one person’s files is already instant: ${MEASURED.scanOfFew} No vector index here will feel faster. Build them to see what each one saves, and what it misses in return.`,
+    `An exact scan of one person’s files is already instant: ${MEASURED.scanOfFew} No vector index here will feel faster. Build them anyway to see the trade-offs.`,
     `With a million vectors that changes. At 384 numbers each they fill 1.5 GB, and an exact scan reads it all for every question. ${MEASURED.aMillion}`,
     "The stress test shows on your own device how this begins, with 20,000 to 100,000 made-up vectors. Its results say nothing about your files.",
   ],

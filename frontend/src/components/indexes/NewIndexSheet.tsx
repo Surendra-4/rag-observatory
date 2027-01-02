@@ -83,7 +83,7 @@ export function NewIndexSheet({ open, onClose, recipes, taken, building, dim, pa
   const general = problems.filter(({ field }) => !(field in values));
   const same = taken.find((one) => sameName(one, name));
   const wrongName = !NAME.test(name)
-    ? "Use letters from a to z, digits, dots, dashes and underscores, and start with a letter or a digit."
+    ? "Use a-z, 0-9, dots, dashes or underscores, starting with a letter or number."
     : same ? `There is already an index called ${same}.` : null;
   const blocked = !recipe || !!recipe.unavailable || building !== null || passages === 0 || !whole || !!wrongName || problems.length > 0;
 
@@ -110,7 +110,7 @@ export function NewIndexSheet({ open, onClose, recipes, taken, building, dim, pa
   const factory = GLOSSARY["factory-string"];
   return (
     <Sheet
-      open={open} onClose={onClose} title="New index" description="Made from the passages on this server now. The index in use goes on answering while it is built."
+      open={open} onClose={onClose} title="New index" description="Uses the current passages. The live index keeps answering meanwhile."
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-fg-muted">{building ? `${building} is being built. The next one can start after that.` : passages > 0 ? plural(passages, "passage") : "Add files first"}</p>
@@ -187,7 +187,7 @@ export function NewIndexSheet({ open, onClose, recipes, taken, building, dim, pa
           ) : failed ? (
             <>
               <ErrorBox className="mt-2" title="The server did not work this out" error={failed} onRetry={() => setUnchecked(null)} />
-              <p className="mt-2 text-fg-muted">You can build all the same: the server checks the settings again first.</p>
+              <p className="mt-2 text-fg-muted">You can still build. The server checks the settings first.</p>
             </>
           ) : (
             <p className="mt-1 text-fg-muted">{problems.length > 0 || !whole ? "The server works this out once the settings are right." : "The server is working this out."}</p>
@@ -235,7 +235,7 @@ function Setting({ id, param: { name, minimum, maximum }, only, label, what, dim
   problem: string | null;
   onChange: (value: string) => void;
 }) {
-  const may = only ? `It has to divide the ${formatNumber(dim)} numbers in a vector.` : `From ${formatNumber(minimum)} to ${formatNumber(maximum)}.`;
+  const may = only ? `Must divide the vector’s ${formatNumber(dim)} dimensions evenly.` : `From ${formatNumber(minimum)} to ${formatNumber(maximum)}.`;
   const field = { id, value, onChange: ({ target }: { target: { value: string } }) => onChange(target.value) };
   return (
     <Field label={label} htmlFor={id} term={<TermPill term={name} />} hint={`${what} ${may}`} error={problem}>

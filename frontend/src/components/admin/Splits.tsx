@@ -29,7 +29,7 @@ interface Row {
 export function Splits({ overview: { days, accounts, pages, visitor_pages: visitors, features } }: { overview: AdminOverview }) {
   const ways = accounts.by_sign_in;
   return (
-    <Part title="How it is used" description={`The split of the accounts now, and what was opened and done in the last ${days} days.`}>
+    <Part title="How it is used" description={`Accounts today, and activity over ${days} days.`}>
       <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
         <Bars title="How accounts sign in" unit="Accounts" rows={ways && [
           { key: "password", name: "Email and password", count: ways.password },
@@ -74,7 +74,7 @@ function Bars({ title, unit, rows }: { title: string; unit: string; rows: readon
 /** What is in the database now. */
 export function Holds({ overview: { library, database } }: { overview: AdminOverview }) {
   return (
-    <Part title="What the site holds" description="As the database has it now, all accounts together.">
+    <Part title="What the site holds" description="Current totals for all accounts.">
       <div className="grid gap-x-10 sm:grid-cols-2">
         <Facts className="border-b border-t border-border border-t-accent" rows={[
           ["Files", known(library.files)],

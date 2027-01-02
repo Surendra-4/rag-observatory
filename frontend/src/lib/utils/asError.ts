@@ -9,5 +9,5 @@ export function asError(e: unknown): Error {
   if (!(e instanceof Error)) return new Error(String(e));
   if (!(e instanceof TypeError || e instanceof ReferenceError) || !OF_THE_ENGINE.test(e.message)) return e;
   console.error("What came could not be read.", e);
-  return new Error("What the server sent could not be read. Load the page again. If that does not help, tell whoever runs the site.", { cause: e });
+  return new Error("Couldn’t read the server’s reply. Reload the page. If that doesn’t help, tell whoever runs the site.", { cause: e });
 }

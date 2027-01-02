@@ -37,7 +37,7 @@ const there = (question: TestQuestion): Mark[] => question.marks.filter(isThere)
 /** The passages that count, the right ones filled. */
 const passages = (question: TestQuestion, among: readonly Stretch[]) => ({
   squares: among.map((passage, i): Square => ({ label: String(i + 1), on: there(question).some((mark) => holds(passage, mark)) })),
-  squaresAre: "The passages from the top, a right one filled",
+  squaresAre: "Top passages. Filled means right.",
 });
 
 /** The places of the first passage that holds each mark, for the marks that were found. */
@@ -133,7 +133,7 @@ const SUMS: Readonly<Record<string, Sum>> = {
     const among = result.found.slice(0, k);
     const places = foundAt(there(question), among).map(({ place }) => place);
     const at = Math.min(...places);
-    return { ...passages(question, among), said: places.length ? `The first right passage stands in ${formatPlace(at)} place.` : `None of ${topOf(k)} is right.`, sum: places.length ? `1 ÷ ${at}` : undefined, value: places.length ? 1 / at : 0 };
+    return { ...passages(question, among), said: places.length ? `The first right passage is in ${formatPlace(at)} place.` : `None of ${topOf(k)} is right.`, sum: places.length ? `1 ÷ ${at}` : undefined, value: places.length ? 1 / at : 0 };
   },
   map: ({ question, result }, k) => {
     const [marks, among] = [there(question), result.found.slice(0, k)];
@@ -171,12 +171,12 @@ const SUMS: Readonly<Record<string, Sum>> = {
   },
   citations_present: ({ result }) => {
     const cited = [...new Set(result.cited)].filter((n) => n >= 1 && n <= result.sent.length).sort((a, b) => a - b);
-    return { squares: result.sent.map((_, i) => ({ label: String(i + 1), on: cited.includes(i + 1) })), squaresAre: "The passages that were sent, a cited one filled", said: cited.length ? `The answer cites ${cited.length === 1 ? "passage" : "passages"} ${cited.join(", ")}.` : "The answer cites none.", value: cited.length ? 1 : 0 };
+    return { squares: result.sent.map((_, i) => ({ label: String(i + 1), on: cited.includes(i + 1) })), squaresAre: "Passages sent. Filled means cited.", said: cited.length ? `The answer cites ${cited.length === 1 ? "passage" : "passages"} ${cited.join(", ")}.` : "The answer cites none.", value: cited.length ? 1 : 0 };
   },
 
   faithfulness: ({ result: { verdict } }) => {
     if (!verdict?.claims.length) return null;
-    const drawn = statements(verdict.claims.map(({ passages: by }) => ({ on: by.length > 0 })), "The statements of the answer, a supported one filled");
+    const drawn = statements(verdict.claims.map(({ passages: by }) => ({ on: by.length > 0 })), "Statements of the answer. Filled means supported.");
     const n = drawn.squares.filter(({ on }) => on).length;
     return { ...drawn, said: `${n} of ${plural(verdict.claims.length, "statement")} ${n === 1 ? "is" : "are"} supported.`, sum: `${n} ÷ ${verdict.claims.length}`, value: n / verdict.claims.length };
   },
@@ -188,7 +188,7 @@ const SUMS: Readonly<Record<string, Sum>> = {
   },
   citation_recall: ({ result: { verdict } }) => {
     if (!verdict?.claims.length) return null;
-    const drawn = statements(verdict.claims.map((claim) => ({ on: backed(claim) })), "The statements of the answer, one that is backed by what it cites filled");
+    const drawn = statements(verdict.claims.map((claim) => ({ on: backed(claim) })), "Statements of the answer. Filled means backed by what it cites.");
     const n = drawn.squares.filter(({ on }) => on).length;
     return { ...drawn, said: `${n} of ${plural(verdict.claims.length, "statement")} ${n === 1 ? "is" : "are"} supported by the passages cited for ${n === 1 ? "it" : "them"}.`, sum: `${n} ÷ ${verdict.claims.length}`, value: n / verdict.claims.length };
   },
@@ -208,7 +208,7 @@ const SUMS: Readonly<Record<string, Sum>> = {
   },
   context_recall: ({ result: { verdict } }) => {
     if (!verdict?.right_claims.length) return null;
-    const drawn = statements(verdict.right_claims.map(({ passages: by }) => ({ on: by.length > 0 })), "The statements of your right answer, a supported one filled");
+    const drawn = statements(verdict.right_claims.map(({ passages: by }) => ({ on: by.length > 0 })), "Statements of your right answer. Filled means supported.");
     const n = drawn.squares.filter(({ on }) => on).length;
     return { ...drawn, said: `${n} of ${plural(verdict.right_claims.length, "statement")} of your answer ${n === 1 ? "is" : "are"} supported.`, sum: `${n} ÷ ${verdict.right_claims.length}`, value: n / verdict.right_claims.length };
   },
@@ -216,7 +216,7 @@ const SUMS: Readonly<Record<string, Sum>> = {
     if (!verdict?.useful.length) return null;
     const at = verdict.useful.flatMap((useful, i) => (useful ? [i + 1] : []));
     return {
-      ...statements(verdict.useful.map((on) => ({ on })), "The passages that were sent, a useful one filled"),
+      ...statements(verdict.useful.map((on) => ({ on })), "Passages sent. Filled means useful."),
       said: at.length ? `Useful passages at ${placesIn(at)}.` : "None of the passages is useful.", sum: at.length ? `(${at.map((place, i) => `${i + 1}/${place}`).join(" + ")}) ÷ ${at.length}` : undefined,
       value: at.length ? at.reduce((sum, place, i) => sum + (i + 1) / place, 0) / at.length : 0,
     };
@@ -224,11 +224,11 @@ const SUMS: Readonly<Record<string, Sum>> = {
   names_covered: ({ result: { verdict } }) => {
     if (!verdict?.names.length) return null;
     const n = verdict.names_found.length;
-    return { squares: verdict.names.map((label) => ({ label, on: verdict.names_found.includes(label) })), squaresAre: "The names in your right answer, one that was found filled", said: `${n} of ${plural(verdict.names.length, "name")} ${n === 1 ? "stands" : "stand"} in the passages.`, sum: `${n} ÷ ${verdict.names.length}`, value: n / verdict.names.length };
+    return { squares: verdict.names.map((label) => ({ label, on: verdict.names_found.includes(label) })), squaresAre: "Names in your right answer. Filled means found.", said: `${n} of ${plural(verdict.names.length, "name")} ${n === 1 ? "stands" : "stand"} in the passages.`, sum: `${n} ÷ ${verdict.names.length}`, value: n / verdict.names.length };
   },
   noise: ({ result: { verdict } }) => {
     if (!verdict?.claims.length) return null;
-    const drawn = statements(verdict.claims.map(({ in_both, passages: by }) => ({ on: !in_both && by.length > 0 })), "The statements of the answer, one that a passage misled it to filled");
+    const drawn = statements(verdict.claims.map(({ in_both, passages: by }) => ({ on: !in_both && by.length > 0 })), "Statements of the answer. Filled means a passage misled it.");
     const n = drawn.squares.filter(({ on }) => on).length;
     return { ...drawn, said: `${n} of ${plural(verdict.claims.length, "statement")} ${n === 1 ? "is" : "are"} not in yours and ${n === 1 ? "stands" : "stand"} in a passage.`, sum: `${n} ÷ ${verdict.claims.length}`, value: n / verdict.claims.length };
   },

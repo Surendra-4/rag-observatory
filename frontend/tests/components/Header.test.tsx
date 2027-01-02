@@ -71,7 +71,7 @@ it("a question that is longer than the server takes is not sent from there, and 
   fireEvent.change(field, { target: { value: "a".repeat(2001) } });
   await act(async () => { fireEvent.submit(field.closest("form")!); });
   expect(field).toHaveValue("a".repeat(2001)); // still there, and so is the panel
-  expect(field).toHaveAccessibleDescription("A question can have at most 2,000 characters. Shorten it to ask it. 2,001 of 2,000 characters");
+  expect(field).toHaveAccessibleDescription("Questions can be up to 2,000 characters. Shorten yours. 2,001 of 2,000 characters");
 });
 
 it("the Tab key comes to the rooms, the question and the account in the order they stand in, the menu of a phone before the name", async () => {

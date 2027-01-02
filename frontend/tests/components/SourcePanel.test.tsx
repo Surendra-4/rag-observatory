@@ -80,9 +80,9 @@ describe("SourcePanel", () => {
 
   it("says that a passage is not the one the answer was written from, where its file was cut anew since", () => {
     const { rerender } = render(<SourcePanel sources={[mockResult({ cut_since: true })]} />);
-    expect(screen.getByText(/is cut differently now/)).toBeInTheDocument();
+    expect(screen.getByText(/split differently/)).toBeInTheDocument();
     rerender(<SourcePanel sources={[mockResult({ cut_since: false })]} />);
-    expect(screen.queryByText(/is cut differently now/)).toBeNull();
+    expect(screen.queryByText(/split differently/)).toBeNull();
   });
 
   it("says that a passage does not begin at the start of the text, before it is opened too", () => {

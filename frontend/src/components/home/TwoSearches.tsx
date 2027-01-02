@@ -39,7 +39,7 @@ export function TwoSearches({ asked }: { asked: Answered }) {
         ))}
       </div>
       <p className="mt-4 text-sm text-fg-muted">
-        The first {FIRST} of each. <b className="font-bold text-fg">Bold</b>: a word of the question. <mark className="marked">Marked</mark>: what the answer rests on.
+        Top {FIRST} of each. <b className="font-bold text-fg">Bold</b> words match the question. <mark className="marked">Highlighted</mark> text supports the answer.
       </p>
     </div>
   );

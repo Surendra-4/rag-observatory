@@ -37,10 +37,10 @@ CODE = "not_offered_here"
 #: "Unavailable For Legal Reasons": nothing is wrong with the request, and no account or permission changes the answer.
 STATUS = 451
 ANSWERS = (
-    "Answers are not offered where you are, because the chat model’s company does not offer its service there. "
-    "The pages to read are open."
+    "Answers aren’t offered where you are, because the chat model’s company doesn’t offer its service there. "
+    "How it works and Findings are still open."
 )
-ACCOUNTS = "Accounts are not offered where you are. The pages to read are open."
+ACCOUNTS = "Accounts aren’t offered where you are. How it works and Findings are still open."
 
 _REGION = re.compile(r"[A-Z0-9]{1,3}")
 

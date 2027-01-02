@@ -59,11 +59,11 @@ const Did = ({ by }: { by: readonly DidSomething[] }) => by.length > 0 && (
 const SOME_MODE: (typeof MODES)[string] = { name: "Several steps", term: "advanced modes", does: "Searches in more than one step." };
 
 const STOPPED: Partial<Record<NonNullable<RoundsStep["stopped"]>, string>> = {
-  calls: "It stopped there, because one question may take no more calls to the chat model.",
-  seconds: "It stopped there, because one question may take no more time.",
-  no_fit: "It stopped there, because what the chat model wrote back could not be used.",
-  not_now: "It stopped there, because the chat model had no call free.",
-  failed: "It stopped there, because the chat model did not answer.",
+  calls: "Stopped at the model-call limit.",
+  seconds: "Stopped at the time limit.",
+  no_fit: "Stopped. The model’s reply couldn’t be used.",
+  not_now: "Stopped. The model was busy.",
+  failed: "Stopped. The model didn’t reply.",
 };
 
 const SENT = { passage: "as it was found", large: "the larger piece it was cut from", neighbours: "with the text around it" } as const;
@@ -79,7 +79,7 @@ export function OwnStep({ id, n, steps, onOpen }: { id: OwnStepId; n: number; st
       <ThreadStep {...row} name="What is searched" result={searched !== null && of !== null && `${formatNumber(searched)} of ${plural(of, "passage")}`}>
         <Inside
           name="What is searched" term="metadata filtering" what="Leaves passages out before either search looks at them."
-          explanation="Leaving passages out by what is known of them, such as their file, its kind or its date, before the question is compared with any."
+          explanation="Filters passages by file, type or date before searching."
           said={searched !== null && of !== null && `Searched ${formatNumber(searched)} of the ${plural(of, "passage")} that you may read.`}
         >
           <div className="text-[0.9375rem] leading-[1.4375rem] empty:hidden"><Unmade files={notMadeOf(steps)} /></div>
@@ -120,12 +120,12 @@ export function OwnStep({ id, n, steps, onOpen }: { id: OwnStepId; n: number; st
   return (
     <ThreadStep {...row} name="What is sent" result={plural(characters, "character")}>
       <Inside
-        name="What is sent" term="context" what="Goes over the best passages before the chat model gets them: which of them, how much of each, and in what order."
+        name="What is sent" term="context" what="Picks what the model gets from the best passages, how much of each and in what order."
         explanation="The text that the chat model gets to read with your question. It answers from that alone."
         said={`${plural(passages.length, "passage")} sent, ${plural(characters, "character")} in all.`}
       >
         <Did by={by} />
-        <StepPart title="As they stand in the prompt">
+        <StepPart title="In prompt order">
           <ol className="divide-y divide-border">
             {passages.map(({ chunk_id, rank, sent, chars }) => <SentPassage key={chunk_id} rank={rank} how={`${SENT[sent] ?? sent}, ${plural(chars, "character")}`} passage={steps.passages[chunk_id]} />)}
           </ol>
@@ -166,13 +166,13 @@ function Inside({ name, term, explanation, what, said, children }: { name: strin
 export function Unmade({ files }: { files: number }) {
   if (!files) return null;
   const one = files === 1;
-  return <p>{plural(files, "file")} {one ? "was" : "were"} not searched, because the passages of this pipeline are not made for {one ? "it" : "them"} yet. <Build>Make them in Build</Build>.</p>;
+  return <p>{plural(files, "file")} {one ? "wasn’t" : "weren’t"} searched, since {one ? "its" : "their"} passages aren’t built yet. <Build>Open Build</Build>.</p>;
 }
 
 const UNUSED: Readonly<Record<OwnStepId, string>> = {
   narrowed: "choosing what is searched (filters, copies)",
   rounds: "searching in several steps",
-  chosen: "choosing what is sent (variety, neighbors, order)",
+  chosen: "choosing what is sent (variety, neighbours, order)",
 };
 
 /** Under the list, in one line: what a pipeline could do besides. Someone who is learning hears of it, and no row says "did not run". */

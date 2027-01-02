@@ -84,7 +84,7 @@ describe("an event of a model being installed that cannot be read", () => {
 });
 
 describe("an answer of another shape than the page knows", () => {
-  const TOLD = "What the server sent could not be read. Load the page again. If that does not help, tell whoever runs the site.";
+  const TOLD = "Couldn’t read the server’s reply. Reload the page. If that doesn’t help, tell whoever runs the site.";
 
   it("is told in plain words, and not in those of the browser", () => {
     for (const broke of [

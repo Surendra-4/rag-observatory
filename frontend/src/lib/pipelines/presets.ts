@@ -17,17 +17,17 @@ export interface Preset {
 }
 
 export const PRESETS: readonly Preset[] = [
-  { id: "site", name: "As the site does it", for: "What every question here goes through while you choose nothing else.", changes: {} },
+  { id: "site", name: "Default", for: "Used for every question unless you pick another.", changes: {} },
   {
-    id: "facts", name: "Facts", for: "Put together for questions with a short, exact answer.",
+    id: "facts", name: "Facts", for: "For short factual questions.",
     changes: { cutting: { size: 300, overlap: 50 }, second_reading: { by: "reader", reads: 10 }, sent: { neighbours: 1 } },
   },
   {
-    id: "long", name: "Long documents", for: "Put together for reports and manuals with headings.",
+    id: "long", name: "Long documents", for: "For reports and manuals with headings.",
     changes: { cutting: { by: "headings", size: 500, large: { size: 1500, swap: "most" } }, steps: { mode: "files_first", files: 3 } },
   },
   {
-    id: "careful", name: "Careful", for: "Put together for files where a wrong answer does harm.",
+    id: "careful", name: "Careful", for: "For when a wrong answer matters.",
     changes: { second_reading: { by: "reader", reads: 10 }, sent: { nothing_below: 0.2 }, answer: { say_where_from: true, temperature: 0.2 } },
   },
 ];

@@ -15,8 +15,8 @@ import { NOT_AN_ADDRESS, refusedFields, whyNot } from "./whyNot";
 
 /** Why the server turned a link down, by the code of its answer (complete_password_reset in src/auth/service.py). */
 const OVER: Readonly<Record<string, string>> = {
-  expired_reset: "The new password was not saved: this link is too old.",
-  invalid_reset: "The new password was not saved: this link was used already, or is not the newest one we sent.",
+  expired_reset: "Password not saved. This link has expired.",
+  invalid_reset: "Password not saved. This link was already used, or we’ve sent a newer one.",
 };
 
 /** What the field for the address is about, for a screen reader that is taken straight to it. */
@@ -79,7 +79,7 @@ function RequestReset({ over }: { over?: string }) {
     } catch (e) {
       const refused = refusedFields(e).includes("email") || (e instanceof ApiError && e.code === "invalid_email");
       setBadAddress(refused);
-      setError(refused ? NOT_AN_ADDRESS : whyNot(e, "We can’t say whether a link is on its way. Please try again."));
+      setError(refused ? NOT_AN_ADDRESS : whyNot(e, "Not sure the link was sent. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,7 @@ function RequestReset({ over }: { over?: string }) {
   const title = over ? "This link no longer works" : SHEETS.reset.title;
   if (possible === false) {
     // Saying "a link is on its way" here would be untrue: this server cannot send one.
-    return <Frame title={title} arrived={busy || !!email} intro={`${over ? `${over} ` : ""}This server can’t send password reset emails yet. Ask whoever runs it for help. If you are still signed in on another device, you can change your password there under Account.`} />;
+    return <Frame title={title} arrived={busy || !!email} intro={`${over ? `${over} ` : ""}This server can’t send reset emails yet. Ask whoever runs it. If you still know your password, sign in and change it under Account.`} />;
   }
   if (sent) {
     return <Frame title="Check your email" arrived intro={<>If <span className="font-semibold text-fg">{email}</span> has an account, a link to set a new password is on its way.</>} />;

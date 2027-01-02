@@ -36,9 +36,9 @@ it("says which files are read and how large one may be before any is chosen", as
 
 it("says before anything is added that passages go to the chat model, and where to read what is kept", async () => {
   await open(true);
-  const said = () => screen.getByText(/^When you ask about a file/);
-  expect(said()).toHaveTextContent("When you ask about a file, the passages that fit go to the chat model. What is kept and sent");
-  expect(screen.getByRole("link", { name: "What is kept and sent" })).toHaveAttribute("href", "/privacy");
+  const said = () => screen.getByText(/^Matching passages are sent/);
+  expect(said()).toHaveTextContent("Matching passages are sent to the chat model when you ask. Privacy");
+  expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
   expect(said()).toBeInTheDocument();
 });
@@ -46,10 +46,10 @@ it("says before anything is added that passages go to the chat model, and where 
 it("lets the admin of a server of one's own add files that are on it, and says what came of each", async () => {
   await open(false);
   fireEvent.click(screen.getByRole("button", { name: FROM_SERVER }));
-  expect(screen.queryByRole("button", { name: "Add to the library" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Paths on the server"), { target: { value: "/data/Lease.pdf\n\n  /data/Gas bill.pdf " } });
   fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(sent.filter((s) => s.path === "/api/v1/ingest/paths").map((s) => s.body)).toEqual([{ paths: ["/data/Lease.pdf", "/data/Gas bill.pdf"], reset: false, share: true }]);
   expect(screen.getByRole("status")).toHaveTextContent("Added 1 file, 40 passages.Ask a question1 file wasn’t added:Gas bill.pdfThere is no such file.");
   expect(screen.getByLabelText("Paths on the server")).toHaveValue("");
@@ -62,7 +62,7 @@ it("says why one of them was not added as the server says it, and opens what the
   await open(false);
   fireEvent.click(screen.getByRole("button", { name: FROM_SERVER }));
   fireEvent.change(screen.getByLabelText("Paths on the server"), { target: { value: "/data/Gas bill.pdf" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(screen.getByRole("status")).toHaveTextContent(`Nothing was added.1 file wasn’t added:Gas bill.pdf${reason}`);
   expect(screen.getByText("[Errno 2] No such file or directory").closest("details")).not.toHaveAttribute("open");
 });
@@ -73,9 +73,9 @@ it("does not send a title that is longer than the server takes, and says so at t
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Guests may stay for three weeks." } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "t".repeat(2001) } });
   expect(screen.getByLabelText("Title")).toHaveAccessibleDescription("A title can have at most 2,000 characters. Shorten it to add the text. 2,001 of 2,000 characters");
-  expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "t".repeat(2000) } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(sent.filter((s) => s.path === "/api/v1/ingest/text").map((s) => (s.body as { metadatas: Array<{ document_name: string }> }).metadatas[0].document_name.length)).toEqual([2000]);
 });
 

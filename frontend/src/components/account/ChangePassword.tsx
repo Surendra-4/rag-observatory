@@ -24,9 +24,9 @@ function atFault(e: unknown): "current" | "new" | null {
 
 /** The server's own words, except where they are not meant for people. */
 function problem(e: unknown): string {
-  if (!(e instanceof ApiError)) return "Your password could not be changed. Try again.";
+  if (!(e instanceof ApiError)) return "Couldn’t change your password. Try again.";
   // It may have been changed all the same, and that ends the session this page still has.
-  if (e.unanswered) return "No answer came from the server. Check your connection, then reload this page: if you have to sign in again, your password was changed, so use the new one.";
+  if (e.unanswered) return "No answer from the server. Check your connection and reload. If it asks you to sign in, your password did change. Use the new one.";
   if (e.code === "validation_error") {
     const errors = e.details?.errors as Array<{ type?: string }> | undefined;
     return errors?.some((x) => x.type === "string_too_long")
@@ -67,7 +67,7 @@ export function ChangePassword() {
 
   const type = shown ? "text" : "password";
   return (
-    <Panel id="password" title="Change password" description="You stay signed in here. Everywhere else you will need the new password.">
+    <Panel id="password" title="Change password" description="You stay signed in here. Other devices need the new password.">
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
           <Field label="Current password" htmlFor="current-password" wrongAs={fault === "current" && ERROR_ID}>

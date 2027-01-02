@@ -22,7 +22,7 @@ const NEAR = 22;
 /** The page around the letters of a name, so that no line of the grid runs through them. */
 const HALO = "[text-shadow:0_0_2px_rgb(var(--bg)),0_0_2px_rgb(var(--bg)),0_0_3px_rgb(var(--bg)),0_0_3px_rgb(var(--bg)),0_0_4px_rgb(var(--bg))]";
 
-const HINT = "Point at a mark, or press it, to read which index it is.";
+const HINT = "Hover or tap a point to see which index it is.";
 
 /**
  * What each index finds against how long it takes: higher finds more, further left is faster. The exact scan is the point

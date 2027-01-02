@@ -31,7 +31,7 @@ export function ExactRow({ time: { ms, error, again } }: { time: ExactTime }) {
     <li className={LINE}>
       <Heading kind="flat">{INDEXES.flat.name}</Heading>
       <p className={SHORT}>{inShort({ recall: 1, compared: COUNT }, ms)}</p>
-      <ErrorBox className="mt-4" title="The exact scan could not be timed" error={error} onRetry={again} />
+      <ErrorBox className="mt-4" title="Couldn’t time the exact scan" error={error} onRetry={again} />
     </li>
   );
 }

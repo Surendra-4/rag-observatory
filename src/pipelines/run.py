@@ -59,7 +59,7 @@ from src.rag_pipeline import RAGPipeline
 from src.retrieval_trace import RetrievalTrace, Steps, StrategyCandidates
 
 NOT_MADE = (
-    "This pipeline cuts your files in its own way, and those passages are not made yet. Make them in Build first, then ask again."
+    "This pipeline splits your files its own way, and those passages aren’t built yet. Build them first, then ask again."
 )
 #: What an answer says when a pipeline sends nothing, though there are files to read.
 NOTHING_LEFT = "None of your passages is one that this pipeline searches: it looks only in some files, kinds, labels, dates or years."

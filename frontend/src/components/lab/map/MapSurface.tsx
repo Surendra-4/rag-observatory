@@ -197,7 +197,7 @@ export function MapSurface({ points, reachable, question, marks, closeUp, way, t
             rings={[...(selected === null ? [] : [{ id: selected, at: seenAt(selected), chosen: true }]), ...(pointed && pointed.id !== selected ? [{ id: pointed.id, at: seenAt(pointed.id), chosen: false }] : [])]}
           />
         )}
-        {undrawn && <p className="pointer-events-none absolute inset-x-4 top-1/2 mx-auto w-fit max-w-[24rem] -translate-y-1/2 rounded border border-border bg-bg p-4 text-center">This browser cannot draw the dots of this map. What they show is said in words below it.</p>}
+        {undrawn && <p className="pointer-events-none absolute inset-x-4 top-1/2 mx-auto w-fit max-w-[24rem] -translate-y-1/2 rounded border border-border bg-bg p-4 text-center">This browser can’t draw the map. There’s a text summary below.</p>}
         {measured && shown !== null && (
           <div
             data-card style={cardBeside(seenAt(shown), size, inTheWay)}

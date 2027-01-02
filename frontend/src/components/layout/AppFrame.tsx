@@ -57,7 +57,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const account = ready && status === "authenticated" && user ? user.id : null;
   const reader: Reader = nobody ? "nobody" : ready ? "someone" : "unknown";
   // The server is asked again by itself, so there is nothing to press.
-  const why = !account && !nobody && noAnswer && <Note tone="warning" title="Your account did not open yet" className="mt-6">{noAnswer.message} This page keeps trying by itself.</Note>;
+  const why = !account && !nobody && noAnswer && <Note tone="warning" title="Still loading your account" className="mt-6">{noAnswer.message} Retrying.</Note>;
   const foot = () => {
     if (kind === "home" || kind === "sign-in") return null;
     if (account) return <UploadsDock />;

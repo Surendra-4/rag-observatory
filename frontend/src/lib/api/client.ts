@@ -6,15 +6,15 @@ const DEFAULT_BASE_URL = "http://localhost:8000";
 /** Responses that come from the host rather than the app, so carry no message. */
 const PLATFORM_ERRORS: Record<number, string> = {
   413: "That upload is too large for this server.",
-  429: "Too many requests came at once. Wait a minute, then try again.",
-  504: "The server took too long. Try again with less text at once.",
+  429: "Too many requests. Wait a minute and try again.",
+  504: "The server timed out. Try with less text.",
 };
 /** The same without a line of its own: the name of a status, "Bad Gateway", helps nobody, and over HTTP/2 there is not even that. */
 const hostSays = (status: number): string =>
-  PLATFORM_ERRORS[status] ?? (status >= 500 ? "The server could not answer right now. Try again in a minute." : `The server did not take the request (status ${status}). Reload the page and try again.`);
+  PLATFORM_ERRORS[status] ?? (status >= 500 ? "The server had a problem. Try again in a minute." : `The request failed (status ${status}). Reload and try again.`);
 
 /** Said when the connection fails. The browser's own words for it ("Failed to fetch") help nobody. */
-export const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
+export const UNREACHABLE = "Couldn’t reach the server. Check your connection and try again.";
 
 /**
  * Resolve the API base URL.
@@ -149,7 +149,7 @@ export async function bodyOf<T>(res: Response, signal?: AbortSignal): Promise<T>
   try {
     return (await res.json()) as T;
   } catch (cause) {
-    throw noAnswer("The connection broke before everything arrived. Check it, then try again.", cause, signal);
+    throw noAnswer("The connection dropped partway. Check it and try again.", cause, signal);
   }
 }
 

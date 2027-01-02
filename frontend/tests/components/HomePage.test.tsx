@@ -103,7 +103,7 @@ describe("the title page", () => {
   it("says what one learns here, and has one thing to do first: the example, on this page and without an account", () => {
     render(<HomePage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Learn how AI finds its answers.");
-    expect(screen.getByRole("link", { name: "Start with the example" })).toHaveAttribute("href", "#example");
+    expect(screen.getByRole("link", { name: "Try the example" })).toHaveAttribute("href", "#example");
     expect(screen.getByRole("region", { name: "The built-in example" })).toHaveAttribute("id", "example");
   });
 
@@ -132,9 +132,9 @@ describe("the title page", () => {
   it("says of the example only what is so", () => {
     render(<HomePage />);
     expect(libraryFile.documents).toHaveLength(4);
-    expect(example().getByText(`From the built-in example: four files, ${libraryFile.count} passages.`)).toBeInTheDocument();
-    expect(screen.getByText(/with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches\./)).toBeInTheDocument();
-    expect(screen.getByText("Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.")).toBeInTheDocument();
+    expect(example().getByText(`Four sample files, ${libraryFile.count} passages.`)).toBeInTheDocument();
+    expect(screen.getByText(/The first uses four files about space/)).toBeInTheDocument();
+    expect(screen.getByText("Two searches find ten passages each. See which three reach the model.")).toBeInTheDocument();
     // Of every question, not of the first alone: the two lists share passages, so the merge holds twenty for one question and fewer for the others.
     const merged: number[] = [];
     for (const { steps: { meaning_search, word_search, merge, second_reading, sent_on } } of questions) {
@@ -191,7 +191,7 @@ describe("another of the five questions", () => {
       const marked = markedOn(n);
       if (!quotes.length) {
         expect(marked).toBeUndefined();
-        expect(passage(n)).toHaveTextContent("The answer does not cite this one.");
+        expect(passage(n)).toHaveTextContent("Not cited in the answer.");
         expect(references()[n - 1]).toHaveTextContent(`Source ${n}, not cited`);
       } else expect(quotes.filter((quote) => marked && (marked.includes(quote) || quote.includes(marked))), `${n}: ${marked}`).not.toEqual([]);
     }
@@ -279,7 +279,7 @@ describe("another of the five questions", () => {
     mocks.load = () => Promise.reject(offline);
     render(<HomePage />);
     fireEvent.click(chip(sleep));
-    expect(await screen.findByText("That answer did not load. Check your connection and choose it again. If that does not help, load the page again.")).toHaveAttribute("role", "alert");
+    expect(await screen.findByText("Couldn’t load that answer. Pick it again, or reload the page.")).toHaveAttribute("role", "alert");
     expect(logged.mock.calls).toEqual([[expect.any(String), offline]]);
     expect(answered(food)).not.toBeNull();
     expect(chip(food)).toHaveAttribute("aria-pressed", "true");
@@ -390,7 +390,7 @@ describe("how the answer was made", () => {
     await showSteps();
     const line = document.getElementById(step("meaning_search").toggle.getAttribute("aria-describedby") ?? "") as HTMLElement;
     expect(line.querySelector("cite")).toHaveTextContent(titleOf(question, question.steps.meaning_search.lists[0].passages[0].chunk_id) as string);
-    fireEvent.click(example().getByText("Open every step"));
+    fireEvent.click(example().getByText("Expand all steps"));
     fireEvent.click(step("merge").whole.getByRole("button", { name: /^See how all/ }));
     for (const { document_name } of libraryFile.documents) expect(document.querySelector("#example")).not.toHaveTextContent(document_name.replace(/\.\w+$/, ""));
   });
@@ -401,18 +401,18 @@ describe("how the answer was made", () => {
     expect(step("answer").toggle).toHaveAccessibleDescription("Written in advance, for this example");
     expect(step("question").toggle).toHaveAccessibleDescription("Searched for as it was asked");
     expect(step("prompt").toggle).toHaveAccessibleDescription(/^3 passages and the question, [\d,]+ characters in all$/);
-    fireEvent.click(example().getByText("Open every step"));
-    expect(step("answer").whole.getByText(/Here no model wrote it/)).toBeVisible();
-    expect(step("second_reading").whole.getByText("It is on in this example. On a server it is off until the admin turns it on.")).toBeVisible();
+    fireEvent.click(example().getByText("Expand all steps"));
+    expect(step("answer").whole.getByText(/written in advance, without a model/)).toBeVisible();
+    expect(step("second_reading").whole.getByText("On in this example. A new server has it off until the admin turns it on.")).toBeVisible();
     fireEvent.click(step("merge").whole.getByRole("button", { name: "See how all 20 were merged" }));
-    expect(thread()).toHaveTextContent("It is switched off in this example, as it is on a new server.");
+    expect(thread()).toHaveTextContent("It’s off here, as on a new server.");
     expect(thread()).not.toHaveTextContent(/What steers it|Try this|Settings|“Look in”|“Passages to read”|This server/);
   });
 
   it("opens every step, on what it holds in the product", async () => {
     render(<HomePage />);
     await showSteps();
-    fireEvent.click(example().getByText("Open every step"));
+    fireEvent.click(example().getByText("Expand all steps"));
     // A long list shows its first five until someone asks for all of it.
     for (const more of example().getAllByText(/^Show all \d+$/, { selector: "button" })) fireEvent.click(more);
     const { meaning_search, word_search, second_reading } = food.steps;
@@ -424,7 +424,7 @@ describe("how the answer was made", () => {
     expect(within(list("second_reading", "Passages, best score first")).getAllByText(/^passage \d+$/)).toHaveLength(second_reading.passages.length);
     expect(step("sent_on").whole.getByText("What was kept, and what was left out")).toBeVisible();
     expect(step("prompt").whole.getByText(/^Answer the question at the end of the message, using only the numbered passages in it/)).toBeVisible();
-    expect(step("prompt").whole.getByText("What a chat model would be given")).toBeVisible();
+    expect(step("prompt").whole.getByText("What the model would get")).toBeVisible();
   });
 
   it("shows the whole merge when asked to, and leaves it open for the next question", async () => {
@@ -469,7 +469,7 @@ describe("the page that the server sends", () => {
     const steps = [...served().querySelectorAll(".thread-step")].map((one) => ({ result: spaced(one.querySelector(".thread-result")!.textContent), about: spaced(one.querySelector(".opens > div")!.textContent) }));
     render(<HomePage />);
     await showSteps();
-    fireEvent.click(example().getByText("Open every step"));
+    fireEvent.click(example().getByText("Expand all steps"));
     const open = [...document.querySelectorAll("#example .thread-step")];
     expect(open).toHaveLength(steps.length);
     open.forEach((one, i) => {
@@ -493,9 +493,9 @@ describe("a question of one's own", () => {
   it("is not answered here: the page says so, shows the way in, and keeps it for the search bar", () => {
     render(<HomePage />);
     type("How long is my lease?");
-    const said = screen.getByText(/Only the example’s five questions are answered here\./);
-    expect(said).toHaveTextContent("Only the example’s five questions are answered here. Load your own files to ask yours. It is kept for you until then.");
-    expect(within(said).getByRole("link", { name: "Load your own files" })).toHaveAttribute("href", "/signup?next=%2Fask"); // where it then stands in the box
+    const said = screen.getByText(/Only the five sample questions get answers here\./);
+    expect(said).toHaveTextContent("Only the five sample questions get answers here. Add your files to ask your own. This question is saved till then.");
+    expect(within(said).getByRole("link", { name: "Add your files" })).toHaveAttribute("href", "/signup?next=%2Fask"); // where it then stands in the box
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBe("How long is my lease?");
     expect(answered(food)).not.toBeNull();
   });
@@ -507,9 +507,9 @@ describe("a question of one's own", () => {
     // One line around the box, on its edge as on every field, and in the colour of an error.
     expect(field()).toHaveClass("outline-offset-0", "!outline-danger");
     expect(field().parentElement).toHaveClass("field", "!border-danger");
-    expect(field()).toHaveAccessibleDescription("A question can have at most 2,000 characters. Shorten it to ask it. 2,001 of 2,000 characters");
+    expect(field()).toHaveAccessibleDescription("Questions can be up to 2,000 characters. Shorten yours. 2,001 of 2,000 characters");
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
-    expect(screen.queryByText(/Only the example’s five questions/)).toBeNull();
+    expect(screen.queryByText(/Only the five sample questions/)).toBeNull();
   });
 
   it("is asked with Enter too, and Enter makes no new line", () => {
@@ -531,21 +531,21 @@ describe("a question of one's own", () => {
     vi.spyOn(window, "sessionStorage", "get").mockReturnValue({ setItem: () => { throw new Error("blocked"); } } as unknown as Storage);
     render(<HomePage />);
     type("How long is my lease?");
-    expect(screen.getByText(/Only the example’s five questions/)).toHaveTextContent(/Load your own files to ask yours\.$/);
+    expect(screen.getByText(/Only the five sample questions/)).toHaveTextContent(/Add your files to ask your own\.$/);
   });
 
   it("is waited for when the field is empty", () => {
     render(<HomePage />);
     type("   ");
     expect(field()).toHaveFocus();
-    expect(screen.queryByText(/Only the example’s five questions/)).toBeNull();
+    expect(screen.queryByText(/Only the five sample questions/)).toBeNull();
   });
 
   it("is answered on the card when it is one of the example's, with or without its question mark, and the reader is taken there", async () => {
     render(<HomePage />);
     type("  what is the milky way MADE of ");
     await waitFor(() => expect(answered(stars)).not.toBeNull());
-    expect(screen.queryByText(/Only the example’s five questions/)).toBeNull();
+    expect(screen.queryByText(/Only the five sample questions/)).toBeNull();
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
     expect(document.getElementById("example")).toHaveFocus();
     expect(scrolledTo).toEqual([document.getElementById("example")]);
@@ -606,7 +606,7 @@ describe("the way in", () => {
     await act(async () => { render(<InFrame />); });
     expect(within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/ask", "/files", "/indexes", "/learn", "/findings"]);
     expect(new Set(screen.getAllByRole("link", { name: "Go to your files" }).map((way) => way.getAttribute("href")))).toEqual(new Set(["/files"]));
-    expect(screen.queryByRole("link", { name: /^(Sign in|Sign up|Use your own files|Load your own files)$/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^(Sign in|Sign up|Use your own files|Add your files)$/ })).toBeNull();
     expect(screen.queryByText(/sign(ing)? (up|in)/i)).toBeNull();
     expect([...document.querySelectorAll("a")].filter((link) => /^\/(login|signup)/.test(link.getAttribute("href") ?? ""))).toEqual([]);
     // The header of the rooms, with the question and the account in it, and like theirs it stays in sight.
@@ -659,7 +659,7 @@ describe("the way in", () => {
     const section = screen.getByRole("region", { name: "Now ask your own files" });
     expect(section).toHaveTextContent("Signing up costs nothing.");
     expect(section).toHaveTextContent("Only you can search, list and delete what you load.");
-    expect(section).toHaveTextContent("Whoever runs the server can read or delete what is stored on it, and your questions go to the chat model that whoever runs it chose, with the passages found.");
+    expect(section).toHaveTextContent("Whoever runs the server can read or delete what’s stored on it. Your questions, with matching passages, go to the chat model they chose.");
     expect(within(section).getByRole("link", { name: "See what it keeps" })).toHaveAttribute("href", "/privacy");
     expect(within(section).getByRole("link", { name: "Read it on GitHub" })).toHaveAttribute("href", REPO);
   });
@@ -684,7 +684,7 @@ describe("the way to give something", () => {
     expect(page.querySelector("main")!.nextElementSibling!.tagName).toBe("FOOTER");
     expect([...section(page)!.querySelectorAll("h2, p, a")].map((part) => part.textContent)).toEqual([
       "Support the site",
-      "The RAG Observatory is free to use, and running it costs money. If you want to give something, the Support page says how.",
+      "The RAG Observatory is free to use, and running it costs money.",
       "How to give",
     ]);
     expect(section(page)!.textContent).toBe([...section(page)!.querySelectorAll("h2, p, a")].map((part) => part.textContent).join("")); // and not a word more
@@ -724,9 +724,9 @@ describe("the way to give something", () => {
 
 it("shows how much five kinds of index find to whoever asks", () => {
   render(<HomePage />);
-  const chart = () => screen.queryByRole("figure", { name: "How much five kinds of index find" });
+  const chart = () => screen.queryByRole("figure", { name: "Five index types compared" });
   expect(chart()).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "How much five kinds of index find" }));
+  fireEvent.click(screen.getByRole("button", { name: "Five index types compared" }));
   const found = within(chart()!).getAllByRole("listitem").map((kind) => kind.textContent);
   expect(found).toEqual(["Exact scan100%", "Graph98%", "Compressed68%", "Clusters52%", "Clusters + compressed50%"]);
   expect(Object.keys(FOUND)).toHaveLength(found.length);
@@ -737,7 +737,7 @@ it("asks for nothing but the vectors of the example, for the map in one of the s
   await choose(stars);
   await showSteps();
   expect(requests).toEqual([]);
-  fireEvent.click(example().getByText("Open every step"));
+  fireEvent.click(example().getByText("Expand all steps"));
   fireEvent.click(numbers()[0]);
   type("How long is my lease?");
   await act(async () => { await new Promise((done) => setTimeout(done, 20)); });

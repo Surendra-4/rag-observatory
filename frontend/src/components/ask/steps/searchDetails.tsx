@@ -24,9 +24,9 @@ const time = (ms: number | null | undefined) => (ms == null ? null : formatTime(
 
 /** Why the previous question was put in front, when the chat model was asked for something better. */
 const FELL_BACK: Record<NonNullable<RestatedStep["problem"]>, string> = {
-  model_failed: "The chat model failed, so your previous question was put in front of this one.",
-  no_usable_question: "What the chat model wrote could not be used, so your previous question was put in front of this one.",
-  no_call_left: "The chat model had no call free, so your previous question was put in front of this one.",
+  model_failed: "The model failed, so your previous question was added in front.",
+  no_usable_question: "The model’s reply couldn’t be used, so your previous question was added in front.",
+  no_call_left: "The model was busy, so your previous question was added in front.",
 };
 
 export function QuestionDetail({ question: { asked, searched, restated, reworded } }: { question: QuestionStep }) {
@@ -92,7 +92,7 @@ function useWording(lists: readonly RankedList[]): [at: number, choice: React.Re
   return [at, choice];
 }
 
-const METHODS = { scan: "Compared with every passage you may search", index: "Asked the index of the vector store" } as const;
+const METHODS = { scan: "Compared with every passage you may search", index: "Searched the vector index" } as const;
 
 /** What a step has besides its list, one press away: the map takes every vector there is, and most of a narrow panel. */
 function OnRequest({ children }: { children: () => React.ReactNode }) {
@@ -210,8 +210,8 @@ function MergeKey() {
         <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><span className="h-2 w-2 rounded-full border-[1.5px] border-border-strong" /></span>Not in the list on that side</span>
       </p>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 [@container(min-width:40rem)]:hidden">
-        <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon /></span>Ended higher than in that list</span>
-        <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon className="rotate-180" /></span>Ended lower</span>
+        <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon /></span>Moved up</span>
+        <span className="flex items-center gap-2"><span aria-hidden="true" className={SIGN}><ArrowUpIcon className="rotate-180" /></span>Moved down</span>
       </p>
     </div>
   );

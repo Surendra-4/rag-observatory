@@ -260,9 +260,9 @@ describe("the recipes", () => {
   });
 
   it.each([
-    ["loading", "Its settings come once your passages are here."],
-    ["empty", "Add a file first: what fits depends on how many passages you have."],
-    ["failed", "Its settings depend on your passages, which could not be loaded."],
+    ["loading", "Settings show once your passages load."],
+    ["empty", "Add a file first. The options depend on your passage count."],
+    ["failed", "The settings depend on your passages, which didn’t load."],
   ] as const)("say why there is nothing to choose yet (%s)", (status, why) => {
     open(roomOf({ status, data: null, exact: null }));
     press("Graph");
@@ -378,7 +378,7 @@ describe("a kind that is made of parts", () => {
     const before = row("Graph + compressed").getAllByRole("slider").length;
     press("Open in “Your own”");
     expect(document.activeElement).toHaveAttribute("id", "your-own");
-    fireEvent.click(own().getByRole("button", { name: "Open every step" }));
+    fireEvent.click(own().getByRole("button", { name: "Expand all steps" }));
     expect(own().getAllByRole("slider")).toHaveLength(before);
     expect(own().getByRole("slider", { name: "Links per passage" })).toHaveAttribute("aria-valuetext", "64");
     press("Build");
@@ -434,7 +434,7 @@ describe("an index of the person's own", () => {
 
   it("is built from what is chosen, and FAISS has a line for it", () => {
     const room = openOwn();
-    choose("Sorting", "One pile");
+    choose("Sorting", "No grouping");
     choose("Short form", "Signatures");
     move("Bits per passage", "End");
     expect(own().getByText("LSH1024r,Refine(Flat)")).toBeInTheDocument();
@@ -447,7 +447,7 @@ describe("an index of the person's own", () => {
     Element.prototype.scrollIntoView = scrolled;
     openOwn();
     choose("Visit", "Follow a graph");
-    expect(step("Sorting").getByRole("alert")).toHaveTextContent(/^A graph links all passages in one pile, so it cannot be combined with cells\./);
+    expect(step("Sorting").getByRole("alert")).toHaveTextContent(/^A graph links all the passages together and can’t be combined with cells\./);
     expect(line("Sorting")).toMatch(/^This does not fit\. /);
     expect(own().getByRole("button", { name: "Build" })).toBeDisabled();
     expect(own().queryByRole("heading", { name: "As FAISS writes it" })).toBeNull();
@@ -455,14 +455,14 @@ describe("an index of the person's own", () => {
     press("“Sorting” says why");
     expect(step("Sorting").getByRole("button", { name: "Sorting" })).toHaveAttribute("aria-expanded", "true");
     expect(document.activeElement).toHaveAttribute("id", "own-sort");
-    choose("Sorting", "One pile");
+    choose("Sorting", "No grouping");
     expect(own().queryByRole("alert")).toBeNull();
     expect(own().getByRole("button", { name: "Build" })).toBeEnabled();
   });
 
   it("is the exact scan without any part, which nobody has to build", () => {
     openOwn();
-    choose("Sorting", "One pile");
+    choose("Sorting", "No grouping");
     choose("Short form", "Whole vectors");
     expect(own().getByText(OWN_WORDS.exactScan)).toBeInTheDocument();
     expect(own().getByText("Flat", { selector: "code" })).toBeInTheDocument();
@@ -582,7 +582,7 @@ describe("a build", () => {
   });
 
   it("is announced as one that holds the page up where the browser has no worker, if it is long", () => {
-    const warning = /^This page cannot build in the background\. Until it is done the page will not respond, for /;
+    const warning = /^This page can’t build in the background and will freeze for /;
     const lab = { onPageThread: true } as Lab;
     const now = open(roomOf({ lab }));
     const first = () => within(main().parentElement!);
@@ -659,7 +659,7 @@ describe("a build", () => {
     const build = vi.fn().mockRejectedValue(new Error("This device does not have enough memory for that."));
     open(roomOf({ build }));
     await act(async () => press("Build: Graph"));
-    expect(row("Graph").getByRole("alert")).toHaveTextContent("It could not be built" + "This device does not have enough memory for that.");
+    expect(row("Graph").getByRole("alert")).toHaveTextContent("Couldn’t build it" + "This device does not have enough memory for that.");
     press("Graph");
     expect(screen.getByRole("alert")).toHaveTextContent("This device does not have enough memory for that.");
     build.mockResolvedValue(null);

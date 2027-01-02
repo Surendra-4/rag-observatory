@@ -63,14 +63,14 @@ export function TraceTable({ total }: { total?: number }) {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           {total !== undefined && <p className="text-lg font-semibold">{plural(total, "search", "searches")}.</p>}
-          <p className="max-w-[50ch] text-fg-muted">How each search ran, newest first, with the words of only your own questions.</p>
+          <p className="max-w-[50ch] text-fg-muted">Recent searches, newest first. Only your own question text is shown.</p>
         </div>
         <label className="flex items-center gap-2.5 text-sm font-medium text-fg-muted">
           Show the latest
           <Select className="!w-auto !py-1.5" value={limit} onChange={(e) => setLimit(Number(e.target.value))} options={COUNTS} />
         </label>
       </div>
-      {error ? <ErrorBox title="The searches did not load. This page keeps trying by itself" error={error} /> : data ? <Traces traces={data.traces as TraceRow[]} leftOut={data.left_out} /> : <Waiting label="Loading the searches" />}
+      {error ? <ErrorBox title="Couldn’t load the searches. Retrying" error={error} /> : data ? <Traces traces={data.traces as TraceRow[]} leftOut={data.left_out} /> : <Waiting label="Loading the searches" />}
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function TraceTable({ total }: { total?: number }) {
 function Traces({ traces: oldestFirst, leftOut = 0 }: { traces: TraceRow[]; leftOut?: number }) {
   // The newest is what someone opens this to see.
   const traces = [...oldestFirst].reverse();
-  if (!traces.length) return <p className="text-fg-muted">No searches since the server last started. They show up here within a few seconds.</p>;
+  if (!traces.length) return <p className="text-fg-muted">No searches since the last restart. New ones appear here in seconds.</p>;
   return (
     <>
       <ul className="divide-y divide-border border-b border-t border-border border-t-accent">

@@ -31,7 +31,7 @@ export function ConfirmEmail({ waiting, error, wrong, busy, sending, sentAgain, 
     <div>
       <SheetTitle>Check your email</SheetTitle>
       <p id="code-sent" className="mt-2 text-fg-muted">
-        We sent an email to <span className="break-words font-semibold text-fg">{waiting.email}</span>. Type the code in it here to finish signing up. If you have an account already, the email says so instead.
+        We sent an email to <span className="break-words font-semibold text-fg">{waiting.email}</span>. Enter the code from it to finish signing up. If you already have an account, it says so instead.
       </p>
 
       <form onSubmit={(e) => { e.preventDefault(); onConfirm(code); }} className="mt-6 space-y-5">

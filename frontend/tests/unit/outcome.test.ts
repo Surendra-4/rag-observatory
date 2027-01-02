@@ -26,13 +26,13 @@ describe("what adding files came to", () => {
 
 describe("what the new passages take the place of", () => {
   it("is those of the same file, when it is cut differently now", () => {
-    expect(replaced(answer(1, 119, 59))).toBe("They take the place of 59 older ones, because the file is now cut differently.");
-    expect(replaced(answer(1, 1, 2))).toBe("It takes the place of 2 older ones, because the file is now cut differently.");
-    expect(replaced(answer(1, 2, 1))).toBe("They take the place of 1 older one, because the file is now cut differently.");
+    expect(replaced(answer(1, 119, 59))).toBe("They replace 59 older passages, since the file is now split differently.");
+    expect(replaced(answer(1, 1, 2))).toBe("It replaces 2 older passages, since the file is now split differently.");
+    expect(replaced(answer(1, 2, 1))).toBe("They replace 1 older passage, since the file is now split differently.");
   });
 
   it("does not say of several files that all of them were there", () => {
-    expect(replaced(answer(3, 119, 59))).toBe("They take the place of 59 older ones, because files that were here already are now cut differently.");
+    expect(replaced(answer(3, 119, 59))).toBe("They replace 59 older passages, since files that were here already are now split differently.");
   });
 
   it("is not mentioned when it is nothing, or when an older server does not say", () => {

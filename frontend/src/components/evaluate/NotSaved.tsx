@@ -15,5 +15,5 @@ export function NotSaved({ onSaved }: { onSaved: () => void }) {
       Another tab or device saved it since you opened it here. Nothing of yours is lost.
     </Note>
   );
-  return problem ? <ErrorBox title="It was not saved" error={problem} className="mb-4" /> : null;
+  return problem ? <ErrorBox title="Couldn’t save it" error={problem} className="mb-4" /> : null;
 }

@@ -89,7 +89,7 @@ describe("before there is anything to measure", () => {
     has(who, server, 90);
     rerender(<InRoom><Benchmark /></InRoom>);
     await waitFor(() => expect(now.room.data).not.toBe(data));
-    await says(/^Your files changed, so your indexes went, and what was measured of them\./);
+    await says(/^Your files changed, so your indexes and results were cleared\./);
   });
 });
 
@@ -100,7 +100,7 @@ describe("in a window without room for two columns", () => {
     await open();
     await build({ kind: "ivf" });
     quick();
-    const said = screen.getByText(/^With 6 past questions of yours, the 10 nearest passages for each\. They have to become vectors first, which counts as 1 search toward your limit\./);
+    const said = screen.getByText(/^With 6 past questions of yours, the 10 nearest passages for each\. Embedding them uses 1 search\./);
     const [questions, searches] = ["Questions", "How an index searches"].map((name) => screen.getByText(name));
     for (const [before, after] of [[button("Benchmark"), said], [said, questions], [questions, searches]]) expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("slider")).toBeNull();
@@ -123,14 +123,14 @@ describe("the questions", () => {
     await build({ kind: "ivf" });
     quick();
     expect(screen.getByRole("radio", { name: "Your past questions" })).toBeChecked();
-    expect(screen.getByText(/^They have to become vectors first, which counts as 1 search toward your limit\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Embedding them uses 1 search\./)).toBeInTheDocument();
     expect(embedded(server)).toEqual([]);
     // It is there before it has something to say, or a screen reader would miss the first time.
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
 
     await press("Benchmark");
     await says("Measured 2 of 2, with the exact scan.");
-    expect(screen.getByText("They are vectors already, so measuring with them uses no searches.")).toBeInTheDocument();
+    expect(screen.getByText("These are already embedded and use no searches.")).toBeInTheDocument();
     expect(screen.getByText("Measured with 6 past questions of yours, the 10 nearest passages for each.")).toBeInTheDocument();
     // With a single index there is nothing to spare.
     expect(screen.queryByRole("button", { name: "Only this index" })).not.toBeInTheDocument();
@@ -146,11 +146,11 @@ describe("the questions", () => {
     await build({ kind: "ivf" });
     const lab = quick();
     expect(screen.getByRole("radio", { name: "Your past questions" })).toBeDisabled();
-    expect(screen.getByText(/^A passage finds itself first, so recall comes out higher than with real questions\. This uses no searches\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Recall looks higher than with real questions because a passage finds itself\. This doesn’t count towards your search limit\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ask a question" })).toHaveAttribute("href", "/ask");
 
     await press("Benchmark");
-    await says(/^Measured with 50 passages as questions, the 10 nearest passages for each\. A passage finds itself first/);
+    await says(/^Measured with 50 passages as questions, the 10 nearest passages for each\. Recall looks higher than with real questions because a passage finds itself/);
     expect(embedded(server)).toEqual([]);
     const { questions } = lab.mock.calls[0][1];
     const { data, dim } = now.room.data!.vectors;
@@ -337,16 +337,16 @@ describe("another setting", () => {
     await press("Benchmark");
     await says("Measured 3 of 3, with the exact scan.");
     expect(button("Only this index")).toBeInTheDocument();
-    expect(screen.queryByText(/^You have changed the questions since\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^The questions changed\./)).not.toBeInTheDocument();
 
     await act(async () => { fireEvent.click(screen.getByRole("radio", { name: "Your passages" })); });
-    expect(screen.getByText(/^You have changed the questions since\./)).toBeInTheDocument();
+    expect(screen.getByText(/^The questions changed\./)).toBeInTheDocument();
     expect(screen.getByText(/^Measured with 6 past questions of yours/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Only this index" })).not.toBeInTheDocument();
 
     await press("Benchmark");
     await says(/^Measured with 50 passages as questions/);
-    await waitFor(() => expect(screen.queryByText(/^You have changed the questions since\./)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/^The questions changed\./)).not.toBeInTheDocument());
   });
 });
 
@@ -367,7 +367,7 @@ describe("while a run goes on", () => {
     expect(pressed).toHaveFocus();
 
     await press("Stop");
-    await says("Stopped after 1 of 3. What was measured stays.");
+    await says("Stopped at 1 of 3. Results kept.");
     expect(signals[0].aborted).toBe(true);
     expect(button("Benchmark")).toHaveFocus();
     expect(now.room.exact!.benchmark).not.toBeNull();
@@ -522,7 +522,7 @@ describe("a run that fails", () => {
     server.onEmbed = (texts) => json({ ...vectorsFor(texts), dimension: 8, vectors_b64: packed(texts.map(() => Array.from({ length: 8 }, () => 0.5))) });
     await press("Benchmark");
     await says("The benchmark did not finish");
-    expect(screen.getByRole("alert")).toHaveTextContent("No whole vector came for the question “Who pays for repairs?”, so nothing can be measured with it. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t embed “Who pays for repairs?”. Try again.");
     expect(lab).not.toHaveBeenCalled();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -547,7 +547,7 @@ describe("a run that fails", () => {
     await build({ kind: "ivf" });
     server.onEmbed = (texts) => json(vectorsFor(texts, "another-model"));
     await press("Benchmark");
-    await says(/^The server turns text into vectors with another model now/);
+    await says(/^The embedding model changed\. Reload/);
     const reads = () => server.sent.filter(({ path }) => path === "/api/v1/lab/vectors").length;
     expect(reads()).toBe(1);
     await press("Try again");
@@ -572,7 +572,7 @@ describe("after a look at another room", () => {
     expect(screen.getByText("Measured with 1 past question of yours, the nearest passage for each.")).toBeInTheDocument();
     expect(slider("Passages to find")).toHaveValue("1");
     expect(slider("Cells searched")).toHaveAttribute("aria-valuetext", "1");
-    expect(screen.queryByText(/^You have changed the questions since\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^The questions changed\./)).not.toBeInTheDocument();
     expect(names()).toHaveLength(2);
   });
 

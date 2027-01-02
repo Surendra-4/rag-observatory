@@ -401,7 +401,7 @@ function storeFrom(list: string | null): Store {
     const stored: unknown = JSON.parse(list ?? "null");
     if (!isRecord(stored) || stored.version !== VERSION || !Array.isArray(stored.conversations)) return { conversations: [], deleted: [] };
     const whole = stored.conversations.map(conversation).filter((c): c is Conversation => c !== null);
-    if (whole.length < stored.conversations.length) complain("Some of the conversations in this browser are not as they were written, and are left out.");
+    if (whole.length < stored.conversations.length) complain("Some saved conversations in this browser are damaged and were skipped.");
     const conversations = whole
       .sort((a, b) => b.at - a.at)
       .slice(0, KEEP.conversations);

@@ -14,7 +14,7 @@ export function From({ source }: { source: string | null | undefined }) {
   };
   return (
     <>
-      Could not be loaded. <button type="button" onClick={again} className="link">Try again</button>
+      Couldn’t load it. <button type="button" onClick={again} className="link">Try again</button>
       <span className="block text-sm font-normal text-fg-muted">{libraryError.message}</span>
     </>
   );

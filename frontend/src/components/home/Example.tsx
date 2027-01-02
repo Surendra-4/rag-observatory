@@ -90,7 +90,7 @@ export function Example({ documents, passages, children }: {
         <div aria-live="polite" className="grid gap-y-5 min-[56.3125rem]:gap-y-0 min-[56.3125rem]:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)_21.125rem]">
           <div key={`question ${turn}`} {...arriving(turn, 0, "min-w-0 min-[56.3125rem]:pr-7")}>
             <h2 className="text-2xl italic leading-[1.22] tracking-normal">{asked.question.replace(/ (?=\d)/g, "\u00a0")}</h2>
-            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">From the built-in example: four files, {formatNumber(passages)} passages.</p>
+            <p className="mt-2.5 text-sm leading-[1.4] text-fg-muted">Four sample files, {formatNumber(passages)} passages.</p>
           </div>
           <p key={`answer ${turn}`} dir="auto" {...arriving(turn, 1, cn(COLUMN, "font-display text-[1.03125rem] leading-[1.55] max-xl:min-[56.3125rem]:pr-0"))}>
             {inPrint(asked.answer, sources.length).map((part, i) => (typeof part === "string" ? part
@@ -124,7 +124,7 @@ export function Example({ documents, passages, children }: {
         )}
       </div>
 
-      {failed && <p role="alert" className="mt-4 text-danger">That answer did not load. Check your connection and choose it again. If that does not help, load the page again.</p>}
+      {failed && <p role="alert" className="mt-4 text-danger">Couldn’t load that answer. Pick it again, or reload the page.</p>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 sm:px-[1.875rem]">
         <QuestionLinks label="Questions to try" questions={questions} chosen={coming ?? asked.id} onChoose={ask} />
         <button
@@ -135,7 +135,7 @@ export function Example({ documents, passages, children }: {
           <ChevronIcon className={cn("transition-transform duration-200", steps && "rotate-180")} />
         </button>
       </div>
-      {lost && <p role="alert" className="mt-2 text-danger sm:px-[1.875rem]">The steps did not load. Check your connection and press the button again. If that does not help, load the page again.</p>}
+      {lost && <p role="alert" className="mt-2 text-danger sm:px-[1.875rem]">Couldn’t load the steps. Try again, or reload the page.</p>}
       <div id={panel} hidden={!steps} className="opens mt-4 sm:px-[1.875rem]">
         {thread && told ? <thread.ExampleThread labelledBy={`${panel}-title`} asked={told} turn={turn} onShow={show} /> : asked.id === questions[0].id && <WhenNear>{children}</WhenNear>}
       </div>
