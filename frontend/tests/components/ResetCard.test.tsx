@@ -35,6 +35,10 @@ describe("asking for a link to set a new password", () => {
     send();
     await waitFor(() => expect(onItsWay()).toHaveTextContent("If ann@example.com has an account, a link to set a new password is on its way."));
     expect(mocks.resetRequest.mock.calls).toEqual([["ann@example.com"]]);
+    // The form is gone, so the keyboard and a screen reader are at what came of it.
+    const title = screen.getByRole("heading", { name: "Check your email" });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAccessibleDescription(/^If ann@example\.com ?has an account/);
   });
 
   it.each([

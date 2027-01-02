@@ -5,9 +5,12 @@ import { flushSync } from "react-dom";
 import { FileName } from "@/components/files/FileName";
 import { Button } from "@/components/ui/Button";
 import { TrashIcon } from "@/components/ui/icons";
-import { useToast } from "@/components/ui/Toast";
+import { PRESS_AGAIN } from "@/components/ui/ConfirmButton";
+import { quietIfPressed } from "@/components/ui/quietFocus";
+import { useSay, useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
+import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { KEEP, type Conversation } from "@/lib/ask/conversations";
 import type { SyncProblem } from "@/lib/ask/sync";
 import { cn } from "@/lib/utils/cn";
@@ -36,6 +39,11 @@ export function ConversationList({ onOpened }: { onOpened?: () => void }) {
   const list = React.useRef<HTMLElement>(null);
   const heading = React.useRef<HTMLHeadingElement>(null);
   const retry = React.useRef<HTMLButtonElement>(null);
+  const keep = React.useRef<HTMLButtonElement>(null);
+  const asker = React.useRef<HTMLButtonElement>(null);
+  const questionId = React.useId();
+  // To the safe answer when it is asked, and back to "Delete all" when the question goes and the button is there again.
+  useFocusFollows(confirming, keep, asker);
   // With a problem an empty list would pass for having no conversations.
   if (!conversations.length && !syncProblem) return null;
 
@@ -107,16 +115,19 @@ export function ConversationList({ onOpened }: { onOpened?: () => void }) {
             </p>
             {syncProblem === "failed" && <Button ref={retry} variant="secondary" size="sm" loading={trying} onClick={() => void tryAgain()}>Try again</Button>}
             {confirming ? (
-              <div className="space-y-2.5 border-t border-border pt-3">
-                <p className="text-sm font-semibold text-fg">Delete all your conversations, on every device? They can’t be brought back.</p>
+              <div
+                role="group" aria-labelledby={questionId} className="space-y-2.5 border-t border-border pt-3"
+                onKeyDown={(e) => { if (e.key === "Escape" && !deletingAll) { e.preventDefault(); setConfirming(false); } }}
+              >
+                <p id={questionId} className="text-sm font-semibold text-fg">Delete all your conversations, on every device? They can’t be brought back.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="danger" size="sm" loading={deletingAll} onClick={() => void removeAll()} className="!px-3"><TrashIcon />Delete all conversations</Button>
-                  <Button variant="secondary" size="sm" autoFocus disabled={deletingAll} onClick={() => setConfirming(false)}>Keep them</Button>
+                  <Button ref={keep} variant="secondary" size="sm" disabled={deletingAll} onClick={() => setConfirming(false)}>Keep them</Button>
                 </div>
               </div>
             // Also with none in sight, when some do not open: this is the way to be rid of those.
             ) : (conversations.length > 0 || syncProblem === "unreadable") && (
-              <button type="button" onClick={() => setConfirming(true)} className="link relative text-fg before:absolute before:-inset-x-2 before:-inset-y-3">Delete all</button>
+              <button ref={asker} type="button" onClick={() => setConfirming(true)} className="link relative text-fg before:absolute before:-inset-x-2 before:-inset-y-3">Delete all</button>
             )}
           </div>
         )}
@@ -153,6 +164,7 @@ function Entry({ conversation: c, current, disabled, onOpen, onDelete }: { conve
 /** As `ConfirmButton`, but a picture until it is pressed: a column of the same word is more than the questions beside it. */
 function Delete({ about, loading, onConfirm }: { about: string; loading: boolean; onConfirm: () => void }) {
   const [armed, setArmed] = React.useState(false);
+  const say = useSay();
   React.useEffect(() => {
     if (!armed) return;
     const timer = window.setTimeout(() => setArmed(false), 8000);
@@ -166,6 +178,7 @@ function Delete({ about, loading, onConfirm }: { about: string; loading: boolean
       onClick={(e) => {
         if (armed && e.detail > 1) return; // the second half of a double click
         if (armed) onConfirm();
+        else { e.currentTarget.focus({ preventScroll: true }); quietIfPressed(); say(PRESS_AGAIN); } // as in `ConfirmButton`: the focus for Safari, the words for a screen reader
         setArmed(!armed);
       }}
     >

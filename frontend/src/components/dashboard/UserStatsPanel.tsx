@@ -53,9 +53,10 @@ export function UserStatsPanel() {
       title="Your activity" description={since}
       actions={confirming ? (
         <>
-          <span className="w-full font-semibold">Set your counts back to zero?</span>
+          <span id="clear-question" className="w-full font-semibold">Set your counts back to zero?</span>
           <Button size="sm" variant="danger" loading={busy} onClick={clear}><TrashIcon />Clear my activity</Button>
-          <Button ref={keep} size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep them</Button>
+          {/* The focus comes here first: what is asked is said with it. */}
+          <Button ref={keep} size="sm" variant="secondary" aria-describedby="clear-question" disabled={busy} onClick={() => setConfirming(false)}>Keep them</Button>
         </>
       ) : <Button ref={start} size="sm" variant="warn" onClick={() => setConfirming(true)}>Clear my activity</Button>}
     >

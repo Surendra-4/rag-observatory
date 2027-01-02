@@ -63,7 +63,7 @@ export function MetricCard({ id, k, ticked, onTick, offered, run, average }: {
           </div>
         </div>
         <p id={`${own}-needs`} className="mt-3 text-pretty text-sm leading-normal ps-8 text-fg-muted">{notes.join(" ")}</p>
-        {explained && <p className="mt-2 text-pretty text-sm leading-normal ps-8">How it works: <Link href={explained.href} className="link">{explained.label}</Link></p>}
+        {explained && <p className="mt-2 text-pretty text-sm leading-normal ps-8">How it works: <Link href={explained.href} className="link py-1">{explained.label}</Link></p>}
       </div>
       <div className="min-w-0">
         <p id={`${own}-what`} className="max-w-[66ch] text-pretty">{what(k)}</p>

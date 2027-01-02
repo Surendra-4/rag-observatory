@@ -34,6 +34,18 @@ describe("a question of one's own", () => {
     expect(screen.getAllByRole("status").some((one) => one.textContent!.startsWith("Question saved"))).toBe(true);
   });
 
+  it("without its question is not saved, and the field says so to a screen reader", async () => {
+    serve();
+    await openRoom();
+    await press("Write a test question");
+    await press("Save question", sheet());
+    const field = within(sheet()).getByLabelText("Question");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Write the question first.");
+    type("Question", "What keeps memories?");
+    expect(field).not.toHaveAttribute("aria-invalid");
+  });
+
   it("goes from sentence to sentence with the arrow keys, and marks with Enter", async () => {
     serve();
     await openRoom();
@@ -67,6 +79,9 @@ describe("a question of one's own", () => {
     fireEvent.change(within(sheet()).getByLabelText("The words that answer it"), { target: { value: "doc-lease" } });
     const typed = "Or type them, as they stand in the file";
     type(typed, "The rent is 9000 euros");
+    // The Enter that chooses a word (pinyin, kana) marks nothing: Safari sends it as an ordinary key.
+    fireEvent.keyDown(within(sheet()).getByLabelText(typed), { key: "Enter", keyCode: 229 });
+    expect(within(sheet()).getByRole("heading", { name: "No words marked yet" })).toBeInTheDocument();
     await press("Mark", sheet());
     expect(await within(sheet()).findByText("These words are not in the file as they stand here.")).toBeInTheDocument();
     type("Question", "How much is it?");

@@ -14,25 +14,28 @@ interface MarkProps {
   onClick?: (event: React.MouseEvent) => void;
   /** Its name to a screen reader. */
   label?: string;
+  /** For what names it from elsewhere: the words then count for that name, and are not read again here. */
+  labelId?: string;
   className?: string;
 }
 
 const SQUARE = "inline-grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-[5px] px-0.5 align-[0.12em] text-[0.71875rem]";
 const RAISED = "relative -top-[0.42em] ms-px inline-block rounded-[3px] align-baseline text-[0.78125rem]";
 
-function Mark({ n, sup, lit, uncited, href, onClick, label = `Source ${n}`, className }: MarkProps) {
+function Mark({ n, sup, lit, uncited, href, onClick, label = `Source ${n}`, labelId, className }: MarkProps) {
   const presses = !!href || !!onClick;
   const look = cn(
     "shrink-0 font-sans font-semibold not-italic leading-none lining-nums tabular-nums transition-colors duration-150",
     sup
       ? cn(RAISED, lit ? "bg-accent px-[3px] py-px text-accent-fg" : cn("px-px text-accent-text", presses && "hover:underline hover:underline-offset-2"))
       : cn(SQUARE, uncited ? "border border-border-strong text-fg-muted" : cn("bg-accent text-accent-fg", presses && "hover:bg-accent-strong"), lit && "outline outline-1 outline-offset-2 outline-accent"),
-    // As much room around it as there is between two lines, for a thumb.
-    presses && "relative before:absolute before:-inset-x-1.5 before:-inset-y-2.5", className,
+    // As much room around it as there is between two lines, for a thumb. The raised number is narrower than the square: it
+    // takes more at its sides, so that it too answers over 24px.
+    presses && cn("relative before:absolute before:-inset-y-2.5", sup ? "before:-inset-x-2" : "before:-inset-x-1.5"), className,
   );
   if (href) return <Link href={href} onClick={onClick} aria-label={label} className={look}>{n}</Link>;
   if (onClick) return <button type="button" onClick={onClick} aria-label={label} aria-pressed={lit} className={look}>{n}</button>;
-  return <span className={look}><span className="sr-only">{label}</span><span aria-hidden="true">{n}</span></span>;
+  return <span className={look}><span id={labelId} className="sr-only" aria-hidden={labelId ? true : undefined}>{label}</span><span aria-hidden="true">{n}</span></span>;
 }
 
 /**
@@ -69,7 +72,7 @@ const LIT = "before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 bef
  * One source: its number, the file's title in Castoro italic, where in the file, and, where they are given, the cited words
  * on the tint of evidence with what stands around them. It goes in `References`.
  */
-export function Reference({ n, title, place, before, quote, after, lit, uncited, id, href, onOpen, aside, className, children }: {
+export function Reference({ n, title, place, before, quote, after, lit, uncited, id, href, onOpen, aside, asked, className, children }: {
   n: number;
   /** The file's title or name. */
   title: React.ReactNode;
@@ -89,25 +92,32 @@ export function Reference({ n, title, place, before, quote, after, lit, uncited,
   onOpen?: () => void;
   /** At the end of its line, after the place: a chevron, a button. */
   aside?: React.ReactNode;
+  /** The reader asked to see this one: it says so to a screen reader, and can be given the focus. */
+  asked?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
   const row = React.useContext(LayoutContext) === "row";
+  const own = React.useId();
+  const presses = !!href || !!onOpen;
+  // What is pressed is the title, and it is named by all that its line shows: "Source 2 Apollo 11 Mission Report passage 6".
+  // Files are often named twice among the sources of one answer.
+  const name = presses ? { id: `${own}title`, "aria-labelledby": `${own}number ${own}title${place ? ` ${own}place` : ""}` } : {};
   const press = cn(TITLE, row && "block truncate", lit && "text-accent-text");
   return (
     <li
-      id={id}
+      id={id} aria-current={asked || undefined} tabIndex={asked ? -1 : undefined}
       // Between two that stand beside each other there is an upright line; the first of each three has none.
       className={cn("isolate min-w-0", row ? "sm:border-s sm:border-border sm:ps-2.5 sm:[&:nth-child(3n+1)]:border-s-0 sm:[&:nth-child(3n+1)]:ps-0" : "py-1.5 first:pt-0 last:pb-0", className)}
     >
       <div className={cn("relative flex min-w-0 py-1", row ? "gap-x-2 max-sm:py-2.5 sm:me-1" : "gap-x-2.5", lit && cn(LIT, row && "sm:before:end-0"))}>
-        <Mark n={n} uncited={uncited} className="mt-[0.1875rem]" />
+        <Mark n={n} uncited={uncited} labelId={presses ? `${own}number` : undefined} className="mt-[0.1875rem]" />
         <div className={cn("flex min-w-0 flex-1 gap-x-2", row ? "max-sm:items-baseline max-sm:justify-between sm:flex-col" : "flex-wrap items-baseline justify-between")}>
           <cite className={cn("min-w-0 font-display italic leading-6", row ? "max-w-full truncate text-[0.96875rem]" : "break-words text-base", uncited && "text-fg-muted")}>
-            {href ? <Link href={href} aria-current={lit || undefined} className={press}>{title}</Link>
-              : onOpen ? <button type="button" onClick={onOpen} aria-pressed={lit} className={press}>{title}</button> : title}
+            {href ? <Link {...name} href={href} aria-current={lit || undefined} className={press}>{title}</Link>
+              : onOpen ? <button {...name} type="button" onClick={onOpen} aria-pressed={lit} className={press}>{title}</button> : title}
           </cite>
-          {place && <span className="shrink-0 text-sm leading-5 tabular-nums text-fg-muted">{place}</span>}
+          {place && <span id={presses ? `${own}place` : undefined} aria-hidden={presses || undefined} className="shrink-0 text-sm leading-5 tabular-nums text-fg-muted">{place}</span>}
         </div>
         {aside && <div className="relative z-[1] flex min-h-6 shrink-0 items-center">{aside}</div>}
       </div>

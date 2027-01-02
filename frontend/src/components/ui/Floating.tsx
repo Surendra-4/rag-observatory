@@ -4,6 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils/cn";
 import { IconButton } from "./IconButton";
+import { quietIfPressed } from "./quietFocus";
 import { CloseIcon } from "./icons";
 import { ToastOutlet } from "./Toast";
 import { useBackCloses } from "./useBackCloses";
@@ -41,7 +42,10 @@ export function Floating(props: FloatingProps) {
 /** Panels on screen, the newest last. Escape is for the newest, and a press inside it is not outside the ones under it. */
 const layers: HTMLElement[] = [];
 
-const giveBack = (anchor: HTMLElement) => anchor.focus({ preventScroll: true });
+const giveBack = (anchor: HTMLElement) => {
+  anchor.focus({ preventScroll: true });
+  quietIfPressed();
+};
 
 /** What both forms share: the first focus, Escape, and the focus going back to the button. */
 function useLayer(ref: React.RefObject<HTMLElement | null>, { anchor, onClose, firstFocus }: FloatingProps, show: (panel: HTMLElement) => () => void) {
@@ -49,6 +53,7 @@ function useLayer(ref: React.RefObject<HTMLElement | null>, { anchor, onClose, f
   const appear = React.useEffectEvent((panel: HTMLElement) => {
     const hide = show(panel);
     (firstFocus?.(panel) ?? panel).focus({ preventScroll: true });
+    quietIfPressed();
     return hide;
   });
   React.useLayoutEffect(() => {

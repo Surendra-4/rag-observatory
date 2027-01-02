@@ -109,6 +109,9 @@ describe("the part of the admin page about the mails", () => {
     await press(row(TITLE).getByRole("button", { name: "Send to 12 people" }));
     expect(posts()).toEqual([]);
     expect(row(TITLE).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    // The focus comes to "Cancel" first, which says what is asked and of which finding.
+    expect(row(TITLE).getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription(`Yes, send it to 12 people ${TITLE}`);
+    expect(row(TITLE).getByRole("group", { name: TITLE })).toBeInTheDocument();
     await press(row(TITLE).getByRole("button", { name: "Cancel" }));
     expect(row(TITLE).getByRole("button", { name: "Send to 12 people" })).toHaveFocus();
     await press(row(TITLE).getByRole("button", { name: "Send to 12 people" }));

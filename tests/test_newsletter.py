@@ -1374,7 +1374,8 @@ ADDRESS = "quilla.marrowgate@example.com"
 
 def test_no_address_token_or_link_gets_into_a_log_or_the_failures_table(start, mail, caplog, monkeypatch):  # noqa: F811
     server = mail()
-    client = start(RAG_AUTH__SMTP_HOST="localhost")
+    # A confirming mail may take what is left of the floor, here really sent: the 0.3 s of the other tests is not always enough.
+    client = start(RAG_AUTH__SMTP_HOST="localhost", RAG_AUTH__RESET_FLOOR_SECONDS="2")
     admin = _account("admin")
     caplog.set_level(logging.DEBUG)
     caplog.clear()

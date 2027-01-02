@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { ConfirmButton, PRESS_AGAIN } from "@/components/ui/ConfirmButton";
+import { ToastProvider } from "@/components/ui/Toast";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Field, Input } from "@/components/ui/Input";
 import { Note } from "@/components/ui/Note";
@@ -166,6 +167,14 @@ describe("ConfirmButton", () => {
     expect(button).toHaveAccessibleName("Really delete “Notes”");
   });
 
+  it("tells a screen reader after the first press that it takes another", () => {
+    render(<ToastProvider><ConfirmButton confirm="Really delete" onConfirm={() => {}}>Delete</ConfirmButton></ToastProvider>);
+    fireEvent.click(ask());
+    expect(screen.getByText(PRESS_AGAIN).closest("[role=status]")).not.toBeNull();
+    fireEvent.click(sure());
+    expect(screen.getAllByText(PRESS_AGAIN)).toHaveLength(1); // the second press has nothing of its own to say
+  });
+
   it("does not take a double click for the two presses", () => {
     const onConfirm = vi.fn();
     render(<ConfirmButton confirm="Really delete" onConfirm={onConfirm}>Delete</ConfirmButton>);
@@ -192,6 +201,12 @@ describe("ConfirmButton", () => {
     rerender(button(false)); // it failed
     expect(ask()).toHaveFocus();
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the focus when it is armed, which Safari does not give a pressed button: moving away and Escape then reach it", () => {
+    render(<ConfirmButton confirm="Really delete" onConfirm={() => {}}>Delete</ConfirmButton>);
+    fireEvent.click(ask()); // like Safari, this moves no focus of its own
+    expect(sure()).toHaveFocus();
   });
 
   it("goes back on Escape, on moving away and after a while", () => {

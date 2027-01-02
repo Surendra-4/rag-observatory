@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SourcePanel } from "@/components/citations/SourcePanel";
 import type { RetrievalResult } from "@/lib/api";
 
@@ -41,6 +41,25 @@ describe("SourcePanel", () => {
     expect(screen.getByText(/^Room, rent/)).toHaveTextContent(/ …$/);
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(screen.getByText(/^Room, rent/).textContent).toBe(table);
+  });
+
+  it("says which passage each of its buttons is about", () => {
+    render(<SourcePanel showAll sources={[mockResult(), mockResult({ chunk_id: "doc_a:1:beef", chunk_index: 1 })]} />);
+    const [first, second] = screen.getAllByRole("button", { name: "Details" });
+    // The test browser puts a space between two elements, where a real one joins them.
+    expect(first).toHaveAccessibleDescription(/^biology PDF, page 3 ?, passage 1$/);
+    expect(second).toHaveAccessibleDescription(/^biology PDF, page 3 ?, passage 2$/);
+  });
+
+  it("marks the passage that was asked for, and in a sheet takes the focus to it", async () => {
+    const sources = [mockResult(), mockResult({ chunk_id: "doc_a:1:beef", chunk_index: 1 })];
+    const inASheet = (at: number) => <dialog open><SourcePanel showAll sources={sources} focus={{ passage: 2, at }} /></dialog>;
+    const { rerender } = render(<SourcePanel showAll sources={sources} focus={{ passage: 2, at: 1 }} />);
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(screen.getAllByRole("listitem")[1]).toHaveAttribute("aria-current", "true");
+    expect(document.body).toHaveFocus(); // beside the answer the keyboard stays where it was
+    rerender(inASheet(2));
+    await waitFor(() => expect(screen.getAllByRole("listitem")[1]).toHaveFocus());
   });
 
   it("says so when the server sent only the beginning of a passage, once it is opened", () => {

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskPage } from "@/components/ask/AskPage";
+import { ToastProvider } from "@/components/ui/Toast";
 import { ApiError, askApi, documentsApi, searchApi, type AskRequest, type AskSseEvent, type RetrievalResult } from "@/lib/api";
 import { AskProvider, useAsk } from "@/lib/ask/AskContext";
 import {
@@ -135,6 +136,15 @@ describe("saved conversations", () => {
   async function open() {
     await act(async () => { render(<AskProvider><Harness /></AskProvider>); });
   }
+
+  it("does not send on the Enter that chooses a word, which Safari sends as an ordinary key", async () => {
+    await open();
+    const box = screen.getByRole("textbox", { name: "Question" });
+    fireEvent.change(box, { target: { value: "潮汐是什么" } });
+    await act(async () => { expect(fireEvent.keyDown(box, { key: "Enter", keyCode: 229 })).toBe(true); });
+    await act(async () => { fireEvent.keyDown(box, { key: "Enter", isComposing: true }); });
+    expect(sent).toEqual([]);
+  });
 
   describe("a question that is longer than the server takes", () => {
     const REFUSAL = "A question can have at most 2,000 characters. Shorten it to ask it.";
@@ -459,6 +469,17 @@ describe("saved conversations", () => {
       expect(sent).toMatchObject([{ query: GUESTS, document_ids: ["doc_1"] }]);
       expect(sent[0].history).toBeUndefined();
       expect(earlier()).toHaveTextContent("Three weeks at most.");
+    });
+
+    it("says to a screen reader where a cited passage is shown, and tells of a wait only once", async () => {
+      await act(async () => { render(<ToastProvider><AskProvider><Harness /></AskProvider></ToastProvider>); });
+      const held = gated("Three weeks at most [1].");
+      await ask(GUESTS, held.script);
+      // The voice of the answer says that it is being looked for (`Heard`): the panel beside it is silent.
+      expect(screen.getByText("Found. They stand here once the answer is written").closest("[role=status], [role=log]")).toBeNull();
+      await held.release();
+      fireEvent.click(screen.getByRole("button", { name: "Passage 1, from File 1" }));
+      expect(screen.getByText("Passage 1 is shown under Sources.").closest("[role=status]")).not.toBeNull();
     });
 
     it("does not go to the passage that was last pressed in the answer from before", async () => {

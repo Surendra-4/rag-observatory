@@ -509,6 +509,13 @@ describe("Scatter", () => {
     expect(names()).toHaveLength(3);
   });
 
+  it("keeps the names beside the buttons: a button is its mark, and says by itself what it is", () => {
+    render(<Scatter label="Recall against time" indexes={[index("flat", 1, 0.055, "Exact scan"), index("ivf", 1, 0.055, "Clusters"), index("hnsw", 1, 0.03, "Graph")]} />);
+    // A name of another mark written inside a button would be part of what the button shows and not of what it is called.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["", "", ""]);
+    for (const name of ["Exact scan", "Clusters", "Graph"]) expect(screen.getByText(name).closest("[aria-hidden=true]")).not.toBeNull();
+  });
+
   it("is a chart on a phone too, and lower there", () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
     const drawn = (wide: number) => {

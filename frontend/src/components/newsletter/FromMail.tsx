@@ -16,7 +16,7 @@ import { CONFIRM_TITLE, STOP_TITLE } from "./words";
  */
 
 /** The way on, once there is nothing left to press. */
-const TO_FINDINGS = <Link href="/findings" className="link">Read the findings</Link>;
+const TO_FINDINGS = <Link href="/findings" className="link py-1">Read the findings</Link>;
 
 function Sheet({ title, intro, press, done, unusable, failed, after, send }: {
   title: string;
@@ -102,7 +102,7 @@ export function StopMails() {
       done="Done. You get no more of these mails. A code to sign up, or a link for a new password, still comes when you ask for one."
       unusable="This link does not work. Use the link in one of the mails, or the switch on your Account page."
       failed="We can’t say whether that arrived. Please press the button again."
-      after={{ unusable: <Link href="/account" className="link">Your account</Link> }}
+      after={{ unusable: <Link href="/account" className="link py-1">Your account</Link> }}
       send={newsletterApi.stop}
     />
   );

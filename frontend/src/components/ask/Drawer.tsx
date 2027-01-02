@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { quietIfPressed } from "@/components/ui/quietFocus";
 import { ToastOutlet } from "@/components/ui/Toast";
 import { useBackCloses } from "@/components/ui/useBackCloses";
 import { cn } from "@/lib/utils/cn";
@@ -25,8 +26,14 @@ export function Drawer({ open, onClose, from, label, className, children }: {
   React.useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal?.();
-    if (!open && dialog.open) dialog.close();
+    if (open && !dialog.open) {
+      dialog.showModal?.();
+      quietIfPressed();
+    }
+    if (!open && dialog.open) {
+      dialog.close(); // which hands the focus back
+      quietIfPressed();
+    }
   }, [open]);
   useBackCloses(open, onClose);
   return (

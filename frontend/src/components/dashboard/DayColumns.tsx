@@ -42,7 +42,53 @@ export const LowMark = ({ className }: { className?: string }) => (
   </p>
 );
 
-/** A count for each day, the oldest first. A day can be pointed at, pressed, or reached with the arrow keys, and the caption then says it in words. */
+/** From this far on, a finger that went down on a chart is reading along it and not pressing one column. */
+const SLIDES = 8;
+
+/**
+ * A finger has no hover, and on a phone a column is far narrower than one: slid across the chart, it reads the days one after
+ * the other, and the last one stays chosen. Gives the day under the finger while it slides, and the handlers for what the
+ * columns stand in. A mouse points by hovering already.
+ */
+function useSlide(days: readonly string[], choose: (day: string) => void) {
+  const [slid, setSlid] = React.useState<string | null>(null);
+  const finger = React.useRef<{ from: number; day: string | null } | null>(null);
+  /** The press that ends a slide is not one on the column it began on. */
+  const swallow = React.useRef(false);
+  const end = (take: boolean) => {
+    const day = finger.current?.day;
+    finger.current = null;
+    if (!day) return;
+    setSlid(null);
+    if (take) {
+      swallow.current = true;
+      choose(day);
+    }
+  };
+  const slide: React.DOMAttributes<HTMLElement> = {
+    onPointerDown: (e) => {
+      swallow.current = false;
+      finger.current = e.pointerType === "mouse" ? null : { from: e.clientX, day: null };
+    },
+    onPointerMove: (e) => {
+      const held = finger.current;
+      if (!held || (!held.day && Math.abs(e.clientX - held.from) < SLIDES)) return;
+      const { left, width } = e.currentTarget.getBoundingClientRect();
+      held.day = days[Math.min(days.length - 1, Math.max(0, Math.floor(((e.clientX - left) / width) * days.length)))];
+      setSlid(held.day);
+    },
+    onPointerUp: () => end(true),
+    onPointerCancel: () => end(false), // the page took the finger, to scroll
+    onClickCapture: (e) => {
+      if (!swallow.current) return;
+      swallow.current = false;
+      e.stopPropagation();
+    },
+  };
+  return [slid, slide] as const;
+}
+
+/** A count for each day, the oldest first. A day can be pointed at, pressed, slid to with a finger, or reached with the arrow keys, and the caption then says it in words. */
 export function DayColumns({ label, days, counts, say, name = dayName, step = "day", summary: told, top = 0, mark }: {
   /** What is counted, for people who cannot see where the chart stands. */
   label: string;
@@ -76,7 +122,8 @@ export function DayColumns({ label, days, counts, say, name = dayName, step = "d
   /** Where the Tab key enters the chart. From there the arrow keys go on. */
   const [stop, setStop] = React.useState(days[last]);
   const enters = days.includes(stop) ? stop : days[last];
-  const active = days.indexOf(pointed ?? chosen ?? "");
+  const [slid, slide] = useSlide(days, (day) => { if (day !== chosen) press(day); });
+  const active = days.indexOf(slid ?? pointed ?? chosen ?? "");
   const spokenOf = active < 0 ? best : active;
   const move = (e: React.KeyboardEvent<HTMLElement>) => {
     const to = moveTo(e, days.indexOf(pointed ?? enters), days.length, "x");
@@ -94,7 +141,7 @@ export function DayColumns({ label, days, counts, say, name = dayName, step = "d
             <span className="absolute -left-2 -translate-x-full -translate-y-1/2 text-[0.8125rem] tabular-nums text-fg-muted">{formatNumber(tick)}</span>
           </span>
         ))}
-        <div className="absolute inset-0 flex">
+        <div className="absolute inset-0 flex" {...slide}>
           {days.map((day, i) => (
             <button
               key={day} type="button" data-item={day} aria-label={words[i]} aria-pressed={day === chosen} tabIndex={day === enters ? 0 : -1} onClick={() => press(day)}

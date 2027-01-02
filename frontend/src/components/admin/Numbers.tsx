@@ -36,7 +36,7 @@ export function Numbers({ accounts }: { accounts: AdminOverview["accounts"] }) {
         {more.map(([what, n], i) => <React.Fragment key={what}>{i > 0 && " "}<span className="whitespace-nowrap">{what}: {known(n)}.</span></React.Fragment>)}
       </p>
       {/* The names stand at the foot of the page, which is far down on a phone. */}
-      <p className="mt-3"><a href={`#${ACCOUNTS_ID}`} className="link">Everyone with an account, by name and address</a></p>
+      <p className="mt-3"><a href={`#${ACCOUNTS_ID}`} className="link py-px">Everyone with an account, by name and address</a></p>
       <p className="mt-3 max-w-[62ch] text-sm text-fg-muted">
         Days are days in UTC, and today is the last of each period. Who was active and who asked leaves out your own account and accounts that have turned counting off.
       </p>

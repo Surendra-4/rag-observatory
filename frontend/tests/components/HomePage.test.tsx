@@ -310,6 +310,18 @@ describe("a source", () => {
     expect(document.querySelector("#example article")).toBeNull();
   });
 
+  it("gives the keyboard back to what opened it when it is closed", async () => {
+    render(<HomePage />);
+    for (const opener of [references()[2], numbers()[0]]) {
+      opener.focus();
+      fireEvent.click(opener);
+      const close = within(document.querySelector("#example article") as HTMLElement).getByRole("button", { name: "Close" });
+      close.focus();
+      fireEvent.click(close);
+      expect(opener).toHaveFocus();
+    }
+  });
+
   it("closes, and nothing scrolls, when something else is asked", async () => {
     render(<HomePage />);
     fireEvent.click(numbers()[0]);
@@ -505,6 +517,14 @@ describe("a question of one's own", () => {
     fireEvent.change(field(), { target: { value: "How long is my lease?" } });
     expect(fireEvent.keyDown(field(), { key: "Enter" })).toBe(false);
     expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBe("How long is my lease?");
+  });
+
+  it("is not asked by the Enter that chooses a word, which Safari sends as an ordinary key", () => {
+    window.sessionStorage.clear();
+    render(<HomePage />);
+    fireEvent.change(field(), { target: { value: "潮汐是什么" } });
+    expect(fireEvent.keyDown(field(), { key: "Enter", keyCode: 229 })).toBe(true);
+    expect(window.sessionStorage.getItem(PENDING_QUESTION)).toBeNull();
   });
 
   it("is not promised to be kept where the browser keeps nothing", () => {

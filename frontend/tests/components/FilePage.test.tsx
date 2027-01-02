@@ -180,6 +180,16 @@ describe("a file that cannot be shown", () => {
     render(<Loading />);
     expect(screen.getByRole("status")).toHaveTextContent("Opening the file");
   });
+
+  it("says the file's name once it is there, as the page was announced before it was known", async () => {
+    const answers = [server.holdBack("GET /documents"), server.holdBack("GET /documents/doc_memory")];
+    await open(); // the empty page, which is named "File"
+    const heard = () => screen.getAllByRole("status").map((region) => region.textContent).join(" ");
+    expect(heard()).not.toContain("How memory works.pdf");
+    answers.forEach((answer) => answer());
+    await settle();
+    expect(heard()).toContain("How memory works.pdf");
+  });
 });
 
 describe("deleting a file", () => {
@@ -203,6 +213,16 @@ describe("deleting a file", () => {
     expect(screen.getByText("File deleted")).toBeInTheDocument();
     expect(server.requests("GET", "/documents")).toHaveLength(listed + 1);
     expect(screen.getByText("Looking in all files")).toBeInTheDocument();
+  });
+
+  it("leaves the keyboard on the page that takes its place, not nowhere", async () => {
+    document.body.insertAdjacentHTML("afterbegin", '<main id="main" tabindex="-1"></main>');
+    await open();
+    await press("Delete");
+    button("Delete file").focus();
+    await press("Delete file");
+    expect(document.getElementById("main")).toHaveFocus();
+    document.getElementById("main")!.remove();
   });
 
   it.each([[1, "1 place"], [2, "2 places"]])("says so when %i places on the server may still hold its text", async (left, those) => {

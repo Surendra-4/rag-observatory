@@ -148,6 +148,9 @@ function Elsewhere({ open, onClose, id, pipeline, saved, names }: Exported & { o
 
 // ---- As a link ----------------------------------------------------------- //
 
+/** All of a field that is only read. Safari empties what was marked once the press that gave it the focus is over, and an iPhone marks nothing by `select()`. */
+const markAll = (field: HTMLInputElement) => field.setSelectionRange(0, field.value.length);
+
 function ALink({ pipeline, names }: Exported) {
   const [withTyped, setWithTyped] = React.useState(false);
   const [state, setState] = React.useState<"" | "copied" | "failed">("");
@@ -161,13 +164,13 @@ function ALink({ pipeline, names }: Exported) {
     const worked = await Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => true, () => false);
     setState(worked ? "copied" : "failed");
     if (worked) count("pipeline_exported", { kind: "link" });
-    else field.current?.select();
+    else if (field.current) { field.current.focus(); markAll(field.current); }
   };
 
   return (
     <div className="space-y-6">
       <Field label="The link" htmlFor={id} hint="The settings stand in the link itself, and the site is not told. So it cannot be taken back, and later changes of yours do not reach it.">
-        <Input ref={field} id={id} readOnly value={link} spellCheck={false} className="font-mono text-sm" onFocus={(e) => e.target.select()} />
+        <Input ref={field} id={id} readOnly value={link} spellCheck={false} className="font-mono text-sm" onFocus={(e) => markAll(e.currentTarget)} onClick={(e) => { const pressed = e.currentTarget; window.setTimeout(() => markAll(pressed)); }} />
       </Field>
       <div>
         <Button onClick={() => void copy()}>Copy the link</Button>

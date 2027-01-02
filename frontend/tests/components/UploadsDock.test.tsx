@@ -65,7 +65,7 @@ async function openApp() {
 }
 
 function addFiles(...files: File[]) {
-  fireEvent.drop(screen.getByRole("button", { name: "Add files" }), { dataTransfer: { files } });
+  fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } });
   fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
 }
 

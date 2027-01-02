@@ -5,6 +5,7 @@ import { Facts } from "@/components/ui/Section";
 import { dayInWords } from "@/lib/findings/posts";
 import type { Made } from "@/lib/findings/types";
 import { print, withCommas } from "@/lib/findings/units";
+import { together } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { SMALL_TITLE } from "./sizes";
 
@@ -46,7 +47,7 @@ export function Method({ made: { script, on, commit, seconds, data, models, sett
             ["Run on", dayInWords(on)],
             ...(isCommit(commit) ? [["Code it ran", <a key="commit" href={`${REPO}/commit/${commit}`} className="link"><Code>{commit.slice(0, 7)}</Code></a>] as const] : []),
             ["Time it took", print(seconds, "s")],
-            ["Machine", machine],
+            ["Machine", together(machine)],
           ]}
         />
         <Name>The data</Name>

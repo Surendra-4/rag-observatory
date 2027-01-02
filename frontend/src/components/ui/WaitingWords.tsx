@@ -1,6 +1,8 @@
 "use client";
 
+import * as React from "react";
 import { TAKES_LONG, useLong } from "./useLong";
+import { useWrittenAgain } from "./useWrittenAgain";
 
 /**
  * What is being waited for, under the lines that stand in its place. A screen reader has it at once; on the screen it comes
@@ -9,5 +11,5 @@ import { TAKES_LONG, useLong } from "./useLong";
  */
 export function WaitingWords({ label, patient }: { label: string; patient?: boolean }) {
   const long = useLong(label) && !patient;
-  return <p className="waiting-words text-sm text-fg-muted">{label}{long && `. ${TAKES_LONG}`}</p>;
+  return <p key={useWrittenAgain()} className="waiting-words text-sm text-fg-muted">{label}{long && `. ${TAKES_LONG}`}</p>;
 }

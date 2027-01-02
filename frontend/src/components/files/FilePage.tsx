@@ -10,7 +10,7 @@ import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Note } from "@/components/ui/Note";
 import { LockIcon, PeopleIcon, SearchIcon } from "@/components/ui/icons";
 import { PageHeader, Panel } from "@/components/ui/Page";
-import { useToast } from "@/components/ui/Toast";
+import { useSay, useToast } from "@/components/ui/Toast";
 import { WaitingWords } from "@/components/ui/WaitingWords";
 import { ApiError, documentsApi, statusApi, studyApi } from "@/lib/api";
 import type { DocumentInNumbers } from "@/lib/api/study";
@@ -62,6 +62,8 @@ export function FilePage({ id }: { id: string }) {
       canDelete: doc.visibility === "private" || isAdmin,
     };
 
+  useNameOnceKnown(file?.name);
+
   if (error instanceof ApiError && error.status === 404) {
     return <Unopened title="File not found" description="It may have been deleted, or it belongs to someone else." />;
   }
@@ -78,7 +80,11 @@ export function FilePage({ id }: { id: string }) {
   const deleted = async (left: number) => {
     if (lookIn === id) setLookIn(null);
     await refreshLibrary(); // or the room would still show the file for a moment
-    if (here.current === id) router.replace("/files");
+    if (here.current === id) {
+      router.replace("/files");
+      // The button that was pressed goes with this page: the keyboard carries on from the page that takes its place.
+      document.getElementById("main")?.focus({ preventScroll: true });
+    }
     if (left > 0) toast(`Deleted from the library. ${notCleaned(left, "its")}`, "problem");
     else toast("File deleted");
   };
@@ -160,7 +166,21 @@ function DeleteFile({ id, file: { name, passages, shared }, onDeleted }: { id: s
   );
 }
 
+/** Whether a page was shown before it was known which file it is. A screen reader announced that one as "File". */
+let unnamed = false;
+
+/** Says what the page turned out to be, once it is known, where it was announced without it. */
+function useNameOnceKnown(name: string | null | undefined): void {
+  const say = useSay();
+  React.useEffect(() => {
+    if (!name || !unnamed) return;
+    unnamed = false;
+    say(name);
+  }, [name, say]);
+}
+
 function Unopened({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
+  useNameOnceKnown(title);
   return (
     <>
       <TabTitle name={title} />
@@ -173,6 +193,7 @@ function Unopened({ title, description, children }: { title: string; description
 
 /** The shape of the page while nothing of the file is known. */
 export function FileOpening() {
+  React.useEffect(() => { unnamed = true; }, []);
   return (
     <>
       <TabTitle name="File" />

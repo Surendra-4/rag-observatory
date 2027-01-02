@@ -13,6 +13,7 @@ import { evaluateApi, type DocumentSummary } from "@/lib/api";
 import type { Mark, TestQuestion } from "@/lib/api/evaluate";
 import { ANSWER_CHARS, LONG_QUOTE, MOST_MARKS, QUESTION_CHARS, QUOTE_CHARS, tidy } from "@/lib/evaluate/sentences";
 import { asError } from "@/lib/utils/asError";
+import { composing } from "@/lib/utils/composing";
 import { formatPlace, plural } from "@/lib/utils/format";
 import { DEGREES } from "./Marks";
 import { PickWords } from "./PickWords";
@@ -51,8 +52,10 @@ export const questionOf = (id: string, { question, answer, notInFiles, marks }: 
 
 const samePlace = (a: Mark, b: Mark) => a.doc_id === b.doc_id && tidy(a.quote) === tidy(b.quote);
 
-export function QuestionForm({ draft, onDraft, files, firstField }: {
+export function QuestionForm({ draft, onDraft, files, firstField, noQuestion }: {
   draft: Draft;
+  /** The id of what says that the question is missing, where that is what keeps it from being saved. */
+  noQuestion?: string | false;
   onDraft: (change: (draft: Draft) => Draft) => void;
   files: readonly DocumentSummary[];
   firstField: React.RefObject<HTMLSelectElement | null>;
@@ -76,7 +79,7 @@ export function QuestionForm({ draft, onDraft, files, firstField }: {
 
   return (
     <div className="space-y-7">
-      <Field label="Question" htmlFor={`${own}-question`}>
+      <Field label="Question" htmlFor={`${own}-question`} wrongAs={noQuestion}>
         <Textarea id={`${own}-question`} dir="auto" rows={2} maxLength={QUESTION_CHARS} value={question} onChange={(e) => { const { value } = e.target; onDraft((now) => ({ ...now, question: value })); }} />
       </Field>
       <Checkbox checked={notInFiles} onChange={(on) => onDraft((now) => ({ ...now, notInFiles: on }))} label="My files do not answer this" description="Then the right thing is to say so, and there is nothing to mark." />
@@ -118,7 +121,7 @@ function TypeWords({ disabled, onAdd }: { disabled: boolean; onAdd: (quote: stri
   return (
     <Field label="Or type them, as they stand in the file" htmlFor={id} className="mt-4">
       <div className="flex gap-2">
-        <Input id={id} dir="auto" value={text} disabled={disabled} maxLength={QUOTE_CHARS} autoComplete="off" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        <Input id={id} dir="auto" value={text} disabled={disabled} maxLength={QUOTE_CHARS} autoComplete="off" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e)) { e.preventDefault(); add(); } }} />
         <Button variant="secondary" disabled={disabled || !text.trim()} onClick={add}>Mark</Button>
       </div>
     </Field>

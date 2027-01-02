@@ -16,6 +16,7 @@ import { newsletterOf } from "../setup/newsletterAnswers";
 import { expectAccessible } from "../setup/accessible";
 import { standInForFetch, type Sent } from "../unit/studyServer";
 import type { AdminOverview } from "@/lib/api/types";
+import { ToastProvider } from "@/components/ui/Toast";
 
 const now = vi.hoisted(() => ({ user: null as AuthUser | null, status: "authenticated", ready: true, replace: vi.fn() }));
 vi.mock("@/lib/auth/AuthContext", () => ({
@@ -177,6 +178,14 @@ describe("every part of the page, from an answer with some life in it", () => {
     expect(screen.getByText("New numbers every 30 seconds.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Renew now" })).toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup", { name: "Period" })).getByRole("radio", { checked: true })).toHaveAccessibleName("30 days");
+  });
+
+  it("tells a screen reader that the numbers are up to date, once it was asked to renew them", async () => {
+    render(<ToastProvider><AdminPage /></ToastProvider>);
+    await waitFor(() => expect(screen.getByText("Accounts in all", { selector: "p" })).toBeInTheDocument());
+    expect(screen.queryByText("Up to date.")).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Renew now" })); });
+    expect(await screen.findByText("Up to date.")).toHaveClass("sr-only");
   });
 
   it("has the tiles of the accounts, the new and the active", async () => {

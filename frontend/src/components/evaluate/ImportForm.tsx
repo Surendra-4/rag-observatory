@@ -59,7 +59,7 @@ export function ImportForm({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <Sheet
       open={open} onClose={close} title="Import a table" description="One question a line: the question, the right answer, the file and the quoted words."
-      footer={!open ? null : came ? <Button onClick={close}>Done</Button> : <><NotSaved onSaved={() => {}} />{refusal && <div className="mb-4"><FormError>{refusal}</FormError></div>}<Button loading={saving} disabled={!text.trim()} onClick={() => void send()}>Import</Button></>}
+      footer={!open ? null : came ? <Button onClick={close}>Done</Button> : <><NotSaved onSaved={() => {}} />{refusal && <div className="mb-4"><FormError id="import-refusal">{refusal}</FormError></div>}<Button loading={saving} disabled={!text.trim()} onClick={() => void send()}>Import</Button></>}
     >
       {came ? <div ref={outcome} tabIndex={-1} className="focus:outline-none"><Outcome came={came} onAgain={() => setCame(null)} /></div> : (
         <div className="space-y-6">
@@ -76,7 +76,7 @@ export function ImportForm({ open, onClose }: { open: boolean; onClose: () => vo
               <p className="mt-1.5 text-sm text-fg-muted">Read as {formOf(name, text) === "csv" ? "CSV" : "JSON Lines"}. Nothing in it is worked out: a cell that begins with =, +, - or @ stays the text it is.</p>
             </div>
           ) : (
-            <Field label="Or paste the lines" htmlFor={id}>
+            <Field label="Or paste the lines" htmlFor={id} wrongAs={!!refusal && !!text && "import-refusal"}>
               <Textarea id={id} rows={6} value={text} className="font-mono text-sm" onChange={(e) => { setText(e.target.value); setRefusal(null); }} />
             </Field>
           )}

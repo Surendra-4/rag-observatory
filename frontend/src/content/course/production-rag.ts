@@ -308,7 +308,7 @@ export const chapter: WrittenChapter = {
           type: "sum",
           costs: "A few more words in every prompt.",
           without: "Only where every word in the files is your own. A web page or a mail that you saved is not.",
-          here: "The passages stand apart from the instructions, between two lines with a mark that no file can hold, and the instructions say not to follow an order in them. This lowers the risk and does not end it. No finding here says yet how often a model obeys all the same. Files are private unless the admin shares them.",
+          here: "The passages stand apart from the instructions, between two lines with a mark that no file can hold, and the instructions say not to follow an order in them. This lowers the risk and does not end it. No finding here says yet how often a model obeys all the same. Files are private: only the account that added them can search them.",
         },
       ],
     },

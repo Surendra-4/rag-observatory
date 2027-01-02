@@ -93,17 +93,22 @@ export function Scatter({ label, indexes }: {
           )}
           {points.map(({ index, name }) => name?.tie && <path key={index.id} d={`M${name.tie[0].x} ${name.tie[0].y}L${name.tie[1].x} ${name.tie[1].y}`} stroke="rgb(var(--border-strong))" />)}
         </svg>
+        {/* The names are drawn beside the buttons and not inside them. A button is its mark, and says the whole of it by itself:
+            the names written at it, which in a stack are those of other marks too, are for the eye. */}
         {points.map(({ index, x, y, name, note }) => (
-          <button
-            key={index.id} type="button" aria-label={`${said(index)}${index === best ? ` ${BEST}.` : ""}`} aria-pressed={index.id === chosen} data-item={index.id}
-            className={cn("group pointer-events-none absolute -ml-4 -mt-4 grid h-8 w-8 place-items-center rounded-full focus-visible:outline-none", index.id === active?.id && "z-10")} style={{ left: x, top: y }}
-          >
-            <span className={cn("absolute rounded-full border-[1.5px] transition-colors duration-150 group-focus-visible:border-2 group-focus-visible:border-accent", index === best ? "-inset-0.5" : "inset-0.5", index.id === chosen ? "border-fg" : index.id === pointed ? "border-border-strong" : "border-transparent")} />
-            <IndexMark kind={index.kind} focus={index === best} ring className={index === best ? "text-[25px]" : "text-[19px]"} />
+          <React.Fragment key={index.id}>
+            <button
+              type="button" aria-label={`${said(index)}${index === best ? ` ${BEST}.` : ""}`} aria-pressed={index.id === chosen} data-item={index.id}
+              className={cn("group pointer-events-none absolute -ml-4 -mt-4 grid h-8 w-8 place-items-center rounded-full focus-visible:outline-none", index.id === active?.id && "z-10")} style={{ left: x, top: y }}
+            >
+              <span className={cn("absolute rounded-full border-[1.5px] transition-colors duration-150 group-focus-visible:border-2 group-focus-visible:border-accent", index === best ? "-inset-0.5" : "inset-0.5", index.id === chosen ? "border-fg" : index.id === pointed ? "border-border-strong" : "border-transparent")} />
+              <IndexMark kind={index.kind} focus={index === best} ring className={index === best ? "text-[25px]" : "text-[19px]"} />
+            </button>
             {name && (
               <span
-                className={cn("absolute font-semibold", HALO, name.stack.length || name.x >= x ? "text-left" : name.x + name.width <= x ? "text-right" : "text-center")}
-                style={{ left: name.x - x + 16, top: name.y - y + 16, width: name.width, paddingLeft: name.stack.length ? KEY : undefined, fontSize: TYPE, lineHeight: `${LINE}px` }}
+                aria-hidden="true" data-name
+                className={cn("pointer-events-none absolute font-semibold", HALO, name.stack.length || name.x >= x ? "text-left" : name.x + name.width <= x ? "text-right" : "text-center", index.id === active?.id && "z-10")}
+                style={{ left: name.x, top: name.y, width: name.width, paddingLeft: name.stack.length ? KEY : undefined, fontSize: TYPE, lineHeight: `${LINE}px` }}
               >
                 {index === best && lead && <Lead times={lead} />}
                 <span className="relative block">
@@ -120,13 +125,14 @@ export function Scatter({ label, indexes }: {
             )}
             {note && (
               <span
-                className={cn("absolute truncate font-medium", HALO, SIDE[note.side], index.id === active?.id ? "text-fg" : "text-fg-muted")}
-                style={{ left: note.x - x + 16, top: note.y - y + 16, width: note.width, fontSize: TYPE, lineHeight: `${LINE}px` }}
+                aria-hidden="true"
+                className={cn("pointer-events-none absolute truncate font-medium", HALO, SIDE[note.side], index.id === active?.id ? "z-10 text-fg" : "text-fg-muted")}
+                style={{ left: note.x, top: note.y, width: note.width, fontSize: TYPE, lineHeight: `${LINE}px` }}
               >
                 {note.text}
               </span>
             )}
-          </button>
+          </React.Fragment>
         ))}
       </div>
       <p aria-hidden="true" className="mt-1 text-right text-[0.8125rem] font-medium text-fg-muted">Time per question{plot.log && ", on a logarithmic scale"}</p>

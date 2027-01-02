@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthShell, SheetTitle } from "@/components/auth/AuthShell";
 import { buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
+import { useWrittenAgain } from "@/components/ui/useWrittenAgain";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { answersOAuth, wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
@@ -24,6 +25,7 @@ export default function AuthCallbackPage() {
   const [refused, setRefused] = React.useState<string | null>(null);
   /** The address can be read once: after that the token is gone from it, and the sign-in is over. */
   const read = React.useRef(false);
+  const written = useWrittenAgain();
 
   React.useEffect(() => {
     if (read.current) return;
@@ -41,7 +43,7 @@ export default function AuthCallbackPage() {
   if (refused) return <Refused wanted={refused} />;
   return (
     <AuthShell>
-      <p role="status" className="text-center font-display text-2xl leading-snug">Signing you in</p>
+      <p role="status" className="text-center font-display text-2xl leading-snug"><span key={written}>Signing you in</span></p>
       <div aria-hidden="true" className="waiting mx-auto mt-5 h-1 w-40" />
     </AuthShell>
   );

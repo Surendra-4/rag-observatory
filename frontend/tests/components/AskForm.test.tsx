@@ -153,6 +153,9 @@ describe("the form to ask for new findings", () => {
     await ask("ada@localhost");
     expect(screen.getByRole("alert")).toHaveTextContent("That does not look like an email address. Check it and try again.");
     expect(screen.queryByText("Request validation failed")).toBeNull();
+    // The field the words are about is marked, and named by them.
+    expect(address()).toHaveAttribute("aria-invalid", "true");
+    expect(address()).toHaveAccessibleDescription("That does not look like an email address. Check it and try again.");
   });
 
   it("says in its own words where the server gave none", async () => {
@@ -180,6 +183,8 @@ describe("where the form stands", () => {
     place.path = path;
     render(<SiteFooter />);
     expect(within(screen.getByRole("contentinfo")).getByRole("heading", { name: "New findings by mail" })).toBeInTheDocument();
+    // The Privacy page has a part named as the title is: the form's region is told from it by a name of its own.
+    expect(screen.getByRole("region", { name: "Sign up for new findings" })).toContainElement(heading());
   });
 
   it.each(["/findings", "/findings/chunk-size", "/newsletter/confirm", "/newsletter/stop"])("is not in the foot of %s, which has its own or needs none", (path) => {

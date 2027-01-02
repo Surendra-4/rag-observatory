@@ -7,6 +7,7 @@ import { ErrorBox } from "@/components/ui/ErrorBox";
 import { useToast } from "@/components/ui/Toast";
 import { Panel } from "@/components/ui/Page";
 import { Toggle } from "@/components/ui/Toggle";
+import { useWrittenAgain } from "@/components/ui/useWrittenAgain";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { counting, setCounted, type Counting } from "@/lib/usage";
 import { setTold } from "@/lib/usageTold";
@@ -20,6 +21,7 @@ export function CountingUse() {
   /** What went wrong, and what trying again does: ask how it stands, or save the same choice. */
   const [problem, setProblem] = React.useState<{ title: string; error: Error; again: () => void } | null>(null);
   const saving = React.useRef(false);
+  const written = useWrittenAgain();
 
   const load = React.useCallback(async () => {
     setProblem(null);
@@ -63,7 +65,7 @@ export function CountingUse() {
             name={<span className="font-semibold">Count how I use the site</span>}
             value={now && <span aria-hidden="true" className="text-fg-muted">{now.here ? "On" : "Off"}</span>}
             control={now ? <Toggle label="Count how I use the site" checked={now.here} onChange={(on) => void choose(on)} />
-              : <span role="status" className="waiting h-7 w-12 shrink-0"><span className="sr-only">Loading your choice</span></span>}
+              : <span role="status" className="waiting h-7 w-12 shrink-0"><span key={written} className="sr-only">Loading your choice</span></span>}
           />
         </div>
       )}

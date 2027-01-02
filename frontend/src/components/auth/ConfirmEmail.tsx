@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import type { WaitingSignup } from "@/lib/auth/waitingSignup";
+import { cn } from "@/lib/utils/cn";
 import { SheetTitle } from "./AuthShell";
 
 /** The second step of signing up, where the server confirms addresses: typing the code it sent. */
-export function ConfirmEmail({ waiting, error, busy, sending, sentAgain, onConfirm, onSendAgain, onChangeAddress }: {
+export function ConfirmEmail({ waiting, error, wrong, busy, sending, sentAgain, onConfirm, onSendAgain, onChangeAddress }: {
   waiting: WaitingSignup;
   error: string | null;
+  /** The error is about the code that was typed. */
+  wrong?: boolean;
   /** The code that was typed is being checked. */
   busy: boolean;
   /** Another code is on its way to the mail server. */
@@ -34,11 +37,12 @@ export function ConfirmEmail({ waiting, error, busy, sending, sentAgain, onConfi
       <form onSubmit={(e) => { e.preventDefault(); onConfirm(code); }} className="mt-6 space-y-5">
         <Field label="Code" htmlFor="code">
           <Input
-            id="code" required value={code} onChange={(e) => setTyped({ id: waiting.id, code: e.target.value })} aria-describedby="code-sent" autoFocus
+            id="code" required value={code} onChange={(e) => setTyped({ id: waiting.id, code: e.target.value })} autoFocus
+            aria-invalid={wrong || undefined} data-unmarked={wrong || undefined} aria-describedby={cn(wrong && "code-error", "code-sent")}
             inputMode="numeric" autoComplete="one-time-code" className="text-xl font-semibold tabular-nums tracking-[0.12em]"
           />
         </Field>
-        {error && <FormError>{error}</FormError>}
+        {error && <FormError id="code-error">{error}</FormError>}
         <Button type="submit" loading={busy} disabled={sending} className="w-full">Confirm</Button>
       </form>
 
@@ -49,8 +53,9 @@ export function ConfirmEmail({ waiting, error, busy, sending, sentAgain, onConfi
         </p>
         <p className="text-fg-muted">
           Nothing there? Look in your spam folder,{" "}
-          <button type="button" className="link" disabled={busy || sending} onClick={onSendAgain}>send a new code</button> or{" "}
-          <button type="button" className="link" disabled={busy || sending} onClick={onChangeAddress}>change the address</button>.
+          {/* Not `disabled` while it is at work: that would take the keyboard from whoever pressed it. */}
+          <button type="button" className="link" aria-disabled={busy || sending || undefined} onClick={() => { if (!busy && !sending) onSendAgain(); }}>send a new code</button> or{" "}
+          <button type="button" className="link" aria-disabled={busy || sending || undefined} onClick={() => { if (!busy && !sending) onChangeAddress(); }}>change the address</button>.
         </p>
       </div>
     </div>

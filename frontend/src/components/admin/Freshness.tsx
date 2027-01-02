@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/Button";
 import { RefreshIcon } from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useSay } from "@/components/ui/Toast";
 import type { Days, Live } from "./useLive";
 import { clock, elapsed } from "./words";
 
@@ -31,6 +32,17 @@ export function Freshness({ numbers, failed, paused, days, onDays, renewing, onR
   renewing: boolean;
   onRenew: () => void;
 }) {
+  const say = useSay();
+  // Only for a press: what the page renews by itself is not told every half minute. A failure is said by the line.
+  const pressed = React.useRef(false);
+  const was = React.useRef(renewing);
+  React.useEffect(() => {
+    const ended = was.current && !renewing;
+    was.current = renewing;
+    if (!ended || !pressed.current) return;
+    pressed.current = false;
+    if (!failed) say("Up to date.");
+  }, [renewing, failed, say]);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-border py-4">
       {/* Two lines are kept for it where it is narrow, so that nothing under it moves when what it says changes. */}
@@ -43,7 +55,7 @@ export function Freshness({ numbers, failed, paused, days, onDays, renewing, onR
         </span>
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Button size="sm" variant="secondary" loading={renewing} onClick={onRenew}><RefreshIcon />Renew now</Button>
+        <Button size="sm" variant="secondary" loading={renewing} onClick={() => { pressed.current = true; onRenew(); }}><RefreshIcon />Renew now</Button>
         <SegmentedControl
           label="Period" value={String(days)} onChange={(next) => onDays(Number(next) as Days)}
           options={PERIODS.map((n) => ({ value: String(n), label: `${n} days` }))}
