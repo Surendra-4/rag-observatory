@@ -185,6 +185,17 @@ class _Read(HTMLParser):
             self._said.append(data.replace("\n", " "))
 
 
+def _for_others(html: str) -> str:
+    """The HTML as every program but Outlook for Windows reads it: its comments are gone."""
+    return re.sub(r"<!--.*?-->", "", html, flags=re.S)
+
+
+def _for_word(html: str) -> str:
+    """The HTML as Outlook for Windows reads it: what is not for it (``!mso``) is gone, what is for it alone is opened."""
+    kept = re.sub(r"<!--\[if !mso\]><!-->.*?<!--<!\[endif\]-->", "", html, flags=re.S)
+    return re.sub(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", r"\1", kept, flags=re.S)
+
+
 def _words(made: Mail) -> List[str]:
     """The blocks of the HTML part after the letterhead."""
     blocks = _Read(made.html).blocks
@@ -313,7 +324,7 @@ def test_the_code_mail_holds_nothing_to_press(settings):
     assert CODE not in made.subject + made.preheader  # it would show on a locked screen
     assert CODE in made.text.splitlines()  # on a line of its own
     # Two groups parted by padding, with nothing between them: what is copied is eight digits.
-    assert f'<span style="padding-right:14px;">{CODE[:4]}</span><span>{CODE[4:]}</span></span>' in made.html
+    assert f'<span style="padding-right:14px;">{CODE[:4]}</span><span>{CODE[4:]}</span></span>' in _for_others(made.html)
     assert CODE in _Read(made.html).blocks
 
 
@@ -327,6 +338,95 @@ def test_a_mail_fetches_nothing_and_leads_nowhere_else(settings, name):
         assert href == STOP or href.startswith(f"{SITE}/") and href.startswith("https://")
     for address in re.findall(r"https?://[^\s\"'<>)]+", html):
         assert urlsplit(address).hostname == urlsplit(SITE).hostname
+
+
+# --------------------------------------------------------------------------- #
+# Outlook for Windows (Word's engine) and Apple Mail
+# --------------------------------------------------------------------------- #
+
+#: Each mail's button: its words and where it leads. The code mail has none.
+BUTTONS = {
+    "welcome": ("Add your first file", f"{SITE}/files"),
+    "reset link": ("Set a new password", RESET),
+    "account": ("Sign in", f"{SITE}/login"),
+    "confirmation": ("Yes, send me new findings", CONFIRM),
+    "issue": ("Read the finding", READ),
+}
+
+
+@pytest.mark.parametrize("name", BUTTONS)
+def test_outlook_for_windows_draws_the_button_as_a_shape_of_its_own_and_the_rest_as_a_link(settings, name):
+    """Word keeps no padding on a link, so only its words could be pressed: it is given a shape that is a link all over,
+    rounded as the other is. Each program sees one button."""
+    settings(newsletter={"sent_from": PLACE})
+    said, href = BUTTONS[name]
+    html = _all()[name].html
+
+    word, others = _for_word(html), _for_others(html)
+
+    shape = re.findall(r"<v:roundrect [^>]*>.*?</v:roundrect>", word, flags=re.S)
+    assert len(shape) == 1 and 'class="btn-a' not in word
+    assert f'href="{href}"' in shape[0] and f">{said}</center>" in shape[0] and "<w:anchorlock/>" in shape[0]
+    assert 'fillcolor="#D63C16"' in shape[0] and 'arcsize="12%"' in shape[0] and "height:50px" in shape[0]
+    assert "v:roundrect" not in others and others.count('class="btn-a d-btn-a"') == 1
+    assert f'<a class="btn-a d-btn-a" href="{href}"' in others
+
+
+@pytest.mark.parametrize("name", MAILS)
+def test_no_line_of_the_html_is_longer_than_a_line_of_mail_may_be(settings, name):
+    settings(newsletter={"sent_from": PLACE})
+    assert max(len(line) for line in _all()[name].html.split("\n")) <= 998
+
+
+def test_the_shape_is_as_wide_as_its_words_in_the_wider_font_and_24_px_on_each_side(settings):
+    # As wide as the same words measured in Arial Bold at 16 px (Liberation Sans Bold, the same widths), and 48 px.
+    settings(newsletter={"sent_from": PLACE})
+    wide = {name: int(re.search(r"width:(\d+)px;\"\s+arcsize", _all()[name].html)[1]) for name in BUTTONS}
+    assert wide == {"welcome": 181, "reset link": 201, "account": 102, "confirmation": 253, "issue": 174}
+
+
+@pytest.mark.parametrize("name", MAILS)
+def test_outlook_for_windows_is_given_its_fonts_and_its_line_heights(settings, name):
+    settings(newsletter={"sent_from": PLACE})
+    word = _for_word(_all()[name].html)
+
+    # Its own fonts: Word may set a stack whose first name it does not have in Times New Roman.
+    assert "body, table, td, p, a, span, div { font-family: 'Segoe UI', Arial, sans-serif !important; }" in word
+    assert "h1, .serif { font-family: Georgia, 'Times New Roman', serif !important; }" in word
+    for tag, attributes in re.findall(r"<(\w+)((?:\s+[\w:-]+=\"[^\"]*\")*)\s*>", word):
+        given = dict(re.findall(r"([\w:-]+)=\"([^\"]*)\"", attributes))
+        style = given.get("style", "")
+        if "font-family:Castoro" in style:  # every serif is found by the rule above
+            assert tag == "h1" or "serif" in given.get("class", "").split(), (tag, given)
+        if tag in ("td", "p", "h1") and "line-height:" in style:  # and a cell or a paragraph is as high as it is set
+            assert style.index("mso-line-height-rule:exactly;") < style.index("line-height:", style.index("exactly")), style
+
+
+def test_the_code_is_parted_for_outlook_for_windows_without_a_character_between(settings):
+    settings()
+    html = mails.signup_code(CODE, 60).html
+    # Word keeps no padding on a span: a wide space after the fourth digit, which is no character.
+    assert f'<span style="letter-spacing:18px;">{CODE[3]}</span>' in _for_word(html)
+    for seen in (_for_word(html), _for_others(html)):
+        field = re.search(r'<span class="code d-fg"[^>]*>(.*?)</td>', seen, flags=re.S)[1]
+        assert re.sub(r"<[^>]+>", "", field) == CODE
+
+
+def test_the_name_of_the_method_is_not_broken_at_its_hyphen_in_outlook_for_windows_either(settings):
+    settings()
+    html = mails.welcome().html
+    assert "retrieval&#8209;augmented" in _for_word(html) and "retrieval-augmented" not in _for_word(html)
+    assert '<span style="white-space:nowrap;">retrieval-augmented</span>' in _for_others(html)
+
+
+@pytest.mark.parametrize("name", MAILS)
+def test_what_apple_mail_takes_for_a_date_or_an_address_keeps_the_look_of_its_line(settings, name):
+    settings(newsletter={"sent_from": PLACE})
+    head = _all()[name].html.split("</head>")[0]
+    rule = re.search(r"a\[x-apple-data-detectors\] \{([^}]*)\}", head)[1]
+    for kept in ("color", "text-decoration", "font-size", "font-family", "font-weight", "line-height"):
+        assert f"{kept}:" in rule
+    assert max(len(sheet) for sheet in re.findall(r"<style>(.*?)</style>", head, flags=re.S)) < 16_000  # more, and Gmail drops it
 
 
 def test_the_figure_marks_its_row_and_stops_at_eight(settings):
