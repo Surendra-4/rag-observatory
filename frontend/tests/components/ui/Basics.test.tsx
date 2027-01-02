@@ -194,6 +194,12 @@ describe("ConfirmButton", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the focus when it is armed, which Safari does not give a pressed button: moving away and Escape then reach it", () => {
+    render(<ConfirmButton confirm="Really delete" onConfirm={() => {}}>Delete</ConfirmButton>);
+    fireEvent.click(ask()); // like Safari, this moves no focus of its own
+    expect(sure()).toHaveFocus();
+  });
+
   it("goes back on Escape, on moving away and after a while", () => {
     vi.useFakeTimers();
     render(<ConfirmButton confirm="Really delete" onConfirm={() => {}}>Delete</ConfirmButton>);

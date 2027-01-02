@@ -67,6 +67,9 @@ describe("a question of one's own", () => {
     fireEvent.change(within(sheet()).getByLabelText("The words that answer it"), { target: { value: "doc-lease" } });
     const typed = "Or type them, as they stand in the file";
     type(typed, "The rent is 9000 euros");
+    // The Enter that chooses a word (pinyin, kana) marks nothing: Safari sends it as an ordinary key.
+    fireEvent.keyDown(within(sheet()).getByLabelText(typed), { key: "Enter", keyCode: 229 });
+    expect(within(sheet()).getByRole("heading", { name: "No words marked yet" })).toBeInTheDocument();
     await press("Mark", sheet());
     expect(await within(sheet()).findByText("These words are not in the file as they stand here.")).toBeInTheDocument();
     type("Question", "How much is it?");

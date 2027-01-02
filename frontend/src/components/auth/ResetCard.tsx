@@ -39,7 +39,7 @@ function Frame({ title, intro, done, children }: {
       <SheetTitle>{title}</SheetTitle>
       <p id={INTRO_ID} className="mt-2 text-fg-muted">{intro}</p>
       {children}
-      {done ? <Link href={signIn} className={buttonClass({}, "mt-6 w-full")}>Sign in</Link> : <SheetFoot><Link href={signIn} className="link">Back to sign in</Link></SheetFoot>}
+      {done ? <Link href={signIn} className={buttonClass({}, "mt-6 w-full")}>Sign in</Link> : <SheetFoot><Link href={signIn} className="link py-1">Back to sign in</Link></SheetFoot>}
     </div>
   );
 }

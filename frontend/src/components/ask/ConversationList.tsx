@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { FileName } from "@/components/files/FileName";
 import { Button } from "@/components/ui/Button";
 import { TrashIcon } from "@/components/ui/icons";
+import { quietIfPressed } from "@/components/ui/quietFocus";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api";
 import { useAsk } from "@/lib/ask/AskContext";
@@ -166,6 +167,7 @@ function Delete({ about, loading, onConfirm }: { about: string; loading: boolean
       onClick={(e) => {
         if (armed && e.detail > 1) return; // the second half of a double click
         if (armed) onConfirm();
+        else { e.currentTarget.focus({ preventScroll: true }); quietIfPressed(); } // as in `ConfirmButton`, for Safari
         setArmed(!armed);
       }}
     >

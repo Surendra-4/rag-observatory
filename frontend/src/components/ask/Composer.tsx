@@ -8,8 +8,10 @@ import { SegmentedControl, type Segment } from "@/components/ui/SegmentedControl
 import { COUNTS, useAsk, type Mode } from "@/lib/ask/AskContext";
 import { roomFor } from "@/lib/ask/question";
 import { cn } from "@/lib/utils/cn";
+import { composing } from "@/lib/utils/composing";
 import { isWritten } from "./AnswerCard";
 import { QUESTION_ID } from "./heading";
+import { Picked } from "./Picked";
 import { PipelineChoice, PipelineNote } from "./PipelineChoice";
 import { Elsewhere } from "./Side";
 import { Length } from "./Length";
@@ -70,7 +72,7 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
             ref={box} id={QUESTION_ID} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt} dir="auto" autoComplete="off" enterKeyHint="send"
             aria-invalid={!!room.refusal || undefined} aria-describedby={room.count ? LENGTH_ID : undefined}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+              if (e.key !== "Enter" || e.shiftKey || composing(e)) return;
               e.preventDefault();
               send();
             }}
@@ -130,12 +132,9 @@ function Choice({ label, value, options, disabled, onChoose }: { label: string; 
     <label className={cn("relative flex min-h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", disabled && "opacity-60")}>
       {label}
       <span className="flex min-w-0 items-center gap-1 font-semibold text-fg">
-        <select
-          value={value} disabled={disabled} onChange={(e) => onChoose(e.target.value)}
-          className="max-w-[10rem] cursor-pointer appearance-none truncate bg-transparent py-1 font-semibold [field-sizing:content] focus:outline-none disabled:cursor-not-allowed"
-        >
+        <Picked className="max-w-[10rem]" shown={options.find((option) => option.value === String(value))?.label ?? ""} value={value} disabled={disabled} onChange={(e) => onChoose(e.target.value)}>
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        </Picked>
         <ChevronIcon className="pointer-events-none shrink-0 text-xs text-fg-muted" />
       </span>
     </label>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { keepForLater } from "@/lib/ask/pendingQuestion";
 import { roomFor } from "@/lib/ask/question";
 import { cn } from "@/lib/utils/cn";
+import { composing } from "@/lib/utils/composing";
 import { sameAs, useAsked } from "./asked";
 import { RoomLink, useSignedIn } from "./WayIn";
 
@@ -45,7 +46,7 @@ export function OwnQuestion() {
             aria-invalid={!!room.refusal || undefined} aria-describedby={room.count ? "own-question-length" : undefined}
             onChange={(e) => { setText(e.target.value); setSaid(null); }}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              if (e.key !== "Enter" || composing(e)) return;
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }}

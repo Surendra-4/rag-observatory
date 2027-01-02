@@ -13,6 +13,7 @@ import { evaluateApi, type DocumentSummary } from "@/lib/api";
 import type { Mark, TestQuestion } from "@/lib/api/evaluate";
 import { ANSWER_CHARS, LONG_QUOTE, MOST_MARKS, QUESTION_CHARS, QUOTE_CHARS, tidy } from "@/lib/evaluate/sentences";
 import { asError } from "@/lib/utils/asError";
+import { composing } from "@/lib/utils/composing";
 import { formatPlace, plural } from "@/lib/utils/format";
 import { DEGREES } from "./Marks";
 import { PickWords } from "./PickWords";
@@ -118,7 +119,7 @@ function TypeWords({ disabled, onAdd }: { disabled: boolean; onAdd: (quote: stri
   return (
     <Field label="Or type them, as they stand in the file" htmlFor={id} className="mt-4">
       <div className="flex gap-2">
-        <Input id={id} dir="auto" value={text} disabled={disabled} maxLength={QUOTE_CHARS} autoComplete="off" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        <Input id={id} dir="auto" value={text} disabled={disabled} maxLength={QUOTE_CHARS} autoComplete="off" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e)) { e.preventDefault(); add(); } }} />
         <Button variant="secondary" disabled={disabled || !text.trim()} onClick={add}>Mark</Button>
       </div>
     </Field>

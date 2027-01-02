@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "./Button";
 import { TrashIcon } from "./icons";
+import { quietIfPressed } from "./quietFocus";
 import { Swap } from "./Swap";
 
 /** Deleting takes two presses, and a double click is one. The first is in ink; what it turns into is wine red, with its icon. Moving away, Escape or a few seconds of doubt put the button back. */
@@ -31,6 +32,11 @@ export function ConfirmButton({ children, confirm, about, onConfirm, loading, di
       onClick={(e) => {
         if (armed && e.detail > 1) return; // the second half of a double click
         if (armed) onConfirm();
+        // Safari gives a pressed button no focus. Without it neither a press elsewhere nor Escape would reach an armed one.
+        else {
+          e.currentTarget.focus({ preventScroll: true });
+          quietIfPressed();
+        }
         setArmed(!armed);
       }}
     >
