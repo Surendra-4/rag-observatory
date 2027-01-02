@@ -99,6 +99,17 @@ describe("the Files page", () => {
     expect(opened()).toContain("Open New lesson");
   });
 
+  it("has the way on to Ask as its main button: about all the files, or about the one that there is", async () => {
+    await open();
+    press("Ask your files");
+    expect(router.push).toHaveBeenCalledWith("/ask");
+    expect(screen.getByTestId("app")).toHaveTextContent("Looks in all");
+    server.files = [MEMORY];
+    await act(async () => press("Refresh"));
+    press("Ask about this file");
+    expect(screen.getByTestId("app")).toHaveTextContent("Looks in doc_memory");
+  });
+
   it("asks about one file from its line", async () => {
     await open();
     press("Ask about How memory works");

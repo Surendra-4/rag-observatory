@@ -142,7 +142,6 @@ function Took({ metrics, written }: { metrics: AskMetrics; written: boolean }) {
       >
         <Facts rows={[["Finding the passages", finding], ["Writing the answer", writing], ["In all", total]]} />
       </Popover>
-      {` · found ${passages} in ${finding} · wrote in ${writing}`}
     </p>
   );
 }

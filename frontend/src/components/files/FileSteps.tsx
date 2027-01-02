@@ -28,7 +28,7 @@ import { readingOf } from "./origin";
 import { LINE, Sides, type FileStepId } from "./Sides";
 
 /** From the file to what a question can find: every step the server took, each open to look into. */
-export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
+export function FileSteps({ doc, read, source, byWordsOnly, tryCut, onAsk }: {
   doc: DocumentInNumbers;
   /** Its passages, as far as they have been read. */
   read: DocumentPassages;
@@ -36,6 +36,8 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
   source: string | null | undefined;
   /** No search finds it by its meaning now. */
   byWordsOnly: boolean;
+  /** How often the trial of another cut was asked for from above; 0 while it was not. */
+  tryCut: number;
   onAsk: () => void;
 }) {
   const { setup, error, reload } = useSetup();
@@ -49,8 +51,8 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
         <Step onOpen={onOpen} id="read" result={doc.pages && page ? `${plural(doc.pages, page.name.toLowerCase())} gave text: ${characters}` : `${characters} of text`}>
           <ReadStep doc={doc} source={source} />
         </Step>
-        <Step onOpen={onOpen} id="cut" result={`${plural(doc.passages, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}`}>
-          <CutStep doc={doc} read={read} />
+        <Step onOpen={onOpen} id="cut" anchor="step-cut" result={`${plural(doc.passages, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}`}>
+          <CutStep doc={doc} read={read} wanted={tryCut} />
         </Step>
         <Step onOpen={onOpen} id="embed" result={`${doc.passages === 1 ? "The passage" : "Each passage"} became ${setup && !doc.words_only ? `${formatNumber(setup.embedding.dimension)} numbers` : "a list of numbers"}`}>
           <VectorStep doc={doc} />
@@ -64,9 +66,9 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
 }
 
 /** One of the four, named in the words of lib/learn. */
-function Step({ id, result, onOpen, children }: { id: FileStepId; result: string; onOpen: (open: boolean) => void; children: React.ReactNode }) {
+function Step({ id, anchor, result, onOpen, children }: { id: FileStepId; anchor?: string; result: string; onOpen: (open: boolean) => void; children: React.ReactNode }) {
   return (
-    <ThreadStep id={id} n={FILE_STEPS.indexOf(id) + 1} name={STEPS[id].name} {...pillOf(id)} result={result} onOpenChange={onOpen}>
+    <ThreadStep id={id} anchor={anchor} n={FILE_STEPS.indexOf(id) + 1} name={STEPS[id].name} {...pillOf(id)} result={result} onOpenChange={onOpen}>
       {children}
     </ThreadStep>
   );

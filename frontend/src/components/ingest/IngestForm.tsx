@@ -36,8 +36,11 @@ const pathsIn = (text: string) => text.split("\n").map((line) => line.trim()).fi
  * form is free again at once (`onQueued`). Pasted text is added while the form waits.
  * `onAdded`: everything chosen was added. `onPartlyAdded`: some files were added, and the rest wait in
  * the uploads dock with the reason. `wide`: it is what its page is for, and has the width of it.
+ * `below`: under the drop zone while nothing is chosen, for another way to have a file.
+ * Choosing files adds them. Only where there is something to decide first do they wait for the button: the admin's
+ * options, or a file over the server's limit.
  */
-export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void; wide?: boolean }) {
+export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide, below }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void; wide?: boolean; below?: React.ReactNode }) {
   const uploads = useUploads();
   const user = useAuth().user;
   const isAdmin = user?.is_admin ?? false;
@@ -67,8 +70,8 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
   const ready = hasSomething && (way !== "files" || plan.tooBig.length === 0) && (way !== "text" || !titleRoom.refusal);
 
   /** The choices travel with the files; the form starts afresh for the next ones. */
-  const addFiles = (reset: boolean, shared: boolean) => {
-    uploads.add(plan.requests, { reset, share: shared, onAdded, onPartlyAdded });
+  const addFiles = (reset: boolean, shared: boolean, requests = plan.requests) => {
+    uploads.add(requests, { reset, share: shared, onAdded, onPartlyAdded });
     setFiles([]);
     setReplace(false);
     setShare(false);
@@ -124,13 +127,16 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           <DropZone
             ref={dropZone} quiet={files.length > 0}
             onFiles={(more) => {
-              setFiles((prev) => [...prev, ...more]);
               // A new choice starts afresh, or the last summary would read as if it covered these files too.
               setResult(null);
               setError(null);
+              const now = planUpload(more, { hosted, maxUploadBytes: maxUpload });
+              if (!isAdmin && !files.length && !now.tooBig.length) addFiles(false, false, now.requests);
+              else setFiles((prev) => [...prev, ...more]);
             }}
             className={files.length > 0 ? undefined : wide ? "min-h-[11rem] sm:min-h-[17rem]" : "min-h-[11rem]"}
           />
+          {!files.length && below}
           {files.length > 0 && (
             <ul className="divide-y divide-border border-y border-border">
               {files.map((f, i) => (
@@ -202,7 +208,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           ))}
         </p>
         {way !== "text" && (
-          <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.</p>
+          <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.{way === "files" && !isAdmin && " A file is added as soon as you choose it."}</p>
         )}
         <p className="text-sm">When you ask about a file, the passages that fit go to the chat model. <Link href="/privacy" className="link">What is kept and sent</Link></p>
       </div>

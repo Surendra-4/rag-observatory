@@ -28,7 +28,8 @@ beforeAll(() => setWindow(1440));
 
 describe("what an answer took", () => {
   it("is one line", () => {
-    expect(shown()).toHaveTextContent(/^1\.3 s · 955 tokens · about \$0\.0004 · found 5 passages$/);
+    // How many passages there were is told with the steps, and not a second time here.
+    expect(shown()).toHaveTextContent(/^1\.3 s · 955 tokens · about \$0\.0004$/);
     expect(screen.getByRole("button", { name: "1.3 s, 955 tokens, about $0.0004: what this answer took" })).toHaveAttribute("aria-expanded", "false");
   });
 

@@ -1,9 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { ExportButtons } from "@/components/pipelines/Export";
+import { buttonClass } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Field, Input } from "@/components/ui/Input";
+import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { Section, Waiting } from "@/components/ui/Section";
 import { useAsk } from "@/lib/ask/AskContext";
@@ -44,6 +48,7 @@ export function BuildRoom() {
 function Room() {
   return (
     <>
+      <FirstVisit />
       <InUse />
       <YourPipelines />
       <Presets />
@@ -52,6 +57,25 @@ function Room() {
       </Section>
       <FootBar />
     </>
+  );
+}
+
+/** Until somebody has saved a pipeline: the one thing to do first, and what is theirs at the end of it. */
+function FirstVisit() {
+  const { answer } = useRoom();
+  const { library } = useAsk();
+  if (!answer || answer.pipelines.length || !library) return null;
+  if (!library.length) return (
+    <Note title="Start by adding a file" className="mb-8 max-w-[44rem]">
+      <p>Every stage is tried on your own files. With one in, you can set up the search your way and have Ask use it.</p>
+      <p className="mt-3"><Link href="/files" className={buttonClass()}>Add a file</Link></p>
+      <SampleFile className="mt-3" />
+    </Note>
+  );
+  return (
+    <Note title="Start with one of the four below" className="mb-8 max-w-[44rem]">
+      <p>Press “Start from it”, change a stage and try a question. Save it and use it in Ask, and Ask answers your way.</p>
+    </Note>
   );
 }
 

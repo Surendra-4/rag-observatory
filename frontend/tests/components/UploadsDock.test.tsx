@@ -64,9 +64,9 @@ async function openApp() {
   });
 }
 
+/** Choosing them adds them: this is a member, who has nothing to decide first. */
 function addFiles(...files: File[]) {
   fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } });
-  fireEvent.click(screen.getByRole("button", { name: "Add to the library" }));
 }
 
 /** Whether leaving the page now would ask first. */

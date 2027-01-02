@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BuildRoute, { metadata } from "@/app/build/page";
 import { RoomLinks } from "@/components/layout/RoomLinks";
@@ -89,6 +89,26 @@ describe("the first screen", () => {
     expect(screen.queryByText("Your pipelines")).toBeNull();
     // Nothing is changed, so there is nothing to save.
     expect(screen.queryByRole("region", { name: "This pipeline" })).toBeNull();
+  });
+
+  it("says on a first visit what to do first and what comes of it, and to whoever has no file to add one", async () => {
+    server.files = [file("handbook", "Handbook.txt")];
+    await open();
+    expect(await screen.findByText("Start with one of the four below")).toBeInTheDocument();
+    cleanup();
+    room.forget();
+    server.files = [];
+    await open();
+    expect(await screen.findByText("Start by adding a file")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a file" })).toHaveAttribute("href", "/files");
+  });
+
+  it("says nothing of a first visit once a pipeline is saved", async () => {
+    server.files = [file("handbook", "Handbook.txt")];
+    server.pipelines = [saved("a", "Mine")];
+    await open();
+    await screen.findByRole("list", { name: "Your pipelines" });
+    expect(screen.queryByText(/^Start (with|by)/)).toBeNull();
   });
 
   it("names the pipeline in use, and opens it", async () => {

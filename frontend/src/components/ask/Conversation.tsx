@@ -6,12 +6,16 @@ import { fileKind } from "@/components/files/kinds";
 import { FileName } from "@/components/files/FileName";
 import { LibraryProblem } from "@/components/files/LibraryProblem";
 import { IngestForm } from "@/components/ingest/IngestForm";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { useStatus } from "@/components/ingest/useStatus";
 import { GuideStrip } from "@/components/learn/GuideStrip";
+import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { Waiting } from "@/components/ui/Section";
 import { useAsk } from "@/lib/ask/AskContext";
+import { SAMPLE } from "@/lib/example/sample";
+import { useBatches, useOptionalUploads } from "@/lib/uploads/UploadsContext";
 import { withoutCitations } from "@/lib/utils/citations";
 import { cn } from "@/lib/utils/cn";
 import { plural } from "@/lib/utils/format";
@@ -93,7 +97,7 @@ function Latest({ exchange, turn, interrupted, showing, onPassage, onSteps }: Pa
         <>
           <AnswerNotes />
           {sources.length > 0 && !busy && <Sources exchange={exchange} open={shown} onOpen={(n) => onPassage(turn, n)} />}
-          {making && <Made said={making.line(busy ? 0 : cited.length)} kept={making.kept} shown={showing?.turn === turn && showing.tab === "steps"} onPress={() => onSteps(turn)} />}
+          {making && <Made said={busy || making.wentWell ? null : making.line(cited.length)} kept={making.kept} shown={showing?.turn === turn && showing.tab === "steps"} onPress={() => onSteps(turn)} />}
           <AnswerFoot files={filesOf(exchange).size} />
         </>
       )}
@@ -132,8 +136,18 @@ function Earlier({ exchange, turn, showing, onPassage, onSteps }: Panel & { exch
   );
 }
 
-/** One line on how an answer was made, with the way to all of it, or to why that is gone. The whole line can be pressed. */
-function Made({ said, kept, shown, onPress }: { said: string; kept: boolean; shown: boolean; onPress: () => void }) {
+/**
+ * The way to all of how an answer was made, or to why that is gone. `said`: what there is to say of it first, which can be
+ * pressed with it. Where all went well there is nothing: the counts are with the steps.
+ */
+function Made({ said, kept, shown, onPress }: { /** Null only where the steps are kept. */ said: string | null; kept: boolean; shown: boolean; onPress: () => void }) {
+  if (said === null) return (
+    <div className="mt-3 flex text-sm">
+      {shown
+        ? <button type="button" onClick={onPress} className="link min-h-9 !text-fg-muted">Steps shown</button>
+        : <Button variant="secondary" size="sm" onClick={onPress}>Show the steps<ArrowRightIcon /></Button>}
+    </div>
+  );
   return (
     <div className="group relative mt-1 flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 text-sm">
       <p className="min-w-0 text-pretty tabular-nums text-fg-muted">{said}</p>
@@ -153,6 +167,7 @@ export function Start() {
       <div className={COLUMN}>
         <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>What would you like to know?</h1>
         <p className="mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">The answer comes only from your files, and shows the passages it rests on.</p>
+        <SampleQuestions />
         <GuideStrip className="mt-6" />
         {known && (
           <section aria-labelledby="your-files" className="mt-8">
@@ -182,6 +197,23 @@ export function Start() {
   );
 }
 
+/** Where the sample is among the files: questions it answers, each one press away. Only while it would be looked in. */
+function SampleQuestions() {
+  const { library, lookIn, ask } = useAsk();
+  const sample = library?.find((d) => d.document_name === SAMPLE.name);
+  if (!sample || (lookIn !== null && lookIn !== sample.doc_id)) return null;
+  return (
+    <section aria-labelledby="sample-questions" className="mt-8">
+      <h2 id="sample-questions" className="font-display text-xl">Try a question about the sample</h2>
+      <ul className="mt-3 flex flex-col items-start gap-2.5">
+        {SAMPLE.questions.map((question) => (
+          <li key={question}><Button variant="secondary" size="sm" className="!shrink !whitespace-normal py-2 text-start" onClick={() => ask(question)}>{question}<ArrowRightIcon className="shrink-0 text-accent" /></Button></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export const SeeAll = ({ n }: { n: number }) => <Link href="/files" className="link relative text-sm before:absolute before:-inset-x-2 before:-inset-y-2.5">See all {n}</Link>;
 
 /** Nothing to ask yet: how to add something. A server that could not open its stored files has an empty list too, and says so here. */
@@ -189,13 +221,15 @@ export function NoFiles() {
   const { library, refreshLibrary, draft } = useAsk();
   const { status, error, retry } = useStatus(library);
   const problem = status?.library_problem;
+  // Chosen and not in yet: nobody is asked for a first file a second time.
+  const coming = useBatches(useOptionalUploads()).filter((b) => b.status === "waiting" || b.status === "sending" || b.status === "reading").reduce((n, b) => n + b.names.length, 0);
   return (
     <div className="ask-scroll px-4 pb-10 pt-8 sm:px-8 sm:pt-[3.25rem]">
       <div className={cn(COLUMN, "max-w-[38rem]")}>
-        <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>{problem ? "Nothing can be asked right now." : "Add your first file."}</h1>
+        <h1 id={HEADING_ID} tabIndex={-1} className={START_TITLE}>{problem ? "Nothing can be asked right now." : !coming ? "Add your first file." : coming === 1 ? "Your file is being added." : "Your files are being added."}</h1>
         {problem ? <LibraryProblem problem={problem} className="mt-6" /> : (
           <>
-            <p className="mb-6 mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">Then ask a question about it, and see which passages the answer comes from.</p>
+            <p className="mb-6 mt-3 max-w-[56ch] text-[1.0625rem] leading-[1.625rem] text-fg-muted">{coming ? "You can ask as soon as it is in." : "Then ask a question about it, and see which passages the answer comes from."}</p>
             {draft.trim() && <p className="-mt-3 mb-6 max-w-[56ch] text-pretty break-words">Your question waits until then: <q dir="auto" className="font-display text-lg italic">{draft}</q></p>}
             <ErrorBox
               title="The library could not be checked, so files may be missing here" error={error} className="mb-6"
@@ -204,8 +238,7 @@ export function NoFiles() {
                 focusHeading(); // the button goes, and the focus with it
               }}
             />
-            <IngestForm onAdded={refreshLibrary} />
-            <p className="mt-3 text-fg-muted">No file at hand? <Link href="/#example" className="link">Ask the example library</Link></p>
+            <IngestForm onAdded={refreshLibrary} below={<SampleFile />} />
             <GuideStrip className="mt-8" />
           </>
         )}

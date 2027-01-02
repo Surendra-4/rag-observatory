@@ -243,7 +243,7 @@ describe("the usual steps, where a pipeline takes them another way", () => {
     show(steps);
     expect(result(STEPS.meaning_search.name)).toBe("Did not run. This pipeline searches by words alone.");
     expect(result(STEPS.merge.name)).toBe("Did not run. Only one search ran, so there was nothing to merge.");
-    expect(countsOf(steps, { among: 4, cited: 1 })).toBe("Searched 4 passages: 3 by words, used 1");
+    expect(countsOf(steps, { among: 4, cited: 1 })).toBe("Searched 4 passages: 3 by words, sent 2 to the model, 1 cited in the answer");
     expect(journeyOf(PENGUINS, steps)).toBe("1st in word search, then kept as passage 1.");
   });
 

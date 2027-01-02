@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { IngestForm } from "@/components/ingest/IngestForm";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { useStatus } from "@/components/ingest/useStatus";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { LockIcon, PeopleIcon, PlusIcon, RefreshIcon, TrashIcon } from "@/components/ui/icons";
+import { LockIcon, PeopleIcon, PlusIcon, RefreshIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
 import { DataTable, RowTitle, useSorted } from "@/components/ui/DataTable";
 import { OneRow } from "@/components/ui/OneRow";
 import { PageHeader, Panel } from "@/components/ui/Page";
@@ -31,6 +32,7 @@ import { FileName } from "./FileName";
 import { FilesProblem } from "./FilesProblem";
 import { LibraryProblem } from "./LibraryProblem";
 import { LINE } from "./Sides";
+import { useAskAbout } from "./useAskAbout";
 import { useInAddress } from "./useInAddress";
 
 /** Who else can search the files on this page, in one sentence. */
@@ -63,7 +65,8 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       <PageHeader
         title="Files" plate={plate}
         description={empty ? "Add a file. You can then watch it being read, cut into passages and turned into vectors." : files && describe(files)}
-        actions={!!files?.length && <Button onClick={() => setAdding(true)}><PlusIcon />Add files</Button>}
+        // With files there, what comes next is to ask about them: that is the main button, and adding more stands beside it.
+        actions={!!files?.length && <><AskThem files={files} /><Button variant="secondary" onClick={() => setAdding(true)}><PlusIcon />Add files</Button></>}
       />
       <LibraryProblem problem={status?.library_problem} className="mb-8" />
 
@@ -112,11 +115,18 @@ function Opening() {
   );
 }
 
+/** The way on from the list: to Ask, about the one file there is, or about all of them. */
+function AskThem({ files }: { files: DocumentSummary[] }) {
+  const askAbout = useAskAbout();
+  const one = files.length === 1;
+  return <Button onClick={() => askAbout(one ? files[0].doc_id : null)}><SearchIcon />{one ? "Ask about this file" : "Ask your files"}</Button>;
+}
+
 /** Nothing here yet, so the page is the way to add something. What the server will do with it is under that. */
 function FirstFile({ onAdded }: { onAdded: () => void }) {
   return (
     <>
-      <IngestForm wide onAdded={onAdded} onPartlyAdded={onAdded} />
+      <IngestForm wide onAdded={onAdded} onPartlyAdded={onAdded} below={<SampleFile />} />
       <Thread title="What happens to a file" large className="mt-16">
         {FILE_STEPS.map((id, i) => (
           <ThreadStep key={id} id={id} n={i + 1} {...termOf(STEPS[id].term)} name={STEPS[id].name} result={STEPS[id].what}><p className={LINE}>{STEPS[id].how}</p></ThreadStep>

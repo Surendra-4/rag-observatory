@@ -1057,3 +1057,24 @@ describe("a file that is ready for search", () => {
     expect(step(STEPS.store.name)).toHaveTextContent(sentence);
   });
 });
+
+describe("the way to another cut", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("stands beside the cut that the file has, opens the trial inside its step, and says what comes after", async () => {
+    await open();
+    expect(screen.queryByRole("link", { name: /^Next: / })).toBeNull();
+    await press("Cut it another way");
+    await settle(300);
+    expect(button("Try another cut")).toHaveAttribute("aria-expanded", "true");
+    expect(step("Cut into passages")).toContainElement(button("Try another cut"));
+    expect(screen.getByRole("link", { name: "Next: build an index over your passages" })).toHaveAttribute("href", "/indexes");
+  });
+
+  it("is open at once for whoever was sent to it", async () => {
+    window.history.replaceState(null, "", "/files/doc_memory?cut=try");
+    await open();
+    await settle(300);
+    expect(button("Try another cut")).toHaveAttribute("aria-expanded", "true");
+  });
+});

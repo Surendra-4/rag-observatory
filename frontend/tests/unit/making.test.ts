@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_ONLY, THREAD, journeyOf, linesOf, nameOf, summaryOf, type Making } from "@/components/ask/steps/making";
 import type { AnswerStep, NotRun, SearchSteps, StepsSoFar } from "@/lib/api/steps";
 import { ANSWER_STEPS, NOT_RUN } from "@/lib/learn/steps";
@@ -173,5 +173,19 @@ describe("a passage", () => {
     expect(journeyOf(OTTERS, followUp)).toBe("4th in meaning search, no place in word search, 4th after the merge, then left out.");
     // Its best place among the wordings, and its place after the second reading.
     expect(journeyOf(CAMELS, everythingOn)).toBe("3rd in meaning search, 2nd in word search, 3rd after the merge, 2nd after the second reading, then kept as passage 2.");
+  });
+});
+
+describe("a step that is switched off, where there is the room Build", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("says what whoever reads it can do about it, which does not take the admin", async () => {
+    vi.stubEnv("PIPELINES_AS_BUILT", "yes");
+    vi.resetModules();
+    const { NOT_RUN: withBuild } = await import("@/lib/learn/steps");
+    expect(withBuild.switched_off).toBe("It is off for your questions. A pipeline of your own, made in Build, can turn it on.");
   });
 });
