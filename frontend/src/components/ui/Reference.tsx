@@ -29,8 +29,9 @@ function Mark({ n, sup, lit, uncited, href, onClick, label = `Source ${n}`, labe
     sup
       ? cn(RAISED, lit ? "bg-accent px-[3px] py-px text-accent-fg" : cn("px-px text-accent-text", presses && "hover:underline hover:underline-offset-2"))
       : cn(SQUARE, uncited ? "border border-border-strong text-fg-muted" : cn("bg-accent text-accent-fg", presses && "hover:bg-accent-strong"), lit && "outline outline-1 outline-offset-2 outline-accent"),
-    // As much room around it as there is between two lines, for a thumb.
-    presses && "relative before:absolute before:-inset-x-1.5 before:-inset-y-2.5", className,
+    // As much room around it as there is between two lines, for a thumb. The raised number is narrower than the square: it
+    // takes more at its sides, so that it too answers over 24px.
+    presses && cn("relative before:absolute before:-inset-y-2.5", sup ? "before:-inset-x-2" : "before:-inset-x-1.5"), className,
   );
   if (href) return <Link href={href} onClick={onClick} aria-label={label} className={look}>{n}</Link>;
   if (onClick) return <button type="button" onClick={onClick} aria-label={label} aria-pressed={lit} className={look}>{n}</button>;

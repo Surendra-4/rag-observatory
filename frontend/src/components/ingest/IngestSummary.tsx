@@ -13,7 +13,7 @@ export function IngestSummary({ result }: { result: IngestionResponse }) {
         {sum && <p className="font-display text-xl leading-snug">{sum}</p>}
         {copies.length > 0 && <ul className="space-y-1">{copies.map((file, i) => <Copy key={`${i}-${file.path}`} file={file} />)}</ul>}
         {older && <p className="mt-1">{older}</p>}
-        {chunks > 0 && <p className="mt-2"><Link href="/ask" className="link">Ask a question</Link></p>}
+        {chunks > 0 && <p className="mt-2"><Link href="/ask" className="link py-px">Ask a question</Link></p>}
       </div>
       {failures.length > 0 && <Reasons title={`${notAdded(failures.length)}:`} files={failures.map((file) => ({ ...file, said: saidOf(result, file.path) }))} />}
       {incomplete.length > 0 && <Reasons title={`${notWhole(incomplete.length)}:`} files={incomplete} />}

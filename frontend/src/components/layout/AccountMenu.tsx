@@ -53,7 +53,7 @@ export function AccountMenu() {
           </div>
           <div className="-mx-3 mt-2 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border px-3 py-4">
             <ThemeToggle />
-            <StatusBadge />
+            <StatusBadge unsaid />
           </div>
           <div className="-mx-3 -mb-2 border-t border-border pt-2"><SignOut close={close} /></div>
         </>

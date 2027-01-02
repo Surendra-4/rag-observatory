@@ -21,6 +21,20 @@ describe("the focus that a press hands on", () => {
     expect(button).not.toHaveAttribute("data-handed");
   });
 
+  it("has its ring again as soon as a key is pressed on it, as after a mouse one goes on by keyboard", () => {
+    fireEvent.pointerDown(document.body);
+    const button = handed("button");
+    quietIfPressed();
+    fireEvent.keyDown(button, { key: "Enter" });
+    expect(button).not.toHaveAttribute("data-handed");
+  });
+
+  it("is marked wherever the page hands it after a press, with nothing more to call", () => {
+    fireEvent.pointerDown(document.body);
+    const passage = handed("button");
+    expect(passage).toHaveAttribute("data-handed");
+  });
+
   it("keeps its ring where a key did the pressing, and in a field", () => {
     fireEvent.keyDown(document.body, { key: "Enter" });
     const button = handed("button");

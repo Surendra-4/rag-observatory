@@ -180,6 +180,16 @@ describe("a file that cannot be shown", () => {
     render(<Loading />);
     expect(screen.getByRole("status")).toHaveTextContent("Opening the file");
   });
+
+  it("says the file's name once it is there, as the page was announced before it was known", async () => {
+    const answers = [server.holdBack("GET /documents"), server.holdBack("GET /documents/doc_memory")];
+    await open(); // the empty page, which is named "File"
+    const heard = () => screen.getAllByRole("status").map((region) => region.textContent).join(" ");
+    expect(heard()).not.toContain("How memory works.pdf");
+    answers.forEach((answer) => answer());
+    await settle();
+    expect(heard()).toContain("How memory works.pdf");
+  });
 });
 
 describe("deleting a file", () => {

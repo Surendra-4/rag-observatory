@@ -10,7 +10,7 @@ import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Note } from "@/components/ui/Note";
 import { LockIcon, PeopleIcon, SearchIcon } from "@/components/ui/icons";
 import { PageHeader, Panel } from "@/components/ui/Page";
-import { useToast } from "@/components/ui/Toast";
+import { useSay, useToast } from "@/components/ui/Toast";
 import { WaitingWords } from "@/components/ui/WaitingWords";
 import { ApiError, documentsApi, statusApi, studyApi } from "@/lib/api";
 import type { DocumentInNumbers } from "@/lib/api/study";
@@ -61,6 +61,8 @@ export function FilePage({ id }: { id: string }) {
       name: doc.document_name, shared: doc.visibility === "shared", passages: doc.passages, addedAt: doc.added_at,
       canDelete: doc.visibility === "private" || isAdmin,
     };
+
+  useNameOnceKnown(file?.name);
 
   if (error instanceof ApiError && error.status === 404) {
     return <Unopened title="File not found" description="It may have been deleted, or it belongs to someone else." />;
@@ -164,7 +166,21 @@ function DeleteFile({ id, file: { name, passages, shared }, onDeleted }: { id: s
   );
 }
 
+/** Whether a page was shown before it was known which file it is. A screen reader announced that one as "File". */
+let unnamed = false;
+
+/** Says what the page turned out to be, once it is known, where it was announced without it. */
+function useNameOnceKnown(name: string | null | undefined): void {
+  const say = useSay();
+  React.useEffect(() => {
+    if (!name || !unnamed) return;
+    unnamed = false;
+    say(name);
+  }, [name, say]);
+}
+
 function Unopened({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
+  useNameOnceKnown(title);
   return (
     <>
       <TabTitle name={title} />
@@ -177,6 +193,7 @@ function Unopened({ title, description, children }: { title: string; description
 
 /** The shape of the page while nothing of the file is known. */
 export function FileOpening() {
+  React.useEffect(() => { unnamed = true; }, []);
   return (
     <>
       <TabTitle name="File" />

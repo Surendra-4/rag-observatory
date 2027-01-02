@@ -51,10 +51,11 @@ function Ways({ ways, numbered }: Of<"ways">) {
 /** A small table of numbers, set like one in a book. Its name stands above it and what to see in it below. */
 function Numbers({ title, head, rows, caption }: Of<"table">) {
   const cell = "py-2.5 align-baseline first:pe-4 [&:not(:first-child)]:ps-3 [&:not(:first-child)]:text-end";
+  const named = React.useId(); // the table is named by what stands over it, as the figure around it is
   return (
     <figure className="my-2">
-      <figcaption className="mb-3 font-semibold leading-snug">{title}</figcaption>
-      <table className="w-full border-b border-t border-b-border border-t-accent text-start text-base leading-snug tabular-nums max-[22.9375rem]:text-sm">
+      <figcaption id={named} className="mb-3 font-semibold leading-snug">{title}</figcaption>
+      <table aria-labelledby={named} className="w-full border-b border-t border-b-border border-t-accent text-start text-base leading-snug tabular-nums max-[22.9375rem]:text-sm">
         <thead className="text-sm text-fg-muted">
           <tr>{head.map((name) => <th key={name} scope="col" className={cn(cell, "text-start align-bottom font-semibold")}>{name}</th>)}</tr>
         </thead>
@@ -75,14 +76,16 @@ function Numbers({ title, head, rows, caption }: Of<"table">) {
 /** Things beside each other in words. On a phone each row stands by itself, and every cell says what it is about. */
 export function Compared({ title, head, rows, caption }: Of<"table">) {
   const cell = "py-3 pe-5 align-top last:pe-0 max-sm:block max-sm:py-0 max-sm:pe-0";
+  const named = React.useId();
   return (
     <figure className="my-2">
-      <figcaption className="mb-3 font-semibold leading-snug">{title}</figcaption>
-      <table className="w-full border-b border-t border-b-border border-t-accent text-start text-[0.9375rem] leading-normal max-sm:block">
+      <figcaption id={named} className="mb-3 font-semibold leading-snug">{title}</figcaption>
+      <table aria-labelledby={named} className="w-full border-b border-t border-b-border border-t-accent text-start text-[0.9375rem] leading-normal max-sm:block">
         <thead className="text-sm text-fg-muted max-sm:sr-only">
           <tr>{head.map((name) => <th key={name} scope="col" className={cn(cell, "text-start align-bottom font-semibold")}>{name}</th>)}</tr>
         </thead>
-        <tbody className="max-sm:block">
+        {/* A link in a cell answers over 24px; padding of a line's own does not move anything. */}
+        <tbody className="max-sm:block [&_a]:py-1">
           {rows.map(([name, ...cells]) => (
             <tr key={name} className="border-t border-border max-sm:block max-sm:space-y-1.5 max-sm:py-3.5">
               <th scope="row" className={cn(cell, "text-start font-semibold")}><Say text={name} /></th>

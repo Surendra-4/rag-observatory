@@ -6,6 +6,7 @@ import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Panel } from "@/components/ui/Page";
 import { useToast } from "@/components/ui/Toast";
 import { Toggle } from "@/components/ui/Toggle";
+import { useWrittenAgain } from "@/components/ui/useWrittenAgain";
 import { newsletterApi, type MailState } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { NEWSLETTER_FROM_AGE } from "@/lib/site";
@@ -23,6 +24,7 @@ export function FindingsByMail() {
   /** What went wrong, and what trying again does: ask how it stands, or save the same choice. */
   const [problem, setProblem] = React.useState<{ title: string; error: Error; again: () => void } | null>(null);
   const saving = React.useRef(false);
+  const written = useWrittenAgain();
 
   const load = React.useCallback(async () => {
     setProblem(null);
@@ -63,7 +65,7 @@ export function FindingsByMail() {
             name={<span className="font-semibold">{LABEL}</span>}
             value={now && <span aria-hidden="true" className="text-fg-muted">{WORD[now]}</span>}
             control={now ? <Toggle label={LABEL} checked={now !== "none"} onChange={(on) => void choose(on)} />
-              : <span role="status" className="waiting h-7 w-12 shrink-0"><span className="sr-only">Loading your choice</span></span>}
+              : <span role="status" className="waiting h-7 w-12 shrink-0"><span key={written} className="sr-only">Loading your choice</span></span>}
           />
         </div>
       )}

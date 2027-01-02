@@ -10,6 +10,8 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { StillOpen } from "@/components/layout/StillOpen";
 import { UsageNotice } from "@/components/layout/UsageNotice";
 import { useCountedPages } from "@/components/layout/useCountedPages";
+import { useFocusOnNewPage } from "@/components/layout/useFocusOnNewPage";
+import { useLandOnPart } from "@/components/layout/useLandOnPart";
 import { usePlaceLinks } from "@/components/layout/usePlaceLinks";
 import { useKindOf } from "@/components/layout/useRooms";
 import { VisitorHeader, type Reader } from "@/components/layout/VisitorHeader";
@@ -39,6 +41,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const kind = useKindOf(pathname);
   useTheme(); // keeps every page in step with the device when set to "system"
   usePlaceLinks(pathname);
+  useLandOnPart(pathname);
+  useFocusOnNewPage(pathname);
   useCountedPages(pathname, ready && status !== "loading");
 
   const nobody = ready && status === "anonymous";

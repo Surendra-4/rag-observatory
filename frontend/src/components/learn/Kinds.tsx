@@ -42,7 +42,7 @@ function Kind({ kind }: { kind: IndexKind }) {
       </Link>
       {settings.length > 0 && (
         <ul aria-label={`Settings of ${name}`} className="ps-6 text-sm leading-7 text-fg-muted">
-          {settings.map((key, i) => <li key={key} id={settingAnchor(key)} className="inline">{i > 0 && " · "}<Link href={learnHref(settingAnchor(key))} className="py-[3px] underline decoration-border-strong decoration-1 underline-offset-4 hover:text-fg">{SETTINGS[key].label}</Link></li>)}
+          {settings.map((key, i) => <li key={key} id={settingAnchor(key)} className="inline">{i > 0 && " · "}<Link href={learnHref(settingAnchor(key))} className="py-1 underline decoration-border-strong decoration-1 underline-offset-4 hover:text-fg">{SETTINGS[key].label}</Link></li>)}
         </ul>
       )}
     </li>

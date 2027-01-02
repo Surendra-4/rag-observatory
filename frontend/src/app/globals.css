@@ -81,8 +81,8 @@
 }
 
 @layer base {
-  /* What a link or the Tab key scrolls to stops below the header. */
-  html { scroll-padding-top: 6.5rem; -webkit-tap-highlight-color: transparent; }
+  /* What a link or the Tab key scrolls to stops below the header, and above the panel of uploads while that floats at the foot. */
+  html { scroll-padding-top: 6.5rem; scroll-padding-bottom: var(--uploads-dock, 0px); -webkit-tap-highlight-color: transparent; }
   /* Room for a scroll bar also on a page that has none, as Ask: or the header would stand a little further right there. */
   html { scrollbar-gutter: stable; }
   /* The browser may not make up a weight or a slant: Castoro has the one weight, and both typefaces have an italic of their own. */
@@ -136,7 +136,7 @@
   @media (hover: hover) { .field:hover:not(:disabled, :focus-visible, [aria-invalid="true"]:not([data-unmarked])) { @apply border-fg; } }
   .field:focus-visible { @apply border-accent; outline: 2px solid rgb(var(--accent)); outline-offset: -1px; }
   .field[aria-invalid="true"]:not([data-unmarked]) { @apply border-danger; outline-color: rgb(var(--danger)); }
-  /* A control that a press handed the focus to, as `quietIfPressed` marks it. */
+  /* What a press handed the focus to, as `quietIfPressed` marks it. */
   [data-handed]:focus-visible { outline: none; }
   /* iOS zooms the page into a field whose letters are under 16px, and leaves it zoomed. Small ones are that only for a mouse. */
   @media (pointer: coarse) { .field.text-sm { font-size: 1rem; } }
@@ -298,6 +298,7 @@
   .thread-toggle:active::after { @apply bg-accent/10; }
   .thread-toggle:focus-visible { outline: none; }
   .thread-toggle:focus-visible::after { outline: 2px solid rgb(var(--accent)); outline-offset: -2px; }
+  .thread-toggle[data-handed]:focus-visible::after { outline: none; }
 
   .thread-panel { display: grid; grid-template-rows: 1fr; }
   .thread-panel[hidden] { display: none; grid-template-rows: 0fr; }

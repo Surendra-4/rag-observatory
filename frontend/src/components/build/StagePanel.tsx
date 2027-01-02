@@ -34,7 +34,7 @@ export function StagePanel({ id, level, onGo }: {
         <Part title="What it does" level={level}>
           <Choices stage={stage} />
           <div className="mt-5 space-y-1 text-[0.9375rem]">
-            <p>How it works: <Link href={explained.href} className="link">{explained.label}</Link></p>
+            <p>How it works: <Link href={explained.href} className="link py-1">{explained.label}</Link></p>
             {words.measured && <p>Measured here: <Link href={toFinding(words.measured).href} className="link">{toFinding(words.measured).label}</Link></p>}
           </div>
         </Part>

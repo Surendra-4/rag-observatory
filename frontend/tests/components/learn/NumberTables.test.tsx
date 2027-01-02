@@ -9,3 +9,10 @@ describe("a table of numbers in a chapter", () => {
     expect(cells).toEqual(["3\u00a0min 20\u00a0s", "460\u00a0ms"]);
   });
 });
+
+describe("a table in a chapter", () => {
+  it.each([["numbers", undefined], ["words", "words" as const]])("of %s is named by the title that stands over it", (_, of) => {
+    render(<ToldBlock block={{ type: "table", of, title: "Times to build", head: ["Index", "Time"], rows: [["Graph", "3 s"]] }} />);
+    expect(screen.getByRole("table", { name: "Times to build" })).toBeInTheDocument();
+  });
+});
