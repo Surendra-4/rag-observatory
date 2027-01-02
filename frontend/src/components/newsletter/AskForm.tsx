@@ -10,7 +10,7 @@ import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { ApiError, newsletterApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { NEWSLETTER_FROM_AGE } from "@/lib/site";
+import { FROM_AGE } from "@/lib/site";
 import { useNewsletterOffered } from "./useOffered";
 
 /** Said once the address is sent, whether or not it was new: the server answers the same, so that nobody learns who asked. */
@@ -116,7 +116,7 @@ function Form({ className, within }: Look) {
               </form>
               {error && <div className="mt-3"><FormError id={`${id}-error`}>{error}</FormError></div>}
               <p className="mt-3 text-pretty text-sm text-fg-muted">
-                For people of {NEWSLETTER_FROM_AGE} and over. Nothing is sent until you press the button in the first mail. Every mail has a link to stop them.{" "}
+                For people of {FROM_AGE} and over. Nothing is sent until you press the button in the first mail. Every mail has a link to stop them.{" "}
                 <Link href="/privacy#mail" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">Privacy</Link>
               </p>
             </>

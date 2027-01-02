@@ -39,20 +39,14 @@ export const TERMS_OF_USE = { page: "/terms", title: "Terms", sentence: "What yo
  * What whoever runs the site holds to, on the Privacy page, in the Terms and where an account is made. No code keeps any of it
  * for them.
  *
- * The site is for people from `FROM_AGE`. Below `PARENT_AGREES_BELOW` a parent or guardian agrees to the Terms for them, since
- * in some countries a child's own agreement binds nobody.
+ * The site is for people from `FROM_AGE`, in every country: below it India's law wants, from 13 May 2027, a parent's consent
+ * that is checked, which the site cannot get. Nobody is asked their age. They are told, and making an account says they are.
  *
  * Four weeks is never more than a month, the longest that any country asked about allows for a request about somebody's data.
  * A complaint is quicker: India's rules for a site that keeps what people add want it acknowledged within 24 hours and decided
  * within 7 days, and count as a complaint whatever is said about the site, its duties or what is on it, data included.
  */
-export const FROM_AGE = 13;
-export const PARENT_AGREES_BELOW = 18;
-/**
- * New findings by mail is for people from this age, older than the site itself: in the EU a newsletter rests on consent,
- * and below 16 a parent's consent would be needed, which the site cannot check. A younger reader has the feed.
- */
-export const NEWSLETTER_FROM_AGE = 16;
+export const FROM_AGE = 18;
 export const ANSWERED_WITHIN = "four weeks";
 export const COMPLAINT_ACKNOWLEDGED_WITHIN = "24 hours";
 export const COMPLAINT_DECIDED_WITHIN = "7 days";

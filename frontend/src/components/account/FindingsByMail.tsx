@@ -9,7 +9,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useWrittenAgain } from "@/components/ui/useWrittenAgain";
 import { newsletterApi, type MailState } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { NEWSLETTER_FROM_AGE } from "@/lib/site";
+import { FROM_AGE } from "@/lib/site";
 import { asError } from "@/lib/utils/asError";
 
 const LABEL = "Mail me new findings";
@@ -71,7 +71,7 @@ export function FindingsByMail() {
       )}
       <p className="mt-2 max-w-[62ch] text-pretty text-fg-muted">
         Sent to <span className="[overflow-wrap:anywhere]">{user?.email}</span>. A few a month at most. Stop them here or with the link in any of them.
-        For people of {NEWSLETTER_FROM_AGE} and over.
+        For people of {FROM_AGE} and over.
       </p>
       {/* Read out when it comes, so it is there all the time. */}
       <p role="status" className={now === "pending" ? "mt-3 font-medium" : undefined}>{now === "pending" && "Check your mail and press the button in it."}</p>

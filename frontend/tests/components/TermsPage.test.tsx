@@ -9,7 +9,7 @@ import Terms, { metadata } from "@/app/terms/page";
 import { REPO, SiteFooter } from "@/components/layout/SiteFooter";
 import { llms } from "@/lib/seo/markdown";
 import { noteWhatTheServerSays } from "@/lib/serverSays";
-import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, PARENT_AGREES_BELOW, RUN_BY_MAKER, absolute } from "@/lib/site";
+import { ANSWERED_WITHIN, COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN, FROM_AGE, MAKER, RUN_BY_MAKER, absolute } from "@/lib/site";
 import { calledNowhere, codeIn, namedIn } from "../setup/appCode";
 
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ ready: true, status: "anonymous" }) }));
@@ -50,7 +50,7 @@ describe("the page of terms", () => {
   it("has a title, a sentence, a fixed date and every part", () => {
     render(<Terms />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Terms");
-    expect(screen.getByText("Last updated 27 December 2026.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 2 January 2027.")).toBeInTheDocument();
     expect(titles()).toEqual(PARTS);
     expect(document.body).toHaveTextContent(metadata.description!.match(/^.*?\./)![0]);
   });
@@ -87,13 +87,18 @@ describe("the page of terms", () => {
     expect([COMPLAINT_ACKNOWLEDGED_WITHIN, COMPLAINT_DECIDED_WITHIN]).toEqual(["24 hours", "7 days"]);
   });
 
-  it("says from what age it is for people, and below what age a parent agrees, by the numbers the other pages use", () => {
+  it("says from what age it is for people, and what to do with an account below it, by the number the other pages use", () => {
     render(<Terms />);
-    expect(part("Who it is for")).toHaveTextContent("The site is for people of 13 and over. If you are younger, please do not make an account. When I learn of an account of someone under 13, I delete it.");
-    expect(part("Who it is for")).toHaveTextContent("If you are under 18, ask a parent or guardian first. You may use the site only if they have agreed to these terms for you.");
-    expect([FROM_AGE, PARENT_AGREES_BELOW, ANSWERED_WITHIN]).toEqual([13, 18, "four weeks"]);
-    for (const file of ["terms/TermsPage", "privacy/PrivacyPage", "auth/TermsLine"]) {
-      for (const name of ["{FROM_AGE}", "{PARENT_AGREES_BELOW}"]) expect(read(`frontend/src/components/${file}.tsx`), file).toContain(name);
+    // The whole part: it says nothing of a parent who agrees, and promises to look for no account.
+    expect(Array.from(part("Who it is for").querySelectorAll("p"), (p) => p.textContent)).toEqual([
+      "The site is for people of 18 and over. If you are younger, please do not make an account.",
+      "If you are under 18 and have an account, you may no longer use it. You, or a parent or guardian, can delete it on the Account page, or write to me.",
+    ]);
+    expect(linksIn(part("Who it is for"))).toEqual([["Account page", "/account"]]);
+    expect([FROM_AGE, ANSWERED_WITHIN]).toEqual([18, "four weeks"]);
+    // Every place that states an age takes it from the one number.
+    for (const file of ["terms/TermsPage", "privacy/PrivacyPage", "auth/TermsLine", "newsletter/AskForm", "account/FindingsByMail"]) {
+      expect(read(`frontend/src/components/${file}.tsx`), file).toContain("{FROM_AGE}");
     }
   });
 
