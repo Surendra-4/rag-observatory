@@ -50,7 +50,7 @@ export function useBuilding() {
       toast(`Built ${index.name} in ${formatTime(index.buildMs)}`);
     } catch (error) {
       if (here.current) setLatest({ from, error: error as Error });
-      else toast(`An index could not be built. ${(error as Error).message}`, "problem"); // in another room by now
+      else toast(`Couldn’t build an index. ${(error as Error).message}`, "problem"); // in another room by now
     }
   };
   const start = (request: BuildRequest, from: From) => void attempt(from, () => build(request));
@@ -80,7 +80,7 @@ export function PageWillWait({ choices }: { choices: readonly Choice[] }) {
   if (!lab?.onPageThread || !data) return null;
   const ms = choices.reduce((sum, choice) => sum + buildTime(choice, data.vectors), 0);
   if (ms < LONG_MS) return null;
-  return <p className="mt-2 w-full max-w-[50ch] text-sm text-fg-muted">This page cannot build in the background. Until it is done the page will not respond, for {roughTime(ms)}.</p>;
+  return <p className="mt-2 w-full max-w-[50ch] text-sm text-fg-muted">This page can’t build in the background and will freeze for {roughTime(ms)}.</p>;
 }
 
 /** How far a build is that goes on for long enough to say so, or what it waits for. The button that stops it is the one that started it. */

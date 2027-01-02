@@ -2,20 +2,22 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { Header } from "@/components/layout/Header";
+import { RoomsMenu } from "@/components/layout/RoomsMenu";
 import { HEADING_ID, QUESTION_ID } from "@/components/ask/heading";
 import { documentsApi, statusApi } from "@/lib/api";
 import { AskProvider } from "@/lib/ask/AskContext";
 
-const now = vi.hoisted(() => ({ path: "/files", is_admin: false }));
+const now = vi.hoisted(() => ({ path: "/files", is_admin: false, visitor: false }));
 
 vi.mock("@/lib/auth/AuthContext", () => ({
-  useAuth: () => ({ status: "authenticated", ready: true, user: { id: "u", email: "sam@example.com", name: "Sam", is_admin: now.is_admin }, logout: () => {} }),
+  useAuth: () => ({ status: now.visitor ? "anonymous" : "authenticated", ready: true, user: now.visitor ? null : { id: "u", email: "sam@example.com", name: "Sam", is_admin: now.is_admin }, logout: () => {} }),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => now.path, useRouter: () => ({ replace: () => {}, push: () => {} }) }));
 vi.mock("@/components/layout/StatusBadge", () => ({ StatusBadge: () => null }));
 
 beforeEach(() => {
   now.is_admin = false;
+  now.visitor = false;
   vi.spyOn(statusApi, "getStatus").mockRejectedValue(new Error("offline"));
   vi.spyOn(documentsApi, "listDocuments").mockResolvedValue({ documents: [], total_documents: 0, total_chunks: 0, request_id: "r" });
 });
@@ -32,7 +34,7 @@ async function at(path: string) {
 const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
 const accountButton = () => screen.getByRole("button", { name: "Account: Sam" });
 const askButton = () => screen.queryByRole("button", { name: "Ask your files" });
-const roomsButton = () => screen.getByRole("button", { name: "Rooms" });
+const roomsButton = () => screen.getByRole("button", { name: "Menu" });
 // Not the rooms, and not the name at the top, which leads home.
 const accountLinks = () => screen.getAllByRole("link").filter((link) => !link.closest("nav") && link.getAttribute("href") !== "/");
 
@@ -71,7 +73,7 @@ it("a question that is longer than the server takes is not sent from there, and 
   fireEvent.change(field, { target: { value: "a".repeat(2001) } });
   await act(async () => { fireEvent.submit(field.closest("form")!); });
   expect(field).toHaveValue("a".repeat(2001)); // still there, and so is the panel
-  expect(field).toHaveAccessibleDescription("A question can have at most 2,000 characters. Shorten it to ask it. 2,001 of 2,000 characters");
+  expect(field).toHaveAccessibleDescription("Questions can be up to 2,000 characters. Shorten yours. 2,001 of 2,000 characters");
 });
 
 it("the Tab key comes to the rooms, the question and the account in the order they stand in, the menu of a phone before the name", async () => {
@@ -82,14 +84,37 @@ it("the Tab key comes to the rooms, the question and the account in the order th
 
 describe("the rooms on a phone", () => {
   const items = () => screen.queryAllByRole("menuitem");
+  /** What an entry is called: its name, without the line under it. */
+  const named = (item: HTMLElement) => document.getElementById(item.getAttribute("aria-labelledby")!)!.textContent;
 
   it("are in a menu, the same five, with the open one marked", async () => {
     await at("/files/doc_1");
     expect(items()).toEqual([]);
     fireEvent.click(roomsButton());
-    expect(items().map((item) => [item.textContent, item.getAttribute("href"), item.getAttribute("aria-current")])).toEqual([
+    expect(items().map((item) => [named(item), item.getAttribute("href"), item.getAttribute("aria-current")])).toEqual([
       ["Ask", "/ask", null], ["Files", "/files", "page"], ["Indexes", "/indexes", null], ["How it works", "/learn", null], ["Findings", "/findings", null],
     ]);
+  });
+
+  it("say under each name what is there, as its description and not as its name", async () => {
+    await at("/files");
+    fireEvent.click(roomsButton());
+    expect(screen.getByRole("menuitem", { name: "Files" })).toHaveAccessibleDescription("Add the files you want to search");
+    expect(items().every((item) => document.getElementById(item.getAttribute("aria-describedby")!)!.textContent)).toBe(true);
+  });
+
+  it("say to a visitor which of them need an account, and to a member nothing of it", () => {
+    now.visitor = true;
+    render(<RoomsMenu />);
+    fireEvent.click(roomsButton());
+    const lines = () => items().map((item) => [named(item), document.getElementById(item.getAttribute("aria-describedby")!)!.textContent!.endsWith("Needs an account")]);
+    expect(lines()).toEqual([["Ask", true], ["Files", true], ["Indexes", true], ["How it works", false], ["Findings", false]]);
+
+    cleanup();
+    now.visitor = false;
+    render(<RoomsMenu />);
+    fireEvent.click(roomsButton());
+    expect(lines().some(([, account]) => account)).toBe(false);
   });
 
   it("are gone through with the arrow keys, and left with Escape, back on the button", async () => {
@@ -109,7 +134,7 @@ describe("the Support page", () => {
   const support = () => within(screen.getByRole("banner")).queryByRole("link", { name: "Support" });
   const inMenu = () => {
     fireEvent.click(roomsButton());
-    return screen.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href"), item.getAttribute("aria-current")]);
+    return screen.getAllByRole("menuitem").map((item) => [document.getElementById(item.getAttribute("aria-labelledby")!)!.textContent, item.getAttribute("href"), item.getAttribute("aria-current")]);
   };
   const FIVE = ["Ask", "Files", "Indexes", "How it works", "Findings"];
   afterEach(() => { vi.unstubAllEnvs(); });

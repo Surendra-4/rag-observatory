@@ -40,16 +40,16 @@ export interface StageWords {
 export const STAGE_WORDS: Readonly<Record<string, StageWords>> = {
   cleaning: {
     name: "Cleaning the text", term: "pre-processing", trial: "cut", chapter: { slug: "ingestion", section: { id: "cleaning", title: "Cleaning the text: normalization" } },
-    what: "What is put right in the text of a file before it is cut into passages.",
+    what: "Cleans the text before it is split.",
   },
   facts: {
     name: "Facts about a file", term: "metadata", trial: "none", chapter: { slug: "ingestion", section: { id: "metadata", title: "Facts about a file: metadata" } },
-    what: "What is known of a file and of a passage beside its text.",
+    what: "Metadata for files and passages.",
     why: "The facts are used by the stage “Searching”, where you can keep a search to some files. Try it there.",
   },
   changed_file: {
     name: "When a file changes", term: "re-indexing", trial: "none", chapter: { slug: "ingestion", section: { id: "changes", title: "When a file changes: re-indexing" } },
-    what: "What becomes of the earlier version when you add a file again and its text has changed.",
+    what: "What happens to the old version when you re-add a changed file.",
     why: "This is about adding a file, so there is no question to try it with.",
   },
   cutting: {
@@ -58,8 +58,8 @@ export const STAGE_WORDS: Readonly<Record<string, StageWords>> = {
   },
   vectors: {
     name: "Turning into vectors", term: "embedding", chapter: { slug: "embeddings" }, trial: "none",
-    what: "Which model turns each passage into the numbers that the search by meaning compares.",
-    why: "Every passage needs a new vector before anything can be found with another model. Save the pipeline and make its passages, then ask through it.",
+    what: "The embedding model behind meaning search.",
+    why: "Changing the model means re-embedding every passage. Save, build the passages, then try it in Ask.",
   },
   copies: {
     name: "The same text twice", term: "de-duplication", trial: "copies", chapter: { slug: "ingestion", section: { id: "twice", title: "The same text twice: de-duplication" } },
@@ -67,7 +67,7 @@ export const STAGE_WORDS: Readonly<Record<string, StageWords>> = {
   },
   question: {
     name: "The question", term: "query transformation", chapter: { slug: "query-rewriting" }, trial: "question",
-    what: "What is done with your question before anything is searched for.",
+    what: "How your question is changed before searching.",
     why: "A follow-up needs a question before it, so restating one can only be tried in Ask, once the pipeline is saved.",
   },
   searching: {
@@ -76,7 +76,7 @@ export const STAGE_WORDS: Readonly<Record<string, StageWords>> = {
   },
   second_reading: {
     name: "Second reading", term: "reranking", chapter: { slug: "reranking", section: { id: "second-reader", title: "A second reader: the cross-encoder" } }, measured: "second-reading", trial: "question",
-    what: "Whether the best passages are read once more, together with the question, and sorted again.",
+    what: "Whether a second model re-sorts the best passages.",
   },
   sent: {
     name: "What is sent", term: "context", measured: "how-many-passages", trial: "question", chapter: { slug: "reranking" },
@@ -85,7 +85,7 @@ export const STAGE_WORDS: Readonly<Record<string, StageWords>> = {
   answer: {
     name: "The answer", term: "generation", chapter: { slug: "answers" }, trial: "none",
     what: "What the chat model is told, and how it writes.",
-    why: "A trial here only searches, and writes no answer. Save the pipeline, then ask through it.",
+    why: "Testing here only searches. Save the pipeline to get answers in Ask.",
   },
   steps: {
     name: "Several steps", term: "advanced modes", trial: "question", chapter: { slug: "advanced-rag" },
@@ -110,11 +110,11 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- Cleaning ---- //
   "cleaning.tidy": {
     name: "Tidy the text", term: "normalization",
-    what: "Brings each character to one form, makes single spaces, and joins words that a line end broke. A search then does not miss a word because it was written in another way.",
+    what: "Tidies characters and spacing and rejoins words split at line ends. Search then doesn’t miss them.",
   },
   "cleaning.repeated_lines": {
     name: "Drop repeated lines", term: "boilerplate removal",
-    what: "Leaves out lines that stand on most pages of a file, such as a header or a page number. They would otherwise be in many passages and make them look alike. It needs at least three pages.",
+    what: "Leaves out lines repeated on most pages of a file, such as a header or a page number. They would otherwise be in many passages and make them look alike. It needs at least three pages.",
   },
   "cleaning.column_names": {
     name: "Repeat the column names", term: "table linearization",
@@ -123,7 +123,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "cleaning.hide": {
     name: "Hide personal details", term: "PII redaction",
-    what: "Replaces the e-mail addresses, phone numbers and card numbers it recognizes in the passages of this pipeline. It goes by patterns and misses many, so do not rely on it. The text of your file is kept as it was read, and searches without this pipeline still find them.",
+    what: "Masks email addresses, phone and card numbers in this pipeline’s passages. It only matches patterns and misses many. Don’t rely on it. Your file’s text is kept as read and other searches still find them.",
   },
 
   // ---- Facts ---- //
@@ -139,7 +139,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- A file that changes ---- //
   "changed_file.replace": {
     name: "Replace the old one", term: "incremental re-indexing",
-    what: "The new file takes the place of the earlier one of the same name. Only the passages that changed are made anew.",
+    what: "The new file takes the place of the earlier one of the same name. Only the passages that changed are rebuilt.",
   },
   "changed_file.keep_both": {
     name: "Keep both",
@@ -177,11 +177,11 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- Vectors ---- //
   "vectors.minilm": {
     name: "MiniLM", term: "all-MiniLM-L6-v2",
-    what: "A small model that gives 384 numbers for each passage and reads its first 256 word pieces, about 1,000 characters. It was made for English.",
+    what: "Small English model. 384 dimensions, reads 256 tokens (about 1,000 characters).",
   },
   "vectors.bge_small": {
     name: "bge-small", term: "bge-small-en-v1.5",
-    what: "Also gives 384 numbers, but reads about twice as far into a passage. It was made for English too.",
+    what: "Also 384 dimensions and English, but reads about twice as far.",
     costs: "Its vectors take longer to make than those of MiniLM.",
   },
   "vectors.any_other": {
@@ -190,19 +190,19 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "vectors.name_in_front": {
     name: "The file’s name in front", term: "contextual chunk headers",
-    what: "Has the model read the name of the file before each passage. The vector of “It ends after two years” then also holds what ends.",
+    what: "Embeds each passage with its file name, so “It ends after two years” can be matched to what the file is about.",
     costs: "The model reads only the beginning of a long passage, and the name takes some of that room.",
   },
   "vectors.heading_in_front": {
     name: "The headings in front", term: "contextual chunk headers",
-    what: "Has the model read the headings that a passage stands under before the passage itself. It does nothing for a file without headings.",
+    what: "Has the model read the headings above a passage before the passage itself. It does nothing for a file without headings.",
     costs: "The model reads only the beginning of a long passage, and the headings take some of that room.",
   },
 
   // ---- Copies ---- //
   "copies.exact": {
     ...NAMES["copies.exact"],
-    what: "Searches a text once, even if it stands in two places. An answer can then cite only one of them.",
+    what: "Searches a text once, even if it appears twice. An answer can then cite only one of them.",
   },
   "copies.near": {
     ...NAMES["copies.near"],
@@ -212,11 +212,11 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- The question ---- //
   "question.follow_up": {
     name: "Restate a follow-up", term: "query rewriting",
-    what: "Writes “And for pets?” out as a full question before it is searched for. Without it, a follow-up is searched for just as it stands.",
+    what: "Turns “And for pets?” into a full question before searching.",
   },
   "question.clean_up": {
     name: "Clean it up", term: "query normalization",
-    what: "Drops filler words and brings dates to one form. It works by rules, so nothing is guessed. It knows the filler words and months of English.",
+    what: "Strips filler words and normalises dates by rules. English only.",
   },
   "question.abbreviations": {
     name: "Your own abbreviations", term: "synonym list",
@@ -232,7 +232,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "question.wordings": {
     name: "Other wordings", term: "multi-query",
-    what: "The chat model asks your question in other words, and all of them are searched for. It helps when files use other words than you do, and it can stray.",
+    what: "The chat model rewrites your question in other words and searches each version. Helps if your files use different words, but it can drift.",
   },
   "question.imagined": {
     name: "An imagined answer", term: "HyDE",
@@ -262,7 +262,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "searching.by_place": {
     name: "Merge by place", term: "reciprocal rank fusion (RRF)",
-    what: "Looks only at how high a passage stands in each list, and rewards those that stand high in both. The scores of the two searches need not be alike.",
+    what: "Looks only at how high a passage ranks in each list, and rewards those that rank high in both. The scores of the two searches need not be alike.",
   },
   "searching.by_score": {
     ...NAMES["searching.by_score"],
@@ -272,8 +272,8 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- Second reading ---- //
   "second_reading.reader": {
     name: "A second reader", term: "cross-encoder",
-    what: "A small model reads your question together with each of the best passages and sorts them again. It is too slow for every passage, so it only gets the best few.",
-    costs: "Each search takes longer, and the more passages it reads, the longer.",
+    what: "A small model re-sorts the top passages against your question. It’s too slow to do all of them.",
+    costs: "Slower, more so with more passages.",
   },
   "second_reading.small_reader": {
     name: "A smaller second reader", term: "TinyBERT cross-encoder",
@@ -288,7 +288,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   // ---- What is sent ---- //
   "sent.count": {
     name: "A number of passages", term: "top k",
-    what: "Sends the best few. More passages hold the answer more often and make a longer prompt.",
+    what: "Sends the top few. More passages are likelier to hold the answer but make a longer prompt.",
   },
   "sent.characters": {
     ...NAMES["sent.characters"],
@@ -309,7 +309,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "sent.order": {
     ...NAMES["sent.order"],
-    what: "How the passages stand in the prompt. Chat models tend to overlook the middle of a long one.",
+    what: "The order of passages in the prompt. Chat models tend to overlook the middle of a long one.",
   },
 
   // ---- The answer ---- //
@@ -319,11 +319,11 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
   },
   "answer.helpful": {
     name: "Helpful", term: "ungrounded answers",
-    what: "The answer may add what the chat model knows by itself, marked as such. What it adds has no source you can check.",
+    what: "The answer may add what the chat model knows on its own, marked as such. What it adds has no source you can check.",
   },
   "answer.say_where_from": {
     name: "Say where it is from", term: "source metadata",
-    what: "Gives the chat model the file, the page and the date of each passage. It can then name the newer of two that disagree.",
+    what: "Gives the model each passage’s file, page and date, so it can tell which of two that disagree is newer.",
     costs: "The chat model reads a few words more for each passage.",
   },
 
@@ -342,7 +342,7 @@ export const OPTION_WORDS: Readonly<Record<string, OptionWords>> = {
 /** What a choice is called when it is none of the options: nothing is done at that stage, or what is always done. */
 export const OTHERWISE: Readonly<Record<string, OptionWords & { value: unknown }>> = {
   "question.route": { value: "off", name: "Always search", what: "Every question is searched for, in all of your files." },
-  "second_reading.by": { value: "off", name: "Off", what: "The order that the search gave them stands." },
+  "second_reading.by": { value: "off", name: "Off", what: "Keeps the search’s order." },
   "answer.strict": {
     value: true, name: "Strict", term: "grounded answers",
     what: "Answers from the passages alone, and otherwise says that the answer is not there.",
@@ -356,10 +356,10 @@ export const ASKS: Readonly<Record<string, string>> = {
   "question.route": "Should every question be searched for?",
   "searching.by": "How should passages be found?",
   "searching.merge": "How should the two lists become one?",
-  "second_reading.by": "Who should read the best passages again?",
+  "second_reading.by": "What should re-read the best passages?",
   "sent.count": "How much should the chat model read?",
-  "answer.strict": "What may the answer hold?",
-  "steps.mode": "How should a question be worked on?",
+  "answer.strict": "What can go in the answer?",
+  "steps.mode": "How should a question be handled?",
 };
 
 export interface SettingWords {
@@ -389,12 +389,12 @@ const decimals = (n: number) => n.toFixed(2);
 
 export const SETTING_WORDS: Readonly<Record<string, SettingWords>> = {
   "cleaning.tidy": { label: "Tidy the text" },
-  "cleaning.repeated_lines": { label: "Counts as repeated", what: "On how many of the pages of a file a line has to stand. A lower share drops more lines.", says: (n) => `over ${n}% of pages`, step: 5 },
+  "cleaning.repeated_lines": { label: "Counts as repeated", what: "How many of a file’s pages a line has to be on. A lower share drops more lines.", says: (n) => `over ${n}% of pages`, step: 5 },
   "cleaning.column_names": { label: "Repeat the column names" },
   "cleaning.hide": { label: "What to hide", choices: { email: "E-mail addresses", phone: "Phone numbers", card: "Card numbers" } },
 
   "cutting.by": { label: "Where a passage ends" },
-  "cutting.size": { label: "Passage size", term: "chunk size", what: "Small passages are precise. Large ones keep more of what stands around the answer.", says: characters, step: 50 },
+  "cutting.size": { label: "Passage size", term: "chunk size", what: "Small passages are precise. Large ones keep more of what surrounds the answer.", says: characters, step: 50 },
   "cutting.overlap": { label: "Overlap", term: "chunk overlap", what: "How much of the end of one passage is repeated at the start of the next.", says: characters, step: 5 },
   "cutting.deepest_heading": { label: "Smallest heading that begins a passage", term: "heading level", what: "Headings below it stay inside a passage.", says: (n) => `level ${n}` },
   "cutting.jump": { label: "How large a jump must be to cut", term: "breakpoint percentile", what: "At 95, it cuts at the largest 5 in 100 of the jumps between sentences. A lower number cuts more often.", says: formatNumber },
@@ -435,23 +435,23 @@ export const SETTING_WORDS: Readonly<Record<string, SettingWords>> = {
   "searching.only.names_year": { label: ONLY_NAMES["searching.only.names_year"] },
 
   "second_reading.by": { label: "Who reads them again" },
-  "second_reading.reads": { label: "Passages it reads", term: "rerank depth", what: "So many of the best that the search found. The others are left out.", says: passages, step: 5 },
+  "second_reading.reads": { label: "Passages it reads", term: "rerank depth", what: "How many of the search’s best results it reads. The rest are dropped.", says: passages, step: 5 },
 
   "sent.count": { label: "Passages sent", term: "top k", says: passages },
   "sent.characters": { label: "Text sent, at most", term: "context budget", says: characters, step: 500 },
   "sent.nothing_below": { label: "Least similarity to the question", term: "similarity threshold", what: "1 is the same direction, and around 0 the two have nothing to do with each other.", says: decimals, step: 0.05 },
   "sent.variety": { label: "Fit with the question", term: "lambda", what: "The lower, the more a passage has to differ from those before it. At 100% only the fit counts.", says: ofOne, step: 0.05 },
   "sent.variety_among": { label: "Chosen among the best", says: passages, step: 5 },
-  "sent.neighbours": { label: "Neighbors on each side", says: passages, from: 1 },
-  "sent.order": { label: "Order in the prompt", what: "With “Both ends” the best passages stand first and last.", choices: { best_first: "Best first", both_ends: "Both ends", as_in_the_file: "As in the file" } },
+  "sent.neighbours": { label: "Neighbours on each side", says: passages, from: 1 },
+  "sent.order": { label: "Order in the prompt", what: "“Both ends” puts the best passages first and last.", choices: { best_first: "Best first", both_ends: "Both ends", as_in_the_file: "As in the file" } },
 
   "answer.strict": { label: "What the answer may hold" },
   "answer.say_where_from": { label: "Say where it is from" },
   "answer.add": { label: "Your own instructions", term: "custom instructions", what: "Leave it empty to add nothing." },
-  "answer.temperature": { label: "Room for chance", term: "temperature", what: "At 0 the model picks the likeliest word each time. For answers from files, low is steadier.", says: decimals, step: 0.05, without: "The chat model of this server takes no such setting." },
+  "answer.temperature": { label: "Room for chance", term: "temperature", what: "At 0 the model picks the likeliest word each time. For answers from files, low is steadier.", says: decimals, step: 0.05, without: "This server’s chat model doesn’t have this setting." },
   "answer.max_tokens": {
-    label: "Longest answer", term: "max tokens", what: "An answer that reaches the limit stops there.", says: (n) => plural(n, "word piece"), step: 64,
-    without: "The chat model of this server always gets more room than can be chosen here, since it may think before it writes.",
+    label: "Longest answer", term: "max tokens", what: "An answer that reaches the limit stops there.", says: (n) => plural(n, "token"), step: 64,
+    without: "This server’s chat model always gets more room than you can choose here, since it may think before it writes.",
   },
 
   "steps.mode": { label: "How a question is worked on" },
@@ -459,7 +459,7 @@ export const SETTING_WORDS: Readonly<Record<string, SettingWords>> = {
   "steps.hops": { label: "How far it follows a name", term: "hops", says: (n) => plural(n, "step") },
   "steps.good_enough": {
     label: "Good enough from", term: "relevance threshold", says: decimals, step: 0.05,
-    what: "How near the nearest passage has to be to the question, for the search to count as good. 1 would say the same; at 0 every search that finds something is good enough.",
+    what: "How similar the best passage must be for the search to count as good. 1 means it says the same as the question. At 0 anything found counts.",
     // As the server says it (`ANY_IS_GOOD` in src/pipelines/store.py), which is only asked now and then.
     mind: (n) => (n <= 0 ? "With 0 every search that finds something counts as good, so it looks again only where nothing was found." : null),
   },

@@ -13,7 +13,7 @@ import { ToFind } from "./ToFind";
 import { searchesFor } from "./vectors";
 
 /** Said wherever recall was or will be measured with passages in the place of questions. */
-export const FLATTERED = "A passage finds itself first, so recall comes out higher than with real questions.";
+export const FLATTERED = "Recall looks higher than with real questions because a passage finds itself.";
 
 /** Where the questions come from, how many of them, and how many passages to find for each. */
 export function QuestionChoice({ data, past, asked, onChoose }: {
@@ -32,8 +32,8 @@ export function QuestionChoice({ data, past, asked, onChoose }: {
         options={[{ value: "past", label: "Your past questions", disabled: !past.length }, { value: "passages", label: "Your passages" }]}
       />
       <p className="mt-2.5 max-w-[50ch] text-sm text-fg-muted">
-        {asked.source === "past" ? costOf(data, asked) : <>{FLATTERED} This uses no searches.</>}
-        {!past.length && <> You have not asked anything yet: once you have, you can measure with your own questions. <Link href="/ask" className="link">Ask a question</Link></>}
+        {asked.source === "past" ? costOf(data, asked) : <>{FLATTERED} This doesn’t count towards your search limit.</>}
+        {!past.length && <> Ask something first to measure with your own questions. <Link href="/ask" className="link">Ask a question</Link></>}
       </p>
       <div className="mt-5 grid items-start gap-x-10 gap-y-5 [@container(min-width:34rem)]:grid-cols-2">
         <Slider
@@ -50,15 +50,15 @@ export function QuestionChoice({ data, past, asked, onChoose }: {
 export function costOf(data: PassageVectors, { list }: Extract<Asked, { source: "past" }>): string {
   const searches = searchesFor(data, list);
   return searches
-    ? `They have to become vectors first, which counts as ${plural(searches, "search", "searches")} toward your limit. After that they are free, until you reload the page or your files change.`
-    : "They are vectors already, so measuring with them uses no searches.";
+    ? `Embedding them uses ${plural(searches, "search", "searches")}. Free after that until you reload or change files.`
+    : "These are already embedded and use no searches.";
 }
 
 /** Every question that is asked. Once an index was measured with them: how much it found for each. */
 export function SeeQuestions({ data, asked, measured }: { data: PassageVectors; asked: Asked; measured: { name: string; recalls: readonly number[] } | null }) {
   const texts = asked.source === "past" ? asked.list : asked.list.map((id) => nameOf(data.passages, id)).map(({ inline, preview }) => `${inline}: ${preview}`);
   return (
-    <Popover title={texts.length === 1 ? "The question" : `The ${plural(texts.length, "question")}`} align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm" className="-me-4">See the questions</Button>}>
+    <Popover title={texts.length === 1 ? "The question" : `The ${plural(texts.length, "question")}`} align="end" className="w-[27rem]" trigger={<Button variant="ghost" size="sm">See the questions</Button>}>
       {measured && <p className="mb-1 text-sm text-fg-muted">Beside each, the recall of {measured.name}.</p>}
       <ol className="divide-y divide-border">
         {texts.map((text, i) => (

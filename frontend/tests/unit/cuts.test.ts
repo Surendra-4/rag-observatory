@@ -103,11 +103,11 @@ describe("whyOther", () => {
 
   it("gives the reason, by the name that the pages of such a file have", () => {
     const [across, part] = [{ ...whole, acrossPages: true }, { ...whole, passages: 1 }];
-    expect(whyOther(doc, across, tried([195, 486]))).toBe("The stored passages have other numbers, because each page of the file was cut on its own.");
+    expect(whyOther(doc, across, tried([195, 486]))).toBe("Stored passage numbers differ because each page of the file was split on its own.");
     expect(whyOther({ ...doc, format: "xlsx" }, across, tried([195, 486]))).toMatch(/because each sheet of the file/);
-    expect(whyOther(doc, part, tried([163]))).toBe("The stored passages have other numbers, because this is only the beginning of the file.");
-    expect(whyOther(doc, { ...part, acrossPages: true }, tried([163]))).toBe("The stored passages have other numbers, because this is only the beginning of the file and each page of the file was cut on its own.");
-    expect(whyOther(doc, whole, tried([163, 470]))).toBe("The stored passages have other numbers, because the file was cut with other sizes or by an earlier version of this site.");
+    expect(whyOther(doc, part, tried([163]))).toBe("Stored passage numbers differ because this is only the beginning of the file.");
+    expect(whyOther(doc, { ...part, acrossPages: true }, tried([163]))).toBe("Stored passage numbers differ because this is only the beginning of the file and each page of the file was split on its own.");
+    expect(whyOther(doc, whole, tried([163, 470]))).toBe("Stored passage numbers differ because the file was split with different sizes or by an earlier version of the site.");
   });
 });
 

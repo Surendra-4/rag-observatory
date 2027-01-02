@@ -5,13 +5,14 @@ import { Figure } from "@/components/ui/Figure";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { Numeral } from "@/components/ui/Numeral";
 import { CHAPTER_SLUGS } from "@/lib/learn/addresses";
-import { MEASURED_IN, TRY_IT, type Chapter, type FigureId } from "@/lib/learn/course";
+import { ABLE, MEASURED_IN, TRY_IT, type Chapter, type FigureId } from "@/lib/learn/course";
 import { chapterTitle } from "@/lib/seo/chapterText";
 import { cn } from "@/lib/utils/cn";
 import { Contents } from "../Contents";
 import { SECTION } from "../SectionTitle";
 import { AlikeDrawing } from "./AlikeDrawing";
 import { Compared, ToldBlock } from "./Blocks";
+import { findingOf } from "./findingOf";
 import { Closing, OnWards } from "./Closing";
 import { FoundDrawing } from "./FoundDrawing";
 import { IdeaDrawing } from "./IdeaDrawing";
@@ -29,11 +30,13 @@ import { WaysToCut } from "./WaysToCut";
  * one column and what is short in a margin beside it. Only what depends on who reads runs in the browser.
  */
 export function ChapterPage({ chapter }: { chapter: Chapter }) {
-  const { slug, line, sections } = chapter;
+  const { slug, line, able, sections, measured } = chapter;
   const at = CHAPTER_SLUGS.indexOf(slug);
+  /** What the site itself found out about this subject, said near the top. */
+  const found = measured.by.length ? findingOf(measured.by[0]) : null;
   return (
     <div className="pt-4 xl:grid xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-x-16 xl:pt-12">
-      <Contents parts={[...sections.map(({ id, title }) => ({ id, title })), TRY_IT, MEASURED_IN]}>
+      <Contents parts={[...sections.map(({ id, title }) => ({ id, title })), MEASURED_IN, TRY_IT]}>
         <Link href="/learn" className="inline-flex min-h-11 items-center gap-2 rounded font-semibold decoration-accent underline-offset-4 hover:underline"><ArrowRightIcon className="rotate-180 text-accent" />All chapters</Link>
       </Contents>
       <article className="min-w-0 max-w-[59.5rem] max-xl:mt-4">
@@ -42,6 +45,8 @@ export function ChapterPage({ chapter }: { chapter: Chapter }) {
             <Numeral n={at + 1} className="!text-[0.72em]" /><span className="min-w-0">{chapterTitle(chapter)}</span>
           </h1>
           <p className="mt-6 max-w-[42rem] text-balance font-display text-[1.375rem] leading-[1.42] sm:mt-7 sm:text-[1.625rem] sm:leading-[1.4]"><Say text={line} /></p>
+          <p className="mt-5 max-w-[42rem] text-pretty text-[1.125rem] leading-relaxed"><span className="font-semibold">{ABLE}</span> <Say text={able} /></p>
+          {found && <p className="mt-3 max-w-[42rem] text-pretty text-[0.9375rem] leading-relaxed text-fg-muted"><span className="font-semibold text-fg">{MEASURED_IN.title}:</span> <Link href={found.href} className="link">{found.label}</Link> {found.said}</p>}
         </header>
         {sections.map(({ id, title, blocks }, s) => (
           <section key={id} id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className={cn(SECTION, s ? "mt-16" : "mt-10")}>

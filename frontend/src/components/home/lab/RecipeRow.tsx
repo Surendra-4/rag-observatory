@@ -5,6 +5,7 @@ import { IndexMark } from "@/components/charts/IndexTag";
 import { HowItSearches, RaisingIt } from "@/components/indexes/lab/Explained";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
+import { Held } from "@/components/ui/Arrow";
 import { ChevronIcon } from "@/components/ui/icons";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Slider } from "@/components/ui/Slider";
@@ -31,7 +32,7 @@ export function ExactRow({ time: { ms, error, again } }: { time: ExactTime }) {
     <li className={LINE}>
       <Heading kind="flat">{INDEXES.flat.name}</Heading>
       <p className={SHORT}>{inShort({ recall: 1, compared: COUNT }, ms)}</p>
-      <ErrorBox className="mt-4" title="The exact scan could not be timed" error={error} onRetry={again} />
+      <ErrorBox className="mt-4" title="Couldn’t time the exact scan" error={error} onRetry={again} />
     </li>
   );
 }
@@ -43,13 +44,14 @@ export function RecipeRow({ recipe, open, onOpen, exact }: { recipe: Recipe; ope
   return (
     <li className={open ? "py-5" : LINE}>
       <div className="relative">
-        <Heading kind={kind} open={open} aside={!open && <ChevronIcon className="mt-1 text-fg-muted" />}>
+        <Heading kind={kind} open={open}>
           <button
             type="button" aria-expanded={open} aria-controls={id} aria-disabled={open || undefined} onClick={onOpen}
             // Closed, the whole row can be pressed; the term on it opens by itself.
-            className={cn("text-start", open ? "cursor-default rounded" : "after:absolute after:-inset-x-2 after:-inset-y-3 after:rounded after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent")}
+            className={cn("text-start", open ? "cursor-default rounded" : "after:absolute after:-inset-x-2 after:-inset-y-3 after:rounded after:content-[''] hover:after:bg-fg/[0.03] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent")}
           >
             {INDEXES[kind].name}
+            {!open && <Held><ChevronIcon className="ms-1.5 inline-block align-[-0.15em] text-[0.875em] text-accent-text" /></Held>}
           </button>
         </Heading>
         {!open && result && <p className={SHORT}>{inShort(result, result.time?.ms ?? null)}</p>}
@@ -66,7 +68,7 @@ function KindPill({ kind, idea, term = termOf(kind) }: { kind: IndexKind; idea?:
   return <TermPill name={term.name} term={term.term} explanation={{ text, more: learnHref(kind) }} />;
 }
 
-function Heading({ kind, open, aside, children }: { kind: IndexKind; open?: boolean; aside?: React.ReactNode; children: React.ReactNode }) {
+function Heading({ kind, open, children }: { kind: IndexKind; open?: boolean; children: React.ReactNode }) {
   return (
     <>
       <div className="flex items-start gap-2.5">
@@ -75,7 +77,6 @@ function Heading({ kind, open, aside, children }: { kind: IndexKind; open?: bool
           <h3 className={cn("font-display", open ? "text-[1.375rem] leading-tight" : "text-lg leading-snug")}>{children}</h3>
           <KindPill kind={kind} idea={!open} />
         </div>
-        {aside}
       </div>
       {open && <p className="mt-1 text-fg-muted">{INDEXES[kind].idea}</p>}
     </>
@@ -95,8 +96,10 @@ function Controls({ recipe, exact }: { recipe: Recipe; exact: ExactTime }) {
   const busy = progress !== null;
   return (
     <div className="mt-4">
+      {/* Filled until there is an index: it is the one thing to press here. */}
+      {!index && !busy && <p className="mb-2 text-sm font-semibold">Start here: build it, then look at the map.</p>}
       <div className="flex min-h-11 items-center gap-4">
-        <Button variant="secondary" loading={busy} onClick={build}>
+        <Button variant={index ? "secondary" : "primary"} loading={busy} onClick={build}>
           <Swap show={index ? "again" : "first"} labels={{ first: `Build ${INDEXES[kind].name}`, again: "Build again" }} />
         </Button>
         {busy
@@ -116,6 +119,7 @@ function Controls({ recipe, exact }: { recipe: Recipe; exact: ExactTime }) {
           <Setting {...building} className="mt-5" />
         </>
       )}
+      {result && <p className="mt-4 text-sm font-semibold">Next: ask about something else above the map, and see what this index misses.</p>}
       {result && <Setting {...searching} className="mb-5 mt-6" format={kind === "ivf" ? (cells) => `${formatNumber(cells)} of ${formatNumber(searching.max)}` : undefined} />}
       <Numbers kind={kind} result={result} exact={exact} />
       {result && <div className="mt-2"><Meanings note={result.time?.note} /></div>}

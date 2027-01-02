@@ -13,8 +13,8 @@ export function added({ successes, chunks, already_here: copies = [] }: Ingestio
 /** "1 file wasn’t added": it could not be read, or there was no room for it. */
 export const notAdded = (files: number): string => `${plural(files, "file")} ${files === 1 ? "wasn’t" : "weren’t"} added`;
 
-/** "1 file was added, but not whole": some of it could not be read. */
-export const notWhole = (files: number): string => `${plural(files, "file")} ${files === 1 ? "was" : "were"} added, but not whole`;
+/** "1 file was only partly added": some of it could not be read. */
+export const notWhole = (files: number): string => `${plural(files, "file")} ${files === 1 ? "was" : "were"} only partly added`;
 
 /** The server names a file by where it lay while it was read. */
 export const fileAt = (path: string): string => path.split(/[\\/]/).pop() ?? path;
@@ -23,11 +23,11 @@ export const fileAt = (path: string): string => path.split(/[\\/]/).pop() ?? pat
 export const saidOf = ({ technical = [] }: IngestionResponse, path: string): string | undefined => technical.find((file) => file.path === path)?.reason;
 
 /** What a library that was emptied first may have left on the server, where it did. */
-export const leftBehind = ({ not_cleaned: left = 0 }: IngestionResponse): string | null => (left > 0 ? `The old library was replaced. ${notCleaned(left, "its")}` : null);
+export const leftBehind = ({ not_cleaned: left = 0 }: IngestionResponse): string | null => (left > 0 ? `The old files were replaced. ${notCleaned(left, "its")}` : null);
 
 /** What had to go for it, and why, where a file was in the library before. Not for a library that was emptied first. */
 export function replaced({ successes, chunks, chunks_replaced: older }: IngestionResponse): string | null {
   if (!older) return null;
   const them = successes.length === 1 ? "the file is" : "files that were here already are";
-  return `${chunks === 1 ? "It takes" : "They take"} the place of ${plural(older, "older one")}, because ${them} now cut differently.`;
+  return `${chunks === 1 ? "It replaces" : "They replace"} ${plural(older, "older passage")}, since ${them} now split differently.`;
 }

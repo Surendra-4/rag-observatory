@@ -89,7 +89,8 @@ describe("the top of a file's page", () => {
     expect(document.title).toBe("How memory works · The RAG Observatory");
     // Next puts a title of the route in place after the page, over the one the page gave.
     expect(metadata.title.absolute).toBe("");
-    expect(screen.getByText(/^PDF · 3 passages · added /)).toBeInTheDocument();
+    // The word "passages" explains itself, so the line is read as a whole.
+    expect(screen.getByText((_, element) => element?.tagName === "P" && /^PDF · 3 passages · added /.test(element.textContent ?? ""))).toBeInTheDocument();
     expect(screen.getByText("Only you can search it.")).toBeInTheDocument();
   });
 
@@ -111,7 +112,7 @@ describe("the top of a file's page", () => {
     await open();
     expect(title()).toHaveTextContent("How memory works");
     expect(screen.getByText("Loading what happened to this file")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "What happened to this file" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Processing steps" })).toBeNull();
   });
 
   it("is there from the file's own answer when the library has not come", async () => {
@@ -151,7 +152,7 @@ describe("a file that cannot be shown", () => {
     server.refuse("GET /documents", "The server is down.");
     server.refuse("GET /documents/doc_memory", "The server is down.");
     await open();
-    expect(title()).toHaveTextContent("This file could not be opened");
+    expect(title()).toHaveTextContent("Couldn’t open this file");
     expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
     expect(screen.getByRole("link", { name: "See your files" })).toHaveAttribute("href", "/files");
     server.recover();
@@ -163,11 +164,11 @@ describe("a file that cannot be shown", () => {
     server.refuse("GET /documents/doc_memory", "The server is busy.", 503);
     await open();
     expect(title()).toHaveTextContent("How memory works");
-    expect(screen.getByRole("alert")).toHaveTextContent("What happened to this file could not be loaded");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load the processing steps");
     expect(screen.getByRole("alert")).toHaveTextContent("The server is busy.");
     server.recover();
     await press("Try again");
-    expect(screen.getByRole("list", { name: "What happened to this file" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Processing steps" })).toBeInTheDocument();
   });
 
   it("shows the shape of the page while nothing of it is known, from the moment it is pressed", async () => {
@@ -198,7 +199,7 @@ describe("deleting a file", () => {
   it("says what goes with it, takes two presses, and then goes back to the files", async () => {
     await open();
     await press("Ask about this file");
-    expect(foot()).toHaveTextContent("Its 3 passages go with it. This can’t be undone.");
+    expect(foot()).toHaveTextContent("This also deletes its 3 passages. This can’t be undone.");
     await press("Delete");
     expect(server.requests("DELETE", "/documents/doc_memory")).toHaveLength(0);
     fireEvent.keyDown(button("Delete file"), { key: "Escape" }); // it is kept after all
@@ -231,7 +232,7 @@ describe("deleting a file", () => {
     await press("Delete");
     await press("Delete file");
     expect(router.replace).toHaveBeenCalledWith("/files");
-    expect(screen.getByText(`Deleted from the library. ${those} on the server could not be cleaned and may still hold its text. The server’s log says which.`)).toBeInTheDocument();
+    expect(screen.getByText(`Deleted. ${those} on the server couldn’t be cleaned and may still hold its text. The server log says which.`)).toBeInTheDocument();
     expect(screen.queryByText("File deleted")).toBeNull();
   });
 
@@ -308,7 +309,7 @@ describe("deleting a file", () => {
     who.user.is_admin = server.isAdmin = true;
     await open("doc_skills");
     expect(screen.getByText("Everyone on this server can search it.")).toBeInTheDocument();
-    expect(foot()).toHaveTextContent("Its 1 passage goes with it, for everyone. This can’t be undone.");
+    expect(foot()).toHaveTextContent("This also deletes its 1 passage, for everyone. This can’t be undone.");
   });
 });
 
@@ -319,20 +320,20 @@ describe("what happened to a file", () => {
     expect(count).not.toHaveBeenCalled();
     await press(STEPS.read.name);
     await press(STEPS.read.name);
-    await press("Open every step");
+    await press("Expand all steps");
     expect(vi.mocked(count).mock.calls).toEqual([["steps_opened", { kind: "file" }]]);
   });
 
   it("is four steps, each saying in a line what came out of it, closed until they are pressed", async () => {
     await open();
     const characters = MEMORY.passages.reduce((n, p) => n + p.text.length, 0);
-    const steps = within(screen.getByRole("list", { name: "What happened to this file" })).getAllByRole("listitem");
+    const steps = within(screen.getByRole("list", { name: "Processing steps" })).getAllByRole("listitem");
     expect(steps.map((s) => within(s).getByRole("heading").textContent)).toEqual([STEPS.read.name, STEPS.cut.name, STEPS.embed.name, STEPS.store.name]);
     for (const { name } of [STEPS.read, STEPS.cut, STEPS.embed, STEPS.store]) expect(button(name)).toHaveAttribute("aria-expanded", "false");
     expect(steps[0]).toHaveTextContent(`2 pages gave text: ${characters} characters`);
     expect(steps[1]).toHaveTextContent("3 passages of 45 to 63 characters");
     expect(steps[2]).toHaveTextContent("Each passage became 384 numbers");
-    expect(steps[3]).toHaveTextContent("Ready: it can be found by its words and by its meaning");
+    expect(steps[3]).toHaveTextContent("Ready for word and meaning search");
     // Nothing is fetched for a step that nobody has opened, nor for the map before it is asked for.
     expect(server.requests("GET", "/lab/vectors")).toHaveLength(0);
   });
@@ -356,7 +357,7 @@ describe("what happened to a file", () => {
     server.refuse("GET /study/setup", "The server is busy.", 503);
     await open();
     for (const id of ["read", "embed", "store"] as const) await press(STEPS[id].name);
-    expect(screen.getByRole("alert")).toHaveTextContent("This server’s settings could not be loaded, so its model and its limits are missing here");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load server settings. The model and limits are missing.");
     expect(screen.getByRole("alert")).toHaveTextContent("The server is busy.");
     server.recover();
     await press("Try again");
@@ -404,7 +405,7 @@ describe("reading the file", () => {
     await open();
     await press(STEPS.read.name);
     const read = step(STEPS.read.name);
-    expect(read).toHaveTextContent("The text of each page was taken out. Pictures are not read, and neither is text inside them.");
+    expect(read).toHaveTextContent("Only the text on each page was read. Pictures, and any text in them, were skipped.");
     expect(fact("Pages that gave text")).toHaveTextContent("2Blank and scanned pages are not counted.");
     expect(fact("Characters")).toHaveTextContent("156Text that two passages share counts twice.");
     expect(fact("From")).toHaveTextContent("Uploaded");
@@ -418,7 +419,7 @@ describe("reading the file", () => {
     server.refuse("GET /documents", "The server could not read its files.");
     await open();
     await press(STEPS.read.name);
-    expect(fact("From")).toHaveTextContent("Could not be loaded. Try againThe server could not read its files.");
+    expect(fact("From")).toHaveTextContent("Couldn’t load it. Try againThe server could not read its files.");
     server.recover();
     await press("Try again");
     expect(fact("From")).toHaveTextContent(/^Uploaded$/);
@@ -594,7 +595,7 @@ describe("the passages of a file", () => {
     expect(screen.getByRole("radio", { name: "For reading" })).toHaveAttribute("aria-checked", "true");
     expect(text(0).textContent).toBe(first.replace("\n", " "));
     expect(repeated()).toHaveClass("text-fg-muted");
-    expect(screen.getByText(/^Line breaks that come from the width of the page are left out\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Line breaks from the page width are hidden\./)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "As stored" }));
     expect(text(0).textContent).toBe(first);
@@ -620,7 +621,7 @@ describe("the passages of a file", () => {
     expect(repeated.parentElement).not.toHaveClass("text-fg-muted");
     // The next page starts afresh, even with the same words.
     expect(list()[2]).not.toHaveTextContent("Repeated from");
-    expect(screen.getByText("Gray text is repeated from the passage before, so that what follows a cut keeps some of what came before it.")).toBeInTheDocument();
+    expect(screen.getByText("Grey text repeats the end of the previous passage. It keeps some context across the cut.")).toBeInTheDocument();
   });
 
   it("have nothing to say of repeated text when there is only one", async () => {
@@ -702,7 +703,7 @@ describe("trying another cut", () => {
 
   it("starts with the beginning of this file and today's sizes, and says that nothing stored changes", async () => {
     await openTrial();
-    expect(screen.getByText("This is a trial. The stored file does not change, and nothing you write here is kept.")).toBeVisible();
+    expect(screen.getByText("A preview only. Your file doesn’t change and nothing is saved.")).toBeVisible();
     expect(box()).toHaveValue(BEGINNING);
     expect(slider("Passage size")).toHaveValue("500");
     expect(slider("Overlap")).toHaveValue("50");
@@ -713,9 +714,9 @@ describe("trying another cut", () => {
   });
 
   it("says why the stored passages have other numbers, at their sizes and on their text only", async () => {
-    const said = () => screen.queryByText(/^The stored passages have other numbers/)?.textContent;
+    const said = () => screen.queryByText(/^Stored passage numbers differ/)?.textContent;
     await openTrial(); // three passages on two pages, which make one here
-    expect(said()).toBe("The stored passages have other numbers, because each page of the file was cut on its own.");
+    expect(said()).toBe("Stored passage numbers differ because each page of the file was split on its own.");
     await slide("Passage size", 100);
     expect(said()).toBeUndefined();
     await slide("Passage size", 500);
@@ -729,14 +730,14 @@ describe("trying another cut", () => {
     expect(box()).toHaveValue("");
     expect(screen.queryByText(/^The beginning of this file\./)).toBeNull();
     expect(screen.getByText("Loading the beginning of this file")).toBeInTheDocument();
-    expect(screen.queryByText("Write or paste a text to see how it would be cut.")).toBeNull();
+    expect(screen.queryByText("Type or paste some text to see how it splits.")).toBeNull();
   });
 
   it("says why the beginning of the file did not come, tries again, and cuts another text all the same", async () => {
     server.refuse("GET /documents/doc_memory/passages", "The server is busy.", 503);
     await openTrial();
     const trial = within(document.getElementById(button("Try another cut").getAttribute("aria-controls")!)!);
-    expect(trial.getByRole("alert")).toHaveTextContent("The beginning of this file could not be loadedThe server is busy.");
+    expect(trial.getByRole("alert")).toHaveTextContent("Couldn’t load the start of this fileThe server is busy.");
     expect(screen.queryByText(/^The beginning of this file\./)).toBeNull();
     await write("A text of my own.");
     expect(trial.queryByRole("alert")).toBeNull();
@@ -835,7 +836,7 @@ describe("trying another cut", () => {
   it("takes another text, and goes back to the one of this file", async () => {
     await openTrial();
     expect(screen.queryByRole("button", { name: "Use this file again" })).toBeNull();
-    expect(screen.getByText("The beginning of this file. Change it, or paste another text.")).toBeInTheDocument();
+    expect(screen.getByText("The start of this file. Edit it, or paste something else.")).toBeInTheDocument();
     await write("A text of my own.");
     expect(screen.queryByText(/^The beginning of this file/)).toBeNull();
     expect(asked().at(-1)).toMatchObject({ text: "A text of my own." });
@@ -850,7 +851,7 @@ describe("trying another cut", () => {
     await openTrial();
     const before = asked().length;
     await write("");
-    expect(screen.getByText("Write or paste a text to see how it would be cut.")).toBeInTheDocument();
+    expect(screen.getByText("Type or paste some text to see how it splits.")).toBeInTheDocument();
     expect(asked()).toHaveLength(before);
   });
 
@@ -858,7 +859,7 @@ describe("trying another cut", () => {
     await openTrial();
     const before = asked().length;
     await write("a".repeat(200_001));
-    expect(screen.getByText("This text has 200,001 characters. The most that can be tried is 200,000.")).toBeInTheDocument();
+    expect(screen.getByText("This text has 200,001 characters. The limit is 200,000.")).toBeInTheDocument();
     expect(box()).toBeInvalid();
     expect(asked()).toHaveLength(before);
   });
@@ -964,7 +965,7 @@ describe("the vectors of a file", () => {
     server.refuse("GET /lab/vectors", "Not Found", 404);
     await open();
     await press(STEPS.embed.name);
-    expect(screen.getByRole("alert")).toHaveTextContent("The vector could not be loadedNot Found");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load the vectorNot Found");
     expect(title()).toHaveTextContent("How memory works");
     server.recover();
     await press("Try again");
@@ -980,7 +981,7 @@ describe("the vectors of a file", () => {
 });
 
 describe("a file whose vectors another embedding model made", () => {
-  const SAID = "This file was added with another embedding model, so a search finds it by its words only. Add it again to have its meaning searched too.";
+  const SAID = "This file was added with another embedding model. Only word search finds it until you add it again.";
   const text = () => document.body.textContent;
   /** The server is asked for its status once it has said that this is such a file. */
   const openAndAsk = async (id?: string) => { await open(id); await settle(); };
@@ -989,14 +990,14 @@ describe("a file whose vectors another embedding model made", () => {
   it("says that a search finds it by its words only, and what to do", async () => {
     await openAndAsk();
     expect(screen.getByText(SAID)).toBeInTheDocument();
-    expect(text()).toContain("Ready: it can be found by its words, but not by its meaning");
+    expect(text()).toContain("Ready for word search only");
   });
 
   it("does not say so while searches go through an index of the server, which finds it by its meaning too", async () => {
     server.indexInUse = "all files";
     await openAndAsk();
     expect(screen.queryByText(SAID)).toBeNull();
-    expect(text()).toContain("Ready: it can be found by its words and by its meaning");
+    expect(text()).toContain("Ready for word and meaning search");
   });
 
   it("does not say so before it is known whether there is such an index", async () => {
@@ -1008,10 +1009,10 @@ describe("a file whose vectors another embedding model made", () => {
   it("says that this could not be checked when the server does not answer, promises nothing, and asks again", async () => {
     server.refuse("GET /status", "The server is restarting.", 503);
     await openAndAsk();
-    expect(screen.getByRole("alert")).toHaveTextContent("so a search may find it by its words only. This could not be checked");
+    expect(screen.getByRole("alert")).toHaveTextContent("and search may only match its words.");
     expect(screen.getByRole("alert")).toHaveTextContent("The server is restarting.");
     expect(screen.queryByText(SAID)).toBeNull();
-    expect(text()).not.toContain("and by its meaning");
+    expect(text()).not.toContain("word and meaning search");
     server.recover();
     await press("Try again");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -1022,7 +1023,7 @@ describe("a file whose vectors another embedding model made", () => {
     await openAndAsk();
     fireEvent.click(button(STEPS.embed.name));
     await settle();
-    expect(screen.getByText(/^Another embedding model than the one in use now made the vectors of this file\./)).toBeInTheDocument();
+    expect(screen.getByText(/^These vectors came from a different embedding model/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "See them on the map" })).toBeNull();
     for (const about of [STEPS.embed.look, STEPS.embed.tryThis]) expect(screen.queryByText(about)).toBeNull();
     expect(server.requests("GET", "/lab/vectors")).toEqual([]);
@@ -1036,12 +1037,12 @@ describe("a file whose vectors another embedding model made", () => {
 });
 
 describe("a file that is ready for search", () => {
-  it("can be found by its words and by its meaning, each explained", async () => {
+  it("can be found by its words word and meaning search, each explained", async () => {
     await open();
     await press(STEPS.store.name);
     const store = step(STEPS.store.name);
-    expect(store).toHaveTextContent("A question finds the passages that have its words in them. Rare words count for more.");
-    expect(store).toHaveTextContent("A question finds the passages whose vectors are most like its own, also when they say it in other words.");
+    expect(store).toHaveTextContent("Finds passages with your words. Rare words count more.");
+    expect(store).toHaveTextContent("Finds passages with similar meaning, even in other words.");
     expect(within(store).getByRole("button", { name: "BM25: what it means" })).toBeInTheDocument();
     expect(within(store).getByRole("button", { name: "vector search: what it means" })).toBeInTheDocument();
   });
@@ -1055,5 +1056,26 @@ describe("a file that is ready for search", () => {
     await open();
     await press(STEPS.store.name);
     expect(step(STEPS.store.name)).toHaveTextContent(sentence);
+  });
+});
+
+describe("the way to another cut", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("stands beside the cut that the file has, opens the trial inside its step, and says what comes after", async () => {
+    await open();
+    expect(screen.queryByRole("link", { name: /^Next: / })).toBeNull();
+    await press("Cut it another way");
+    await settle(300);
+    expect(button("Try another cut")).toHaveAttribute("aria-expanded", "true");
+    expect(step("Cut into passages")).toContainElement(button("Try another cut"));
+    expect(screen.getByRole("link", { name: "Next: build an index over your passages" })).toHaveAttribute("href", "/indexes");
+  });
+
+  it("is open at once for whoever was sent to it", async () => {
+    window.history.replaceState(null, "", "/files/doc_memory?cut=try");
+    await open();
+    await settle(300);
+    expect(button("Try another cut")).toHaveAttribute("aria-expanded", "true");
   });
 });

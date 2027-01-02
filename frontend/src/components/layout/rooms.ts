@@ -1,16 +1,16 @@
-/** The rooms of the app, in the order the header lists them. */
+/** The rooms of the app, in the order the header lists them. `about` is what each is for, in the menu that stands for the row on a phone. */
 export const ROOMS = [
-  { href: "/ask", label: "Ask" },
-  { href: "/files", label: "Files" },
-  { href: "/indexes", label: "Indexes" },
-  { href: "/learn", label: "How it works" },
-  { href: "/findings", label: "Findings" },
+  { href: "/ask", label: "Ask", about: "Ask a question and see its sources" },
+  { href: "/files", label: "Files", about: "Add the files you want to search" },
+  { href: "/indexes", label: "Indexes", about: "Build indexes and compare them" },
+  { href: "/learn", label: "How it works", about: "The course, step by step" },
+  { href: "/findings", label: "Findings", about: "Experiments and their numbers" },
 ] as const;
 
 /** Two more, behind Files, on a server that has pipelines: see `useRooms`. Once they are there for good, they go into the list above. */
 export const WITH_PIPELINES = [
-  { href: "/build", label: "Build" },
-  { href: "/evaluate", label: "Evaluate" },
+  { href: "/build", label: "Build", about: "Choose how files are cut and searched" },
+  { href: "/evaluate", label: "Evaluate", about: "Measure search on your own questions" },
 ] as const;
 
 export type Room = (typeof ROOMS)[number] | (typeof WITH_PIPELINES)[number];

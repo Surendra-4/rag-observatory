@@ -67,7 +67,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang="en" data-theme={theme}>
       <head>
-        <title>This page stopped working · The RAG Observatory</title>
+        <title>Something broke on this page · The RAG Observatory</title>
         <style dangerouslySetInnerHTML={{ __html: STYLE }} />
       </head>
       <body className="broken">
@@ -89,7 +89,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <main>
           {/* An alert, so that it is said at once to whoever cannot see that the page changed. */}
           <div role="alert">
-            <h1>This page stopped working</h1>
+            <h1>Something broke on this page</h1>
             <p>Your files are safe. Try again, or go to the home page.</p>
           </div>
           <div className="ways">

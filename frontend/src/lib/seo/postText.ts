@@ -147,7 +147,7 @@ function method({ script, on, commit, seconds, data, models, settings, machine }
       [`Machine: ${machine}`],
     ]),
     heading(3, "The data"),
-    list(data.map(({ name, what, license, source, version }) => [link(source, name), `${version ? `, version ${version}` : ""}. ${withCommas(what)} License: ${license}`])),
+    list(data.map(({ name, what, license, source, version }) => [link(source, name), `${version ? `, version ${version}` : ""}. ${withCommas(what)} Licence: ${license}`])),
     heading(3, "The models"),
     list(Object.entries(models).map(([role, model]) => [labelOf(role), ": ", code(model)])),
     heading(3, "Held fixed"),

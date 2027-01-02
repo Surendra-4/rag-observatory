@@ -42,7 +42,7 @@ export function StepMap({ asked }: { asked: Answered }) {
     <StepPart title="On the map of the example’s passages" aside={<TermPill {...termOf("map")} />}>
       <div ref={place} tabIndex={-1} className="[container-type:inline-size] focus:outline-none">
         {drawn ? <drawn.SearchMap asked={asked} projection={drawn.projection} />
-          : error ? <ErrorBox title="The map could not be drawn" error={error} onRetry={again} />
+          : error ? <ErrorBox title="Couldn’t draw the map" error={error} onRetry={again} />
             : <LoadingMap words="Placing the passages on the map" className={FRAME} />}
       </div>
     </StepPart>

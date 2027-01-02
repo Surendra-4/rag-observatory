@@ -50,9 +50,9 @@ export function Spent({ spent, metrics }: { spent: WhatItTook; metrics: AskMetri
           <Facts rows={[...stages.map(({ stage, ms }) => [STAGES[stage] ?? stage, formatTime(ms)] as const), ["In all", total]]} />
         </Part>
         {calls.length > 0 && (
-          <Part title="Tokens, the pieces words are counted in">
+          <Part title="Tokens">
             <Facts rows={calls.map((call) => [CALLS[call.for] ?? call.for, counted(call)] as const)} />
-            {under_way > 0 && <p className="mt-1.5">{under_way === 1 ? "One call was" : `${formatNumber(under_way)} calls were`} still under way. {under_way === 1 ? "It counts, and what it takes is" : "They count, and what they take is"} in none of these numbers.</p>}
+            {under_way > 0 && <p className="mt-1.5">{under_way === 1 ? "One call" : `${formatNumber(under_way)} calls`} hadn’t finished. {under_way === 1 ? "It still counts, but isn’t" : "They still count, but aren’t"} in these numbers.</p>}
           </Part>
         )}
         {calls.length > 0 && (
@@ -60,13 +60,12 @@ export function Spent({ spent, metrics }: { spent: WhatItTook; metrics: AskMetri
             <p>
               {cost
                 ? <>{sentence(about(cost.usd))} at the list prices of {day(cost.prices_of)}, or less.</>
-                : under_way > 0 ? "Not known, because of what was still under way." : <>No price known for {models(calls)}.</>}
+                : under_way > 0 ? "Not known, since some calls hadn’t finished." : <>No price known for {models(calls)}.</>}
             </p>
           </Part>
         )}
-        {left_today !== null && <p className="mt-4 text-fg-muted">{left_today === 0 ? "You have no calls to the chat model left today." : `You have ${plural(left_today, "call")} to the chat model left today.`}</p>}
+        {left_today !== null && <p className="mt-4 text-fg-muted">{left_today === 0 ? "No model calls left today." : `${plural(left_today, "model call")} left today.`}</p>}
       </Popover>
-      {` · found ${plural(metrics.num_context_docs, "passage")}`}
     </p>
   );
 }

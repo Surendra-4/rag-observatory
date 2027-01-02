@@ -31,7 +31,7 @@ export function Passage({ n, source, asked, cited, document, onClose }: {
         {before && "…\u00a0"}{found ? <>{found.before}<mark className="marked">{found.marked}</mark>{found.after}</> : text}
       </p>
       <div className="flex items-start justify-between gap-x-6 text-sm text-fg-muted min-[56.3125rem]:pl-7 max-xl:min-[56.3125rem]:col-start-2">
-        <p className="min-w-0 pt-[0.1875rem] leading-normal">{!cited && "The answer does not cite this one. "}{foundBy(source)}.</p>
+        <p className="min-w-0 pt-[0.1875rem] leading-normal">{!cited && "Not cited in the answer. "}{foundBy(source)}.</p>
         <button type="button" onClick={onClose} className="-me-2 -mt-2.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded px-2 font-semibold text-fg hover:text-accent-text"><CloseIcon />Close</button>
       </div>
     </article>

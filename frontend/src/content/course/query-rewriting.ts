@@ -1,9 +1,10 @@
 import type { WrittenChapter } from "@/lib/learn/course";
-import { NOT_YET, either, more, stageHref } from "@/lib/learn/rooms";
+import { either, more, stageHref } from "@/lib/learn/rooms";
 
 export const chapter: WrittenChapter = {
   slug: "query-rewriting",
-  line: "People ask in few words, in their own words, and with half of the matter left unsaid. This chapter shows what can be done to a question before it is searched for, and how that goes wrong.",
+  line: "People ask short, vague questions. You can rewrite them before searching, and sometimes the rewrite makes things worse.",
+  able: "decide which rewrites to turn on, and spot one that changed the question.",
   head: {
     title: "Query rewriting for RAG: multi-query and HyDE",
     description: "What to do with a question before RAG searches for it: restating follow-ups, multi-query, HyDE, step-back questions, decomposition, routing, and the risks.",
@@ -16,19 +17,15 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "“And for pets?” is a clear question to whoever heard the one before it. A search did not hear it. It gets three words, and finds passages about pets in general.",
+          text: "“And for pets?” makes sense if you heard the question before it. The search did not, so it brings back anything about pets.",
         },
-        { type: "p", text: "So the question is written out in full first: “How much is the deposit for a flat with pets?” This is the one change to a question that every conversation needs. It is called *query rewriting*, and that name is used for most of what follows, too." },
+        { type: "p", text: "So it is rewritten first: “How much is the deposit for a flat with pets?” Every chat needs this. It is called *query rewriting*, and people use that name for most of what follows too." },
         { type: "step", id: "restated" },
-        { type: "note", title: "What the chat model gets", text: "The full wording is for the search. The chat model that writes the answer reads the conversation itself, with your question as you typed it." },
+        { type: "note", title: "What the chat model gets", text: "Only the search sees the rewrite. The model that answers gets the conversation and your own words." },
         {
           type: "sum",
-          costs: "One short call to the chat model for every follow-up, before the search can begin.",
-          without: "A search box without a conversation does not need it, and neither does the first question of one.",
-          here: either(
-            "It is always on for follow-ups. How often a restated question asks something else than was meant has not been measured here.",
-            "As the site does it, this is always done for a follow-up. In Build, the stage [The question](build:question) lets a pipeline do without “Restate a follow-up”, or read fewer of the earlier questions for it. How often a restated question asks something else than was meant has not been measured here.",
-          ),
+          costs: "Every follow-up costs one short call to the chat model before the search can begin.",
+          without: "Skip it when there is no conversation.",
         },
       ],
     },
@@ -38,7 +35,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "“Hi, could you maybe look up what the PTO policy says for Dec?” holds three words that matter. The others are read by the search as well. Rules can put this right, without a model:",
+          text: "In “Hi, could you maybe look up what the PTO policy says for Dec?” three words matter, and the search reads the rest as well. Simple rules can fix that without a model:",
         },
         {
           type: "ways",
@@ -50,16 +47,13 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "Word search gains the most from this, since it goes by the letters. Meaning search forgives a typing mistake more easily, but it does not know what an abbreviation means in your house.",
+          text: "Word search gains most. Meaning search forgives typos better, but it does not know your abbreviations.",
         },
         {
           type: "sum",
-          costs: "No model and no time to speak of.",
+          costs: "Cleaning up by rules needs no model and next to no time.",
           without: "Leave it out where people ask in whole sentences and use the words of the files.",
-          here: either(
-            "A question is searched for as it was typed. Word search skips very common words and cuts off endings in any case.",
-            "As the site does it, a question is searched for as it was typed. In Build, the stage [The question](build:question) has “Clean it up” and “Your own abbreviations”, and nothing that corrects spelling. Word search skips very common words and cuts off endings in any case.",
-          ),
+          here: either("Here a question is searched for as it was typed. Word search skips very common words and cuts off endings in any case.", "Here a question is searched for as it was typed. In Build, the stage [The question](build:question) has “Clean it up” and “Your own abbreviations”, and nothing that corrects spelling. Word search skips very common words and cuts off endings in any case."),
         },
       ],
     },
@@ -69,21 +63,18 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Your question is one of many ways to ask, and the file may use another. A chat model can write some of these other ways. All of them are searched for, and the lists are merged as [the two searches are](learn:step-merge). A passage that comes up for several wordings then stands high.",
+          text: "The file may put it differently. A chat model writes a few other wordings, each one is searched, and the lists are [merged like the two searches](learn:step-merge), so a passage found for several of them ranks high.",
         },
         { type: "step", id: "reworded" },
         {
           type: "p",
-          text: "This helps when files use other words than people do. It can also stray: in [a paper on RAG-Fusion](https://arxiv.org/abs/2402.03367), as this way is called when places are merged, some answers went off the topic because a wording did.",
+          text: "It helps when files and people use different words, but it can drift. [A paper on RAG-Fusion](https://arxiv.org/abs/2402.03367), which is this with the lists merged by place, saw answers go off topic because a wording did.",
         },
         {
           type: "sum",
-          costs: "One call to the chat model before the search, and a search for each wording.",
-          without: "Leave it out for names, numbers and exact terms. There is only one way to write them.",
-          here: either(
-            "The admin can turn it on. It is off by default, with {site/wordings:count} wordings, and a search waits no longer than {site/wait_for_wordings:count} seconds for them. How much more it finds has not been measured here.",
-            "As the site does it, this is off unless the admin turns it on. There are then {site/wordings:count} wordings by default, and a search waits no longer than {site/wait_for_wordings:count} seconds for them. In Build, “Other wordings” are in the stage [The question](build:question), and you choose how many. How much more they find has not been measured here.",
-          ),
+          costs: "Other wordings cost one call to the chat model before the search, and a search for each wording.",
+          without: "Skip them for names, numbers and exact terms.",
+          here: either("A search waits no longer than {site/wait_for_wordings:count} seconds for them.", "A search waits no longer than {site/wait_for_wordings:count} seconds for other wordings. In Build, they are in the stage [The question](build:question), and you choose how many."),
         },
       ],
     },
@@ -93,24 +84,21 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "A question and its answer do not look alike. One asks, the other states, and it is the answers that are in your files. So a chat model is asked to make an answer up, and the search looks for real passages like it. The name is short for [hypothetical document embeddings](https://arxiv.org/abs/2212.10496).",
+          text: "A question does not look like its answer, and your files hold the answers. So a chat model makes one up and the search looks for real passages like it. HyDE is short for [hypothetical document embeddings](https://arxiv.org/abs/2212.10496).",
         },
         {
           type: "p",
-          text: "It does not matter that the made-up answer is wrong. “The deposit is two months’ rent” brings up the passage on deposits, and that one says what it really is. The made-up text is used for the search by meaning only, and is never shown as an answer.",
+          text: "It does not matter if the guess is wrong. “The deposit is two months’ rent” still pulls up the deposit passage, which has the real figure. The made-up text only goes to meaning search and is never shown.",
         },
         {
           type: "p",
-          text: "It does matter if the model has no idea of the subject. Asked about something that only your files know, it writes about something else, and the search goes there.",
+          text: "It does matter when the model knows nothing about the subject. Asked about something only your files know, it writes about something else and takes the search with it.",
         },
         {
           type: "sum",
-          costs: "One call to the chat model for each imagined answer.",
-          without: "Leave it out where questions share their words with the files, and where the subject is known to nobody outside.",
-          here: either(
-            "The admin can turn it on, beside or in place of other wordings. It is off by default, and has not been measured here.",
-            "As the site does it, this is off unless the admin turns it on, beside or in place of other wordings. In Build, “An imagined answer” is in the stage [The question](build:question). What it brings has not been measured here.",
-          ),
+          costs: "Each imagined answer costs one call to the chat model.",
+          without: "Skip it when questions already use the files’ words, or when only your files know the subject.",
+          here: either("Here it is off by default, and the admin can turn it on beside or in place of other wordings.", "An imagined answer is off unless the admin turns it on. In Build, “An imagined answer” is in the stage [The question](build:question)."),
         },
       ],
     },
@@ -118,12 +106,12 @@ export const chapter: WrittenChapter = {
       id: "wider",
       title: "Wider questions, smaller questions",
       blocks: [
-        { type: "p", text: "Sometimes the question is fine, and still no single passage answers it. Then other questions have to be asked beside it." },
+        { type: "p", text: "Sometimes the question is fine but no single passage answers it. Then you search for related questions too." },
         {
           type: "ways",
           ways: [
             { name: "The wider question too", term: "step-back prompting", text: "Also searches for [the general matter behind your question](https://arxiv.org/abs/2310.06117). Useful when a detail only makes sense with its background.", costs: "One call, and one more search." },
-            { name: "Split it", term: "query decomposition", text: "Turns “compare A and B” into a question for each, and searches for all of them. Useful when no single passage holds the answer. The parts can also be asked [one after another](https://arxiv.org/abs/2210.03350), each with the answer to the one before.", costs: "One call, and a search for each part." },
+            { name: "Split it", term: "query decomposition", text: "Splits “compare A and B” into a search for A and one for B. The parts can also run [one after another](https://arxiv.org/abs/2210.03350), each using the answer before it.", costs: "One call, and a search for each part." },
           ],
         },
         {
@@ -142,16 +130,13 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "One call can do several of these. The chat model is asked for the wordings, the wider question and the parts at once, and people wait for one answer instead of three.",
+          text: "One model call can write the wordings, the wider question and the parts together, so you wait once.",
         },
         {
           type: "sum",
-          costs: "A call before the search, more searches, and more passages that compete for the same few places in the prompt.",
-          without: "If most questions ask for one fact, the parts of a question are the question itself.",
-          here: either(
-            "A question is searched for whole, and neither way has been measured here. You can do it by hand: ask for A, then for B, then for the difference.",
-            "As the site does it, a question is searched for whole. In Build, the stage [The question](build:question) has both ways, “The wider question too” and “Split it”. Neither has been measured here. You can also do it by hand: ask for A, then for B, then for the difference.",
-          ),
+          costs: "These cost a call before the search, more searches, and more passages competing for the few places in the prompt.",
+          without: "If most questions ask for one fact, skip them.",
+          here: either("Here a question is searched for whole. You can split one by hand, asking about A, then B, then the difference.", "Here a question is searched as a whole. In Build, [The question](build:question) can add “The wider question too” or “Split it”. By hand, ask about A, then B, then the difference."),
         },
       ],
     },
@@ -161,7 +146,7 @@ export const chapter: WrittenChapter = {
       blocks: [
         {
           type: "p",
-          text: "Not every message needs a search. “Thank you” does not, and neither does “make that shorter”. And of those that do, some belong to certain files, some need one search and some need several. To tell this from the question is called *routing*.",
+          text: "“Thank you” and “make that shorter” need no search. Other questions need certain files, or several searches. Deciding this from the question is *routing*.",
         },
         {
           type: "ways",
@@ -173,16 +158,13 @@ export const chapter: WrittenChapter = {
         },
         {
           type: "p",
-          text: "The system can also ask back. “Which contract do you mean?” is one more message for the person, and often better than a good answer about the wrong contract.",
+          text: "Or ask back. “Which contract do you mean?” is often better than a good answer about the wrong one.",
         },
         {
           type: "sum",
-          costs: "A wrong turn. If the search is skipped for a question that needed it, the answer comes from what the model remembers.",
-          without: "If in doubt, search. One search too many costs little.",
-          here: either(
-            "Every question is searched for. You choose the files yourself, with “Look in”.",
-            "As the site does it, every question is searched for, and you choose the files yourself, with “Look in”. In Build, the stage [The question](build:question) has the first two of these ways, “By rules” and “By the chat model”. How often they take a wrong turn has not been measured here.",
-          ),
+          costs: "The risk is that a needed search is skipped, and the model answers from memory.",
+          without: "When in doubt, search, since one search too many costs little.",
+          here: either("This site searches for every question, and you choose the files yourself, with “Look in”.", "This site searches for every question, and you pick the files with “Look in”. Build’s [The question](build:question) can route “By rules” or “By the chat model”."),
         },
       ],
     },
@@ -193,22 +175,22 @@ export const chapter: WrittenChapter = {
         {
           type: "ways",
           ways: [
-            { name: "Straying from the question", term: "query drift", text: "A wording means something slightly else, and the search finds good passages for it. The answer reads well and answers another question." },
-            { name: "Waiting", term: "latency", text: "The chat model has to finish before the search can begin. That is added to every question, also to those that were fine as they were." },
-            { name: "Paying", term: "cost", text: "Each call is paid for, or counts against the limit of a free plan. With one call before the search and one for the answer, the same limit serves half as many questions." },
+            { name: "Straying from the question", term: "query drift", text: "A rewording shifts the meaning, and you get a fluent answer to a different question." },
+            { name: "Waiting", term: "latency", text: "The search waits for the model on every question, even ones that were fine." },
+            { name: "Paying", term: "cost", text: "Extra calls cost money or quota. With one call before the search and one for the answer, the same limit covers half as many questions." },
           ],
         },
-        { type: "p", text: "So go about it in this order:" },
+        { type: "p", text: "Do it in this order:" },
         {
           type: "list",
           numbered: true,
           items: [
             "Restate follow-ups. Without that, a conversation does not work.",
-            "Collect questions that failed, and look at why. If the passage was found but stood too far down, another wording is not what is missing.",
+            "Collect failed questions and check why. If the right passage was found but too far down, the problem is probably not the wording.",
             "Try rules before a model.",
             "Turn on one way at a time, and ask all of your [test questions](/learn/retrieval-metrics#test-set) again, also those that worked before.",
-            "Always search for the question as it was asked, too. Then a bad wording can add passages, but not take the place of the question.",
-            "Show what was searched for. Whoever asked sees at once when it is not what they meant.",
+            "Always search the original question too, so a bad rewording cannot replace it.",
+            "Show what was searched for, so people can spot a misread.",
           ],
         },
       ],
@@ -221,12 +203,12 @@ export const chapter: WrittenChapter = {
   ],
   tryIt: either(
     {
-      text: "Do it by hand. In Ask, choose “Passages only”, ask the same thing in two ways, and compare which passages come up. Then ask a question and a short follow-up, such as “And how much is it?”, press “Show the steps”, and see which words were added.",
+      text: "Do it by hand. In Ask, choose “Passages only”, ask the same thing in two ways, and compare which passages come up. Then ask a question and a short follow-up, such as “And how much is it?”, press “How this answer was made”, and see which words were added.",
       href: "/ask",
       label: "Go to Ask",
     },
     {
-      text: "In the stage “The question” of Build, turn on “Other wordings”, type a question about your files and press “Compare”. Which passages come up only with them, and do they belong to the question? You are told beforehand how many calls to the chat model that takes. A follow-up needs a question before it, so try that in [Ask](/ask): ask a question, then something short such as “And how much is it?”, press “Show the steps”, and see which words were added.",
+      text: "In Build, under “The question”, turn on “Other wordings”, type a question about your files and press “Compare”. Which passages only turn up with them, and are they on topic? It tells you first how many model calls this takes.",
       href: stageHref("question"),
       label: "Go to Build",
     },
@@ -234,9 +216,6 @@ export const chapter: WrittenChapter = {
   build: "Restating follow-ups, cleaning up, your own abbreviations, other wordings, imagined answers, the wider question, splitting and routing can each be turned on there, and most of them tried on a question before you save.",
   measured: {
     by: [],
-    not: more(
-      "None of the ways in this chapter has been measured here. Whether they help depends on your files and on how people ask. What is said of them comes from the papers it links to and from what this site does.",
-      NOT_YET,
-    ),
+    not: "None of these has been measured here, and whether they help depends on your files and on how people ask.",
   },
 };

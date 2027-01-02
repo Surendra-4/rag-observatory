@@ -23,7 +23,7 @@ it("gives no number before it has one, and asks again when none came", async () 
 
   answer = json({ stats: STATS });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
-  const shown = ["Questions asked", "Searches", "Files added", "Passages added"].map((label) => screen.getByText(label).parentElement!.textContent);
+  const shown = ["Questions asked", "Searches", "Files added", "Passages added"].map((label) => screen.getByText((_, element) => element?.tagName === "DT" && element.textContent === label).parentElement!.textContent);
   expect(shown).toEqual(["Questions asked2", "Searches6", "Files added1", "Passages added1,234"]);
 });
 

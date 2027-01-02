@@ -1,7 +1,7 @@
 import { WRAP } from "@/components/layout/wrap";
 import { ObservatoryPlate } from "@/components/plates/ObservatoryPlate";
 import { cn } from "@/lib/utils/cn";
-import { StartWithExample, UseOwnFiles } from "./WayIn";
+import { NeedsAccount, StartWithExample, UseOwnFiles } from "./WayIn";
 
 /** The title page: what one learns here, the way to begin, and the observatory it is named after. The words stand over the engraving's open sky. */
 export function Opening() {
@@ -13,12 +13,13 @@ export function Opening() {
             Learn how AI <br className="max-[21.1875rem]:hidden" />finds its answers.
           </h1>
           <p className="mt-5 max-w-[33em] text-[1.0625rem] leading-[1.58] text-fg-muted xl:mt-[1.625rem] xl:text-[1.1875rem]">
-            <strong className="font-medium text-fg">Retrieval-augmented generation (RAG)</strong>, taught by doing: ask your own files a question, open every step, then build the search yourself.
+            Pick a question below and open each step of the search. No account needed.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-[1.875rem] gap-y-2 min-[56.3125rem]:mt-5 xl:mt-8">
             <StartWithExample />
             <UseOwnFiles />
           </div>
+          <NeedsAccount className="mt-2 block text-sm text-fg-muted">Your own files need an account.</NeedsAccount>
         </div>
       </div>
       {/* Its walls run from edge to edge of the page's column, so it is as much wider as its sky is. On a phone it shows its dome. */}

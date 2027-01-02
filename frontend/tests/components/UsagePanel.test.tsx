@@ -47,7 +47,7 @@ const chart = () => screen.getByRole("group", { name: /^Accounts active each day
 describe("the Usage tab", () => {
   it("says what it is and that it never shows one person, and does not ask for the live counts of the server", async () => {
     await open();
-    expect(screen.getByText(/^What all accounts but the admin’s did here, added up, for days that are over\. A number with fewer than 3 accounts behind it is not given\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Totals for all non-admin accounts, past days only\. Counts from fewer than 3 accounts are hidden\.$/)).toBeInTheDocument();
     expect(screen.getByText("Counted day by day, in the site’s own database.")).toBeInTheDocument();
     expect(sent.map(({ path, query }) => `${path}?${query}`)).toEqual(["/api/v1/dashboard/usage?days=30"]);
   });
@@ -86,7 +86,7 @@ describe("the Usage tab", () => {
     expect(rows("From signing up to building an index")).toEqual([
       "Signed upAccounts: 8", "Added a fileAccounts: 7", "Asked a questionAccounts: 5", "Built an indexFewer than 3 accounts",
     ]);
-    expect(block("From signing up to building an index").getByText("The accounts made in this time, and how many of those have done each of the others at least once.")).toBeInTheDocument();
+    expect(block("From signing up to building an index").getByText("New accounts in this period, and how many did each step.")).toBeInTheDocument();
   });
 
   it("draws the rows of a block on one scale, so that a page read ten times is not as tall as one read a thousand times", async () => {

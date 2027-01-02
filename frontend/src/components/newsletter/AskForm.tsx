@@ -89,7 +89,7 @@ function Form({ className, within }: Look) {
       setBadAddress(e instanceof ApiError && e.code === "validation_error");
       setError(e instanceof ApiError && e.code === "validation_error"
         ? NOT_AN_ADDRESS
-        : whyNot(e, "We can’t say whether your address arrived. Please try again."));
+        : whyNot(e, "Not sure that went through. Please try again."));
     } finally {
       going.current = false;
       setBusy(false);
@@ -106,7 +106,7 @@ function Form({ className, within }: Look) {
             <p ref={said} role="status" tabIndex={-1} className="mt-2 text-pretty focus:outline-none">{SENT}</p>
           ) : (
             <>
-              <p className="mt-1.5 text-pretty text-fg-muted">When I publish a finding, I mail it to you. A few a month at most.</p>
+              <p className="mt-1.5 text-pretty text-fg-muted">I’ll email you when I publish a finding, a few a month at most.</p>
               <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
                 <Field label="Your email address" htmlFor={`${id}-email`} wrongAs={badAddress && `${id}-error`} className="min-w-0 flex-1 basis-60">
                   <Input id={`${id}-email`} type="email" name="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -116,7 +116,7 @@ function Form({ className, within }: Look) {
               </form>
               {error && <div className="mt-3"><FormError id={`${id}-error`}>{error}</FormError></div>}
               <p className="mt-3 text-pretty text-sm text-fg-muted">
-                For people of {FROM_AGE} and over. Nothing is sent until you press the button in the first mail. Every mail has a link to stop them.{" "}
+                For people of {FROM_AGE} and over. Nothing is sent until you press the button in the first mail. Each email has an unsubscribe link.{" "}
                 <Link href="/privacy#mail" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">Privacy</Link>
               </p>
             </>

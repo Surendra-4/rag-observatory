@@ -7,6 +7,7 @@ import { Freshness } from "@/components/admin/Freshness";
 import { clock } from "@/components/admin/words";
 import { dayName } from "@/components/dashboard/DayColumns";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { noteSignIn } from "@/lib/auth/beenHere";
 import { kindOf } from "@/components/layout/rooms";
 import { countedPage } from "@/components/layout/useCountedPages";
 import { documentsApi, statusApi, type AuthUser } from "@/lib/api";
@@ -54,13 +55,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const missing = () => screen.queryByRole("heading", { level: 1, name: "There is no page here" });
+const missing = () => screen.queryByRole("heading", { level: 1, name: "Page not found" });
 const admin = () => screen.queryByRole("heading", { level: 1, name: "Admin" });
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 
 describe("who may see the admin page", () => {
   it("is nobody who is not signed in: they are sent to sign in, and back here afterwards, and nothing is asked", async () => {
     Object.assign(now, { user: null, status: "anonymous" });
+    noteSignIn(); // on this browser before: someone who never has is led to make an account (FirstSteps.test.tsx)
     render(<AppFrame><Admin /></AppFrame>);
     await settle();
     expect(kindOf("/admin")).toBe("account");
@@ -117,7 +119,7 @@ describe("who may see the admin page", () => {
     await settle();
     expect(admin()).toBeInTheDocument();
     expect(screen.getByText("Confirm your email address first")).toBeInTheDocument();
-    expect(screen.getByText(/it opens only for an admin whose own address is confirmed\. Signing in with Google or GitHub confirms it\. So does a new password, set with the link that is mailed for one\./)).toBeInTheDocument();
+    expect(screen.getByText(/It only opens for an admin with a confirmed address\. Signing in with Google or GitHub confirms it, and so does resetting your password by email\./)).toBeInTheDocument();
     expect(missing()).toBeNull();
     expect(ofAdmin(sent)).toEqual([]);
     expect(document.title).toBe("Admin · The RAG Observatory");
@@ -176,7 +178,7 @@ describe("every part of the page, from an answer with some life in it", () => {
     await open();
     expect(screen.getByText(/^From \d\d:/)).toHaveTextContent(`From ${clock(AS_OF)}, just now.`);
     expect(screen.getByText("New numbers every 30 seconds.", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Renew now" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup", { name: "Period" })).getByRole("radio", { checked: true })).toHaveAccessibleName("30 days");
   });
 
@@ -184,7 +186,7 @@ describe("every part of the page, from an answer with some life in it", () => {
     render(<ToastProvider><AdminPage /></ToastProvider>);
     await waitFor(() => expect(screen.getByText("Accounts in all", { selector: "p" })).toBeInTheDocument());
     expect(screen.queryByText("Up to date.")).toBeNull();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Renew now" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh" })); });
     expect(await screen.findByText("Up to date.")).toHaveClass("sr-only");
   });
 
@@ -284,7 +286,7 @@ describe("a page with nothing in it, and one where nothing is known", () => {
   it("says of a day whose failures are deleted that their number is not known, and what the mark is", async () => {
     answer.overview = (days) => { const all = overviewOf(days); all.by_day[0].errors = null; return all; };
     await open();
-    expect(region("Errors").getByText(/A low grey mark is a day whose record has been deleted\./)).toBeInTheDocument();
+    expect(region("Errors").getByText(/Short grey marks are days with deleted records\./)).toBeInTheDocument();
     expect(region("Errors").getByRole("button", { name: `${dayName("2026-11-30")}: not known.` })).toBeInTheDocument();
   });
 
@@ -314,11 +316,11 @@ describe("the line that says how old the numbers are", () => {
   };
 
   it("says that the page paused where nobody touched it for 10 minutes, whatever the latest try got", () => {
-    expect(line(true, false)).toBe(" Paused: nothing here was touched for 10 minutes. New numbers come as soon as you are back.");
+    expect(line(true, false)).toBe(" Paused after 10 idle minutes. Resumes when you’re back.");
     cleanup();
-    expect(line(true, true)).toBe(" Paused: nothing here was touched for 10 minutes. New numbers come as soon as you are back.");
+    expect(line(true, true)).toBe(" Paused after 10 idle minutes. Resumes when you’re back.");
     cleanup();
-    expect(line(false, true)).toBe(" The latest try got nothing. The page keeps trying by itself.");
+    expect(line(false, true)).toBe(" Last refresh failed. Retrying.");
     cleanup();
     expect(line(false, false)).toBe(" New numbers every 30 seconds.");
   });

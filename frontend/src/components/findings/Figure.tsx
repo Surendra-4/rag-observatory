@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Figure } from "@/components/ui/Figure";
+import { Held } from "@/components/ui/Arrow";
 import { ChevronIcon } from "@/components/ui/icons";
 import { WhenNear } from "@/components/ui/WhenNear";
 import { CAPTION } from "./sizes";
@@ -28,18 +29,18 @@ export function TableFigure({ n, title, caption, folded, children }: Props & { f
   const id = React.useId();
   const head = (
     <>
-      <span className="block max-w-[var(--measure)]"><span className="font-display text-[1.0625rem]">Table {n}.</span> <span id={id} className="font-semibold">{title}</span></span>
+      <span className="block max-w-[var(--measure)]">
+        <span className="font-display text-[1.0625rem]">Table {n}.</span> <span id={id} className="font-semibold">{title}</span>
+        {folded && <Held><ChevronIcon className="ms-1.5 inline-block align-[-0.2em] text-accent-text transition-transform group-open:rotate-180" /></Held>}
+      </span>
       {(folded || caption) && <span className={`${CAPTION} mt-1 block`}>{folded && <>A table of {folded}.{caption && " "}</>}{caption}</span>}
     </>
   );
   if (folded) {
     return (
       <figure aria-labelledby={id}>
-        <details className="border-y border-border py-5">
-          <summary className="flex w-full justify-between gap-4">
-            <span className="min-w-0">{head}</span>
-            <ChevronIcon className="shrink-0 text-xl text-fg-muted" />
-          </summary>
+        <details className="group border-y border-border py-5">
+          <summary className="!block w-full hover:text-accent-text">{head}</summary>
           <div className="mt-5"><WhenNear>{children}</WhenNear></div>
         </details>
       </figure>

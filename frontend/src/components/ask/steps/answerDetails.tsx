@@ -77,7 +77,7 @@ export function AnswerDetail({ answer, prompt, metrics }: { answer: AnswerStep; 
         ]}
       />
       {tokens && (
-        <StepPart title="Word pieces" aside={<TermPill {...termOf("token")} />}>
+        <StepPart title="Tokens" aside={<TermPill {...termOf("token")} />}>
           <Known
             rows={[
               ["It read", tokens.prompt && formatNumber(tokens.prompt)],

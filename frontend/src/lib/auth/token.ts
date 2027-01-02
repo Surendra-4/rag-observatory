@@ -5,6 +5,7 @@
  * tell each other when one of them signs in or out.
  */
 
+import { noteSignIn } from "@/lib/auth/beenHere";
 import { forgetOldNames, OLD_SIGN_IN } from "@/lib/carryOver";
 
 const KEY = "rag_access_token";
@@ -41,6 +42,8 @@ export function getToken(): string | null {
 export function setToken(token: string | null): void {
   const before = getToken();
   cached = token;
+  // Signing in, out, or a sign-in that ran out: someone has an account here.
+  if (token || before) noteSignIn();
   try {
     if (token) window.localStorage.setItem(KEY, token);
     else {

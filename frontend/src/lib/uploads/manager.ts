@@ -6,8 +6,8 @@ import { combineResults, explainFailure, refusedFile, type PlannedRequest } from
 
 /** How often a job on the server is asked how it is getting on. */
 export const POLL_MS = 1000;
-/** How long a batch that went in, with nothing to be said of any of its files, stays in sight. */
-export const CLEAR_MS = 8000;
+/** How long a batch that went in, with nothing to be said of any of its files, stays in sight: long enough to press the way on to Ask. */
+export const CLEAR_MS = 30_000;
 /** How long signing out waits for the upload under way to be cancelled before it goes ahead anyway. */
 const FORGET_WAIT_MS = 3000;
 /** How long to wait before a request that failed goes out again: after the first failure, the second and so on, and the last one from then on. */
@@ -358,7 +358,7 @@ export class UploadsManager {
       if (job.status === "failed" || job.status === "cancelled") {
         markSeen(this.account, job.job_id);
         // The job's id is in the server's log beside the cause, so it is the reference to quote.
-        throw new ApiError({ status: 500, code: "job_failed", message: job.error ?? "The files could not be added.", requestId: job.job_id });
+        throw new ApiError({ status: 500, code: "job_failed", message: job.error ?? "Couldn’t add the files.", requestId: job.job_id });
       }
       await pause(POLL_MS, this.controller.signal);
       try {

@@ -19,7 +19,7 @@ function Closed({ title, children }: { title: string; children: React.ReactNode 
   return (
     <>
       <TabTitle name="Admin" />
-      <PageHeader title="Admin" description="Who has an account here, and how the site is used." />
+      <PageHeader title="Admin" description="Accounts and usage." />
       <Note tone="warning" title={title}>{children}</Note>
     </>
   );
@@ -29,8 +29,8 @@ function Closed({ title, children }: { title: string; children: React.ReactNode 
 export function ConfirmFirst() {
   return (
     <Closed title="Confirm your email address first">
-      This page shows names and email addresses, so it opens only for an admin whose own address is confirmed. Signing in with Google
-      or GitHub confirms it. So does a new password, set with the link that is mailed for one.
+      This page shows names and emails. It only opens for an admin with a confirmed address. Signing in with Google
+      or GitHub confirms it, and so does resetting your password by email.
     </Closed>
   );
 }

@@ -2,8 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { Contents } from "@/components/learn/Contents";
+import { Helped } from "@/components/learn/words";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { useAsk } from "@/lib/ask/AskContext";
 import { room, type Way } from "@/lib/evaluate/room";
@@ -30,7 +33,7 @@ export function EvaluateRoom() {
     <>
       <PageHeader
         title="Evaluate"
-        description="Ask your pipeline questions whose answers you know, and see what it finds, what it misses and what it takes."
+        description="Test your pipeline with questions you already know the answers to."
         actions={<MainAction onWrite={() => make("by_hand")} />}
       />
       <p role="status" className="sr-only">{said}</p>
@@ -38,6 +41,7 @@ export function EvaluateRoom() {
       <div className="xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-x-12">
         <Contents parts={PARTS} numbered />
         <div className="min-w-0 space-y-14">
+          <FirstVisit />
           <TestQuestions onChoose={make} onEdit={(question) => setOpened({ way: "by_hand", question })} quiet={opened !== null} />
           <WhatToMeasure />
           <RunIt onWrite={() => make("by_hand")} />
@@ -48,6 +52,19 @@ export function EvaluateRoom() {
       {/* The button that opened one can be gone with the first question. */}
       <Sheets opened={opened} onClose={() => { setOpened(null); keepFocus("test-questions"); }} />
     </>
+  );
+}
+
+/** Until there is a test question: the one thing to do first, and what is there after it. The button for it is at the top. */
+function FirstVisit() {
+  const { sets, open } = useRoom();
+  const { library } = useAsk();
+  if (!library || sets.answer === null || (open.id !== null && open.answer === null) || open.answer?.questions.length) return null;
+  return (
+    <Note title={library.length ? "Start with one test question" : "Start by adding a file"} className="max-w-[44rem]">
+      <p>{library.length ? "Write a question and mark its answer in a file." : "Then write a question and mark its answer in the file."} <Helped text="Run it to see if search finds that passage, and how high it ranks." words={["chunk"]} /></p>
+      {!library.length && <SampleFile className="mt-3" />}
+    </Note>
   );
 }
 

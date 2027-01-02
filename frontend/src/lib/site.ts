@@ -18,7 +18,7 @@ export const SITE_NAME_IN_A_SENTENCE = "the RAG Observatory";
 export const SITE_SHORT_NAME = "RAG Observatory";
 
 /** What the site is, for a page that says nothing of its own about itself. */
-export const SITE_DESCRIPTION = "Load your own files, ask them anything, and open every step that made the answer. Build your own indexes and benchmark them.";
+export const SITE_DESCRIPTION = "Ask about your own files and see how each answer was found. Build search indexes and compare them.";
 
 /** Why there is a way to give something, on the Support page and where the home page leads there. No more than this is said of it anywhere. */
 export const SITE_COSTS = `${SITE_NAME} is free to use, and running it costs money.`;

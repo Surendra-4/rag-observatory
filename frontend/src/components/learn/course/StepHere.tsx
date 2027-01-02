@@ -8,6 +8,7 @@ import { termOf } from "@/lib/learn/terms";
 import { cn } from "@/lib/utils/cn";
 import { stepAnchor } from "../anchors";
 import { CUTTING_CAPTION, CuttingDrawing } from "../drawings/CuttingDrawing";
+import { ALL_WORDS, Helped } from "../words";
 import { MERGE_CAPTION, MergeDrawing } from "../drawings/MergeDrawing";
 import { LABEL, Part, SeeLink } from "../Part";
 import { SECTION } from "../SectionTitle";
@@ -37,13 +38,13 @@ export function StepHere({ id }: { id: StepId }) {
           <h3 id={`${anchor}-title`} className="font-display text-[1.375rem] leading-snug tracking-[-0.005em]">On this site: {name}</h3>
           {!name.toLowerCase().endsWith(usual.term.toLowerCase()) && <TermPill {...usual} name={name} />}
         </div>
-        <p className="max-w-[var(--measure)] text-[1.125rem] font-medium leading-relaxed">{what}</p>
+        <p className="max-w-[var(--measure)] text-[1.125rem] font-medium leading-relaxed"><Helped text={what} words={ALL_WORDS} /></p>
         <p className="reading">{how}</p>
         {figure && <Figure caption={figure.caption} className="py-3"><figure.Drawing /></Figure>}
         <Part title="Setting" runIn><p>{stage ? <ToStage stage={stage}>{setting}</ToStage> : setting}</p></Part>
         {leftOut && <Part title="When it is left out" runIn><p>{leftOut}</p></Part>}
         <div>
-          <Part title="Try this" runIn><p>Look at {look.charAt(0).toLowerCase()}{look.slice(1)}</p></Part>
+          <Part title="What to look for" runIn><p>{look}</p></Part>
           <SeeLink {...seeStep(id)} />
         </div>
       </div>

@@ -32,12 +32,12 @@ export function Method({ made: { script, on, commit, seconds, data, models, sett
   return (
     <section id={METHOD.id} tabIndex={-1} aria-label={METHOD.title} className={cn(SECTION, "mt-16 max-w-[var(--measure)] border-y border-border py-6")}>
       <details className="group">
-        <summary className="flex w-full justify-between gap-4">
-          <span>
-            <h2 className={SMALL_TITLE}>{METHOD.title}</h2>
-            <span className="mt-1 block text-[0.9375rem] text-fg-muted group-open:hidden">The script, the data and its license, the settings, and the time it took.</span>
+        <summary className="!flex w-full hover:[&_h2]:text-accent-text">
+          <span className="min-w-0">
+            {/* The chevron stands beside the heading, not at the far end of the block. */}
+            <span className="flex items-center gap-2"><h2 className={SMALL_TITLE}>{METHOD.title}</h2><ChevronIcon className="shrink-0 text-xl text-accent-text transition-transform group-open:rotate-180" /></span>
+            <span className="mt-1 block text-[0.9375rem] text-fg-muted group-open:hidden">The script, the data and its licence, the settings, and the time it took.</span>
           </span>
-          <ChevronIcon className="shrink-0 text-xl text-fg-muted" />
         </summary>
         <p className="reading mt-3">A script wrote every number on this page. The script and the data are public, so you can run it yourself. The times depend on the machine.</p>
         <Facts
@@ -56,7 +56,7 @@ export function Method({ made: { script, on, commit, seconds, data, models, sett
             <li key={name} className="py-3 [overflow-wrap:anywhere]">
               <p><a href={source} className="link">{name}</a>{version && <span className="text-fg-muted">, version {version}</span>}</p>
               <p className="mt-1">{withCommas(what)}</p>
-              <p className="mt-1 text-[0.9375rem] text-fg-muted">License: {license}</p>
+              <p className="mt-1 text-[0.9375rem] text-fg-muted">Licence: {license}</p>
             </li>
           ))}
         </ul>

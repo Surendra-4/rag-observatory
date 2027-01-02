@@ -73,7 +73,7 @@ describe("the vectors of questions", () => {
     const short = (texts: string[]) => ({ ...vectorsFor(texts), dimension: 8, vectors_b64: packed(texts.map(() => Array.from({ length: 8 }, () => 0.5))) });
     const asked = server((request) => (request === 1 ? json(short(["Question 1?"])) : null));
     const data = passages();
-    await expect(vectorsOf(data, ["Question 1?"])).rejects.toThrow("No whole vector came for the question “Question 1?”, so nothing can be measured with it. Try again.");
+    await expect(vectorsOf(data, ["Question 1?"])).rejects.toThrow("Couldn’t embed “Question 1?”. Try again.");
     expect(await vectorsOf(data, ["Question 1?"])).toMatchObject({ dim: 16, count: 1 });
     expect(asked).toHaveLength(2);
   });

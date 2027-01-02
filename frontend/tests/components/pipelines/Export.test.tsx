@@ -54,7 +54,7 @@ describe("a link", () => {
     show({ pipeline: withValue(DEFAULTS, "sent.count", 7) });
     press("Share a link");
     expect(inTheLink().sent.count).toBe(7);
-    expect(screen.getByText(/cannot be taken back/)).toBeInTheDocument();
+    expect(screen.getByText(/can’t take it back/)).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ describe("a file, or code", () => {
     ["A file", "file", "application/json"], ["LangChain", "langchain", "text/x-python"], ["LlamaIndex", "llamaindex", "text/x-python"],
   ])("%s", async (name, as, type) => {
     show();
-    press("Take it elsewhere");
+    press("Export");
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${name}`) }));
     expect(sent).toEqual([]);
     press("Make it");
@@ -149,9 +149,9 @@ describe("a file, or code", () => {
   it("says before the download what only comes close there, in the sentence of the file", async () => {
     answer = ({ query }) => ({ file_name: "mine.py", text: query.get("as") === "file" ? "{}" : HEAD, typed: [], request_id: "r" });
     show();
-    press("Take it elsewhere");
+    press("Export");
     fireEvent.click(screen.getByRole("radio", { name: /^LangChain/ }));
-    expect(screen.getByText(/stay under its license/)).toBeInTheDocument();
+    expect(screen.getByText(/stays under its licence/)).toBeInTheDocument();
     press("Make it");
     const note = (await screen.findByText("One choice only comes close there")).parentElement!;
     expect(within(note).getByText("Other wordings").nextElementSibling).toHaveTextContent(/^The request to the chat model is the site's own\. A reply in another form is dropped, on both sides\.$/);
@@ -159,7 +159,7 @@ describe("a file, or code", () => {
     expect(kept).toEqual([]);
     fireEvent.click(screen.getByRole("radio", { name: /^A file/ }));
     expect(screen.queryByText(/only comes close/)).toBeNull();
-    expect(screen.queryByText(/stay under its license/)).toBeNull();
+    expect(screen.queryByText(/stays under its licence/)).toBeNull();
   });
 
   // The export's own server files come with the server join.
@@ -174,7 +174,7 @@ describe("a file, or code", () => {
 
   it("asks for what was typed only when that is ticked", async () => {
     show({ pipeline: typed });
-    press("Take it elsewhere");
+    press("Export");
     expect(screen.getByRole("region", { name: "What you typed" })).toHaveTextContent("lease.pdf");
     press("Make it");
     await screen.findByText("mine.file is ready.");
@@ -187,7 +187,7 @@ describe("a file, or code", () => {
 
   it("asks for it to be saved first, since the server only knows what is", () => {
     show({ saved: false });
-    press("Take it elsewhere");
+    press("Export");
     expect(screen.getByText("Save your changes first")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Make it" })).toBeDisabled();
   });
@@ -195,7 +195,7 @@ describe("a file, or code", () => {
   it("hands nothing out where the server lists words that the page does not know of", async () => {
     answer = () => ({ file_name: null, text: null, typed: [{ setting: "answer.add", value: "Something newer." }], request_id: "r" });
     show();
-    press("Take it elsewhere");
+    press("Export");
     press("Make it");
     expect(await screen.findByRole("alert")).toHaveTextContent("Load it again");
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
@@ -204,7 +204,7 @@ describe("a file, or code", () => {
   it("says what went wrong", async () => {
     answer = () => json({ code: "not_found", message: "There is no such pipeline." }, 404);
     show();
-    press("Take it elsewhere");
+    press("Export");
     press("Make it");
     expect(await screen.findByRole("alert")).toHaveTextContent("There is no such pipeline.");
     expect(counted).not.toHaveBeenCalled();

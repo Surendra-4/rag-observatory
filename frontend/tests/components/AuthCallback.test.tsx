@@ -55,8 +55,8 @@ async function arrive(answer: string, Around: React.ElementType = React.Fragment
 }
 
 function refused(link: [name: string, to: string]) {
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This sign-in was not used");
-  expect(screen.getByRole("alert")).toHaveTextContent(/^It did not start in this tab, so it could belong to someone else\./);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign-in not used");
+  expect(screen.getByRole("alert")).toHaveTextContent(/^It didn’t start in this tab, so it could be someone else’s\./);
   expect(screen.getByRole("link", { name: link[0] })).toHaveAttribute("href", link[1]);
   expect(mocks.replace).not.toHaveBeenCalled();
 }
@@ -157,6 +157,12 @@ describe("where a sign-in with Google or GitHub leads", () => {
     // It says so to no one: the server is told the value to hand back, as before.
     expect(mocks.started).toEqual([["google", expect.stringMatching(/^[0-9a-f]{48}$/)]]);
     expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("rag_oauth"))).toEqual([]);
+  });
+
+  it("is their files for an account that was just made, where they were on their way nowhere", async () => {
+    vi.spyOn(authApi, "me").mockResolvedValue({ user: { id: "me", email: "me@example.com", created_at: new Date().toISOString() }, request_id: "r" } as never);
+    await arrive(`#access_token=${MINE}&tab=${begin()}`);
+    await waitFor(() => expect(landed()).toEqual([["/files"]]));
   });
 
   it("is the home page without one, also where an earlier try in this tab had one", async () => {

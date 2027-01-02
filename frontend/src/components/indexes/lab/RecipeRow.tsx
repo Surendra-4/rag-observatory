@@ -4,6 +4,7 @@ import * as React from "react";
 import { indexInk, indexShape } from "@/components/charts/indexKinds";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Held } from "@/components/ui/Arrow";
 import { ArrowRightIcon, ChevronIcon } from "@/components/ui/icons";
 import { TermPill } from "@/components/ui/Term";
 import { settingsOf } from "@/lib/lab/compose";
@@ -68,7 +69,7 @@ export function RecipeRow({ recipe, open, onToggle }: { recipe: Recipe; open: bo
   };
   return (
     <li>
-      <div className="group relative grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 py-3 [@container(min-width:46rem)]:grid-cols-[1.75rem_minmax(0,17rem)_minmax(0,1fr)_7.5rem_1.25rem] [@container(min-width:46rem)]:gap-x-5">
+      <div className="group relative grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 py-3 [@container(min-width:46rem)]:grid-cols-[1.75rem_minmax(0,17rem)_minmax(0,1fr)_7.5rem] [@container(min-width:46rem)]:gap-x-5">
         <Glyph kind={kind} />
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <h4 className="font-display text-[1.1875rem] font-normal leading-7">
@@ -78,6 +79,8 @@ export function RecipeRow({ recipe, open, onToggle }: { recipe: Recipe; open: bo
               className="text-start after:absolute after:-inset-x-3 after:inset-y-0 after:rounded after:content-[''] hover:after:bg-fg/[0.03] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent"
             >
               {name}
+              {/* Next to the name, so that the name and not the small word beside it reads as what opens the line. */}
+              <Held><ChevronIcon className={cn("ms-1.5 inline-block align-[-0.15em] text-[0.875em] text-accent-text transition-transform duration-200", open && "rotate-180")} /></Held>
             </button>
           </h4>
           <TermPill {...termOf(kind)} name={name} />
@@ -88,7 +91,6 @@ export function RecipeRow({ recipe, open, onToggle }: { recipe: Recipe; open: bo
             : own ? <Button variant="secondary" size="sm" onClick={() => openOwn(chosen)}>Choose parts</Button>
               : setup && <BuildIt small of={setup} label={name} refused={refused} start={build.start} going={build.going} />}
         </div>
-        <span aria-hidden="true" className="col-start-3 row-start-2 grid h-7 place-items-center self-end justify-self-end text-fg-muted [@container(min-width:46rem)]:col-start-5 [@container(min-width:46rem)]:row-start-1 [@container(min-width:46rem)]:h-9 [@container(min-width:46rem)]:self-start"><ChevronIcon className={cn("transition-transform duration-200", open && "rotate-180")} /></span>
       </div>
       {setup && (
         <HowItWent
@@ -109,7 +111,7 @@ export function RecipeRow({ recipe, open, onToggle }: { recipe: Recipe; open: bo
               {setup && <Parts of={setup} refused={refused} onOpen={openOwn} />}
               {/* With nothing to build, how it searches is what someone opens it for. */}
               <Fold title="How a search goes" startsOpen={kind === "flat"}><div className="pb-5"><HowItSearches kind={kind} /></div></Fold>
-              <Fold title="What it saves, and what that costs">
+              <Fold title="Trade-offs">
                 <dl className="grid gap-x-14 gap-y-3 pb-5 pt-1 [@container(min-width:46rem)]:grid-cols-2">
                   {(Object.keys(ASPECTS) as Aspect[]).map((aspect) => (
                     <div key={aspect}><dt className="font-semibold">{ASPECTS[aspect]}</dt><dd className="max-w-[56ch] text-fg-muted">{trade[aspect]}</dd></div>

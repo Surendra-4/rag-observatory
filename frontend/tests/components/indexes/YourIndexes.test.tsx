@@ -36,6 +36,14 @@ function mapAt(top: number, bottom: number) {
 }
 
 describe("your indexes", () => {
+  it("lift their buttons above the fold that is laid under them in a wide window, so that a press reaches them", () => {
+    open([IVF]);
+    const buttons = line("Clusters").getByRole("link", { name: "Benchmark" }).parentElement!;
+    // jsdom lays nothing out: what is held here is that the row stands above what comes after it, wherever it is laid over it.
+    expect(buttons.className).toContain("[@container(min-width:58rem)]:absolute");
+    expect(buttons.className).toContain("[@container(min-width:58rem)]:z-[1]");
+  });
+
   it("say in one line that there are none before there is one, and lead to the kinds", () => {
     const { room, rerender } = open([]);
     const own = screen.getByRole("region", { name: "Your indexes" });
@@ -153,9 +161,9 @@ describe("what the build did", () => {
   });
 
   it("says so when it cannot be read off the index any more", async () => {
-    const lab = { anatomy: () => Promise.reject(new Error("The lab could not finish this: its worker stopped.")) } as unknown as Lab;
+    const lab = { anatomy: () => Promise.reject(new Error("Couldn’t finish: its worker stopped.")) } as unknown as Lab;
     open([IVF], { lab });
-    expect(await line("Clusters").findByRole("alert")).toHaveTextContent("What it holds could not be read" + "The lab could not finish this: its worker stopped.");
+    expect(await line("Clusters").findByRole("alert")).toHaveTextContent("Couldn’t read what’s in it" + "Couldn’t finish: its worker stopped.");
   });
 });
 

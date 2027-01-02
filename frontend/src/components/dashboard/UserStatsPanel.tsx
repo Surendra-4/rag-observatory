@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { asError } from "@/lib/utils/asError";
 import { Counts, Part } from "./Part";
+import { Helped } from "@/components/learn/words";
 
 /** What the signed-in person has done. Clearing it affects nobody else. */
 export function UserStatsPanel() {
@@ -69,7 +70,7 @@ export function UserStatsPanel() {
               // As the server counts its own: a question is searched for too.
               { name: "Searches", count: stats.retrievals },
               { name: "Files added", count: stats.documents_ingested },
-              { name: "Passages added", count: stats.chunks_ingested },
+              { name: "Passages added", shown: <Helped text="Passages added" words={["chunk"]} />, count: stats.chunks_ingested },
             ]}
           />
           {!(stats.asks || stats.retrievals || stats.documents_ingested) && (

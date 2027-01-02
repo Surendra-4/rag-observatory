@@ -35,9 +35,9 @@ const Answer = () => (
 );
 
 const PARTS: readonly { name: string; says: string; Drawing: () => React.ReactNode }[] = [
-  { name: "Your files", says: "They were cut into passages beforehand. A search picks those that fit the question.", Drawing: Files },
-  { name: "The prompt", says: "The passages that were found, each with a number, and the question.", Drawing: Prompt },
-  { name: "The answer", says: "Written by the chat model from what it was given, with the numbers of the passages.", Drawing: Answer },
+  { name: "Your files", says: "Cut into passages in advance. A search picks the ones that fit.", Drawing: Files },
+  { name: "The prompt", says: "The passages found, numbered, and your question.", Drawing: Prompt },
+  { name: "The answer", says: "Written by the chat model from those, citing their numbers.", Drawing: Answer },
 ];
 
 /** What happens to a question, as three sheets of paper: only what was found goes from one to the next. */

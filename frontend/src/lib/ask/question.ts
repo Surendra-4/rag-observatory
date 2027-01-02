@@ -11,7 +11,7 @@ export const TITLE_CHARS = 2000;
 const NEAR = 200;
 
 const KINDS = {
-  question: { most: QUESTION_CHARS, refusal: `A question can have at most ${formatNumber(QUESTION_CHARS)} characters. Shorten it to ask it.` },
+  question: { most: QUESTION_CHARS, refusal: `Questions can be up to ${formatNumber(QUESTION_CHARS)} characters. Shorten yours.` },
   title: { most: TITLE_CHARS, refusal: `A title can have at most ${formatNumber(TITLE_CHARS)} characters. Shorten it to add the text.` },
 } as const;
 

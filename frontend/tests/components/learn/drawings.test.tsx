@@ -100,11 +100,11 @@ describe("a drawing in which something can be changed", () => {
     open("ivf");
     expect(said()).toContain("2 of the 3");
     expect(atEach(SETTINGS.nprobe.label)).toEqual([
-      { value: 1, found: 1, missed: 2, words: "Finds 1 of the 3 nearest with 10 comparisons: 5 with centers, 5 with vectors." },
-      { value: 2, found: 2, missed: 1, words: "Finds 2 of the 3 nearest with 15 comparisons: 5 with centers, 10 with vectors." },
-      { value: 3, found: 3, missed: 0, words: "Finds all 3 nearest with 20 comparisons: 5 with centers, 15 with vectors." },
-      { value: 4, found: 3, missed: 0, words: "Finds all 3 nearest with 25 comparisons: 5 with centers, 20 with vectors." },
-      { value: 5, found: 3, missed: 0, words: "Finds all 3 nearest with 30 comparisons: 5 with centers, 25 with vectors." },
+      { value: 1, found: 1, missed: 2, words: "Finds 1 of the 3 nearest with 10 comparisons: 5 with centres, 5 with vectors." },
+      { value: 2, found: 2, missed: 1, words: "Finds 2 of the 3 nearest with 15 comparisons: 5 with centres, 10 with vectors." },
+      { value: 3, found: 3, missed: 0, words: "Finds all 3 nearest with 20 comparisons: 5 with centres, 15 with vectors." },
+      { value: 4, found: 3, missed: 0, words: "Finds all 3 nearest with 25 comparisons: 5 with centres, 20 with vectors." },
+      { value: 5, found: 3, missed: 0, words: "Finds all 3 nearest with 30 comparisons: 5 with centres, 25 with vectors." },
     ]);
   });
 
@@ -120,9 +120,9 @@ describe("a drawing in which something can be changed", () => {
   it("Two-part clusters: twice the centers make four times the cells, and as many of those hold less", () => {
     open("imi");
     expect(atEach(SETTINGS.imi_bits.label)).toEqual([
-      { value: 1, found: 3, missed: 0, words: "4 centers make 4 cells, and 2 of them are searched. Finds all 3 nearest with 18 comparisons: 4 with centers, 14 with vectors." },
-      { value: 2, found: 2, missed: 1, words: "8 centers make 16 cells, and 2 of them are searched. Finds 2 of the 3 nearest with 12 comparisons: 8 with centers, 4 with vectors." },
-      { value: 3, found: 2, missed: 1, words: "16 centers make 64 cells, and 2 of them are searched. Finds 2 of the 3 nearest with 18 comparisons: 16 with centers, 2 with vectors." },
+      { value: 1, found: 3, missed: 0, words: "4 centres make 4 cells, and 2 of them are searched. Finds all 3 nearest with 18 comparisons: 4 with centres, 14 with vectors." },
+      { value: 2, found: 2, missed: 1, words: "8 centres make 16 cells, and 2 of them are searched. Finds 2 of the 3 nearest with 12 comparisons: 8 with centres, 4 with vectors." },
+      { value: 3, found: 2, missed: 1, words: "16 centres make 64 cells, and 2 of them are searched. Finds 2 of the 3 nearest with 18 comparisons: 16 with centres, 2 with vectors." },
     ]);
   });
 
@@ -191,7 +191,7 @@ describe("a drawing with nothing to change", () => {
     // Three layers, and on two of them the same vectors come up again. Those are compared once.
     expect(COMPARED.flat().length).toBeGreaterThan(12);
     expect(words("hnsw")).toBe("Finds all 3 nearest with 12 comparisons.");
-    expect(words("ivfhnsw")).toBe("Meets 7 of the 11 centers. Finds all 3 nearest with 11 comparisons: 7 with centers, 4 with vectors.");
+    expect(words("ivfhnsw")).toBe("Meets 7 of the 11 centres. Finds all 3 nearest with 11 comparisons: 7 with centres, 4 with vectors.");
   });
 
   it("shows the stations of Your own in their order, with what the lab offers at each, and the check after them", () => {
@@ -208,7 +208,7 @@ describe("every drawing", () => {
 
   it("names the signs in it, and speaks of a miss only where there can be one", () => {
     expect(signs("flat")).toEqual(["The question", "Compared", "Found"]);
-    expect(signs("ivf")).toEqual(["The question", "Center", "Compared", "Found", "Missed"]);
+    expect(signs("ivf")).toEqual(["The question", "Centre", "Compared", "Found", "Missed"]);
     expect(signs("trees")).toEqual(["The question", "Plane", "Compared", "Found", "Missed"]);
     expect(signs("hnsw")).toEqual(["The question", "The way it took", "Compared", "Found"]);
   });

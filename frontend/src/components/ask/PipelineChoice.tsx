@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatNumber, plural } from "@/lib/utils/format";
 import { Picked } from "./Picked";
 
-const AS_THE_SITE = "As the site does it";
+const AS_THE_SITE = "Default";
 /** Coming back to the page asks the server at most this often. */
 const QUIET_MS = 15_000;
 /** From so many calls on it is said how many are left today. */
@@ -68,13 +68,13 @@ export function PipelineNote() {
   const last = conversation?.turns.at(-1)?.pipeline;
   if (!list) {
     if (problem?.of !== "reading") return null;
-    return <p className="w-full leading-snug">Your pipelines could not be loaded, so questions go as the site does it. <button type="button" onClick={() => void read()} className="link">Try again</button></p>;
+    return <p className="w-full leading-snug">Couldn’t load your pipelines. Using the default. <button type="button" onClick={() => void read()} className="link">Try again</button></p>;
   }
   if (!list.length && !lost && !last) return null;
   const deleted = lost ?? (last && !inUse && !list.some(({ id }) => id === last.id) ? last.name : null);
   const lines = [
-    problem?.of === "choosing" && <>The server did not keep this choice, so it counts only until you load the page again. {problem.message}</>,
-    deleted !== null && <>“<bdi>{deleted}</bdi>” was deleted. Questions go as the site does it now.</>,
+    problem?.of === "choosing" && <>Couldn’t save this choice. It lasts until reload. {problem.message}</>,
+    deleted !== null && <>“<bdi>{deleted}</bdi>” was deleted. Using the default now.</>,
     inUse && notMade(inUse.set, last?.id === inUse.id),
     list.length > 0 && left !== null && left <= FEW && <>{left ? plural(left, "call") : "No calls"} to the chat model left today.</>,
   ].filter(Boolean);
@@ -84,10 +84,10 @@ export function PipelineNote() {
 
 /** What a pipeline with passages of its own does not search yet. Every answer that `went` through it says so itself, and the line does not come and go with each. */
 function notMade({ state, made, of, stale }: SavedPipeline["set"], went: boolean): React.ReactNode {
-  if (state === "to_make") return <>The passages that it searches are not made yet. <Build>Make them in Build</Build> first.</>;
+  if (state === "to_make") return <>Its passages aren’t built yet. <Build>Open Build</Build> first.</>;
   if (went) return null;
-  if (state === "making") return <>{of ? `${formatNumber(made)} of its ${plural(of, "passage")}` : plural(made, "passage")} {(of ?? made) === 1 ? "is" : "are"} made, the rest is not searched yet. <Build>Go on in Build</Build>.</>;
-  return stale > 0 && <>{plural(stale, "file")} {stale === 1 ? "is" : "are"} not searched yet, because the passages for {stale === 1 ? "it" : "them"} are not made. <Build>Make them in Build</Build>.</>;
+  if (state === "making") return <>{of ? `${formatNumber(made)} of its ${plural(of, "passage")}` : plural(made, "passage")} {(of ?? made) === 1 ? "is" : "are"} built, the rest aren’t searched yet. <Build>Resume in Build</Build>.</>;
+  return stale > 0 && <>{plural(stale, "file")} {stale === 1 ? "isn’t" : "aren’t"} searched yet, since {stale === 1 ? "its" : "their"} passages aren’t built. <Build>Open Build</Build>.</>;
 }
 
 /** Which pipeline an answer went through: by its name of today, or by the one it had when it was deleted. */

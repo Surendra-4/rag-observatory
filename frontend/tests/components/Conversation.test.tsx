@@ -92,7 +92,7 @@ describe("follow-up questions", () => {
     await act(async () => { render(<AskProvider><Start /></AskProvider>); });
     const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
     await press("Copy");
-    expect(screen.getByRole("status")).toHaveTextContent("It could not be copied. Select the text and copy it yourself.");
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn’t copy it. Select the text and copy it yourself.");
     await press("Not copied");
     expect(write).toHaveBeenLastCalledWith("Three weeks at most [1].");
     expect(screen.getByRole("status")).toHaveTextContent("Copied.");

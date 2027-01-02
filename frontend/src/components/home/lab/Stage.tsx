@@ -25,8 +25,8 @@ export function codeFailed(cause: Error): Error {
   // The bundler's name for a script that did not load. A browser does not say whether the line was down or the server no
   // longer has it, which is so after an update. Any other error comes from a script that did load.
   return new Error(cause.name === "ChunkLoadError"
-    ? "The lab did not arrive. Check your connection and try again. If that does not help, load the page again."
-    : "Something in the lab itself broke. Load the page again.", { cause });
+    ? "The demo didn’t load. Check your connection and try again."
+    : "The demo crashed. Reload the page.", { cause });
 }
 
 /** Asks for the code and the vectors at the same time. */

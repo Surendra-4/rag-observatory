@@ -56,7 +56,7 @@ it("shows on the home page's example where the question landed, once someone ope
   online = false;
   fireEvent.click(screen.getByRole("button", { name: "Show the map" }));
   const alert = await screen.findByRole("alert", undefined, SOON);
-  expect(alert).toHaveTextContent("The map could not be drawnThe example did not arrive. Check your connection and try again.");
+  expect(alert).toHaveTextContent("Couldn’t draw the mapCouldn’t load the example. Check your connection and try again.");
   online = true;
   fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
 

@@ -36,10 +36,10 @@ export function ExportButtons(exported: Exported) {
   const show = (what: "elsewhere" | "link") => { setTimes((n) => n + 1); setOpen(what); };
   return (
     <>
-      <Button variant="secondary" onClick={() => show("elsewhere")}>Take it elsewhere</Button>
+      <Button variant="secondary" onClick={() => show("elsewhere")}>Export</Button>
       <Button variant="secondary" onClick={() => show("link")}>Share a link</Button>
       <Elsewhere key={`elsewhere-${times}`} open={open === "elsewhere"} onClose={close} {...exported} />
-      <Sheet open={open === "link"} onClose={close} title="Share a link" description="Whoever opens it sees what the pipeline does, and can take a copy of it.">
+      <Sheet open={open === "link"} onClose={close} title="Share a link" description="Anyone with the link can view and copy it.">
         {open === "link" && <ALink key={times} {...exported} />}
       </Sheet>
     </>
@@ -68,7 +68,7 @@ function Typed({ title, typed, names, note, tick }: {
 // ---- As a file or as code ------------------------------------------------ //
 
 const FORMS = [
-  { as: "file", name: "A file", what: "Every setting, as JSON. This site reads it back, and so does a copy of it on your own computer." },
+  { as: "file", name: "A file", what: "All settings as JSON. Import it here or into your own copy." },
   { as: "langchain", name: "LangChain", what: "One file of Python that cuts, searches and answers as this pipeline does, with LangChain." },
   { as: "llamaindex", name: "LlamaIndex", what: "The same with LlamaIndex." },
 ] as const;
@@ -105,7 +105,7 @@ function Elsewhere({ open, onClose, id, pipeline, saved, names }: Exported & { o
   const near = text && as !== "file" ? nearIn(text) : [];
   return (
     <Sheet
-      open={open} onClose={onClose} title="Take it elsewhere" description="As a file for this site, or as Python that does the same on your own computer."
+      open={open} onClose={onClose} title="Export" description="A file for this site, or Python you can run yourself."
       // One and the same button all the way, so that the keyboard keeps its place.
       footer={(
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -126,7 +126,7 @@ function Elsewhere({ open, onClose, id, pipeline, saved, names }: Exported & { o
             ))}
           </div>
         </fieldset>
-        {as !== "file" && <p className="text-pretty text-fg-muted">The file says at its top what does the same there, what goes along as a function of ours, and what is only close. It reads the key of the chat model from your environment and holds none. Parts of it are from this project and stay under its license, as its first lines say.</p>}
+        {as !== "file" && <p className="text-pretty text-fg-muted">The top of the file says which parts work the same, which use this project’s code and which only come close. It reads your model key from the environment and holds none. Code from this project stays under its licence.</p>}
         {near.length > 0 && (
           <Note title={near.length === 1 ? "One choice only comes close there" : `${near.length} choices only come close there`}>
             <dl className="mt-1.5 space-y-3">
@@ -135,11 +135,11 @@ function Elsewhere({ open, onClose, id, pipeline, saved, names }: Exported & { o
           </Note>
         )}
         <Typed
-          title="What you typed" typed={typedIn(pipeline)} names={names} note="Your own words, and what names your files. It is left out unless you tick the box."
+          title="What you typed" typed={typedIn(pipeline)} names={names} note="Your text and file names are left out unless you tick this."
           tick={{ label: "Put these into it", on: withTyped, change: (on) => change(() => setWithTyped(on)) }}
         />
-        {!saved && <Note tone="warning" title="Save your changes first">What leaves is the pipeline as it is saved.</Note>}
-        <ErrorBox error={error} title="It could not be made" />
+        {!saved && <Note tone="warning" title="Save your changes first">Only the saved version is exported.</Note>}
+        <ErrorBox error={error} title="Couldn’t make it" />
         {typeof text === "string" && <CodeBlock label={made!.file_name ?? ""} text={text} lines={18} />}
       </div>
     </Sheet>
@@ -169,18 +169,18 @@ function ALink({ pipeline, names }: Exported) {
 
   return (
     <div className="space-y-6">
-      <Field label="The link" htmlFor={id} hint="The settings stand in the link itself, and the site is not told. So it cannot be taken back, and later changes of yours do not reach it.">
+      <Field label="The link" htmlFor={id} hint="The settings are in the link itself and the site never sees them. You can’t take it back or update it.">
         <Input ref={field} id={id} readOnly value={link} spellCheck={false} className="font-mono text-sm" onFocus={(e) => markAll(e.currentTarget)} onClick={(e) => { const pressed = e.currentTarget; window.setTimeout(() => markAll(pressed)); }} />
       </Field>
       <div>
         <Button onClick={() => void copy()}>Copy the link</Button>
-        <p role="status" className="mt-2 text-sm font-medium">{{ "": "", copied: "The link is copied.", failed: "It could not be copied. It is selected above, so you can copy it yourself." }[state]}</p>
+        <p role="status" className="mt-2 text-sm font-medium">{{ "": "", copied: "The link is copied.", failed: "Couldn’t copy it. It’s selected above, so you can copy it yourself." }[state]}</p>
       </div>
       <Typed
         title="What you typed" typed={typed.filter((one) => fitsInALink(one.id))} note="Your own words. They are left out unless you tick the box, and then anyone who has the link can read them."
         tick={{ label: "Put these words into the link", on: withTyped, change: (on) => { setWithTyped(on); setState(""); } }}
       />
-      <Typed title="What stays here" typed={typed.filter((one) => !fitsInALink(one.id))} names={names} note="A link never holds your files, a day, or the name of the pipeline." />
+      <Typed title="What stays here" typed={typed.filter((one) => !fitsInALink(one.id))} names={names} note="Links never include your files, dates or the pipeline’s name." />
     </div>
   );
 }

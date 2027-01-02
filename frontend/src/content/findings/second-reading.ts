@@ -147,7 +147,7 @@ export const post: Post = {
       blocks: [
         {
           type: "try",
-          text: "Ask something about your own files. Press *Show the steps* under the answer and open *Second reading*. It shows which passages moved, and how far. If you run the server yourself, it also shows how long that took. Look for one that fell and should not have.",
+          text: "Ask something about your own files. Press *How this answer was made* under the answer and open *Second reading*. It shows which passages moved, and how far. If you run the server yourself, it also shows how long that took. Look for one that fell and should not have.",
           href: "/ask",
           label: "Ask your files",
         },

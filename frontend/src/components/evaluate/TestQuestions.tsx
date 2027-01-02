@@ -42,8 +42,8 @@ export function TestQuestions({ onChoose, onEdit, quiet }: { onChoose: (way: Way
   return (
     <RoomPart
       id="test-questions"
-      description={!none ? "Questions whose answers you know, with the words of your files that hold them."
-        : open.answer ? <>“{open.answer.entry.name}” has no questions yet. There are three ways to make some.</> : "A question whose answer you know, and the words of a file that hold it. There are three ways to make some."}
+      description={!none ? "Questions you know the answers to, linked to the text that answers them."
+        : open.answer ? <>“{open.answer.entry.name}” has no questions yet. There are three ways to make some.</> : "A question you know the answer to, and the words in a file that answer it. There are three ways to make some."}
     >
       {(many || (open.answer && !none)) && <WhichSet />}
       {open.error ? <ErrorBox title="This test set did not load" error={open.error} onRetry={() => void room.openSet(open.id!)} className="max-w-[44rem]" />

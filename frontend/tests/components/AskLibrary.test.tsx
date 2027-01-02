@@ -51,8 +51,8 @@ function keepOne(file: string) {
   keepOpenHere("asha", id);
 }
 
-const LOST = "Your files could not be loaded";
-const STALE = "The list of your files could not be updated";
+const LOST = "Couldn’t load your files";
+const STALE = "Couldn’t refresh your files";
 const heading = () => screen.getByRole("heading", { level: 1 });
 const yourFiles = () => within(screen.getByRole("region", { name: "Your files" }));
 
@@ -119,7 +119,7 @@ describe("when the list of files cannot be read", () => {
     list = listed("pets");
     expect(screen.getByRole("alert")).toHaveTextContent(LOST + REASON);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
-    expect(screen.getByText("The file it looked in has been deleted, so it can’t be followed up.")).toBeInTheDocument();
+    expect(screen.getByText("You can’t follow up because that file was deleted.")).toBeInTheDocument();
   });
 
   it("can still look in the one file of the conversation on screen, and calls it by its name", async () => {
@@ -141,7 +141,7 @@ describe("a room without files", () => {
     list = listed();
     status = () => ({ library_problem: sentence });
     await open();
-    expect(heading()).toHaveTextContent("Nothing can be asked right now.");
+    expect(heading()).toHaveTextContent("You can’t ask right now.");
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
     expect(screen.queryByText(FIRST)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
@@ -151,7 +151,7 @@ describe("a room without files", () => {
     list = listed();
     status = down;
     await open();
-    expect(screen.getByRole("alert")).toHaveTextContent("The library could not be checked, so files may be missing here" + REASON);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t refresh your files, so some may be missing" + REASON);
     status = () => ({ library_problem: null });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
     expect(screen.queryByRole("alert")).toBeNull();

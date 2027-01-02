@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IngestForm } from "@/components/ingest/IngestForm";
-import { statusApi, type StatusResponse } from "@/lib/api";
+import { ingestApi, statusApi, type StatusResponse } from "@/lib/api";
 import { UploadsProvider } from "@/lib/uploads/UploadsContext";
 import { standInForFetch, type Sent } from "../unit/studyServer";
 
@@ -36,9 +36,9 @@ it("says which files are read and how large one may be before any is chosen", as
 
 it("says before anything is added that passages go to the chat model, and where to read what is kept", async () => {
   await open(true);
-  const said = () => screen.getByText(/^When you ask about a file/);
-  expect(said()).toHaveTextContent("When you ask about a file, the passages that fit go to the chat model. What is kept and sent");
-  expect(screen.getByRole("link", { name: "What is kept and sent" })).toHaveAttribute("href", "/privacy");
+  const said = () => screen.getByText(/^Matching passages are sent/);
+  expect(said()).toHaveTextContent("Matching passages are sent to the chat model when you ask. Privacy");
+  expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   fireEvent.click(screen.getByRole("button", { name: "Paste text instead" }));
   expect(said()).toBeInTheDocument();
 });
@@ -46,10 +46,10 @@ it("says before anything is added that passages go to the chat model, and where 
 it("lets the admin of a server of one's own add files that are on it, and says what came of each", async () => {
   await open(false);
   fireEvent.click(screen.getByRole("button", { name: FROM_SERVER }));
-  expect(screen.queryByRole("button", { name: "Add to the library" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Paths on the server"), { target: { value: "/data/Lease.pdf\n\n  /data/Gas bill.pdf " } });
   fireEvent.click(screen.getByLabelText("Share with everyone on this server"));
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(sent.filter((s) => s.path === "/api/v1/ingest/paths").map((s) => s.body)).toEqual([{ paths: ["/data/Lease.pdf", "/data/Gas bill.pdf"], reset: false, share: true }]);
   expect(screen.getByRole("status")).toHaveTextContent("Added 1 file, 40 passages.Ask a question1 file wasn’t added:Gas bill.pdfThere is no such file.");
   expect(screen.getByLabelText("Paths on the server")).toHaveValue("");
@@ -62,7 +62,7 @@ it("says why one of them was not added as the server says it, and opens what the
   await open(false);
   fireEvent.click(screen.getByRole("button", { name: FROM_SERVER }));
   fireEvent.change(screen.getByLabelText("Paths on the server"), { target: { value: "/data/Gas bill.pdf" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(screen.getByRole("status")).toHaveTextContent(`Nothing was added.1 file wasn’t added:Gas bill.pdf${reason}`);
   expect(screen.getByText("[Errno 2] No such file or directory").closest("details")).not.toHaveAttribute("open");
 });
@@ -73,9 +73,9 @@ it("does not send a title that is longer than the server takes, and says so at t
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Guests may stay for three weeks." } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "t".repeat(2001) } });
   expect(screen.getByLabelText("Title")).toHaveAccessibleDescription("A title can have at most 2,000 characters. Shorten it to add the text. 2,001 of 2,000 characters");
-  expect(screen.getByRole("button", { name: "Add to the library" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "t".repeat(2000) } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the library" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
   expect(sent.filter((s) => s.path === "/api/v1/ingest/text").map((s) => (s.body as { metadatas: Array<{ document_name: string }> }).metadatas[0].document_name.length)).toEqual([2000]);
 });
 
@@ -106,4 +106,49 @@ it("keeps the choice to share, and empties the whole server first, where nobody 
   fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Guests may stay for three weeks." } });
   expect(screen.getByLabelText("Share with everyone on this server")).toBeInTheDocument();
   expect(screen.getByLabelText("Delete every file on this server first, other people’s too")).toBeInTheDocument();
+});
+
+const drop = async (...files: File[]) => {
+  await act(async () => { fireEvent.drop(screen.getByRole("button", { name: /^Drop files here/ }), { dataTransfer: { files } }); });
+};
+const ofSize = (name: string, size: number): File => Object.defineProperty(new File(["x"], name), "size", { value: size }) as File;
+const BUTTON = "Add";
+/** The one account here keeps one queue for the whole file, so each upload has to end. */
+const takes = () => vi.spyOn(ingestApi, "ingestFiles").mockResolvedValue({ successes: ["Gas bill.txt"], failures: [], chunks: 1, documents_ingested: 1, request_id: "r" });
+
+it("adds what a member chooses as it is chosen, and says so beforehand: there is nothing to decide first", async () => {
+  who.is_admin = false;
+  const ingest = takes();
+  await open(true);
+  expect(screen.getByText(/^PDF, Word, Excel/)).toHaveTextContent("A file is added as soon as you choose it.");
+
+  await drop(ofSize("Gas bill.txt", 1024));
+  expect(ingest.mock.calls.map(([files]) => files.map((f) => f.name))).toEqual([["Gas bill.txt"]]);
+  expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
+  expect(screen.queryByText("Gas bill.txt")).toBeNull(); // it is the dock's now
+});
+
+it("keeps a member's choice back where one file is over the limit, and says which, until they press the button", async () => {
+  who.is_admin = false;
+  const ingest = takes();
+  await open(true);
+  await drop(ofSize("Gas bill.txt", 1024), ofSize("Film.pdf", 40 * 1024 * 1024));
+  expect(ingest).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("Film.pdf is 40 MB.");
+  expect(screen.getByRole("button", { name: BUTTON })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove Film.pdf" }));
+  expect(ingest).not.toHaveBeenCalled(); // the list stands, and the button is theirs to press
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: BUTTON })); });
+  expect(ingest).toHaveBeenCalledTimes(1);
+});
+
+it("waits with the admin's choice, who has options to set before it goes", async () => {
+  const ingest = takes();
+  await open(true);
+  expect(screen.getByText(/^PDF, Word, Excel/)).not.toHaveTextContent("as soon as you choose");
+  await drop(ofSize("Gas bill.txt", 1024));
+  expect(ingest).not.toHaveBeenCalled();
+  expect(screen.getByText("More options")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: BUTTON })).toBeEnabled();
 });

@@ -6,12 +6,13 @@
 import { exampleOf } from "@/components/learn/course/exampleOf";
 import { promptOf } from "@/components/learn/course/promptOf";
 import { experimentsOf } from "@/components/learn/course/experimentOf";
+import { findingOf } from "@/components/learn/course/findingOf";
 import { CUTTING_CAPTION } from "@/components/learn/drawings/CuttingDrawing";
 import { MERGE_CAPTION } from "@/components/learn/drawings/MergeDrawing";
-import { POSTS } from "@/content/findings";
-import { firstSentence, plainText, type Piece } from "@/lib/findings/text";
+import type { Piece } from "@/lib/findings/text";
 import { chapterName } from "@/lib/learn/addresses";
-import { LEAVES_OUT, MEASURED_IN, SUM, TRY_IT, alike, cellsOf, readSaid, say, type Block as ChapterBlock, type Chapter, type FigureId, type Said, type Text } from "@/lib/learn/course";
+import type { Experiment } from "@/lib/learn/guide";
+import { ABLE, LEAVES_OUT, MEASURED_IN, TRY_IT, alike, cellsOf, lastWords, readSaid, say, type Block as ChapterBlock, type Chapter, type FigureId, type Said, type Text } from "@/lib/learn/course";
 import { FOUR_CUTS } from "@/lib/learn/cutting";
 import { toFinding } from "@/lib/learn/findings";
 import { ASKED, FOUND, MISSED, verdictOn, wordsOf } from "@/lib/learn/measuring";
@@ -50,7 +51,7 @@ function step(id: StepId): Block[] {
     ...(CAPTIONS[id] ? [p(strong("Figure:"), ` ${CAPTIONS[id]}`)] : []),
     p(strong("Setting:"), ` ${setting}`),
     ...(leftOut ? [p(strong("When it is left out:"), ` ${leftOut}`)] : []),
-    p(strong("Try this:"), ` Look at ${look.charAt(0).toLowerCase()}${look.slice(1)}`),
+    p(strong("What to look for:"), ` ${look}`),
     p(strong("Words to know:"), ` ${words.map((word) => withTerm(termOf(word).name, termOf(word).term)).join(", ")}`),
   ];
 }
@@ -93,30 +94,37 @@ function blocksOf(block: ChapterBlock): Block[] {
     }
     case "step": return step(block.id);
     case "kinds": return textOfKinds();
-    case "sum": return [list((Object.keys(SUM) as (keyof typeof SUM)[]).map((key) => [strong(`${SUM[key]}:`), " ", ...rich(block[key])]))];
+    case "sum": return lastWords(block).map((said) => p(...said.flatMap((text, i) => [...(i ? [" "] : []), ...rich(text)])));
   }
 }
 
+/** An experiment of the lab guide, as the end of a chapter gives it. */
+const experiment = ({ title, learn, room, steps, notice }: Experiment): Block[] => [
+  heading(3, title), p(strong(learn)),
+  p(strong("What to do"), ", in ", link(absolute(room.href), room.name), ":"), list(steps.map((text) => [text]), true),
+  p(strong("What to notice."), ` ${notice}`),
+];
+
 /** All of a chapter under its title. */
 export function textOfChapter(chapter: Chapter): Block[] {
-  const { line, sections, leavesOut, tryIt, measured } = chapter;
+  const { line, able, sections, leavesOut, tryIt, measured } = chapter;
+  const [first, ...others] = experimentsOf(chapter);
+  const found = measured.by.length ? findingOf(measured.by[0]) : null;
   return [
     p(...rich(line)),
+    p(strong(ABLE), " ", ...rich(able)),
+    ...(found ? [p(strong(`${MEASURED_IN.title}:`), " ", link(absolute(found.href), found.label), ` ${found.said}`)] : []),
     ...sections.flatMap(({ title, blocks }) => [heading(2, title), ...blocks.flatMap(blocksOf)]),
-    heading(2, LEAVES_OUT), list(leavesOut.map(rich)),
-    heading(2, TRY_IT.title),
-    ...experimentsOf(chapter).flatMap(({ title, learn, room, steps, notice }) => [
-      heading(3, title), p(strong(learn)),
-      p(strong("What to do"), ", in ", link(absolute(room.href), room.name), ":"), list(steps.map((text) => [text]), true),
-      p(strong("What to notice."), ` ${notice}`),
-    ]),
-    ...("text" in tryIt ? [p(...rich(tryIt.text)), p(link(absolute(tryIt.href), tryIt.label))] : []),
     heading(2, MEASURED_IN.title),
     ...(measured.by.length ? [list(measured.by.map((slug) => {
-      const { answer, results } = POSTS.find((post) => post.slug === slug)!;
-      const { href, label } = toFinding(slug);
-      return [link(absolute(href), label), ` ${plainText(firstSentence(answer), results.facts)}`];
+      const { href, label } = findingOf(slug);
+      return [link(absolute(href), label)];
     }))] : []),
     p(...rich(measured.not)),
+    heading(2, LEAVES_OUT), p(...leavesOut.flatMap((text, i) => [...(i ? [" "] : []), ...rich(text)])),
+    heading(2, TRY_IT.title),
+    ...(first ? experiment(first) : []),
+    ...("text" in tryIt ? [p(...rich(tryIt.text)), p(link(absolute(tryIt.href), tryIt.label))] : []),
+    ...others.flatMap(experiment),
   ];
 }

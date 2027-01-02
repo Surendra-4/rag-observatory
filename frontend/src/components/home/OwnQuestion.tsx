@@ -9,29 +9,35 @@ import { keepForLater } from "@/lib/ask/pendingQuestion";
 import { roomFor } from "@/lib/ask/question";
 import { cn } from "@/lib/utils/cn";
 import { composing } from "@/lib/utils/composing";
-import { sameAs, useAsked } from "./asked";
+import { sameAs, useAsked, type Choice } from "./asked";
 import { RoomLink, useSignedIn } from "./WayIn";
+import { WholeQuestions } from "./WholeQuestions";
 
 /** A question of the visitor's own. It is kept until they are in; one of the example's is answered on the card at the top. */
 export function OwnQuestion() {
   const signedIn = useSignedIn();
-  const { questions, ask } = useAsked();
+  const { questions, ask, read } = useAsked();
   const [text, setText] = React.useState("");
   const [said, setSaid] = React.useState<"own" | "kept" | null>(null);
   const field = React.useRef<HTMLTextAreaElement>(null);
 
   // What is kept for later is sent as it is: one that is too long would be refused then.
   const room = roomFor("question", text);
+  /** Answers one of the five on the card at the top, at reading size. */
+  const answer = (choice: Choice) => {
+    setSaid(null);
+    read();
+    ask(choice);
+    const card = document.getElementById("example");
+    card?.focus({ preventScroll: true });
+    intoView(card, "start");
+  };
   const submit = () => {
     const question = text.trim();
     if (!question || room.refusal) return field.current?.focus();
     const known = sameAs(question, questions);
     if (!known) return setSaid(!signedIn && keepForLater(question) ? "kept" : "own");
-    setSaid(null);
-    ask(known);
-    const card = document.getElementById("example");
-    card?.focus({ preventScroll: true });
-    intoView(card, "start");
+    answer(known);
   };
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); submit(); }}>
@@ -42,7 +48,7 @@ export function OwnQuestion() {
         <span className={cn("field grid min-w-0 flex-1 !p-0 [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:px-4 [&>*]:py-[0.8125rem] [&>*]:leading-6", room.refusal ? "!border-danger" : "focus-within:border-accent")}>
           <span aria-hidden="true" className="invisible whitespace-pre-wrap break-words">{text}{" "}</span>
           <textarea
-            ref={field} id="own-question" rows={1} value={text} dir="auto" autoComplete="off" enterKeyHint="send" placeholder="What do you want to know from them?"
+            ref={field} id="own-question" rows={1} value={text} dir="auto" autoComplete="off" enterKeyHint="send" placeholder="Type your question"
             aria-invalid={!!room.refusal || undefined} aria-describedby={room.count ? "own-question-length" : undefined}
             onChange={(e) => { setText(e.target.value); setSaid(null); }}
             onKeyDown={(e) => {
@@ -57,17 +63,21 @@ export function OwnQuestion() {
         <Button type="submit" variant="ask" size="lg" className="sm:self-end">Ask</Button>
       </div>
       <Length id="own-question-length" {...room} className="mt-2" />
+      {!signedIn && !said && <p className="mt-2 text-sm text-fg-muted [[data-signed-in]_&]:hidden">Without an account, only the five sample questions get answers.</p>}
       <p role="status" className={said ? "mt-4 leading-relaxed" : undefined}>
-        {said && (
-          <>
-            Only the example’s five questions are answered here.{" "}
-            {signedIn
-              ? <><Link href="/ask" className="link">Ask your own files</Link> anything.</>
-              // On to Ask, where the question that is kept stands in the box.
-              : <><RoomLink room="/ask" className="link">Load your own files</RoomLink> to ask yours.{said === "kept" && " It is kept for you until then."}</>}
-          </>
-        )}
+        {said && "Only the five sample questions get answers here. Pick one:"}
       </p>
+      {said && (
+        <>
+          <WholeQuestions label="Questions that work here" questions={questions} chosen="" onChoose={answer} className="mt-3" />
+          <p className="mt-4 leading-relaxed">
+            {signedIn
+              ? <><Link href="/ask" className="link">Ask your own files</Link>.</>
+              // On to Ask, where the question that is kept stands in the box.
+              : <><RoomLink room="/ask" className="link">Add your files</RoomLink> to ask your own. That needs an account, which costs nothing.{said === "kept" && " This question is saved till then."}</>}
+          </p>
+        </>
+      )}
     </form>
   );
 }

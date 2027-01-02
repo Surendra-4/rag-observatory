@@ -52,7 +52,7 @@ export function nameOf(passage: StepPassage): { title: string; detail?: string }
 const took = (ms: number | null | undefined): string => (ms == null ? "" : ` · ${formatTime(ms)}`);
 
 function questionLine({ asked, searched, reworded }: QuestionStep): string {
-  const how = searched === asked ? "Searched for as you asked it" : `Restated as “${searched}”`;
+  const how = searched === asked ? "Searched as typed" : `Restated as “${searched}”`;
   if (!reworded.ran) return how;
   const imagined = reworded.imagined_answers.length ? ` and ${plural(reworded.imagined_answers.length, "imagined answer")}` : "";
   return `${how}, in ${plural(reworded.phrasings.length, "wording")}${imagined}`;
@@ -91,7 +91,7 @@ function sentOnLine({ sent_on, merge, chosen }: SearchSteps): string {
 }
 
 /** Why there is no answer, when the server gives no reason in words. */
-const ENDED_BADLY = { declined: "A safety check stopped the model.", empty: "The model wrote nothing.", failed: "The model could not be reached, or broke off." } as const;
+const ENDED_BADLY = { declined: "A safety check stopped the model.", empty: "The model wrote nothing.", failed: "The model couldn’t be reached, or broke off." } as const;
 
 export function endingOf({ ended, message }: AnswerStep): string {
   if (ended === "declined" || ended === "empty" || ended === "failed") return message || ENDED_BADLY[ended];
@@ -103,7 +103,7 @@ const LEFT: Record<Exclude<Standing, "running">, string | undefined> = {
   over: undefined,
   stopped: "You stopped the answer before this.",
   broken: "The connection broke before this.",
-  refused: "It did not get this far.",
+  refused: "Never reached.",
 };
 
 function promptLine({ steps, standing }: { steps: StepsSoFar; standing: Standing }): Line {
@@ -206,9 +206,9 @@ export function journeyOf(id: string, steps: SearchSteps): string {
 const foundBy = (lists: readonly RankedList[]): number => new Set(lists.flatMap((list) => list.passages.map((passage) => passage.chunk_id))).size;
 
 /**
- * What the search did, in counts, for the one line under an answer: "Searched 281 passages: 10 by meaning + 10 by words,
- * merged 20, read 10 again, used 3". `among`: how many there were to search, where that is known. `cited`: how many the
- * answer names; without any, what it was given is counted.
+ * What the search did, in counts, for the line above the steps: "Searched 281 passages: 10 by meaning + 10 by words,
+ * merged 20, read 10 again, sent 3 to the model, 2 cited in the answer". `among`: how many there were to search, where
+ * that is known. `cited`: how many the answer names.
  */
 export function countsOf(steps: SearchSteps, { among, cited, searchOnly }: { among: number | null; cited: number; searchOnly?: boolean }): string {
   const { meaning_search, word_search, merge, second_reading, sent_on } = steps;
@@ -219,9 +219,11 @@ export function countsOf(steps: SearchSteps, { among, cited, searchOnly }: { amo
   const kept = formatNumber(sent_on.passages.length);
   return `${among ? `Searched ${plural(among, "passage")}: ` : "Found "}${[
     searches,
-    !onlySearch(steps) && `merged ${formatNumber(merge.passages.length)}`,
+    !onlySearch(steps) && `${formatNumber(merge.passages.length)} after merging`,
     second_reading.ran && `read ${formatNumber(second_reading.passages.length)} again`,
-    cited ? `used ${formatNumber(cited)}` : `${searchOnly ? "kept" : "sent on"} ${kept}`,
+    // One way of counting: what the model was given, and how many of those the answer cites.
+    searchOnly ? `kept ${kept}` : `sent ${kept} to the model`,
+    !searchOnly && cited > 0 && `${formatNumber(cited)} cited in the answer`,
   ].filter(Boolean).join(", ")}`;
 }
 
@@ -261,7 +263,7 @@ export function countOf(id: ThreadStepId, { meaning_search, word_search, merge, 
     case "merge": return plural(merge.passages.length, "passage");
     case "second_reading": return plural(second_reading.passages.length, "passage");
     case "sent_on": return `${plural(sent_on.passages.length, "passage")} kept`;
-    case "answer": return `${plural(sent_on.passages.length, "passage")} sent on`;
+    case "answer": return `${plural(sent_on.passages.length, "passage")} sent to the model`;
     default: return "";
   }
 }

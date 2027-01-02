@@ -40,12 +40,14 @@ export function MainAction() {
         <HowFar going={going} />
         {settings && (
           <>
+            {/* For whoever does not know the word on the button. */}
+            <p className="text-sm">{indexName(FIRST)} sorts your passages into groups by meaning, called cells, so a search reads only the nearest ones.</p>
             <p className="text-sm text-fg-muted">{inALine({ kind: FIRST, count, dim, settings })}</p>
             <PageWillWait choices={[{ kind: FIRST, settings }]} />
           </>
         )}
         {built && !building && <WhatItDid />}
-        <ErrorBox className="mt-3" title="It could not be built" error={error} />
+        <ErrorBox className="mt-3" title="Couldn’t build it" error={error} />
       </div>
     </div>
   );

@@ -90,7 +90,7 @@ describe("the Indexes room", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Indexes"]);
     expect([...document.querySelectorAll("section[id]")].map(({ id }) => id)).toEqual(["build", "vectors", "your-indexes", "benchmark", "stress-test", "try", "your-own"]);
     expect(section("Build an index").getByRole("region", { name: "Your passages as vectors" })).toBeInTheDocument(); // the map is a figure in it
-    expect(section("Build an index").getByText(/It is built in this browser tab and stays there: the server never gets it/)).toBeInTheDocument();
+    expect(section("Build an index").getByText(/It’s built in this tab and never sent to the server/)).toBeInTheDocument();
   });
 
   it("has them all in its contents, from the start, and only those that are there", async () => {
@@ -149,7 +149,7 @@ describe("the Indexes room", () => {
     press("Build Clusters");
     page.rerender(<App away />);
     await act(async () => slow.give());
-    expect(screen.getByRole("status")).toHaveTextContent(`An index could not be built. ${NO_MEMORY}`);
+    expect(screen.getByRole("status")).toHaveTextContent(`Couldn’t build an index. ${NO_MEMORY}`);
   });
 
   it("still has them after a look at another room", async () => {
@@ -183,7 +183,7 @@ describe("the Indexes room", () => {
     fireEvent.click(await trying().findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "The embedding model changed, so 1 index is gone" })).toBeInTheDocument();
     expect(screen.getByText("It was built over the old vectors: Clusters, 7 cells.")).toBeInTheDocument();
-    expect(at("benchmark").getByText(/^The embedding model changed, so your indexes went, and what was measured of them\./)).toBeInTheDocument();
+    expect(at("benchmark").getByText(/^The embedding model changed, so your indexes and results were cleared\./)).toBeInTheDocument();
     await drawn(PLAIN);
     expect(screen.getByRole("region", { name: "Your passages as vectors" })).toHaveTextContent("made by multi-qa-MiniLM-L6-cos-v1.");
   });
@@ -198,7 +198,7 @@ describe("the Indexes room", () => {
     expect(await screen.findByRole("progressbar", { name: "Reading your passages again" })).toBeInTheDocument();
     answer.give();
     const failure = await screen.findByRole("alert");
-    expect(failure).toHaveTextContent("Your passages could not be read again" + "The database is asleep.");
+    expect(failure).toHaveTextContent("Couldn’t reload your passages" + "The database is asleep.");
     expect(cards()).toEqual(["Clusters, 7 cells"]);
     await drawn(/50 passages from 2 files, sorted into 7 cells/);
     press("Build Graph");
@@ -233,7 +233,7 @@ describe("the Indexes room", () => {
     press("Build it again");
     expect(section("Build an index").queryByRole("button", { name: "Dismiss" })).toBeNull(); // not while it is on its way
     slow.give();
-    expect(await screen.findByRole("alert")).toHaveTextContent(`It could not be built${NO_MEMORY}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Couldn’t build it${NO_MEMORY}`);
     expect(screen.getByRole("button", { name: "Build it again" })).toBeEnabled();
     expect(section("Build an index").getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
   });
@@ -268,7 +268,7 @@ describe("the Indexes room", () => {
     fireEvent.click(at("benchmark").getByRole("button", { name: "Benchmark" }));
     await at("benchmark").findByRole("button", { name: "Stop" });
     await filesChange({ lease: 30 });
-    expect(at("benchmark").getByText(/^Your files changed, so your indexes went, and what was measured of them\./)).toBeInTheDocument();
+    expect(at("benchmark").getByText(/^Your files changed, so your indexes and results were cleared\./)).toBeInTheDocument();
     expect(at("benchmark").queryByRole("button", { name: "Stop" })).toBeNull();
     expect(at("benchmark").queryByRole("table")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -304,5 +304,19 @@ describe("the Indexes room", () => {
     window.history.replaceState(null, "", "/indexes?file=pets");
     render(<App />);
     await drawn(/; only those of pets stand out/);
+  });
+});
+
+describe("with little to search", () => {
+  it("says that this is too little to tell indexes apart, and leads to vectors made up for it", async () => {
+    library = someoneNew(who, { lease: 2 });
+    await open();
+    expect(screen.getByText("You have 2 passages: too few to tell indexes apart")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "try 20,000 made-up vectors" })).toHaveAttribute("href", "#stress-test");
+  });
+
+  it("says nothing of the kind from fifty passages on", async () => {
+    await open(); // thirty and twenty
+    expect(screen.queryByText(/too few to tell indexes apart/)).toBeNull();
   });
 });

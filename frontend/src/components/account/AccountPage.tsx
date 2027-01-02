@@ -35,7 +35,7 @@ export function AccountPage() {
   ];
   return (
     <>
-      <PageHeader title="Account" description="Who you are here, how you sign in, and what is counted." />
+      <PageHeader title="Account" />
       <SettingsFrame menu={<PanelLinks parts={parts} />}>
         <div className="space-y-6">
           <Panel id="details" title="Your details">

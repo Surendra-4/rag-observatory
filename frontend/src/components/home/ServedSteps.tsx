@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { THREAD } from "@/components/ask/steps/making";
+import { Held } from "@/components/ui/Arrow";
 import { ChevronIcon } from "@/components/ui/icons";
 import { Numeral } from "@/components/ui/Numeral";
 import type { ExampleDocument } from "@/lib/example/types";
@@ -20,7 +21,7 @@ export function ServedSteps({ asked, documents }: { asked: Answered; documents: 
   return (
     <div className="thread">
       {/* The room of "Open every step". */}
-      <div className="h-9 [@media(scripting:none)]:hidden" />
+      <div className="h-11 [@media(scripting:none)]:hidden" />
       <ol aria-label="How this answer was made" className="thread-steps">
         {THREAD.map((id, i) => (
           <li key={id} className="thread-step">
@@ -29,12 +30,11 @@ export function ServedSteps({ asked, documents }: { asked: Answered; documents: 
               <div className="thread-head">
                 <div className="thread-line self-start">
                   <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                    <h3 className="min-w-0 break-words font-semibold leading-6">{STEPS[id].name}</h3>
+                    <h3 className="min-w-0 break-words font-semibold leading-6">{STEPS[id].name}<Held><ChevronIcon className="ms-1.5 inline-block align-[-0.2em] text-accent-text [@media(scripting:none)]:hidden" /></Held></h3>
                     <Term id={id} />
                   </div>
                   <p className="thread-result">{results[id]}</p>
                 </div>
-                <span aria-hidden="true" className="grid h-6 place-items-center text-fg-muted [@media(scripting:none)]:hidden"><ChevronIcon /></span>
               </div>
               <div hidden className="opens space-y-5 pb-7 pt-0.5">
                 <About id={id} />

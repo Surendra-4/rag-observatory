@@ -28,7 +28,7 @@ import { readingOf } from "./origin";
 import { LINE, Sides, type FileStepId } from "./Sides";
 
 /** From the file to what a question can find: every step the server took, each open to look into. */
-export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
+export function FileSteps({ doc, read, source, byWordsOnly, tryCut, onAsk }: {
   doc: DocumentInNumbers;
   /** Its passages, as far as they have been read. */
   read: DocumentPassages;
@@ -36,6 +36,8 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
   source: string | null | undefined;
   /** No search finds it by its meaning now. */
   byWordsOnly: boolean;
+  /** How often the trial of another cut was asked for from above; 0 while it was not. */
+  tryCut: number;
   onAsk: () => void;
 }) {
   const { setup, error, reload } = useSetup();
@@ -44,18 +46,18 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
   const onOpen = useStepsOpened("file", doc.doc_id);
   return (
     <>
-      <ErrorBox title="This server’s settings could not be loaded, so its model and its limits are missing here" error={error} onRetry={reload} className="mb-6 max-w-[44rem]" />
-      <Thread title="What happened to this file" large remember="file">
+      <ErrorBox title="Couldn’t load server settings. The model and limits are missing." error={error} onRetry={reload} className="mb-6 max-w-[44rem]" />
+      <Thread title="Processing steps" large remember="file">
         <Step onOpen={onOpen} id="read" result={doc.pages && page ? `${plural(doc.pages, page.name.toLowerCase())} gave text: ${characters}` : `${characters} of text`}>
           <ReadStep doc={doc} source={source} />
         </Step>
-        <Step onOpen={onOpen} id="cut" result={`${plural(doc.passages, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}`}>
-          <CutStep doc={doc} read={read} />
+        <Step onOpen={onOpen} id="cut" anchor="step-cut" result={`${plural(doc.passages, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}`}>
+          <CutStep doc={doc} read={read} wanted={tryCut} />
         </Step>
         <Step onOpen={onOpen} id="embed" result={`${doc.passages === 1 ? "The passage" : "Each passage"} became ${setup && !doc.words_only ? `${formatNumber(setup.embedding.dimension)} numbers` : "a list of numbers"}`}>
           <VectorStep doc={doc} />
         </Step>
-        <Step onOpen={onOpen} id="store" result={`Ready: it can be found by its words${byWordsOnly ? ", but not by its meaning" : " and by its meaning"}`}>
+        <Step onOpen={onOpen} id="store" result={`Ready for ${byWordsOnly ? "word search only" : "word and meaning search"}`}>
           <StoreStep onAsk={onAsk} />
         </Step>
       </Thread>
@@ -64,9 +66,9 @@ export function FileSteps({ doc, read, source, byWordsOnly, onAsk }: {
 }
 
 /** One of the four, named in the words of lib/learn. */
-function Step({ id, result, onOpen, children }: { id: FileStepId; result: string; onOpen: (open: boolean) => void; children: React.ReactNode }) {
+function Step({ id, anchor, result, onOpen, children }: { id: FileStepId; anchor?: string; result: string; onOpen: (open: boolean) => void; children: React.ReactNode }) {
   return (
-    <ThreadStep id={id} n={FILE_STEPS.indexOf(id) + 1} name={STEPS[id].name} {...pillOf(id)} result={result} onOpenChange={onOpen}>
+    <ThreadStep id={id} anchor={anchor} n={FILE_STEPS.indexOf(id) + 1} name={STEPS[id].name} {...pillOf(id)} result={result} onOpenChange={onOpen}>
       {children}
     </ThreadStep>
   );
@@ -130,7 +132,7 @@ function VectorStep({ doc }: { doc: DocumentInNumbers }) {
         />
       }
     >
-      {doc.words_only ? <p className={LINE}>Another embedding model than the one in use now made the vectors of this file. Vectors of two models cannot be compared, so these are not shown here.</p> : <StepPart
+      {doc.words_only ? <p className={LINE}>These vectors came from a different embedding model, so they can’t be compared and aren’t shown.</p> : <StepPart
         title={`The vector of passage ${formatNumber(n)}`}
         aside={doc.passages > 1 && (
           <span className="-my-2 flex items-center">
@@ -140,7 +142,7 @@ function VectorStep({ doc }: { doc: DocumentInNumbers }) {
           </span>
         )}
       >
-        {error ? <ErrorBox title="The vector could not be loaded" error={error} onRetry={retry} /> : !last ? <Waiting label="Loading the vector" /> : (
+        {error ? <ErrorBox title="Couldn’t load the vector" error={error} onRetry={retry} /> : !last ? <Waiting label="Loading the vector" /> : (
           <div aria-busy={loading} className={cn("space-y-4 transition-opacity", loading && "opacity-50")}>
             <p dir="auto" className={cn("line-clamp-3 break-words text-fg-muted", LINE)}>{last.passage.preview}{last.passage.chars > last.passage.preview.length && "…"}</p>
             <VectorStrip label={`The vector of passage ${formatNumber(n)}`} values={last.values} />
@@ -162,11 +164,11 @@ function StoreStep({ onAsk }: { onAsk: () => void }) {
       <ul className={cn("space-y-4", LINE)}>
         <li>
           <Term {...termOf("bm25")} name="By its words" className="font-semibold" />
-          <p>A question finds the passages that have its words in them. Rare words count for more.</p>
+          <p>Finds passages with your words. Rare words count more.</p>
         </li>
         <li>
           <Term {...termOf("vector-search")} name="By its meaning" className="font-semibold" />
-          <p>A question finds the passages whose vectors are most like its own, also when they say it in other words.</p>
+          <p>Finds passages with similar meaning, even in other words.</p>
         </li>
       </ul>
       <Button variant="secondary" onClick={onAsk}><SearchIcon />Ask about this file</Button>

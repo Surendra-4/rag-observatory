@@ -210,7 +210,7 @@ def test_it_begins_with_the_two_lines_on_the_license_and_says_nothing_else_of_on
     """Its functions are the site's, and stay under the site's license. The pipeline itself is the person's own: its file says nothing."""
     lines = [
         "# Parts of this file are from The RAG Observatory: https://github.com/Surendra-4/rag-observatory",
-        "# They stay under its license (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",
+        "# They stay under its licence (SPDX: LicenseRef-MITNC-1.1): see the file LICENSE there.",
     ]
     said = r"\bMIT\b|(?i:open.source|licen[cs]e|copyright|SPDX)"  # "mit" is a word of German, which it tells from English
     for target in BOTH:

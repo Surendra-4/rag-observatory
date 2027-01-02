@@ -20,7 +20,7 @@ import { usePassagesToDraw } from "./usePassagesToDraw";
 const BREAKS = [{ value: "reading", label: "For reading" }, { value: "stored", label: "As stored" }] as const;
 
 /** The file as one strip with a line at every cut, and under it the passages to read, from the one that is chosen on. */
-export function HowItWasCut({ doc, read }: { doc: DocumentInNumbers; read: DocumentPassages }) {
+export function HowItWasCut({ doc, read, actions }: { doc: DocumentInNumbers; read: DocumentPassages; /** Beside its title. */ actions?: React.ReactNode }) {
   const part = React.useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = React.useState(0);
   const [pointed, setPointed] = React.useState<number | null>(null);
@@ -45,7 +45,7 @@ export function HowItWasCut({ doc, read }: { doc: DocumentInNumbers; read: Docum
     : null;
 
   return (
-    <Section title="How it was cut" className="!mt-0"><div ref={part}>
+    <Section title="How it was cut" actions={actions} className="!mt-0"><div ref={part}>
       <Figure caption={`${plural(count, "passage")} of ${between(doc.shortest_passage, doc.longest_passage)}, drawn to scale.${count > 1 ? " Press one to read it." : ""}`}>
         <Strip passages={passages} count={count} characters={doc.characters} paged={(doc.pages ?? 0) > 1} chosen={chosen} onChoose={choose} onPoint={setPointed} pageName={pageName} describe={describe} />
       </Figure>

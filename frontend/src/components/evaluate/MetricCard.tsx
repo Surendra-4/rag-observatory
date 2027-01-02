@@ -75,7 +75,7 @@ export function MetricCard({ id, k, ticked, onTick, offered, run, average }: {
             </div>
           )}
           <div className="min-w-0">
-            <p className="mb-1.5 text-sm font-semibold">What it does not say</p>
+            <p className="mb-1.5 text-sm font-semibold">What it won’t tell you</p>
             <p className="max-w-[46ch] text-pretty text-[0.9375rem] leading-normal text-fg-muted">{doesNotSay(k)}</p>
             {elsewhere && <p className="mt-2 max-w-[46ch] text-pretty text-[0.9375rem] leading-normal text-fg-muted"><span className="font-medium text-fg">Elsewhere.</span> {elsewhere}</p>}
           </div>

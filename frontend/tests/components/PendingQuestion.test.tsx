@@ -114,7 +114,7 @@ describe("a question from the home page", () => {
     files = [];
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Add your first file.");
-    expect(screen.getByText(/^Your question waits until then:/)).toHaveTextContent(MINE);
+    expect(screen.getByText(/^Your question is still here:/)).toHaveTextContent(MINE);
     files = ["Lease.pdf"];
     await reload();
     expect(field()).toHaveValue(MINE);

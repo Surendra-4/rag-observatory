@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { fileTitle } from "@/components/files/kinds";
+import { NextRoom } from "@/components/layout/NextRoom";
 import { Button } from "@/components/ui/Button";
 import type { StepsSoFar } from "@/lib/api/steps";
 import { useAsk } from "@/lib/ask/AskContext";
@@ -10,12 +12,12 @@ import { StepsThread, TITLE } from "./steps/StepsThread";
 import { withSources } from "./steps/throughAPipeline";
 
 /** Why an earlier answer can come without its sources. */
-const LET_GO = "Its sources are gone too. When a conversation gets long, those of its first answers go first, and earlier versions of this site kept only those of the last answer.";
+const LET_GO = "Sources are gone too. Long conversations drop the oldest first.";
 /** Why an answer on the page can come without its steps. */
-const NOT_KEPT = "The steps are not saved with an answer. They are here once it is written in this tab, until you ask the next question, open another conversation or reload the page.";
+const NOT_KEPT = "Steps aren’t saved. You only get them for the latest answer, until you open another conversation or reload.";
 
 /** How the last answer was made, and what may be said of it. Null where there is nothing to tell. */
-export function useMaking(): { title: string; making: Making; kept: boolean; searchOnly: boolean; /** The whole of it in a line. */ line: (cited: number) => string } | null {
+export function useMaking(): { title: string; making: Making; kept: boolean; searchOnly: boolean; /** The work got somewhere: the line is its counts. */ wentWell: boolean; /** The whole of it in a line. */ line: (cited: number) => string } | null {
   const { asked, answer, passages, busy, library } = useAsk();
   const searchOnly = asked?.mode === "passages";
   const [told, sources] = searchOnly ? [passages.steps, passages.results ?? []] : [answer.steps, answer.sources];
@@ -37,21 +39,33 @@ export function useMaking(): { title: string; making: Making; kept: boolean; sea
   const making: Making = { question: asked.question, steps, standing };
   const kept = steps !== null || busy;
   // The counts are for work that got somewhere. Where it did not, the sentence says why.
-  const wentWell = steps?.merge.ran && !failed && (searchOnly || !steps.prompt || steps.prompt.ran);
+  const wentWell = !!steps?.merge.ran && !failed && (searchOnly || !steps.prompt || steps.prompt.ran);
   return {
     title: searchOnly ? "How these passages were found" : busy || written ? "How this answer was made" : "What happened to this question",
-    making, kept, searchOnly,
-    line: (cited) => (!kept ? "Its steps were not kept." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
+    making, kept, searchOnly, wentWell,
+    line: (cited) => (!kept ? "Steps weren’t saved." : wentWell ? countsOf(steps, { among, cited, searchOnly }) : summaryOf(making, failed)),
   };
 }
 
-/** The last answer step by step, live while it is being made. Where none came of it, what happened to the question. */
-export function HowItWasMade({ onShow, onOpened, onAsked }: { onShow: (passage: number) => void; onOpened: (open: boolean) => void; onAsked: () => void }) {
-  const { asked, answer, busy, thread } = useAsk();
+/**
+ * The last answer step by step, live while it is being made. Where none came of it, what happened to the question.
+ * `cited`: the numbers of the passages the answer cites.
+ */
+export function HowItWasMade({ cited, onShow, onOpened, onAsked }: { cited: number[]; onShow: (passage: number) => void; onOpened: (open: boolean) => void; onAsked: () => void }) {
+  const { asked, answer, passages, busy, thread, library } = useAsk();
   const made = useMaking();
   if (!made) return <p className="text-balance text-[0.9375rem] text-fg-muted">{asked ? "Nothing was done for this question yet." : "Ask a question, and the steps that made its answer appear here."}</p>;
   if (!made.kept) return <><h2 className={TITLE}>{made.title}</h2><NotKept turn={thread.length} onAsked={onAsked} /></>;
-  return <StepsThread title={made.title} {...made.making} searchOnly={made.searchOnly} metrics={answer.metrics} onShow={busy ? undefined : onShow} onOpen={onOpened} />;
+  // What comes after the steps: the same file, cut another way. The file of the first passage that is cited, or else of the first one.
+  const from = (made.searchOnly ? passages.results ?? [] : answer.sources)[(cited[0] ?? 1) - 1]?.doc_id;
+  const file = !busy && made.wentWell ? library?.find((d) => d.doc_id === from) : undefined;
+  return (
+    <StepsThread
+      title={made.title} {...made.making} searchOnly={made.searchOnly} metrics={answer.metrics} onShow={busy ? undefined : onShow} onOpen={onOpened} walk
+      summary={!busy && made.wentWell ? made.line(cited.length) : null}
+      after={file && <NextRoom href={`/files/${encodeURIComponent(file.doc_id)}?cut=try`} className="mt-5">try another cut of <bdi>{fileTitle(file.document_name)}</bdi></NextRoom>}
+    />
+  );
 }
 
 /** For an answer from before: why there are no steps, and the way to have them, which is to ask again. */

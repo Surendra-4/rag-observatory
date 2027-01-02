@@ -33,7 +33,7 @@ const first = (k: number) => (k === 1 ? "the first passage" : `the first ${k} pa
 const always = (text: string) => () => text;
 
 /** How the server tells whether an answer declines: src/evaluation/written.py. */
-const BY_ITS_WORDS = "It is told by the words of the answer, by rules for English, so it can be wrong.";
+const BY_ITS_WORDS = "Guessed from the answer’s wording by English rules, so it can be wrong.";
 
 export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   // ---- The search, against the marked words ---- //
@@ -55,7 +55,7 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   precision: {
     name: "How much of it is right", term: "precision@K", unit: "share",
     what: (k) => `The right ones among ${first(k)}, divided by ${k}. If fewer came back, the missing places count as wrong.`,
-    doesNotSay: (k) => `Whether something is missing. If one passage holds everything that is right, this cannot pass 1 ÷ ${k}: ${formatShare(1 / k)} is then all there is to reach.`,
+    doesNotSay: (k) => `Whether anything is missing. With one right passage the best possible score is 1 ÷ ${k} (${formatShare(1 / k)}).`,
   },
   f1: {
     name: "Both in one", term: "F1@K", unit: "score",
@@ -65,12 +65,12 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   prompt_precision: {
     name: "How much of the prompt is needed", term: "token precision", unit: "share",
     what: always("The marked characters that were sent to the chat model, as a share of all that were sent. White space is not counted."),
-    doesNotSay: always("That a low value is a fault. Most of a passage is what stands around the answer, so this is always low. It is for holding two pipelines against each other, not against 100%."),
+    doesNotSay: always("That a low score is a fault. Most of a passage surrounds the answer, so this is always low. Use it to compare two pipelines."),
   },
   prompt_iou: {
     name: "How far prompt and marks overlap", term: "intersection over union (IoU)", unit: "share",
     what: always("The marked characters that were sent, divided by all that were sent or marked. It falls when much else is sent, and also when marked words are missing."),
-    doesNotSay: always("Which of the two it was. Most of a passage is what stands around the answer, so this too is always low."),
+    doesNotSay: always("Which of the two it was. Most of a passage surrounds the answer, so this too is always low."),
   },
   mrr: {
     name: "Place of the first right one", term: "mean reciprocal rank (MRR)", unit: "score",
@@ -80,20 +80,20 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   map: {
     name: "Places of all right ones", term: "mean average precision (MAP)", unit: "score",
     what: always("For each mark that was found, the share of right passages from the top down to its place. These are added up and divided by the number of all marks."),
-    doesNotSay: always("Whether marks are missing or stand far down: both lower it. It also takes every mark as equally important."),
+    doesNotSay: always("Whether marks are missing or far down: both lower it. It also takes every mark as equally important."),
   },
   ndcg: {
     name: "Order, by how much each helps", term: "NDCG@K", unit: "score",
     what: always("Each mark gives its degree (3 answers it, 2 helps, 1 touches it) to the first passage that holds it, and less the further down that stands. The sum is divided by that of the best order there could be."),
-    doesNotSay: always("How much was found: one mark missing and all marks far down can give the same value. It rests on the degrees, which are your own judgment."),
+    doesNotSay: always("How much was found: one mark missing and all marks far down can give the same value. It rests on the degrees, which are your own judgement."),
     elsewhere: "Some tools take 2 to the power of the degree, less 1, in place of the degree. The same order then has another number: 0.61 in the textbook’s example, where it is 0.58 here.",
   },
 
   // ---- The answer, without a judge ---- //
   similarity: {
     name: "Says the same, in vectors", term: "semantic similarity", unit: "score",
-    what: always("How nearly the vectors of the answer and of your right answer point the same way: their cosine. At 1 they point exactly the same way."),
-    doesNotSay: always("Whether the answer is right. “Is allowed” and “is not allowed” lie close together. The scale depends on the model that makes the vectors, so compare only within one."),
+    what: always("Cosine similarity between the vectors of the answer and your right answer. 1 means they point the same way."),
+    doesNotSay: always("Whether the answer is right. “Is allowed” and “is not allowed” score about the same. Scores depend on the embedding model. Only compare within one."),
   },
   exact_match: {
     name: "The same words", term: "exact match", unit: "share", yesOrNo: true,
@@ -102,7 +102,7 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   },
   word_f1: {
     name: "Shared words", term: "word F1", unit: "score",
-    what: always("The words that stand in both answers, counted twice and divided by the words of the two together. Both are tidied as for “The same words”."),
+    what: always("The words in both answers, counted twice and divided by the words of the two together. Both are tidied as for “The same words”."),
     doesNotSay: always("Whether the answer is right: a “not” too many costs one word. A long answer loses, even if all it adds is true."),
   },
   citations_present: {
@@ -130,7 +130,7 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   },
   answer_correctness: {
     name: "Agrees with the right answer", term: "answer correctness", unit: "score",
-    what: always("The judge sorts the statements of both answers: in both, only in the given one, only in yours. Those in both are divided by themselves and half of all the others."),
+    what: always("The judge splits both answers into statements and scores how much they share (F1)."),
     doesNotSay: always("Whether what differs is wrong. An answer that is longer than yours loses, even if all it adds is true."),
     elsewhere: "RAGAS calls this factual correctness. Its answer correctness mixes in the similarity of the vectors for a quarter.",
   },
@@ -162,7 +162,7 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   },
   names_covered: {
     name: "Names are covered", term: "context entity recall", unit: "share",
-    what: always("The names, places, dates and numbers of your right answer that also stand in the passages, as a share of all of them."),
+    what: always("The names, places, dates and numbers of your right answer that are also in the passages, as a share of all of them."),
     doesNotSay: always("What is said of them. They are compared letter by letter, so “J. Smith” does not match “John Smith”."),
   },
   noise: {
@@ -175,22 +175,22 @@ export const METRIC_WORDS: Readonly<Record<string, MetricWords>> = {
   time_to_find: {
     name: "Time to find", term: "search latency", unit: "time",
     what: always("How long everything takes before the answer is written: the question’s vector, the searches, the merge and a second reading, if there is one."),
-    doesNotSay: always("How long it takes on another machine, or with more files. One question tells little, so look at the middle one and at the slowest."),
+    doesNotSay: always("How long it takes on another machine, or with more files. One question says little, so check the median and the slowest."),
   },
   time_to_answer: {
     name: "Time to the whole answer", term: "latency", unit: "time",
     what: always("All stages together, the writing included. Most of it is the chat model’s."),
-    doesNotSay: always("When the first word was there, which is what a person waits for. It also changes with how busy the provider of the chat model is."),
+    doesNotSay: always("When the first word showed, which is what you wait for. It also changes with how busy the provider of the chat model is."),
   },
   tokens: {
     name: "What was read and written", term: "tokens", unit: "count",
     what: always("How many tokens the chat model read and wrote for a question, as its provider counted them. A token is a short word, or a part of a longer one."),
-    doesNotSay: always("What they cost: those that are written usually cost more than those that are read."),
+    doesNotSay: always("What they cost. Output tokens usually cost more than input."),
   },
   cost: {
     name: "Cost", term: "estimated cost", unit: "money",
     what: always("The tokens read and the tokens written, each times the list price of the model, in US dollars. A model whose price is not known has none."),
-    doesNotSay: always("What was paid. It is an estimate from the list prices of one day, and a free plan costs nothing."),
+    doesNotSay: always("What you paid. It’s an estimate from one day’s list prices, and a free plan costs nothing."),
   },
 };
 
@@ -213,7 +213,7 @@ export const metricOf = (id: string): Metric | undefined => BY_ID.get(id);
 
 /** One that a newer server has and this page does not know is named by its id. */
 export const wordsOf = (id: string): MetricWords => METRIC_WORDS[id] ?? {
-  name: id, term: "", unit: metricOf(id)?.share === false ? "count" : "score", what: always("This page has no words for it yet."), doesNotSay: always("This page has no words for it yet."),
+  name: id, term: "", unit: metricOf(id)?.share === false ? "count" : "score", what: always("No description yet."), doesNotSay: always("No description yet."),
 };
 
 /** The sections of the course that tell a metric, with their titles. */

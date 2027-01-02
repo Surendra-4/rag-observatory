@@ -87,7 +87,7 @@ describe("TraceTable", () => {
     expect(mine).toHaveTextContent("160 ms");
     expect(someoneElses).toHaveTextContent("Someone else’s search");
     expect(someoneElses).toHaveTextContent("230 ms");
-    expect(screen.getByText(/with the words of only your own questions\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/Only your own question text is shown\.$/)).toBeInTheDocument();
 
     fireEvent.click(someoneElses);
     expect(someoneElses).toHaveAttribute("aria-expanded", "true");

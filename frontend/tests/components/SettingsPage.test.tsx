@@ -12,6 +12,7 @@ import { signInAs } from "../setup/accountServer";
 import { FULL, HOSTED, MODEL_NOT_IN_USE, NOT_DOWNLOADED, NOT_IN_OLLAMA, NO_CHAT_MODEL, NO_DISK, NO_OCR, NO_OLLAMA, NO_RERANKER, OFF } from "../setup/serverSetup";
 import { json, standInForFetch, type Sent } from "../unit/studyServer";
 import { expectAccessible } from "../setup/accessible";
+import { noteWhatTheServerSays } from "@/lib/serverSays";
 
 /** A file of the server's own code. */
 const serverFile = (file: string) => readFileSync(path.resolve(__dirname, "../../../src", file), "utf8");
@@ -94,13 +95,23 @@ function lines(group: string) {
 }
 
 describe("a member", () => {
+  it("is told where the settings that are theirs to change are, since none is on this page", async () => {
+    await open();
+    const note = screen.getByText("To try other settings on your own files").parentElement!;
+    expect(within(note).getByRole("link", { name: "Files" })).toHaveAttribute("href", "/files");
+    expect(within(note).queryByRole("link", { name: "Build" })).toBeNull(); // this server has no pipelines
+    act(() => noteWhatTheServerSays({ pipelines: true }));
+    expect(within(note).getByRole("link", { name: "Build" })).toHaveAttribute("href", "/build");
+    act(() => noteWhatTheServerSays({}));
+  });
+
   it("reads how a hosted server is set up, what it leaves out, and why", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByText("You can read every setting here, but not change them, because they apply to everyone.")).toBeInTheDocument();
+    expect(screen.getByText("Read-only. These settings apply to everyone.")).toBeInTheDocument();
     const saidOf = (group: string) => screen.getByRole("region", { name: group }).querySelector("h2 + p")?.textContent;
     expect(["Adding a file", "Searching", "Answering", "Limits"].map(saidOf)).toEqual([
-      "Set where the server is started.", "The admin can change these.", "The admin chooses the chat model.", "Set where the server is started.",
+      "Set in the server config.", "The admin can change these.", "The admin chooses the chat model.", "Set in the server config.",
     ]);
     expect(screen.queryByText(/whoever runs/i)).toBeNull(); // one name for one person
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Adding a file", "Searching", "Answering", "Limits", "This server"]);
@@ -110,7 +121,7 @@ describe("a member", () => {
       ["The model that makes vectors", "embedding model", "all-MiniLM-L6-v2", null],
       ["Numbers per vector", "dimension", "384", null],
       ["Scaled to length 1", "normalized", "Yes", null],
-      ["Text in pictures", "OCR", "Left out", NO_OCR],
+      ["Text in pictures", "OCR", "Not available", NO_OCR],
     ]);
     expect(lines("Searching")).toEqual([
       ["Reword the question", "query expansion", "Off", "It would add other wordings."],
@@ -120,7 +131,7 @@ describe("a member", () => {
     ]);
     expect(lines("Answering")).toEqual([
       ["Chat model", "LLM", "None", NO_CHAT_MODEL],
-      ["Restate a follow-up", "query rewriting", "Left out", "The chat model does this."],
+      ["Restate a follow-up", "query rewriting", "Off", "The chat model does this."],
       ["Keep the best few", "top k", "3 passages", "You can choose another number under the question box."],
     ]);
     expect(lines("Limits")).toEqual([
@@ -128,10 +139,10 @@ describe("a member", () => {
       ["Passages for each person", null, "1,000", "The admin has no such limit."],
       ["Passages on the whole server", null, "3,000", null],
     ]);
-    expect(screen.getByText("The hosted form of the RAG Observatory, which has no disk of its own. Set where the server is started.")).toBeInTheDocument();
+    expect(screen.getByText("Hosted version, no local disk. Set in the server config.")).toBeInTheDocument();
     expect(lines("This server")).toEqual([
       ["Where the vectors are kept", "vector store", "In its database", null],
-      ["The server’s own indexes", "vector index", "Left out", NO_DISK],
+      ["The server’s own indexes", "vector index", "Not available", NO_DISK],
     ]);
   });
 
@@ -148,12 +159,12 @@ describe("a member", () => {
     expect(lines("Limits")).toEqual([
       ["Largest file", null, "100 MB", null], ["Passages for each person", null, "No limit", null], ["Passages on the whole server", null, "No limit", null],
     ]);
-    expect(screen.getByText("The full form of the RAG Observatory, which has a disk of its own. Set where the server is started.")).toBeInTheDocument();
+    expect(screen.getByText("Full version, with a local disk. Set in the server config.")).toBeInTheDocument();
     expect(lines("This server")).toEqual([
       ["Where the vectors are kept", "vector store", "On its own disk", null],
       ["The server’s own indexes", "vector index", "Yes", "Only the admin can build them."],
     ]);
-    expect(screen.queryByText("Left out")).toBeNull();
+    expect(screen.queryByText("Not available")).toBeNull();
   });
 
   it("reads that rewording is left out for want of a chat model, even where it is turned on", async () => {
@@ -162,7 +173,7 @@ describe("a member", () => {
       left_out: [{ step: "question_rewriting", reason: "no_chat_model", why: NO_CHAT_MODEL }, { step: "answer", reason: "no_chat_model", why: NO_CHAT_MODEL }],
     };
     await open();
-    expect(lines("Searching")[0].slice(2)).toEqual(["Left out", NO_CHAT_MODEL]);
+    expect(lines("Searching")[0].slice(2)).toEqual(["Not available", NO_CHAT_MODEL]);
   });
 
   it("reads of a way of rewording that is newer than this page, and not its name in the server's code", async () => {
@@ -209,7 +220,7 @@ describe("a member", () => {
   it("is told while it loads and when it fails, and can try again", async () => {
     down = "/api/v1/study/setup";
     render(<SettingsDashboard />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading how this server is set up");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading server setup");
     expect(await screen.findByRole("alert")).toHaveTextContent("The server is starting.");
     expect(screen.queryByRole("status")).toBeNull();
     down = null;
@@ -234,7 +245,7 @@ describe("the admin", () => {
     expect(screen.getByText("Everyone who is signed in can read this.")).toBeInTheDocument();
     expect(lines("Limits")[0]).toEqual(["Largest file", null, "32 MB", null]);
     // What the admin can change has a button. What nobody can change on a page says so to the admin as well.
-    expect(screen.getAllByText(/Set where the server is started\.$/)).toHaveLength(3);
+    expect(screen.getAllByText(/Set in the server config\.$/)).toHaveLength(3);
     expect(screen.queryByText(/The admin can change|The admin chooses/)).toBeNull();
   });
 
@@ -336,11 +347,11 @@ describe("how the chat model stands, in one line at the top", () => {
 
   it.each([
     ["one answers", FULL, "tinyllama", "tinyllamawrites every answer, through Ollama (local)."],
-    ["none is chosen", HOSTED, "No chat model yet", "No chat model yetUntil there is one, a question only brings up passages."],
-    ["the chosen one cannot answer", { ...CHOSEN, left_out: [{ step: "answer", reason: "not_running", why: NO_OLLAMA }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages."],
-    ["the chosen one cannot be used", { ...HOSTED, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "The chosen model is not in use", "The chosen model is not in useUntil that is put right, a question only brings up passages."],
-    ["the chosen one has no key or was refused", { ...CHOSEN, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages. The admin can see why and put it right."],
-    ["the one set in the server's environment was refused", { ...CHOSEN, chat_model: { ...FULL.chat_model!, fixed: true }, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacannot answer now, so a question only brings up passages. The admin can see why."],
+    ["none is chosen", HOSTED, "No chat model yet", "No chat model yetUntil then, you only get passages."],
+    ["the chosen one cannot answer", { ...CHOSEN, left_out: [{ step: "answer", reason: "not_running", why: NO_OLLAMA }] }, "tinyllama", "tinyllamacan’t answer right now, so you only get passages."],
+    ["the chosen one cannot be used", { ...HOSTED, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "The chosen model is not in use", "The chosen model is not in useUntil it’s fixed, you only get passages."],
+    ["the chosen one has no key or was refused", { ...CHOSEN, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacan’t answer right now, so you only get passages. The admin can see why and put it right."],
+    ["the one set in the server's environment was refused", { ...CHOSEN, chat_model: { ...FULL.chat_model!, fixed: true }, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] }, "tinyllama", "tinyllamacan’t answer right now, so you only get passages. The admin can see why."],
   ] as [string, StudySetup, string, string][])("tells a member when %s", async (_, server, name, said) => {
     setup = server;
     await open();
@@ -350,14 +361,14 @@ describe("how the chat model stands, in one line at the top", () => {
   it.each(["retrieval", "status", "setup"])("tells the admin above the tab “%s” too", async (id) => {
     auth.is_admin = true;
     await open(`/settings?tab=${id}`);
-    expect(line("No chat model yet")).toHaveTextContent("Until there is one, a question only brings up passages.");
+    expect(line("No chat model yet")).toHaveTextContent("Until then, you only get passages.");
   });
 
   it("leads the admin to the reason, which is told where the models are", async () => {
     auth.is_admin = true;
     setup = { ...CHOSEN, left_out: [{ step: "answer", reason: "chat_model_not_in_use", why: MODEL_NOT_IN_USE }] };
     await open("/settings?tab=retrieval");
-    expect(line("tinyllama")).toHaveTextContent("tinyllamacannot answer now, so a question only brings up passages. The reason is under Chat model.");
+    expect(line("tinyllama")).toHaveTextContent("tinyllamacan’t answer right now, so you only get passages. The reason is under Chat model.");
   });
 
   it("is told once where the models are, by what the models themselves say", async () => {
@@ -400,7 +411,7 @@ describe("the settings of a search", () => {
   it("say so when it could not be found out what the server leaves out, and ask again", async () => {
     down = "/api/v1/study/setup";
     await open("/settings?tab=retrieval");
-    expect(screen.getByRole("alert")).toHaveTextContent("What this server leaves out could not be loaded, so it may refuse a switch here.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load what’s off on this server, so it may refuse a switch here.");
     down = null;
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -462,33 +473,33 @@ describe("the settings of a search", () => {
     await open("/settings?tab=retrieval");
     expect(screen.queryByText("Off.")).toBeNull(); // the switch says so
     expect(screen.queryByRole("switch", { name: "Second reading" })).toBeNull();
-    expect(screen.getByText("Left out").parentElement).toHaveTextContent("There is no model for it.");
+    expect(screen.getByText("Not available").parentElement).toHaveTextContent("There is no model for it.");
   });
 
   it("say that the second reading's model is missing, where a switch would be refused", async () => {
     setup = { ...HOSTED, left_out: [{ step: "second_reading", reason: "not_installed", why: NO_RERANKER }] };
     await open("/settings?tab=retrieval");
     expect(screen.queryByRole("switch", { name: "Second reading" })).toBeNull();
-    expect(screen.getByText("Left out").parentElement).toHaveTextContent(NO_RERANKER);
+    expect(screen.getByText("Not available").parentElement).toHaveTextContent(NO_RERANKER);
     expect(screen.getByRole("switch", { name: "Reword the question" })).toBeInTheDocument();
   });
 
   it("say beside the switch that the second reading's model would be downloaded first, until it is switched on", async () => {
     setup = { ...HOSTED, left_out: [{ step: "second_reading", reason: "not_downloaded", why: NOT_DOWNLOADED }] };
     await open("/settings?tab=retrieval");
-    expect(screen.getByText("Left out").parentElement).toHaveTextContent(NOT_DOWNLOADED);
+    expect(screen.getByText("Not available").parentElement).toHaveTextContent(NOT_DOWNLOADED);
     setup = FULL;
     await press("Second reading");
-    expect(screen.queryByText("Left out")).toBeNull();
+    expect(screen.queryByText("Not available")).toBeNull();
   });
 
   it("say why rewording does not happen although it is on, and nothing of it while it is off", async () => {
     setup = { ...HOSTED, left_out: [{ step: "question_rewriting", reason: "switched_off", why: OFF }] };
     await open("/settings?tab=retrieval");
-    expect(screen.queryByText("Left out")).toBeNull();
+    expect(screen.queryByText("Not available")).toBeNull();
     setup = { ...HOSTED, left_out: [{ step: "question_rewriting", reason: "no_chat_model", why: NO_CHAT_MODEL }] };
     await press("Reword the question");
-    expect((await screen.findByText("Left out")).parentElement).toHaveTextContent(NO_CHAT_MODEL);
+    expect((await screen.findByText("Not available")).parentElement).toHaveTextContent(NO_CHAT_MODEL);
     expect(screen.queryByText(OFF)).toBeNull();
   });
 
@@ -496,7 +507,7 @@ describe("the settings of a search", () => {
     live.expansion_enabled = true;
     setup = { ...HOSTED, left_out: [{ step: "question_rewriting", reason: "not_installed", why: NOT_IN_OLLAMA }] };
     await open("/settings?tab=retrieval");
-    expect(screen.getByText("Left out").parentElement).toHaveTextContent(NOT_IN_OLLAMA);
+    expect(screen.getByText("Not available").parentElement).toHaveTextContent(NOT_IN_OLLAMA);
     await press("Reword the question");
     expect(changes()).toEqual([{ expansion_enabled: false }]);
   });
@@ -521,10 +532,10 @@ describe("the settings of a search", () => {
     live.expansion_enabled = true;
     await open("/settings?tab=retrieval");
     for (const [name, term, trade] of [
-      ["Second reading", "reranker", "A second model reads the best passages again and puts them in a better order, which takes a little longer."],
-      ["Reword the question", "query expansion", "The chat model puts the question in other ways, which finds more but makes every search wait for it."],
-      ["Other wordings", "multi-query", "Finds passages that put things in other words than the question, but a wording can stray from what was meant."],
-      ["Imagined answer", "HyDE", "Finds passages that are like an answer the chat model makes up, but a wrong guess leads astray."],
+      ["Second reading", "reranker", "Reranks the best passages with a second model. A bit slower."],
+      ["Reword the question", "query expansion", "Rephrases the question with the chat model. Finds more, but slower."],
+      ["Other wordings", "multi-query", "Finds passages worded differently, but can drift from what you meant."],
+      ["Imagined answer", "HyDE", "Searches with a draft answer from the chat model. A wrong draft pulls results off course."],
       ["Shortlist", "candidates", "How deep the word and meaning searches look."],
       ["Merging constant", "RRF k", "Higher makes first place count for less."],
     ]) {
@@ -602,7 +613,7 @@ it("calls things on the Server tab by the names that everyone reads", async () =
   }
 });
 
-const keptIn = (place: string) => `Kept in ${place} for a while: the numbers made from texts, other wordings of questions, and search results. The app uses the first two again. Its searches still run in full, because it shows every step of them, so only other programs get a kept result.`;
+const keptIn = (place: string) => `${place === "memory" ? "Memory" : place} holds embeddings, rephrasings and search results for a while. The app reuses the first two but reruns every search to show its steps, so only API clients get cached results.`;
 
 it.each([
   ["null", "Off. Every search runs in full.", 0],
@@ -618,8 +629,8 @@ it.each([
   expect(screen.getByText(sentence)).toBeInTheDocument();
   expect(screen.queryAllByRole("button", { name: "Clear cache" })).toHaveLength(buttons);
   // The server counts every look-up, of a text's numbers as of a search: this is no share of the searches.
-  const found = screen.queryByText("Found there");
-  if (buttons) expect(found!.parentElement).toHaveTextContent(/^Found there25%8 of 32 look-ups$/);
+  const found = screen.queryByText("Hit rate");
+  if (buttons) expect(found!.parentElement).toHaveTextContent(/^Hit rate25%8 of 32 lookups$/);
   else expect(found).toBeNull();
 });
 

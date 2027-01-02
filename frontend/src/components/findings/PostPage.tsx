@@ -23,6 +23,7 @@ import { SideNote } from "./SideNote";
 import { QUESTION, RESULT, SMALL_TITLE, TITLE } from "./sizes";
 import { SweepChart } from "./SweepChart";
 import { TryIt } from "./TryIt";
+import { withWords } from "./withWords";
 
 /**
  * One finding, set as a paper: the question, the result in a sentence with the rest of the short answer under it, the
@@ -30,11 +31,13 @@ import { TryIt } from "./TryIt";
  * that the post names itself under "Read next".
  */
 export function PostPage({ post, others = [] }: { post: Post; others?: readonly Post[] }) {
-  const { title, answer, results, sections } = post;
+  // The post as it is shown: everything below reads this one, since the drawn blocks are told apart by which object they are.
+  const shown = withWords(post);
+  const { title, answer, results, sections } = shown;
   const { facts } = results;
-  const looks = looksOf(post);
+  const looks = looksOf(shown);
   const sweeps = sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.type === "sweep" ? results.sweeps[block.of] : [])));
-  const places = placesOf(post);
+  const places = placesOf(shown);
   const rich = (text: Text) => <Rich text={text} facts={facts} />;
   const result = firstSentence(answer);
   const more = answer.slice(result.length).trim();

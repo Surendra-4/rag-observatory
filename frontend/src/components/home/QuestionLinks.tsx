@@ -13,17 +13,15 @@ export function QuestionLinks<T extends { id: string; question: string }>({ labe
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-x-5 text-[0.9375rem]", className)}>
-      <span aria-hidden="true" className="text-fg-muted max-sm:w-full">Ask about</span>
+    // The site's chip for an example question: a border says that it can be pressed, and the chosen one is filled.
+    <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-2 text-[0.9375rem]", className)}>
+      <span aria-hidden="true" className="me-1 text-fg-muted max-sm:w-full">Ask about</span>
       {questions.map((one) => (
         <button
           key={one.id} type="button" aria-pressed={one.id === chosen} aria-label={`${ABOUT[one.id]}: ${one.question}`} title={one.question} onClick={() => onChoose(one)}
-          className={cn(
-            "group min-h-11 rounded font-semibold transition-colors",
-            one.id === chosen ? "text-accent-text" : "hover:text-accent-text",
-          )}
+          className="chip !px-3 font-semibold"
         >
-          <span className={cn("border-b pb-0.5 transition-colors", one.id === chosen ? "border-accent" : "border-border-strong/50 group-hover:border-accent")}>{ABOUT[one.id]}</span>
+          {ABOUT[one.id]}
         </button>
       ))}
     </div>

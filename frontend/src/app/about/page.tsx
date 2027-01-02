@@ -8,7 +8,7 @@ export const metadata = pageMeta({
   kind: "page",
   path: MAKER.page,
   title: "About",
-  description: `${WHO} How its findings are made, and where its code is.`,
+  description: `${WHO} How the experiments work, and where to find the code.`,
 });
 
 export default function About() {

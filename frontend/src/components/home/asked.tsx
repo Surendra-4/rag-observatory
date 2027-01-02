@@ -15,6 +15,10 @@ interface Asked {
   coming: string | null;
   failed: boolean;
   ask: (choice: Choice) => void;
+  /** Whether someone has set out to read the example: the card is then at reading size, with the questions and what to do next. */
+  reading: boolean;
+  /** Said by whatever leads to the card. */
+  read: () => void;
 }
 
 const Context = React.createContext<Asked | null>(null);
@@ -42,6 +46,8 @@ export function AskedProvider({ first, questions, children }: {
   const [turn, setTurn] = React.useState(0);
   const [coming, setComing] = React.useState<string | null>(null);
   const [failed, setFailed] = React.useState(false);
+  const [reading, setReading] = React.useState(false);
+  const read = React.useCallback(() => setReading(true), []);
   /** The one asked for last. The answer to another one that comes late is no longer wanted. */
   const wanted = React.useRef(first.id);
 
@@ -63,6 +69,9 @@ export function AskedProvider({ first, questions, children }: {
     setTurn((turns) => turns + 1);
   }, [first]);
 
-  const value = React.useMemo(() => ({ asked, turn, questions, coming, failed, ask: (choice: Choice) => void ask(choice) }), [asked, turn, questions, coming, failed, ask]);
+  const value = React.useMemo(
+    () => ({ asked, turn, questions, coming, failed, ask: (choice: Choice) => void ask(choice), reading, read }),
+    [asked, turn, questions, coming, failed, ask, reading, read],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

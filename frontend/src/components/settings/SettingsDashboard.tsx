@@ -1,9 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { Helped } from "@/components/learn/words";
+import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useSetup } from "@/lib/hooks/useSetup";
+import { useHasPipelines } from "@/lib/serverSays";
 import { ChatModelState } from "./ChatModelState";
 import { ModelsTab } from "./ModelsTab";
 import { RetrievalTab } from "./RetrievalTab";
@@ -17,12 +21,24 @@ export function SettingsDashboard() {
   if (useAuth().user?.is_admin) return <AdminSettings />;
   return (
     <>
-      <PageHeader title="Settings" description="You can read every setting here, but not change them, because they apply to everyone." />
+      <PageHeader title="Settings" description="Read-only. These settings apply to everyone." />
+      <ForYourOwn />
       <SettingsFrame menu={<PanelLinks parts={GROUPS} />}>
         <ChatModelState className="mb-6" />
         <ServerSetup />
       </SettingsFrame>
     </>
+  );
+}
+
+/** Where the settings that are anyone's to change are: they are not on this page, and nothing else here would say so. */
+function ForYourOwn() {
+  const pipelines = useHasPipelines();
+  return (
+    <Note title="To try other settings on your own files" className="mb-8 max-w-[44rem]">
+      <p><Helped text="For another passage size, open a file in" words={["chunk"]} /> <Link href="/files" className="link">Files</Link> and press “Cut it another way”.</p>
+      {pipelines && <p>For the search and the answer, make a pipeline of your own in <Link href="/build" className="link">Build</Link>.</p>}
+    </Note>
   );
 }
 

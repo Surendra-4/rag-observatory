@@ -37,7 +37,7 @@ const counting = () => screen.queryByRole("complementary", { name: "Counting how
 describe("the note about what the admin can see", () => {
   it("tells an account that was there before, above the page, in every room until it is put away", async () => {
     const { goTo } = await open();
-    expect(note()).toHaveTextContent("The admin of this site can now see each account’s name, email address and how much it is used. You can turn the counting off in Account.");
+    expect(note()).toHaveTextContent("The site admin can now see your name, email and how much you use the site. Turn counting off in Account.");
     expect(note()!.parentElement).toBe(screen.getByRole("main"));
     expect(note()!.nextElementSibling).toHaveTextContent("the page");
     await goTo("/ask");

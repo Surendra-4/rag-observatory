@@ -83,12 +83,12 @@ async function place(): Promise<Projection> {
   }
 }
 
-const lost = (cause: unknown): never => { throw new Error("The example did not arrive. Check your connection and try again.", { cause }); };
+const lost = (cause: unknown): never => { throw new Error("Couldn’t load the example. Check your connection and try again.", { cause }); };
 
 async function receive(sent: Promise<Response>, onProgress: (done: number) => void): Promise<Vectors> {
   const answer = await sent.catch(lost);
   if (!answer.ok || !answer.body) {
-    throw new Error("The server could not send the example. Try again in a moment, or load the page again.", { cause: `HTTP ${answer.status}` });
+    throw new Error("Couldn’t load the example. Try again in a moment.", { cause: `HTTP ${answer.status}` });
   }
   const reader = answer.body.getReader();
   const bytes = new Uint8Array(COUNT * DIM * Float32Array.BYTES_PER_ELEMENT);

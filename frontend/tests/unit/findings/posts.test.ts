@@ -37,7 +37,7 @@ describe("the posts that readers see", () => {
 
   it("send a reader to nothing that the rooms do not have, and call it by its name there", () => {
     const named = POSTS.flatMap(({ sections }) => [...JSON.stringify(sections.find(({ id }) => id === "try")).matchAll(/\*([^*]+)\*/g)].map(([, name]) => name));
-    expect(named).toEqual(expect.arrayContaining(["Show the steps", "Try another cut", "Passages only", "Benchmark", "Compare them"]));
+    expect(named).toEqual(expect.arrayContaining(["How this answer was made", "Try another cut", "Passages only", "Benchmark", "Compare them"]));
     // The names of steps, indexes and settings reach the rooms from the glossary.
     const ours: string[] = Object.values(GLOSSARY).map(({ name }) => name);
     expect(calledNowhere(named.filter((name) => !ours.includes(name)), codeIn("src/components"))).toEqual([]);

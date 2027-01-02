@@ -21,6 +21,7 @@ import { Waiting } from "@/components/ui/Section";
 import { AskProvider } from "@/lib/ask/AskContext";
 import { ToastProvider } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { signedInHereBefore } from "@/lib/auth/beenHere";
 import { useTheme } from "@/lib/hooks/useTheme";
 import { LibraryFollowsUploads, UploadsProvider } from "@/lib/uploads/UploadsContext";
 import { cn } from "@/lib/utils/cn";
@@ -50,14 +51,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     if (!nobody || kind !== "account") return;
     // Back to the very same address afterwards: a tab, a mode or a word to scroll to is part of where they were going.
     const wanted = pathname + window.location.search + window.location.hash;
-    // The home page says that the account is gone; a sign-in form would be no use to someone without one.
-    router.replace(accountDeleted ? "/" : `/login?next=${encodeURIComponent(wanted)}`);
+    // The home page says that the account is gone; a sign-in form would be no use to someone without one. Nor is it to
+    // someone who has never signed in here: they are led to make an account, which says why this page needs one.
+    router.replace(accountDeleted ? "/" : `${signedInHereBefore() ? "/login" : "/signup"}?next=${encodeURIComponent(wanted)}`);
   }, [nobody, kind, pathname, router, accountDeleted]);
 
   const account = ready && status === "authenticated" && user ? user.id : null;
   const reader: Reader = nobody ? "nobody" : ready ? "someone" : "unknown";
   // The server is asked again by itself, so there is nothing to press.
-  const why = !account && !nobody && noAnswer && <Note tone="warning" title="Your account did not open yet" className="mt-6">{noAnswer.message} This page keeps trying by itself.</Note>;
+  const why = !account && !nobody && noAnswer && <Note tone="warning" title="Still loading your account" className="mt-6">{noAnswer.message} Retrying.</Note>;
   const foot = () => {
     if (kind === "home" || kind === "sign-in") return null;
     if (account) return <UploadsDock />;

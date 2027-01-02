@@ -102,8 +102,8 @@ describe("the form to ask for new findings", () => {
   it("says who it is for, what comes and how to stop it, and leads to the Privacy page", () => {
     offered();
     render(<AskForm />);
-    expect(screen.getByText("When I publish a finding, I mail it to you. A few a month at most.")).toBeInTheDocument();
-    expect(screen.getByText(/^For people of 18 and over\. Nothing is sent until you press the button in the first mail\. Every mail has a link to stop them\./)).toBeInTheDocument();
+    expect(screen.getByText("I’ll email you when I publish a finding, a few a month at most.")).toBeInTheDocument();
+    expect(screen.getByText(/^For people of 18 and over\. Nothing is sent until you press the button in the first mail\. Each email has an unsubscribe link\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy#mail");
     expect(address()).toHaveAttribute("type", "email");
     expect(address()).toBeRequired();
@@ -162,7 +162,7 @@ describe("the form to ask for new findings", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     answer = () => new Response("<html>bad gateway</html>", { status: 502 });
     await ask();
-    expect(screen.getByRole("alert")).toHaveTextContent("We can’t say whether your address arrived. Please try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sure that went through. Please try again.");
   });
 
   it("breaks none of the rules of accessibility that a program can tell, before the press and after it", async () => {

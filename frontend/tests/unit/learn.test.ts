@@ -192,8 +192,8 @@ describe("the texts that teach", () => {
 
   it("gives every measured number from the one list of them, and lists none that nobody gives", () => {
     const measured: readonly string[] = Object.values(MEASURED);
-    expect(TEXTS.filter(({ text }) => /in our test/i.test(text) && !measured.some((sentence) => text.includes(sentence)))).toEqual([]);
-    expect(measured.filter((sentence) => !/in our test/i.test(sentence))).toEqual([]);
+    expect(TEXTS.filter(({ text }) => /in a test/i.test(text) && !measured.some((sentence) => text.includes(sentence)))).toEqual([]);
+    expect(measured.filter((sentence) => !/in a test/i.test(sentence))).toEqual([]);
     // A drawing can give one, too.
     const drawings = codeIn("src/components/learn");
     expect(Object.entries(MEASURED).filter(([key, sentence]) => !TEXTS.some(({ text }) => text.includes(sentence)) && !drawings.includes(`MEASURED.${key}`))).toEqual([]);
@@ -213,7 +213,7 @@ describe("what was measured with the settings the lab starts with", () => {
     expect(MEASURED.treesKept).toContain(`the planes of ${trees.n_trees} trees`);
     const twoPart = starting("imi");
     expect(MEASURED.twoPartFound).toContain(`searching ${twoPart.nprobe} cells`);
-    expect(MEASURED.twoPartCompared).toContain(`${2 * 2 ** twoPart.imi_bits} centers made ${(4 ** twoPart.imi_bits).toLocaleString("en-US")} cells`);
+    expect(MEASURED.twoPartCompared).toContain(`${2 * 2 ** twoPart.imi_bits} centres made ${(4 ** twoPart.imi_bits).toLocaleString("en-US")} cells`);
     const byGraph = starting("ivfhnsw");
     expect(MEASURED.centersByGraphFound).toContain(`searching ${byGraph.nprobe} of ${byGraph.nlist} cells`);
     expect(byGraph.nlist).toBeGreaterThan(3.5 * nlist);
@@ -388,7 +388,7 @@ describe("the steps", () => {
     expect(STEPS.store.tryThis).toContain("nothing is stored twice");
     // Vectors of another length cannot stand in one store with the old ones, so nothing is served.
     expect(pipeline).toContain("Switch back, or delete all files and add them again.");
-    expect(STEPS.embed.setting).toContain("a file is found by its words only until it is added again");
+    expect(STEPS.embed.setting).toContain("old files are found by their words only until they are added again");
     expect(STEPS.embed.setting).toContain("nothing is found until all files are deleted and added again");
   });
 
@@ -533,7 +533,7 @@ describe("the lab guide", () => {
 
   it("calls everything to press or to look for by the name it has in the app", () => {
     const named = namedIn(LAB_GUIDE.flatMap(({ steps, notice }) => [...steps, notice]));
-    expect(named).toEqual(expect.arrayContaining(["Try another cut", "Passages only", "Show the steps", "Try a question", "Benchmark", "Start the stress test"]));
+    expect(named).toEqual(expect.arrayContaining(["Try another cut", "Passages only", "How this answer was made", "Try a question", "Benchmark", "Start the stress test"]));
     // The names of steps, indexes, settings and measures reach the pages from these texts.
     const ours: string[] = [
       ...[STEPS, INDEXES].flatMap((texts) => Object.values(texts).map(({ name }) => name)),

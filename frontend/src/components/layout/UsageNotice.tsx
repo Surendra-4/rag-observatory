@@ -6,20 +6,11 @@ import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { InfoIcon } from "@/components/ui/icons";
 import type { AuthUser } from "@/lib/api";
+import { justMade } from "@/lib/auth/justMade";
 import { counting } from "@/lib/usage";
 import { setTold, useTold } from "@/lib/usageTold";
 import { cn } from "@/lib/utils/cn";
 import { fillsWindow } from "./rooms";
-
-/** Whoever signs up is in a few minutes later at the most, code and all. */
-const JUST_MADE_MS = 60 * 60_000;
-
-/** Whether the account was made a moment ago. The server's times are in UTC, and some databases leave out saying so. */
-function justMade({ created_at: at }: AuthUser): boolean {
-  if (!at) return false;
-  const made = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(at) ? at : `${at}Z`);
-  return Math.abs(Date.now() - made) < JUST_MADE_MS;
-}
 
 /**
  * Tells the owner of an account that was there before the site counted how it is used that it does now: at the top of a

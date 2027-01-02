@@ -201,7 +201,7 @@ describe("carrying it over", () => {
     forgetConversations("ann");
     setToken(null);
     open();
-    expect(kept("localStorage")).toEqual({ rag_lab_guide_ann: "x" });
+    expect(kept("localStorage")).toEqual({ rag_lab_guide_ann: "x", rag_signed_in_here: "yes" }); // that someone has, and nothing of who
 
     // In a tab from before someone else has signed in since. That is not ended by it.
     vi.resetModules();
@@ -245,7 +245,7 @@ describe("carrying it over", () => {
     forgetConversations("ann");
     setToken(null);
     open();
-    expect(kept("localStorage")).toEqual({});
+    expect(kept("localStorage")).toEqual({ rag_signed_in_here: "yes" }); // written at the sign-out, not carried over
   });
 
   it("moves the conversations where there is no room for them twice, and copies the token all the same", () => {

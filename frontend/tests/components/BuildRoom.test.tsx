@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BuildRoute, { metadata } from "@/app/build/page";
 import { RoomLinks } from "@/components/layout/RoomLinks";
@@ -80,15 +80,35 @@ describe("the way into the Build room", () => {
 describe("the first screen", () => {
   it("says in one line what Ask goes through now, and offers four presets with what each changes", async () => {
     await open();
-    expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("In use in Ask:As the site does it");
-    expect(screen.getByText("Whole sentences of 500 characters, both searches, three passages sent.")).toBeInTheDocument();
+    expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("In use in Ask:Default");
+    expect(screen.getByText("In use in Ask:").parentElement!.parentElement).toHaveTextContent("Whole sentences of 500 characters, both searches, three passages sent.");
     expect(within(screen.getByRole("list", { name: "What Facts changes" })).getAllByRole("listitem").map((one) => one.textContent)).toEqual([
-      "Whole sentences of 300 characters", "The best ten read again", "One neighbor on each side sent too",
+      "Whole sentences of 300 characters", "The best ten read again", "One neighbour on each side sent too",
     ]);
     expect(screen.getAllByRole("button", { name: /^Start from it/ })).toHaveLength(3);
     expect(screen.queryByText("Your pipelines")).toBeNull();
     // Nothing is changed, so there is nothing to save.
     expect(screen.queryByRole("region", { name: "This pipeline" })).toBeNull();
+  });
+
+  it("says on a first visit what to do first and what comes of it, and to whoever has no file to add one", async () => {
+    server.files = [file("handbook", "Handbook.txt")];
+    await open();
+    expect(await screen.findByText("Start with one of the four below")).toBeInTheDocument();
+    cleanup();
+    room.forget();
+    server.files = [];
+    await open();
+    expect(await screen.findByText("Start by adding a file")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a file" })).toHaveAttribute("href", "/files");
+  });
+
+  it("says nothing of a first visit once a pipeline is saved", async () => {
+    server.files = [file("handbook", "Handbook.txt")];
+    server.pipelines = [saved("a", "Mine")];
+    await open();
+    await screen.findByRole("list", { name: "Your pipelines" });
+    expect(screen.queryByText(/^Start (with|by)/)).toBeNull();
   });
 
   it("names the pipeline in use, and opens it", async () => {
@@ -121,14 +141,14 @@ describe("a stage", () => {
     await open();
     stage("cutting");
     expect(screen.getAllByRole("slider").map((one) => one.getAttribute("aria-valuetext"))).toEqual(["500 characters", "50 characters"]);
-    expect(button("As the site does it: 500 characters")).toBeDisabled();
+    expect(button("Default: 500 characters")).toBeDisabled();
     choose("By headings");
     expect(screen.getByRole("slider", { name: "Smallest heading that begins a passage" })).toHaveAttribute("aria-valuetext", "level 3");
     expect(button("Starts at: level 3")).toBeInTheDocument(); // the site does not cut by headings
     choose("Where the subject changes");
     expect(screen.queryByRole("slider", { name: "Overlap" })).toBeNull();
     slide("Passage size", 800);
-    press("As the site does it: 500 characters");
+    press("Default: 500 characters");
     expect(screen.getByRole("slider", { name: "Passage size" })).toHaveValue("500");
   });
 
@@ -164,17 +184,17 @@ describe("a stage", () => {
   it("says what it costs: nothing, passages, or calls", async () => {
     await open();
     stage("searching");
-    expect(screen.getByText("Nothing has to be made for it: a change here works with the next question.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing to rebuild. Applies from your next question.")).toBeInTheDocument();
     stage("question");
     expect(screen.getByText("Up to one more call to the chat model for each question that is a follow-up.")).toBeInTheDocument();
     choose("Other wordings");
     expect(screen.getByText("Up to 2 more calls to the chat model for each question.")).toBeInTheDocument();
     expect(await screen.findByText("38 of 100 calls are left today, for everyone together.")).toBeInTheDocument();
     stage("cutting");
-    expect(screen.getByText("Nothing. This pipeline searches the passages that your files have already.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing new. It uses your existing passages.")).toBeInTheDocument();
     slide("Passage size", 800);
     press("How many, and how long?");
-    expect(await screen.findByText("Your files come to 100 passages, which are made anew: about a minute.")).toBeInTheDocument();
+    expect(await screen.findByText("Rebuilds 100 passages, which takes about a minute.")).toBeInTheDocument();
   });
 
   it("shows what the server found wrong beside the setting it is about", async () => {
@@ -207,8 +227,8 @@ describe("the keyboard", () => {
 
   it("hears on which side of the line a stage is", async () => {
     await open();
-    expect(tab("cutting")).toHaveAccessibleDescription("Works on your files. A change here has their passages made anew.");
-    expect(tab("copies")).toHaveAccessibleDescription("Works on the question. A change here works at once.");
+    expect(tab("cutting")).toHaveAccessibleDescription("Works on your files. Changes rebuild passages.");
+    expect(tab("copies")).toHaveAccessibleDescription("Works on the question. Changes apply at once.");
   });
 
   it("reaches every control with the Tab key: nothing in the room takes only a pointer", async () => {
@@ -240,8 +260,8 @@ describe("the keyboard", () => {
     const save = within(bar()).getByRole("button", { name: "Save" });
     save.focus();
     fireEvent.click(save);
-    await within(bar()).findByRole("button", { name: "Make the passages" });
-    expect(document.activeElement).toHaveTextContent("Make the passages");
+    await within(bar()).findByRole("button", { name: "Build passages" });
+    expect(document.activeElement).toHaveTextContent("Build passages");
     fireEvent.click(document.activeElement!);
     await within(bar()).findByRole("button", { name: "Use it in Ask" });
     expect(document.activeElement).toBe(within(bar()).getByRole("button", { name: "Use it in Ask" }));
@@ -259,7 +279,7 @@ describe("the keyboard", () => {
       await waitFor(() => expect(document.activeElement).not.toBe(document.body));
       return document.activeElement!;
     };
-    expect(await after("Ask as the site does it")).toHaveTextContent("In use in Ask:");
+    expect(await after("Use the default")).toHaveTextContent("In use in Ask:");
     expect(await after("Start from it Facts")).toHaveTextContent("Facts");
     expect(await after("How many, and how long?")).toHaveTextContent("What it costs");
     stage("sent");
@@ -278,8 +298,8 @@ describe("a setting that the chat model of this server does not take", () => {
     await open();
     const panel = stage("answer");
     expect(within(panel).queryAllByRole("slider")).toEqual([]);
-    expect(within(panel).getByText("Room for chance").parentElement).toHaveTextContent("Not available here. The chat model of this server takes no such setting.");
-    expect(within(panel).getByText("Longest answer").parentElement).toHaveTextContent("Not available here. The chat model of this server always gets more room than can be chosen here, since it may think before it writes.");
+    expect(within(panel).getByText("Room for chance").parentElement).toHaveTextContent("Not available here. This server’s chat model doesn’t have this setting.");
+    expect(within(panel).getByText("Longest answer").parentElement).toHaveTextContent("Not available here. This server’s chat model always gets more room than you can choose here, since it may think before it writes.");
     expect(within(panel).getByLabelText(/Your own instructions/, { selector: "textarea" })).toBeInTheDocument();
   });
 
@@ -299,7 +319,7 @@ describe("a setting that the chat model of this server does not take", () => {
     expect(screen.queryByText(/other change/)).toBeNull();
     const panel = stage("answer");
     await act(() => room.check());
-    expect(within(panel).getAllByText(/takes no such setting/)).toHaveLength(1);
+    expect(within(panel).getAllByText(/doesn’t have this setting/)).toHaveLength(1);
   });
 });
 
@@ -431,7 +451,7 @@ describe("trying it", () => {
     expect(screen.getByText("The first 2 of 3 passages are shown.")).toBeInTheDocument();
     expect(server.requests("POST /pipelines/cut")[0].body).toEqual({ doc_id: "doc_care", cleaning: DEFAULTS.cleaning, cutting: DEFAULTS.cutting });
     slide("Passage size", 300);
-    expect(screen.getByText(/This was cut before your last change/)).toBeInTheDocument();
+    expect(screen.getByText(/Out of date/)).toBeInTheDocument();
     expect(server.requests("POST /pipelines/cut")).toHaveLength(1);
   });
 
@@ -441,7 +461,7 @@ describe("trying it", () => {
     choose("By words");
     fireEvent.change(screen.getByLabelText("A question about your files"), { target: { value: "What do penguins eat?" } });
     press("Compare");
-    const lists = await screen.findByRole("figure", { name: "What the question finds with your pipeline, and as the site does it" });
+    const lists = await screen.findByRole("figure", { name: "What the question finds with your pipeline, and with the default" });
     expect(lists).toHaveTextContent("Penguin care, passage 3 rose the most, from 3rd to 1st.");
     fireEvent.click(within(lists).getByRole("button", { name: /Penguin care, passage 3/ }));
     expect(screen.getByText("They need cold water.")).toBeInTheDocument();
@@ -453,7 +473,7 @@ describe("trying it", () => {
     slide("Passage size", 300);
     stage("sent");
     slide("Passages sent", 5);
-    expect(screen.getByText(/Passages cut like this are not made yet, so both lists come from the ones every question searches/)).toBeInTheDocument();
+    expect(screen.getByText(/These passages aren’t built yet, so both lists use the default ones/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("A question about your files"), { target: { value: "fish" } });
     press("Compare");
     await waitFor(() => expect(server.requests("POST /search")).toHaveLength(2));
@@ -479,7 +499,7 @@ describe("trying it", () => {
     await screen.findByText(/Each number marks a cut/);
     choose("Where the subject changes");
     press("Show the cuts");
-    expect(await screen.findByText(/only its first 20,000 characters were cut here/)).toBeInTheDocument();
+    expect(await screen.findByText(/only the first 20,000 characters are cut here/)).toBeInTheDocument();
     expect(server.requests("POST /pipelines/cut").map(({ body }) => (body as { model?: string }).model)).toEqual([undefined, "bge-small-en-v1.5"]);
   });
 
@@ -536,19 +556,19 @@ describe("the bar at the foot", () => {
     stage("cutting");
     slide("Passage size", 800);
     press("Save");
-    await within(await screen.findByRole("region", { name: "This pipeline" })).findByRole("button", { name: "Make the passages" });
-    await waitFor(() => expect(bar()).toHaveTextContent("they are not made yet: 100 passages, in about a minute."));
+    await within(await screen.findByRole("region", { name: "This pipeline" })).findByRole("button", { name: "Build passages" });
+    await waitFor(() => expect(bar()).toHaveTextContent("aren’t built yet: 100 passages, in about a minute."));
     let slices = 0;
     const steps: object[] = [{ state: "making", made: 40, of: 100, wait_s: 0, why: null }, { state: "making", made: 70, of: 100, wait_s: 0, why: null }];
     server.answerWith("POST /pipelines/new_1/make", () => steps[slices++] ?? last.promise);
-    press("Make the passages");
-    await waitFor(() => expect(bar()).toHaveTextContent("70 of 100 passages made"));
-    expect(screen.getByRole("progressbar", { name: "Making the passages" })).toHaveAttribute("aria-valuenow", "70");
-    expect(told()).toContain("70 passages of 100 made.");
+    press("Build passages");
+    await waitFor(() => expect(bar()).toHaveTextContent("70 of 100 passages built"));
+    expect(screen.getByRole("progressbar", { name: "Building passages" })).toHaveAttribute("aria-valuenow", "70");
+    expect(told()).toContain("70 passages of 100 built.");
     server.pipelines[0].set = { state: "ready", made: 100, of: 100, stale: 0 };
     last.give({ state: "ready", made: 100, of: 100, wait_s: 0, why: null });
     await waitFor(() => expect(bar()).toHaveTextContent("“My pipeline” is saved and ready."));
-    expect(told()).toContain("All 100 passages are made.");
+    expect(told()).toContain("All 100 passages are built.");
     press("Use it in Ask");
     await waitFor(() => expect(bar()).toHaveTextContent("Ask goes through “My pipeline”."));
     expect(told()).toContain("Ask goes through “My pipeline” from now on.");
@@ -561,8 +581,8 @@ describe("the bar at the foot", () => {
   it("goes on where a closed tab left off", async () => {
     server.pipelines = [making()];
     await open();
-    expect(bar()).toHaveTextContent("“Handbook” has 320 of its 412 passages made.");
-    press("Go on");
+    expect(bar()).toHaveTextContent("“Handbook” has 320 of its 412 passages built.");
+    press("Resume");
     await waitFor(() => expect(bar()).toHaveTextContent("“Handbook” is saved and ready."));
   });
 
@@ -573,11 +593,11 @@ describe("the bar at the foot", () => {
     server.slices = [{ state: "wait", made: 320, of: 412, wait_s: 42, why }];
     await open();
     vi.useFakeTimers();
-    press("Go on");
+    press("Resume");
     await act(async () => { await vi.advanceTimersByTimeAsync(50); });
-    expect(bar()).toHaveTextContent(`${why} It goes on in 42 seconds, as long as this tab is open.`);
+    expect(bar()).toHaveTextContent(`${why} Resumes in 42 seconds, while this tab is open.`);
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(bar()).toHaveTextContent("It goes on in 32 seconds");
+    expect(bar()).toHaveTextContent("Resumes in 32 seconds");
     expect(server.requests("POST /pipelines/a/make")).toHaveLength(1);
     await act(async () => { await vi.advanceTimersByTimeAsync(33_000); });
     expect(server.requests("POST /pipelines/a/make")).toHaveLength(2);
@@ -589,7 +609,7 @@ describe("the bar at the foot", () => {
     server.pipelines = [making()];
     server.slices = [{ state: "no_room", made: 320, of: 2340, why }];
     await open();
-    press("Go on");
+    press("Resume");
     await waitFor(() => expect(bar()).toHaveTextContent(why));
     expect(within(bar()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(server.requests("POST /pipelines/a/make")).toHaveLength(1);
@@ -599,12 +619,12 @@ describe("the bar at the foot", () => {
     server.pipelines = [making()];
     server.answerWith("POST /pipelines/a/make", () => new Promise(() => {}));
     await open();
-    press("Go on");
+    press("Resume");
     press("Stop");
-    expect(bar()).toHaveTextContent("Stopped. What is made stays.");
-    expect(told()).toContain("Stopped. What is made stays.");
+    expect(bar()).toHaveTextContent("Stopped. Progress saved.");
+    expect(told()).toContain("Stopped. Progress saved.");
     server.recover();
-    press("Go on");
+    press("Resume");
     await waitFor(() => expect(bar()).toHaveTextContent("“Handbook” is saved and ready."));
   });
 
@@ -612,15 +632,15 @@ describe("the bar at the foot", () => {
     server.pipelines = [making()];
     server.refuse("POST /pipelines/a/make", "The server took too long.", 504);
     await open();
-    press("Go on");
-    await waitFor(() => expect(bar()).toHaveTextContent("It did not go on. The server took too long. What is made stays."));
+    press("Resume");
+    await waitFor(() => expect(bar()).toHaveTextContent("Couldn’t resume. The server took too long. Progress saved."));
   });
 
   it("offers to make the passages of files that came since", async () => {
     server.pipelines = [saved("a", "Handbook", having({ "cutting.size": 800 }), { set: { state: "ready", made: 90, of: 90, stale: 2 }, in_use: true })];
     await open();
-    expect(bar()).toHaveTextContent("2 files were added or changed since the passages of “Handbook” were made, and are not searched yet.");
-    press("Make their passages");
+    expect(bar()).toHaveTextContent("2 files new or changed, not searched by “Handbook” yet.");
+    press("Build their passages");
     await waitFor(() => expect(bar()).toHaveTextContent("Ask goes through “Handbook”."));
   });
 });
@@ -717,7 +737,7 @@ describe("when the server says no", () => {
     server.refuse("GET /documents", "The server is busy.", 503);
     await open();
     stage("cutting");
-    expect(await screen.findByText("Your files could not be loaded")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load your files")).toBeInTheDocument();
   });
 });
 
@@ -726,7 +746,7 @@ describe("several pipelines", () => {
 
   it("are listed with how each works, and how many there may be", async () => {
     await open();
-    expect(screen.getByText("2 of the 5 that an account can have.")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 pipelines used.")).toBeInTheDocument();
     press("Open Reports");
     expect(screen.getByLabelText("Name of this pipeline")).toHaveValue("Reports");
     expect(acted()).toEqual([]);
@@ -738,7 +758,7 @@ describe("several pipelines", () => {
     slide("Passages sent", 7);
     press("Open Reports");
     expect(screen.getByLabelText("Name of this pipeline")).toHaveValue("Handbook");
-    press("Give up changes Reports");
+    press("Discard changes Reports");
     expect(screen.getByLabelText("Name of this pipeline")).toHaveValue("Reports");
   });
 
@@ -748,7 +768,7 @@ describe("several pipelines", () => {
     expect(acted()).toEqual([]);
     press("Delete pipeline Handbook");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Delete Handbook" })).toBeNull());
-    expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("As the site does it");
+    expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("Default");
     expect(told()).toContain("“Handbook” is deleted.");
   });
 
@@ -758,8 +778,8 @@ describe("several pipelines", () => {
     press("Use it in Ask");
     await waitFor(() => expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("Reports"));
     expect(screen.getAllByText("In use in Ask")).toHaveLength(1);
-    press("Ask as the site does it");
-    await waitFor(() => expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("As the site does it"));
+    press("Use the default");
+    await waitFor(() => expect(screen.getByText("In use in Ask:").parentElement).toHaveTextContent("Default"));
   });
 });
 
@@ -811,7 +831,7 @@ it("takes the settings that are written, not chosen", async () => {
   fireEvent.click(screen.getByLabelText("Penguin care"));
   expect(room.getSnapshot().opened!.draft.searching.only).toMatchObject({ names_year: 2024, documents: ["doc_care"] });
   stage("facts");
-  expect(screen.getByText("On, because the search is kept to passages that name 2024.")).toBeInTheDocument();
+  expect(screen.getByText("On, because you filter for passages that name 2024.")).toBeInTheDocument();
 });
 
 it("says where a pipeline that looks again never does", async () => {
@@ -848,7 +868,7 @@ it("opens a pipeline out of a file beside the list, and leaves open what was bei
 it("has the ways out beside its title, for what is saved", async () => {
   await open();
   expect(screen.getByRole("button", { name: "Share a link" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Take it elsewhere" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
 });
 
 it("lists every file of the person's to cut on trial", async () => {

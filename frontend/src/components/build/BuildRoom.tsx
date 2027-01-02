@@ -1,9 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { ExportButtons } from "@/components/pipelines/Export";
+import { buttonClass } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Field, Input } from "@/components/ui/Input";
+import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { Section, Waiting } from "@/components/ui/Section";
 import { useAsk } from "@/lib/ask/AskContext";
@@ -31,11 +35,11 @@ export function BuildRoom() {
     <div ref={stays}>
       <PageHeader
         title="Build"
-        description="Choose how your files are cut and searched, try each choice on them, and then ask through it."
+        description="Change how your files are split and searched, and test it before using it in Ask."
         actions={opened && <ExportButtons id={opened.id} pipeline={opened.draft} saved={opened.id !== null && !room.unsaved()} names={Object.fromEntries((library ?? []).map((file) => [file.doc_id, file.document_name ?? ""]))} />}
       />
       <p role="status" className="sr-only">{said}</p>
-      {error && <ErrorBox title={answer ? "Your pipelines could not be updated" : "Your pipelines did not load"} error={error} onRetry={() => void room.load()} className="mb-8 max-w-[44rem]" />}
+      {error && <ErrorBox title={answer ? "Couldn’t refresh your pipelines" : "Couldn’t load your pipelines"} error={error} onRetry={() => void room.load()} className="mb-8 max-w-[44rem]" />}
       {answer && opened ? <Room /> : loading && <Waiting label="Loading your pipelines" />}
     </div>
   );
@@ -44,14 +48,34 @@ export function BuildRoom() {
 function Room() {
   return (
     <>
+      <FirstVisit />
       <InUse />
       <YourPipelines />
       <Presets />
-      <Section title="Stage by stage" description="Twelve stages, in the order of the work. The first five make the passages of your files, and the others find and use them." actions={<Name />}>
+      <Section title="Stage by stage" description="Twelve stages. The first five prepare your files. The rest search them and write the answer." actions={<Name />}>
         <Stages />
       </Section>
       <FootBar />
     </>
+  );
+}
+
+/** Until somebody has saved a pipeline: the one thing to do first, and what is theirs at the end of it. */
+function FirstVisit() {
+  const { answer } = useRoom();
+  const { library } = useAsk();
+  if (!answer || answer.pipelines.length || !library) return null;
+  if (!library.length) return (
+    <Note title="Start by adding a file" className="mb-8 max-w-[44rem]">
+      <p>Build works on your own files. Add one, change how it’s searched, then use that in Ask.</p>
+      <p className="mt-3"><Link href="/files" className={buttonClass()}>Add a file</Link></p>
+      <SampleFile className="mt-3" />
+    </Note>
+  );
+  return (
+    <Note title="Start with one of the four below" className="mb-8 max-w-[44rem]">
+      <p>Press “Start from it”, change a stage and try a question. Save it, then use it in Ask.</p>
+    </Note>
   );
 }
 

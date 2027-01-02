@@ -88,7 +88,7 @@ describe("the privacy page", () => {
   it("has a title, a fixed date and every part", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
-    expect(screen.getByText("Last updated 2 January 2027.")).toBeInTheDocument();
+    expect(screen.getByText("Last updated 3 January 2027.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(PARTS);
   });
 
@@ -96,7 +96,7 @@ describe("the privacy page", () => {
     render(<Privacy />);
     const listed = Array.from(document.querySelectorAll("#browser code"), (name) => name.textContent!.replace("…", ""));
     expect(listed.sort()).toEqual(keptByTheCode());
-    expect(listed).toHaveLength(19);
+    expect(listed).toHaveLength(20);
     expect(screen.getByText(/^Which steps you opened or closed on a page/)).toHaveTextContent(/It holds only the names of the steps, and stays after you sign out/);
   });
 
@@ -934,7 +934,7 @@ describe("what it says where the server has pipelines", () => {
     "For a pipeline that cuts files in its own way, the server also keeps the passages made for it, each with its place in the file, its headings and the numbers made from it, and what it knows of the file: its name, title, author, date and kind, when it was added, and labels if it has any. They go when you delete the file, or when no pipeline of yours needs them any more because you deleted it or had it cut another way.",
     "A hosted server also deletes such passages once nobody has searched them for 30 days, unless whoever runs the site set another time. It looks for them when somebody opens Ask, Build or Evaluate, once an hour at most. They can be made again.",
     "If a changed file takes the place of an earlier one, the text of the earlier one goes, and so do the passages made of it, but for those whose words are all still in the new one.",
-    "If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognizes are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.",
+    "If a pipeline hides personal details, the email addresses, phone numbers and card numbers it recognises are left out of the passages made for it, and so of those that the chat model gets from it in Ask. It does not recognize all of them. They stay in the text kept from your file, in the file’s name and in the passages that every other search reads.",
     "Asked through a pipeline, a question goes to the chat model with the passages the pipeline chooses and the instructions you added. If you chose so, each passage comes with the name of its file, its page, its headings and its date.",
     "A pipeline can have the chat model help with a search as well. It does so with “Passages only” too, and when you try a question in Build. For other words, or to hear whether a search is needed, it sends your question. To have passages sorted, it sends your question and the first 1,000 characters of each of the best ones, at most 20 on a hosted server. To go on searching in several steps, it sends your question and, in some of these ways, up to 6,000 characters of the passages found so far.",
     "Test questions you save in Evaluate are kept with your account: the names of their sets, the questions, the right answers, and the words you marked in your files. Those words stay in your test questions when you delete the file.",

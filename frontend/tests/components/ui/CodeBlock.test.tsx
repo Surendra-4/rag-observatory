@@ -61,6 +61,6 @@ describe("CopyButton", () => {
     render(<CopyButton text={TEXT} />);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copy" })); });
     expect(screen.getByRole("button", { name: "Not copied" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("It could not be copied.");
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn’t copy it.");
   });
 });

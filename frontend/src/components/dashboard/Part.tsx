@@ -24,6 +24,8 @@ export function PartHeading({ children }: { children: React.ReactNode }) {
 
 export interface Count {
   name: string;
+  /** The name as it is shown, where a word in it explains itself. */
+  shown?: React.ReactNode;
   /** Undefined where the server did not send it, which is said and not taken for none. */
   count: number | undefined;
   /** More about the number: where it comes from. */
@@ -34,9 +36,9 @@ export interface Count {
 export function Counts({ rows, className }: { rows: readonly Count[]; className?: string }) {
   return (
     <dl className={cn("max-w-[28rem] divide-y divide-border border-b border-t border-border border-t-accent", className)}>
-      {rows.map(({ name, count, remark }) => (
+      {rows.map(({ name, shown, count, remark }) => (
         <div key={name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 py-2.5">
-          <dt>{name}</dt>
+          <dt>{shown ?? name}</dt>
           <dd className="text-end font-semibold tabular-nums">{formatNumber(count)}</dd>
           {remark && <dd className="col-start-1 text-sm text-fg-muted">{remark}</dd>}
         </div>

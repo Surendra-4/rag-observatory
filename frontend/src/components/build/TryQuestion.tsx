@@ -39,13 +39,13 @@ export function TryQuestion() {
         <Button type="submit" variant="secondary" loading={asked?.going} disabled={!question.trim()}>{changed ? "Compare" : "Search"}</Button>
       </form>
       <div className="max-w-[58ch] space-y-1.5 text-[0.9375rem] text-fg-muted">
-        <p>{!changed ? "Nothing on the side of the question differs from what the site does, so there is one list to see." : saved ? "Your changes against the pipeline as you saved it." : "Your pipeline against what the site does."}</p>
+        <p>{!changed ? "There’s one list because your search settings match the default." : saved ? "Your changes against the pipeline as you saved it." : "Your pipeline against the default."}</p>
         {pair.own && pair.over === "own" && <p>Both lists come from the passages of this pipeline.</p>}
-        {!pair.own && <p>Passages cut like this are not made yet, so both lists come from {pair.over === "own" ? "the ones this pipeline has" : "the ones every question searches"}. What you changed on the side of the files does not show here.</p>}
+        {!pair.own && <p>These passages aren’t built yet, so both lists use {pair.over === "own" ? "the ones this pipeline has" : "the default ones"}. Your file changes don’t show here.</p>}
         {most > 0 && <p>This takes {least < most && "up to "}{plural(most, "call")} to the chat model.</p>}
       </div>
-      {asked?.error && <ErrorBox title="The question could not be tried" error={asked.error} onRetry={() => void room.ask()} className="max-w-[44rem]" />}
-      {asked?.answer && !holds && !asked.going && <Note className="max-w-[44rem]">This was tried before your last change. Press “{changed ? "Compare" : "Search"}” to see it as it is now.</Note>}
+      {asked?.error && <ErrorBox title="Couldn’t try the question" error={asked.error} onRetry={() => void room.ask()} className="max-w-[44rem]" />}
+      {asked?.answer && !holds && !asked.going && <Note className="max-w-[44rem]">Out of date. Press “{changed ? "Compare" : "Search"}” again.</Note>}
       {asked?.answer && <div className={cn("transition-opacity", !holds && "opacity-80")}><Found key={asked.with.question} question={asked.with.question} saved={asked.with.against === "saved"} lists={asked.answer} /></div>}
     </div>
   );
@@ -84,12 +84,12 @@ function Found({ question, saved, lists: { now, then, calls } }: { question: str
     <div className="space-y-4">
       {asked}
       <RankShift
-        label={saved ? "What the question finds with your changes, and without" : "What the question finds with your pipeline, and as the site does it"} selected={selected} onSelect={select}
+        label={saved ? "What the question finds with your changes, and without" : "What the question finds with your pipeline, and with the default"} selected={selected} onSelect={select}
         passages={[...known.values()].map((one) => ({ id: idOf(one), title: fileTitle(one.document_name), detail: placeOf(one) || undefined }))}
-        from={[{ ...(saved ? { name: "As you saved it", said: "as you saved it" } : { name: "As the site does it", said: "as the site does it" }), order: now.map(idOf) }]}
+        from={[{ ...(saved ? { name: "As you saved it", said: "as you saved it" } : { name: "Default", said: "with the default" }), order: now.map(idOf) }]}
         to={{ name: saved ? "With your changes" : "With your pipeline", said: saved ? "with your changes" : "with your pipeline", order: then.map(idOf) }}
       />
-      <p className="text-sm text-fg-muted">{saved ? "As you saved it" : "As the site does it"}: {amountOf(now)} sent. {saved ? "With your changes" : "With your pipeline"}: {amountOf(then)}. Press a passage to read it.</p>
+      <p className="text-sm text-fg-muted">{saved ? "As you saved it" : "Default"}: {amountOf(now)} sent. {saved ? "With your changes" : "With your pipeline"}: {amountOf(then)}. Press a passage to read it.</p>
       {took}
       {shown && (
         <div className="max-w-[44rem] border-t border-border pt-4">

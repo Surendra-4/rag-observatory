@@ -28,7 +28,7 @@ export function CountingUse() {
     try {
       setNow(await counting(true));
     } catch (e) {
-      setProblem({ title: "It could not be found out whether your use is counted", error: asError(e), again: load });
+      setProblem({ title: "Couldn’t load this setting", error: asError(e), again: load });
     }
   }, []);
   React.useEffect(() => { void load(); }, [load]);
@@ -41,10 +41,10 @@ export function CountingUse() {
     try {
       setNow(await setCounted(on));
       if (user) setTold(user.id); // whoever finds the switch knows of it
-      toast(on ? "Your use of the site is counted from now on" : "Counting is off, and what was counted for you is deleted");
+      toast(on ? "Counting is on" : "Counting is off, and your counts are deleted");
     } catch (e) {
       setNow({ server: true, here: !on });
-      setProblem({ title: "Your choice was not saved", error: asError(e), again: () => void choose(on) });
+      setProblem({ title: "Couldn’t save", error: asError(e), again: () => void choose(on) });
     } finally {
       saving.current = false;
     }
@@ -69,7 +69,7 @@ export function CountingUse() {
           />
         </div>
       )}
-      <p className={off ? undefined : "mt-4"}><Link href="/privacy#usage" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">{off ? "See what is counted when it is on" : "See everything that is counted"}</Link></p>
+      <p className={off ? undefined : "mt-4"}><Link href="/privacy#usage" className="link relative before:absolute before:-inset-x-2 before:-inset-y-2.5">{off ? "See what would be counted" : "See what’s counted"}</Link></p>
     </Panel>
   );
 }

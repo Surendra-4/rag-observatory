@@ -82,10 +82,10 @@ export function QuestionForm({ draft, onDraft, files, firstField, noQuestion }: 
       <Field label="Question" htmlFor={`${own}-question`} wrongAs={noQuestion}>
         <Textarea id={`${own}-question`} dir="auto" rows={2} maxLength={QUESTION_CHARS} value={question} onChange={(e) => { const { value } = e.target; onDraft((now) => ({ ...now, question: value })); }} />
       </Field>
-      <Checkbox checked={notInFiles} onChange={(on) => onDraft((now) => ({ ...now, notInFiles: on }))} label="My files do not answer this" description="Then the right thing is to say so, and there is nothing to mark." />
+      <Checkbox checked={notInFiles} onChange={(on) => onDraft((now) => ({ ...now, notInFiles: on }))} label="My files do not answer this" description="The right answer is to say so. Nothing to mark." />
       {!notInFiles && (
         <div>
-          <Field label="The words that answer it" htmlFor={`${own}-file`} hint="Press a sentence to mark it. One sentence at most: small passages cut a long quote apart, and then no search can find it whole.">
+          <Field label="The words that answer it" htmlFor={`${own}-file`} hint="Press a sentence to mark it. Mark only one, since small passages split longer quotes and search can’t find them.">
             <Select ref={firstField} id={`${own}-file`} value={file ?? ""} onChange={(e) => { const { value } = e.target; onDraft((now) => ({ ...now, file: value })); }} options={files.map(({ doc_id, document_name }) => ({ value: doc_id, label: fileTitle(document_name) }))} />
           </Field>
           {file !== null && (
@@ -106,7 +106,7 @@ export function QuestionForm({ draft, onDraft, files, firstField, noQuestion }: 
           </ul>
         </div>
       )}
-      <Field label="Right answer" htmlFor={`${own}-answer`} aside={<span className="text-sm text-fg-muted">if there is one to compare with</span>} hint="Only the metrics of the answer look at it. Write what the answer has to say, and no more.">
+      <Field label="Right answer" htmlFor={`${own}-answer`} aside={<span className="text-sm text-fg-muted">if there is one to compare with</span>} hint="Only answer metrics use it. Keep it short.">
         <Textarea id={`${own}-answer`} dir="auto" rows={2} maxLength={ANSWER_CHARS} value={answer} onChange={(e) => { const { value } = e.target; onDraft((now) => ({ ...now, answer: value })); }} />
       </Field>
     </div>
@@ -119,7 +119,7 @@ function TypeWords({ disabled, onAdd }: { disabled: boolean; onAdd: (quote: stri
   const [text, setText] = React.useState("");
   const add = () => { const quote = tidy(text); if (quote) { onAdd(quote); setText(""); } };
   return (
-    <Field label="Or type them, as they stand in the file" htmlFor={id} className="mt-4">
+    <Field label="Or type them exactly as in the file" htmlFor={id} className="mt-4">
       <div className="flex gap-2">
         <Input id={id} dir="auto" value={text} disabled={disabled} maxLength={QUOTE_CHARS} autoComplete="off" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !composing(e)) { e.preventDefault(); add(); } }} />
         <Button variant="secondary" disabled={disabled || !text.trim()} onClick={add}>Mark</Button>
@@ -139,8 +139,8 @@ function Quote({ n, draft: { mark, places, error }, name, onMark, onTakeAway }: 
         <IconButton label={`Take away quote ${n}`} onClick={onTakeAway} className="-my-1.5"><TrashIcon /></IconButton>
       </div>
       <p className="mt-0.5 text-sm text-fg-muted"><cite className="font-display text-[0.9375rem] italic"><FileName name={name} /></cite>{mark.quote.length > LONG_QUOTE && " · This one is long. The longer a quote is, the more often it is cut apart."}</p>
-      {places?.length === 0 && <p role="alert" className="mt-1 text-sm font-medium text-danger">These words are not in the file as they stand here.</p>}
-      {error && <p className="mt-1 text-sm text-fg-muted">Where it stands could not be looked up: {error}</p>}
+      {places?.length === 0 && <p role="alert" className="mt-1 text-sm font-medium text-danger">These words aren’t in the file exactly as typed.</p>}
+      {error && <p className="mt-1 text-sm text-fg-muted">Couldn’t find it in the file: {error}</p>}
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-3">
         <div className="flex items-center gap-2.5">
           <label htmlFor={`${id}-degree`} className="text-sm text-fg-muted">How much it helps</label>
@@ -148,7 +148,7 @@ function Quote({ n, draft: { mark, places, error }, name, onMark, onTakeAway }: 
         </div>
         {several && (
           <div className="flex items-center gap-2.5">
-            <label htmlFor={`${id}-place`} className="text-sm text-fg-muted">It stands there {places.length} times</label>
+            <label htmlFor={`${id}-place`} className="text-sm text-fg-muted">It’s there {places.length} times</label>
             <Select
               id={`${id}-place`} className="!w-auto !py-1.5 text-sm" value={mark.start ?? places[0].start}
               onChange={(e) => { const at = places.find(({ start }) => start === Number(e.target.value))!; onMark({ start: at.start, end: at.end }); }}

@@ -36,8 +36,11 @@ const pathsIn = (text: string) => text.split("\n").map((line) => line.trim()).fi
  * form is free again at once (`onQueued`). Pasted text is added while the form waits.
  * `onAdded`: everything chosen was added. `onPartlyAdded`: some files were added, and the rest wait in
  * the uploads dock with the reason. `wide`: it is what its page is for, and has the width of it.
+ * `below`: under the drop zone while nothing is chosen, for another way to have a file.
+ * Choosing files adds them. Only where there is something to decide first do they wait for the button: the admin's
+ * options, or a file over the server's limit.
  */
-export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void; wide?: boolean }) {
+export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide, below }: { onAdded?: () => void; onPartlyAdded?: () => void; onQueued?: () => void; wide?: boolean; below?: React.ReactNode }) {
   const uploads = useUploads();
   const user = useAuth().user;
   const isAdmin = user?.is_admin ?? false;
@@ -67,8 +70,8 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
   const ready = hasSomething && (way !== "files" || plan.tooBig.length === 0) && (way !== "text" || !titleRoom.refusal);
 
   /** The choices travel with the files; the form starts afresh for the next ones. */
-  const addFiles = (reset: boolean, shared: boolean) => {
-    uploads.add(plan.requests, { reset, share: shared, onAdded, onPartlyAdded });
+  const addFiles = (reset: boolean, shared: boolean, requests = plan.requests) => {
+    uploads.add(requests, { reset, share: shared, onAdded, onPartlyAdded });
     setFiles([]);
     setReplace(false);
     setShare(false);
@@ -124,13 +127,16 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           <DropZone
             ref={dropZone} quiet={files.length > 0}
             onFiles={(more) => {
-              setFiles((prev) => [...prev, ...more]);
               // A new choice starts afresh, or the last summary would read as if it covered these files too.
               setResult(null);
               setError(null);
+              const now = planUpload(more, { hosted, maxUploadBytes: maxUpload });
+              if (!isAdmin && !files.length && !now.tooBig.length) addFiles(false, false, now.requests);
+              else setFiles((prev) => [...prev, ...more]);
             }}
             className={files.length > 0 ? undefined : wide ? "min-h-[11rem] sm:min-h-[17rem]" : "min-h-[11rem]"}
           />
+          {!files.length && below}
           {files.length > 0 && (
             <ul className="divide-y divide-border border-y border-border">
               {files.map((f, i) => (
@@ -152,7 +158,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           {/* Only with files chosen: before that there is nothing the limit could be about. */}
           {files.length > 0 && !status && (
             <ErrorBox
-              title="The size limit could not be loaded, so a file that is too large is refused only after it was sent"
+              title="Couldn’t load the size limit. A file that’s too big is only refused after upload."
               error={noStatus}
               onRetry={() => {
                 askForStatus();
@@ -168,7 +174,7 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           {/\n\s*\n/.test(text.trim()) && <Checkbox checked={split} onChange={setSplit} disabled={busy} label="Save each paragraph as its own file" />}
         </div>
       ) : (
-        <Field label="Paths on the server" htmlFor="server-paths" hint="One on each line. The server reads the files where they are." className={wide ? "max-w-[44rem]" : undefined}>
+        <Field label="Paths on the server" htmlFor="server-paths" hint="One per line. The server reads them where they are." className={wide ? "max-w-[44rem]" : undefined}>
           <Textarea id="server-paths" rows={5} value={paths} onChange={(e) => setPaths(e.target.value)} disabled={busy} spellCheck={false} autoCapitalize="none" autoFocus className="font-mono text-sm" />
         </Field>
       )}
@@ -182,13 +188,13 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           </details>
         </div>
       )}
-      <ErrorBox title="Adding it did not finish" error={error} />
+      <ErrorBox title="Couldn’t add it" error={error} />
       {result && <IngestSummary result={result} />}
 
       {hasSomething && (
         <Button size="lg" onClick={submit} loading={busy} disabled={!ready} variant={isAdmin && replace ? "danger" : "primary"} className={wide ? "max-sm:w-full" : "w-full"}>
           {isAdmin && replace && <TrashIcon />}
-          {busy ? "Adding" : isAdmin && replace ? (ownOnly ? "Delete your files and add" : "Delete everything and add") : "Add to the library"}
+          {busy ? "Adding" : isAdmin && replace ? (ownOnly ? "Delete your files and add" : "Delete everything and add") : "Add"}
         </Button>
       )}
 
@@ -202,9 +208,9 @@ export function IngestForm({ onAdded, onPartlyAdded, onQueued, wide }: { onAdded
           ))}
         </p>
         {way !== "text" && (
-          <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.</p>
+          <p className="text-sm">PDF, Word, Excel, CSV, JSON, SQLite, Markdown, plain text and more{way === "files" && maxUpload ? <>, up to <span className="whitespace-nowrap">{formatBytes(maxUpload)}</span> a file</> : ""}.{way === "files" && !isAdmin && " A file is added as soon as you choose it."}</p>
         )}
-        <p className="text-sm">When you ask about a file, the passages that fit go to the chat model. <Link href="/privacy" className="link">What is kept and sent</Link></p>
+        <p className="text-sm">Matching passages are sent to the chat model when you ask. <Link href="/privacy" className="link">Privacy</Link></p>
       </div>
     </div>
   );

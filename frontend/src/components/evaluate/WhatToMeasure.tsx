@@ -17,14 +17,14 @@ import { useRoom } from "./useRoom";
 export const CALLS_A_JUDGED_QUESTION = 2;
 
 const SAYS: Readonly<Record<MetricGroup["id"], string>> = {
-  start: "What the search finds, and what it takes. None of these asks the chat model anything: tokens and cost are counted where an answer is written anyway.",
+  start: "How well the search does and how long it takes. None of these calls the chat model. Tokens and cost are counted where an answer is written anyway.",
   search: "More ways to look at what was found, against the words you marked. None of these asks the chat model anything.",
-  answer: "They look at the answer itself: its words, its vectors, its citations. An answer has to be written for that, which is one call to the chat model a question.",
-  judged: "The chat model reads the question, the passages and the answer, and sorts what is said into statements. The formulas are those of RAGAS, a toolkit many people use; the instructions to the judge are this site’s own. So this is in the manner of RAGAS, and no RAGAS score.",
+  answer: "These score the written answer and cost one model call per question.",
+  judged: "The chat model reads the question, the passages and the answer, and sorts what is said into statements. The formulas are those of RAGAS, a toolkit many people use; the instructions to the judge are this site’s own. So these are not RAGAS scores.",
 };
 
 /** What the examples are about, until they are about a question of one's own. */
-const THREE_MARKS = "The examples are all about one question with three marks. The search gave five passages: the filled ones hold a mark, and one mark was not found.";
+const THREE_MARKS = "The examples are all about one question with three marks. The search returned five passages. The filled ones hold a mark, and one mark was missed.";
 const LEGEND: Readonly<Partial<Record<MetricGroup["id"], string>>> = { start: THREE_MARKS, search: THREE_MARKS };
 
 /** Every metric with its card, in four groups. What is ticked is measured in the next run. */
@@ -37,8 +37,8 @@ export function WhatToMeasure() {
   const measured = React.useMemo(() => (shown ? measuredOf(shown) : null), [shown]);
   return (
     <RoomPart
-      id="measure" description="Tick what you want to know. Each metric says what it is, works out an example, and says what it leaves open."
-      actions={<Button size="sm" variant="secondary" onClick={() => goTo("run")}>Go on to “Run it”</Button>}
+      id="measure" description="Tick the metrics you want. Each shows an example and its blind spots."
+      actions={<Button size="sm" variant="secondary" onClick={() => goTo("run")}>Next: “Run it”</Button>}
     >
       <Tabs
         label="Kinds of metrics" active={open} onChange={(id) => setOpen(id as MetricGroup["id"])}
@@ -75,7 +75,7 @@ function WhatJudgingTakes({ budget }: { budget: Budget | null }) {
           : yours ? `You have ${formatNumber(yours.of)} calls a day for measuring, which is enough for at most ${plural(Math.floor(yours.of / CALLS_A_JUDGED_QUESTION), "judged question")}. ${formatNumber(yours.left)} are left today.`
           : budget ? "This server sets no limit to them." : ""}
       </p>
-      <p className="mt-2 text-fg-muted">So measure the search on all of your questions, and judge a few.</p>
+      <p className="mt-2 text-fg-muted">Score search on every question and judge only a few.</p>
     </Note>
   );
 }

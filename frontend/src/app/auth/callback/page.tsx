@@ -8,9 +8,10 @@ import { buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { useWrittenAgain } from "@/components/ui/useWrittenAgain";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { justMade } from "@/lib/auth/justMade";
 import { answersOAuth, wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
-import { AFTER_SIGN_IN } from "@/lib/utils/paths";
+import { AFTER_SIGN_IN, FIRST_STEP } from "@/lib/utils/paths";
 
 /**
  * Where Google and GitHub sign-in ends. The token arrives in the URL fragment,
@@ -20,7 +21,9 @@ import { AFTER_SIGN_IN } from "@/lib/utils/paths";
  */
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const { adoptToken } = useAuth();
+  const { adoptToken, user } = useAuth();
+  /** Where the sign-in leads, once it has been taken. */
+  const [leadsTo, setLeadsTo] = React.useState<string | null>(null);
   /** Set once it is refused: where that sign-in was to lead, for the next try. */
   const [refused, setRefused] = React.useState<string | null>(null);
   /** The address can be read once: after that the token is gone from it, and the sign-in is over. */
@@ -36,9 +39,14 @@ export default function AuthCallbackPage() {
     const token = answer.get("access_token");
     const asked = answersOAuth(answer.get("tab"));
     const wanted = wantedByOAuth(); // whatever comes of it: a later sign-in has a wanted place of its own
-    if (token && asked) void adoptToken(token).then(() => router.replace(wanted));
+    if (token && asked) void adoptToken(token).then(() => setLeadsTo(wanted));
     else setRefused(wanted);
-  }, [adoptToken, router]);
+  }, [adoptToken]);
+
+  // A new account that was on its way nowhere goes to where its first thing is done.
+  React.useEffect(() => {
+    if (leadsTo) router.replace(leadsTo === AFTER_SIGN_IN && user && justMade(user) ? FIRST_STEP : leadsTo);
+  }, [leadsTo, user, router]);
 
   if (refused) return <Refused wanted={refused} />;
   return (
@@ -55,10 +63,10 @@ function Refused({ wanted }: { wanted: string }) {
   const member = status === "authenticated" && user;
   return (
     <AuthShell>
-      <SheetTitle>This sign-in was not used</SheetTitle>
+      <SheetTitle>Sign-in not used</SheetTitle>
       <div className="mt-5">
         <FormError>
-          It did not start in this tab, so it could belong to someone else. If you pressed the button for Google or GitHub yourself, please press it again.
+          It didn’t start in this tab, so it could be someone else’s. If you pressed Google or GitHub, press it again.
         </FormError>
       </div>
       {ready && (

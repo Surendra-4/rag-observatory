@@ -1,8 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { Held } from "@/components/ui/Arrow";
 import { FileName } from "@/components/files/FileName";
-import { ChevronIcon } from "@/components/ui/icons";
+import { intoView } from "@/components/citations/intoView";
+import { Button } from "@/components/ui/Button";
+import { ArrowRightIcon, ChevronIcon } from "@/components/ui/icons";
 import { Thread, ThreadStep } from "@/components/ui/Thread";
 import { TermPill } from "@/components/ui/Term";
 import type { AskMetrics } from "@/lib/api";
@@ -40,7 +43,7 @@ const lineWithName = ({ said, parts }: Line): React.ReactNode => (parts ? <>{par
  * How an answer was made, while it is being made and after: the question as it was searched for, then the steps as a plain
  * numbered list. One that did not run is a line with its reason, and one that is still to come opens once it has.
  */
-export function StepsThread({ title = "Step by step", searchOnly, metrics = null, onShow, onOpen, ...making }: Making & {
+export function StepsThread({ title = "Step by step", searchOnly, metrics = null, onShow, onOpen, walk, summary, after, ...making }: Making & {
   title?: string;
   searchOnly?: boolean;
   metrics?: AskMetrics | null;
@@ -48,6 +51,12 @@ export function StepsThread({ title = "Step by step", searchOnly, metrics = null
   onShow?: (passage: number) => void;
   /** Called when someone opens or closes a step. */
   onOpen?: (open: boolean) => void;
+  /** To be read through from the top: the first step is open, and each open one leads to the next. */
+  walk?: boolean;
+  /** The counts of the whole of it, in a line. */
+  summary?: React.ReactNode;
+  /** What stands under the last step. */
+  after?: React.ReactNode;
 }) {
   const { steps, question } = making;
   const lines = linesOf(making);
@@ -55,31 +64,62 @@ export function StepsThread({ title = "Step by step", searchOnly, metrics = null
   const onMap = steps && !ofAnotherCut(steps) ? (list: RankedList) => <QuestionMap step={steps.meaning_search} list={list} /> : undefined;
   const inside = (id: ThreadStepId) => steps && lines[id].status !== "skipped" && detailOf(id, { steps, onShow }, metrics, onMap);
   const became = inside("question");
+  const rows = withOwnRows(rowsOf(searchOnly), steps).map((row) => (typeof row === "string" ? row : { ...row, told: row.parts.map((part) => ({ part, detail: inside(part) })) }));
+  /** Whether there is something to open in it. A stage of a pipeline of one's own says so itself. */
+  const opens = (row: (typeof rows)[number]) => typeof row === "string" || row.told.some(({ detail }) => detail);
+  const first = rows.findIndex((row) => typeof row !== "string" && opens(row));
   return (
     <div>
       <h2 id={heading} className={TITLE}>{title}</h2>
       <Asked question={question} line={lines.question} onOpen={onOpen}>{became && <NotRunWords.Provider value={reasonsIn(steps!)}>{became}</NotRunWords.Provider>}</Asked>
+      {summary && <p className="mb-3 text-pretty text-sm tabular-nums text-fg-muted">{summary}</p>}
       <Thread labelledBy={heading} remember="answer">
-        {withOwnRows(rowsOf(searchOnly), steps).map((row, i) => {
+        {rows.map((row, i) => {
           if (typeof row === "string") return <OwnStep key={row} id={row} n={i + 1} steps={steps!} onOpen={onOpen} />;
-          const { id, parts } = row;
+          const { id, parts, told } = row;
           const standing = standingOf(row, lines);
-          const told = parts.map((part) => ({ part, detail: inside(part) }));
           // An answer that stops early says so here too.
           const early = id === "answer" && steps?.answer?.ended !== "complete" && lines.answer.status === undefined && lines.answer.said;
+          const next = walk ? rows.slice(i + 1).find(opens) : undefined;
           return (
-            <ThreadStep key={id} id={id} n={i + 1} name={STEPS[id].name} status={standing.status} result={standing.status ? standing.said : early || (steps && countOf(id, steps))} onOpenChange={onOpen}>
+            <ThreadStep key={id} id={id} n={i + 1} name={STEPS[id].name} status={standing.status} result={standing.status ? standing.said : early || (steps && countOf(id, steps))} onOpenChange={onOpen} defaultOpen={walk && i === first}>
               {told.some(({ detail }) => detail) && (
-                <div className="space-y-7">
-                  {told.map(({ part, detail }) => <Part key={part} id={part} line={lines[part]} titled={parts.length > 1} steps={steps}>{detail}</Part>)}
-                </div>
+                <>
+                  <div className="space-y-7">
+                    {told.map(({ part, detail }) => <Part key={part} id={part} line={lines[part]} titled={parts.length > 1} steps={steps}>{detail}</Part>)}
+                  </div>
+                  {next && <NextStep name={typeof next === "string" ? undefined : STEPS[next.id].name} />}
+                </>
               )}
             </ThreadStep>
           );
         })}
       </Thread>
+      {after}
       <NotUsed steps={steps} className="mt-3 text-pretty text-[0.8125rem] leading-5 text-fg-muted" />
       {steps?.timings === "withheld" && <p className="mt-3 text-pretty text-[0.8125rem] leading-5 text-fg-muted">{TIMINGS_WITHHELD}</p>}
+    </div>
+  );
+}
+
+/** In an open step: on to the next one that opens, brought to the top. It stays in sight at the foot while this one is read. */
+function NextStep({ name }: { name?: string }) {
+  const own = React.useRef<HTMLDivElement>(null);
+  const go = () => {
+    let next = own.current?.closest("li")?.nextElementSibling;
+    while (next && !next.querySelector(".thread-toggle")) next = next.nextElementSibling;
+    const toggle = next?.querySelector<HTMLButtonElement>(".thread-toggle");
+    if (!next || !toggle) return;
+    if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
+    toggle.focus({ preventScroll: true });
+    // Once it has its height, or there may be nothing yet to scroll by.
+    const step = next;
+    window.setTimeout(() => intoView(step, "start"), 280);
+  };
+  return (
+    // As low as the panel goes: it has room under its last line (AskPage), and the words would show there below the button.
+    <div ref={own} className="sticky -bottom-8 flex justify-end bg-bg py-2">
+      <Button variant="secondary" size="sm" onClick={go}>Next step{name && `: ${name}`}<ArrowRightIcon /></Button>
     </div>
   );
 }
@@ -92,20 +132,22 @@ function Asked({ question, line, onOpen, children }: { question: string; line: L
   const [open, setOpen] = React.useState(false);
   const [made, setMade] = React.useState(false);
   const said = (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0">
       <span className="sr-only">The question: </span>
       <bdi dir="auto" className="font-display text-base italic leading-6 text-fg-muted">{question}</bdi>
+      {/* Next to the question, where there is something to open. */}
+      {children && <Held><ChevronIcon className="ms-1.5 inline-block align-[-0.2em] text-accent-text transition-transform group-open:rotate-180" /></Held>}
       {line.status !== "running" && line.said && <span className="block break-words text-sm leading-5 text-fg-muted">{lineWithName(line)}</span>}
     </span>
   );
   if (!children) return <p className="mb-3 mt-0.5 flex">{said}</p>;
   return (
-    <details className="mb-3 mt-0.5" open={open}>
+    <details className="group mb-3 mt-0.5" open={open}>
       <summary
-        className="!flex w-full items-start hover:[&_bdi]:text-fg"
+        className="!flex w-full items-start hover:bg-accent/[0.05] hover:[&_bdi]:text-fg"
         onClick={(e) => { e.preventDefault(); setMade(true); setOpen(!open); onOpen?.(!open); }}
       >
-        {said}<ChevronIcon className="mt-1 text-fg-muted" />
+        {said}
       </summary>
       {made && <div className="pb-4 pt-4"><Part id="question" line={line} steps={null}>{children}</Part></div>}
     </details>

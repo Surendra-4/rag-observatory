@@ -19,7 +19,7 @@ import { focusHeading } from "./heading";
 
 /** Said in place of "Kept with your account": with a problem that may not hold for all of them. */
 const PROBLEMS: Record<SyncProblem, string> = {
-  failed: "This list couldn’t be brought up to date, so it may differ from your other devices.",
+  failed: "Couldn’t sync this list. Other devices may differ.",
   unreadable: "The server couldn’t open some of your conversations, so they may be missing here. Whoever runs the server can fix that.",
 };
 
@@ -110,7 +110,7 @@ export function ConversationList({ onOpened }: { onOpened?: () => void }) {
         {(!asked || syncProblem) && (
           <div className="mt-4 space-y-2.5 px-2 text-[0.8125rem] leading-5 text-fg-muted">
             <p role="status">
-              {!syncProblem ? "Kept with your account, so they’re on every device you sign in to."
+              {!syncProblem ? "Saved to your account, on all your devices."
                 : syncProblem === "failed" && !conversations.length ? "They couldn’t be loaded." : PROBLEMS[syncProblem]}
             </p>
             {syncProblem === "failed" && <Button ref={retry} variant="secondary" size="sm" loading={trying} onClick={() => void tryAgain()}>Try again</Button>}
@@ -173,7 +173,7 @@ function Delete({ about, loading, onConfirm }: { about: string; loading: boolean
   return (
     <Button
       size="sm" variant={armed ? "danger" : "ghost"} loading={loading} aria-label={`${armed ? "Delete conversation" : "Delete"} ${about}`} title={armed ? undefined : "Delete"}
-      className={armed ? "!min-h-7 !px-2.5 before:!-inset-y-2" : "!px-2 text-base text-fg-muted hover:text-fg"} onBlur={() => setArmed(false)}
+      className={armed ? "!min-h-7 !px-2.5 before:!-inset-y-2" : "!border-transparent !px-2 text-base text-fg-muted hover:text-fg"} onBlur={() => setArmed(false)}
       onKeyDown={(e) => { if (e.key === "Escape" && armed) { e.preventDefault(); setArmed(false); } }}
       onClick={(e) => {
         if (armed && e.detail > 1) return; // the second half of a double click

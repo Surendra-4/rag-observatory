@@ -35,8 +35,8 @@ export type StepId = (typeof FILE_STEPS)[number] | (typeof ANSWER_STEPS)[number]
 
 /** What each half is for and when it happens, for the line under its title. */
 export const TWO_HALVES = {
-  file: "The first half of retrieval-augmented generation (RAG): a file is made ready to be searched. This happens once for each file, when you add it.",
-  question: "The second half: the passages that fit a question are found (retrieval), and a chat model writes the answer from them (generation). This happens for every question you ask.",
+  file: "First, your file is prepared for search. This happens once, when you add it.",
+  question: "Then, for every question, the matching passages are found (retrieval) and a chat model writes an answer from them (generation).",
 } as const;
 
 export type Step = {
@@ -102,10 +102,10 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "chunking",
     words: ["chunk", "chunk-size", "overlap"],
     what: `Cuts every page into passages (chunks): by default, pieces of up to about ${cut.chunk_size} characters.`,
-    how: "Whole sentences go into a passage until the next one would take it past the passage size. The next passage begins with the last words of the one before, as many as fit in the overlap, so that text beside a cut keeps some of what came before it. A passage never runs from one page into the next.",
+    how: "Sentences are added until the next one would not fit. Each passage starts with the last words of the one before (the overlap), so text near a cut keeps some context. Passages never cross pages.",
     setting: `The passage size and the overlap: ${cut.chunk_size} and ${cut.overlap} characters by default. Whoever runs the server sets them, and a change counts only for files added after it.`,
     inShort: "The passage size and the overlap, which whoever runs the server sets.",
-    look: "Where one passage ends and the next begins. A short passage can lose what it is about. A long one can hold several subjects, and its one vector has to stand for all.",
+    look: "Where one passage ends and the next begins. Short ones can lose their subject, long ones can mix several.",
     tryThis: "Compare passages of 200 characters with passages of 1,000.",
   },
   embed: {
@@ -113,10 +113,10 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "embedding",
     words: ["vector", "embedding-model", "dimension", "token"],
     what: "Gives each passage a vector: a list of numbers that stands for what it says.",
-    how: `A small language model reads the passage and returns a list of numbers. It was trained so that texts with similar meaning get similar numbers. The default embedding model, ${embedding.model}, returns ${embedding.dimension} and reads only the first 256 tokens, a little over 1,000 characters of English: the rest has no effect.`,
-    setting: "The model. Whoever runs the server chooses it. Vectors from two models cannot be compared, so after a change a file is found by its words only until it is added again. If the new vectors have another length, nothing is found until all files are deleted and added again.",
+    how: `The default model, ${embedding.model}, returns ${embedding.dimension} numbers that come out close for texts with similar meaning. It reads only the first 256 tokens (a little over 1,000 characters of English) and ignores the rest.`,
+    setting: "Whoever runs the server picks the model. After a switch, old files are found by their words only until they are added again. If the new vectors are a different length, nothing is found until all files are deleted and added again.",
     inShort: "The model, which whoever runs the server chooses.",
-    look: "One vector, drawn as a strip of bars. Do not look for a meaning in a single bar: what counts is how alike two whole vectors are.",
+    look: "One vector, drawn as bars. One bar on its own means nothing. What matters is how alike two vectors are.",
     tryThis: "Open two passages whose dots lie close together, and compare what they say.",
   },
   store: {
@@ -171,7 +171,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     words: ["vector", "embedding-model"],
     what: "Gives the question a vector, made by the same model as the vectors of the passages.",
     how: "Only vectors from the same model can be compared, so the question goes through the model that read the passages. Meaning search uses this vector. Word search uses the words themselves.",
-    setting: "The model, which is always the one the passages were read with.",
+    setting: "The same model that read your passages.",
     look: "The question’s dot on the map: in Ask, press “Show the map” under “Meaning search”. In Indexes it is at the top once you try a question. Passages with similar vectors are often near it.",
     tryThis: "In Indexes, under “Try a question”, ask with a single word and then with a full sentence on the same subject. See how far the dot moves.",
   },
@@ -180,7 +180,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "vector-search",
     words: ["cosine-similarity", "candidates"],
     what: "Ranks passages by how similar their vectors are to the question’s vector (semantic search).",
-    how: "A similarity of 1 means the same direction, and around 0 means unrelated. The words themselves are not looked at, so it can find a passage that shares none with the question. It fills its list even when nothing in your files fits.",
+    how: "A similarity of 1 means the same direction, about 0 means unrelated. The words are ignored, so it can find a passage that shares none with the question. It fills its list even if nothing fits.",
     setting: `How many passages it hands on: ${search.passages_fetched} by default, or more if you ask for more. The admin sets this number for both searches.`,
     inShort: "How many passages it hands on, which the admin sets for both searches.",
     look: "The first similarity and the last. A wide gap means that some passages stand out. If all are low and close together, your files may say little about the question.",
@@ -191,7 +191,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "bm25",
     words: ["stemming", "stop-words", "candidates"],
     what: "Ranks passages by the words they share with the question (keyword search).",
-    how: "A shared word counts for more when few passages have it and when the passage is short, and each repeat adds less than the one before. By default endings are cut off, so “renting” also finds “rents”. Very common words such as “the” are skipped.",
+    how: "A shared word counts for more if few passages have it and if the passage is short, and each repeat adds less. Endings are cut off by default (“renting” finds “rents”), and words like “the” are skipped.",
     setting: `The same number as for meaning search: ${search.passages_fetched} by default. The list can be shorter, because a passage with none of your words is left out.`,
     inShort: "How many passages it hands on, which the admin sets for both searches.",
     look: "Which of your words the first passage holds. An empty list means that no passage has any of them.",
@@ -213,7 +213,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "reranker",
     words: ["candidates"],
     what: "Reads the question and each of the best passages together, and sorts them again.",
-    how: `For meaning search, each passage was turned into a vector before anyone had asked anything. This model, a cross-encoder, reads the passage and the question together, so it can judge better how well they fit. That takes longer, so it reads only what the searches found: by default the best ${search.passages_fetched} of the merged list.`,
+    how: `It is a cross-encoder, slower than search, so by default it only reads the best ${search.passages_fetched} of the merged list.`,
     setting: "The admin turns it on or off in Settings. It is off by default.",
     inShort: "The admin turns it on or off in Settings.",
     look: "Which passages moved, and how far. The scores have no fixed range and can be below zero, so only their order counts.",
@@ -225,7 +225,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "top-k",
     words: ["chunk", "prompt"],
     what: "Keeps the first passages of the ranking and drops the rest.",
-    how: `An answer is written from ${search.passages_sent} passages by default. With more, it is less likely that something is missing. The chat model then also reads more that has little to do with the question.`,
+    how: `An answer is written from ${search.passages_sent} passages by default. With more you miss less, but the model reads more noise.`,
     setting: "“Passages to read”, under the box you ask in. You choose it yourself, for every question.",
     inShort: "“Passages to read”, under the box you ask in.",
     look: "The passages that were dropped. If one of them holds the answer, ask again with more passages.",
@@ -248,7 +248,7 @@ const AS_THE_SITE_DOES_IT: Readonly<Record<StepId, Step>> = {
     term: "generation",
     words: ["citation", "hallucination", "temperature", "max-tokens"],
     what: "The chat model writes the answer, and is asked to give a passage number after each statement.",
-    how: "It writes one piece at a time, each time going by the prompt and by what it has written so far. The numbers it gives lead to the passages. It can still be wrong, or give the wrong number, so check what matters to you.",
+    how: "The numbers lead to the passages. The answer can still be wrong, or cite the wrong one, so check what matters to you.",
     setting: "The chat model. Whoever runs the site chooses it, on some copies in Settings. How long an answer can get depends on that model and is not a setting.",
     inShort: "The chat model, which whoever runs the site chooses, on some copies in Settings.",
     look: "Which model wrote it and how it ended. An answer that ran out of room stops early, and the page says so.",
@@ -296,7 +296,8 @@ export const STEPS = stepsFor(HAS_ROOMS);
 
 /** Why a step did not run, for each `reason` a step can come with. */
 export const NOT_RUN = {
-  switched_off: "It is switched off. The admin can turn it on in Settings.",
+  // With Build there, whoever reads this has something to do about it that does not take the admin.
+  switched_off: HAS_ROOMS ? "Off for your questions. A pipeline you make in Build can turn it on." : "Off. An admin can turn it on in Settings.",
   not_installed: "This server does not have the model that this step needs.",
   first_question: "There was no question before this one.",
   no_chat_model: "This server has no chat model.",
@@ -304,10 +305,10 @@ export const NOT_RUN = {
   not_offered_here: "The chat model is not offered where you are.",
   nothing_to_read: "There was no file to search: none that you may read, or none among those chosen.",
   nothing_found: "The searches found no passage to go on with.",
-  not_sent: "The chat model could not be asked.",
+  not_sent: "The chat model couldn’t be asked.",
   not_chosen: "This pipeline does not use it.",
 } as const;
 
 /** Said in place of the times when a server keeps them back. */
 export const TIMINGS_WITHHELD =
-  "This server does not say how long each step took. A search takes a little longer when more is stored, so exact times could hint at how much other people have added.";
+  "Step times are hidden, since they could hint at how much others have added.";

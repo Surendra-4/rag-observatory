@@ -35,7 +35,7 @@ export function RunView({ run, caption, fileName, onOpen }: {
       <CutApart run={run} />
       <div className="mt-10">
         <h3 id={title} className="font-display text-[1.375rem] font-normal leading-tight">Question by question</h3>
-        <p aria-live="polite" className="mt-1 max-w-[60ch] text-pretty text-fg-muted">The {highest ? "highest" : "lowest"} “{wordsOf(metric).name}” first. Press another metric above to put them in its order, or a question to open it.</p>
+        <p aria-live="polite" className="mt-1 max-w-[60ch] text-pretty text-fg-muted">{highest ? "Highest" : "Lowest"} “{wordsOf(metric).name}” first. Press another metric above to sort by it, or a question to open it.</p>
         <ul aria-labelledby={title} className="mt-4 divide-y divide-border border-b border-t border-b-border border-t-accent">
           {shown.map((row) => <QuestionRow key={row.question.id} row={row} k={run.entry.k} metric={metric} metrics={metrics} texts={run.texts} leftOut={run.texts_left_out > 0} fileName={fileName} onOpen={onOpen} />)}
         </ul>

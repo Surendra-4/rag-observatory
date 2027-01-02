@@ -35,7 +35,7 @@ export function Vectors() {
   const { status, error, retry, data, projection } = useLabRoom();
   // The focus lands here when a link leads here, as in any section of the room.
   const place = { id: "vectors", tabIndex: -1, className: "min-w-0 focus:outline-none xl:-scroll-mt-1" };
-  if (status === "failed") return <section {...place} aria-label={TITLE}><ErrorBox title="Your passages could not be loaded" error={error} onRetry={retry} /></section>;
+  if (status === "failed") return <section {...place} aria-label={TITLE}><ErrorBox title="Couldn’t load your passages" error={error} onRetry={retry} /></section>;
   const some = !!data?.vectors.count;
   return (
     <section {...place} aria-labelledby="vectors-title">
@@ -68,14 +68,14 @@ function inNumbers({ vectors: { count, dim }, passages, model }: PassageVectors)
 
 /** How many passages another model made the vectors of, and what brings them back. */
 function leftOutOf({ leftOut, vectors: { count } }: PassageVectors): string {
-  const [are, their, vectors] = leftOut === 1 ? ["is", "its file is", "its vector"] : ["are", "their files are", "their vectors"];
-  return `${plural(leftOut, count ? "more passage" : "passage")} ${are} left out until ${their} added again, because another model made ${vectors}.`;
+  const [are, their, vectors] = leftOut === 1 ? ["is", "its file", "its vector"] : ["are", "their files", "their vectors"];
+  return `${plural(leftOut, count ? "more passage" : "passage")} ${are} left out because another model made ${vectors}. Add ${their} again.`;
 }
 
 /** How far the vectors are on their way here: the first time, and again after the files or the model changed. */
 function Reading() {
   const { data, status, progress: { done, total }, error, reload } = useLabVectors();
-  if (status === "failed" && data) return <ErrorBox className="mb-4" title="Your passages could not be read again" error={error} onRetry={reload} />;
+  if (status === "failed" && data) return <ErrorBox className="mb-4" title="Couldn’t reload your passages" error={error} onRetry={reload} />;
   if (status !== "loading") return null;
   const what = data ? "Reading your passages again" : "Reading your passages";
   // As tall as the line above the map that takes its place.
@@ -102,7 +102,7 @@ function OnTheMap({ data, projection }: { data: PassageVectors; projection: Proj
           </ul>
         )}
       </div>
-      {index && <ErrorBox className="mb-4" title={`${index.name} could not be drawn`} error={error} />}
+      {index && <ErrorBox className="mb-4" title={`Couldn’t draw ${index.name}`} error={error} />}
       <PassageMap
         points={projection.points} passages={data.passages} startWith={cameFrom} list={false} selected={chosen} onSelect={setChosen}
         question={question && { ...question.at, text: question.text }} found={question?.found} exact={question?.truth}

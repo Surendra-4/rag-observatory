@@ -8,7 +8,7 @@ import type { WaysToGive } from "@/lib/support";
 import { UpiCode } from "./UpiCode";
 
 /** What the money is for, as far as the owner has said it. Also what a search result and a shared link say of the page. */
-export const WHY = `${SITE_COSTS} If you want to give something, this page says how.`;
+export const WHY = `${SITE_COSTS} If you’d like to chip in, here’s how.`;
 
 /**
  * How to give something to the site, by the ways that are set (`lib/support.ts`) and no other. The page only leads there: it has
@@ -20,7 +20,7 @@ export function SupportPage({ ways: { github, upi } }: { ways: WaysToGive }) {
       <PageHeader title="Support" description={WHY} />
       <Part id="whose" title="Where it goes">
         <p>What you give goes to me, {MAKER.name}. I make the site, and <Link href={MAKER.page} className="link">About</Link> says how to reach me.</p>
-        <p>Giving changes nothing about what you can do on the site.</p>
+        <p>Giving doesn’t unlock anything.</p>
       </Part>
       {github && (
         <Part id="github" title="With GitHub Sponsors">
@@ -36,9 +36,9 @@ export function SupportPage({ ways: { github, upi } }: { ways: WaysToGive }) {
           <p>Your app shows the name <b className="font-semibold">{upi.name}</b> before you pay. If it shows another one, do not pay.</p>
         </Part>
       )}
-      <Part id="learns" title="What the site learns of it">
-        <p>Nothing. The site takes no payment itself, and is not told of a gift.</p>
-        <p>The service that you pay with has its own rules. By those it may tell me who gave and how much.</p>
+      <Part id="learns" title="What the site sees">
+        <p>Nothing. Payments don’t go through the site.</p>
+        <p>The service you pay with may tell me who gave and how much, under its own rules.</p>
       </Part>
     </>
   );

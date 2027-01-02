@@ -79,7 +79,7 @@ describe("reading every page", () => {
 
   it("refuses a page with fewer vectors than passages instead of mixing them up", async () => {
     standInForFetch((s) => ({ ...vectorsPage({ lease: 2 }, s.query), vectors_b64: packed([[1, 0, 0, 0]]) }));
-    await expect(labApi.getAllVectors()).rejects.toThrow("The server sent a different number of vectors");
+    await expect(labApi.getAllVectors()).rejects.toThrow("Got the wrong number of vectors back.");
   });
 
   it("starts again when a file comes or goes between two pages, so no passage is missing or there twice", async () => {
@@ -148,7 +148,7 @@ describe("reading every page", () => {
       start(c) { c.enqueue(new TextEncoder().encode('{"total": 3, "vec')); c.error(new TypeError("network connection was lost")); },
     }), { status: 200 });
     standInForFetch(broken);
-    await expect(labApi.getAllVectors()).rejects.toMatchObject({ name: "ApiError", code: "network_error", message: expect.stringContaining("The connection broke") });
+    await expect(labApi.getAllVectors()).rejects.toMatchObject({ name: "ApiError", code: "network_error", message: expect.stringContaining("The connection dropped") });
   });
 });
 

@@ -66,7 +66,7 @@ export function HowItWent({ of: { kind, count, dim, settings }, refused, going, 
       {built && !going && <WhatItDid />}
       {refused}
       <PageWillWait choices={[{ kind, settings }]} />
-      <ErrorBox className="mt-2" title="It could not be built" error={error} />
+      <ErrorBox className="mt-2" title="Couldn’t build it" error={error} />
     </div>
   );
 }

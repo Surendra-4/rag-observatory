@@ -26,7 +26,7 @@ export function Copy({ file: { path, doc_id, document_name: name }, named }: { f
   const same = !name || name === fileAt(path);
   return (
     <li className="break-words text-sm">
-      {named ? (same ? "It is" : "Its text is") : <><Name path={path} />{same ? " is" : ": its text is"}</>} in the library already{same ? "" : ", as "}
+      {named ? (same ? "It is" : "Its text is") : <><Name path={path} />{same ? " is" : ": its text is"}</>} already in your files{same ? "" : ", as "}
       {!same && <Link href={`/files/${encodeURIComponent(doc_id)}`} className="link"><bdi>{name}</bdi></Link>}.
     </li>
   );

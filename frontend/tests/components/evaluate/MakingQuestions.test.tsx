@@ -77,20 +77,20 @@ describe("a question of one's own", () => {
     await openRoom();
     await press("Write a test question");
     fireEvent.change(within(sheet()).getByLabelText("The words that answer it"), { target: { value: "doc-lease" } });
-    const typed = "Or type them, as they stand in the file";
+    const typed = "Or type them exactly as in the file";
     type(typed, "The rent is 9000 euros");
     // The Enter that chooses a word (pinyin, kana) marks nothing: Safari sends it as an ordinary key.
     fireEvent.keyDown(within(sheet()).getByLabelText(typed), { key: "Enter", keyCode: 229 });
     expect(within(sheet()).getByRole("heading", { name: "No words marked yet" })).toBeInTheDocument();
     await press("Mark", sheet());
-    expect(await within(sheet()).findByText("These words are not in the file as they stand here.")).toBeInTheDocument();
+    expect(await within(sheet()).findByText("These words aren’t in the file exactly as typed.")).toBeInTheDocument();
     type("Question", "How much is it?");
     await press("Save question", sheet());
     expect(within(sheet()).getByText(/One of the quotes is not in its file/)).toBeInTheDocument();
     await press("Take away quote 1", sheet());
     type(typed, "The rent is 900 euros a month.");
     await press("Mark", sheet());
-    fireEvent.change(await within(sheet()).findByLabelText("It stands there 2 times"), { target: { value: String(server.mark(LEASE, "Two months of notice are needed.").end) } });
+    fireEvent.change(await within(sheet()).findByLabelText("It’s there 2 times"), { target: { value: String(server.mark(LEASE, "Two months of notice are needed.").end) } });
     await press("Save question", sheet());
     await waitFor(() => expect(saved(server)?.questions[0].marks[0].start).toBe(server.mark(LEASE, "Two months of notice are needed.").end));
   });
@@ -143,7 +143,7 @@ describe("a question of one's own", () => {
     expect(await within(sheet()).findByText("You can have up to 10 test sets. Delete one first.")).toBeInTheDocument();
   });
 
-  it("whose quote is gone from its file is told of in the list", async () => {
+  it("whose quote is gone from its file told of in the list", async () => {
     const server = serve();
     const set = server.addSet("Mine", [{ question: "What helps?", quotes: [[SLEEP, "Naps help too."]] }]);
     server.set(set)!.questions[0].marks[0].quote = "Words of an earlier version.";
@@ -170,11 +170,11 @@ describe("questions asked before", () => {
     ask.conversations = [askedBefore("What delays sleep?", "Coffee late in the day delays sleep by an hour [2].", [[FILES[0], 0], [FILES[0], 2]]), askedBefore("How much is the rent?", "The rent is 900 euros a month [1].", [[FILES[1], 0]])];
     await openRoom();
     await press("Look through them");
-    expect(within(sheet()).getByRole("button", { name: "Take them" })).toBeDisabled();
+    expect(within(sheet()).getByRole("button", { name: "Add them" })).toBeDisabled();
     fireEvent.click(within(sheet()).getByRole("checkbox", { name: "What delays sleep?" }));
     expect(within(sheet()).getByRole("checkbox", { name: "Coffee late in the day delays sleep by an hour." })).toBeChecked();
-    fireEvent.click(within(sheet()).getByRole("checkbox", { name: "The answer it got is right: keep it as the right answer" }));
-    await press("Take 1 question", sheet());
+    fireEvent.click(within(sheet()).getByRole("checkbox", { name: "Save this as the right answer" }));
+    await press("Add 1 question", sheet());
     await waitFor(() => expect(saved(server)?.questions).toHaveLength(1));
     expect(saved(server).questions[0]).toMatchObject({ question: "What delays sleep?", answer: "Coffee late in the day delays sleep by an hour.", marks: [{ doc_id: "doc-sleep", quote: "Coffee late in the day delays sleep by an hour.", degree: 3 }] });
   });
@@ -197,7 +197,7 @@ describe("a table", () => {
     const server = serve();
     await openRoom();
     await press("Choose a table");
-    await choose("questions.csv", `question,right answer,file,quoted words\nWhat keeps memories?,Sleep,${SLEEP},Sleep keeps memories.\nWho?,,Other.txt,Nobody\nWhat now?,,${SLEEP},Not there.\n`);
+    await choose("questions.csv", `question,right answer,file,quoted words\nWhat keeps memories?,Sleep,${SLEEP},Sleep keeps memories.\nWho?,,Other.txt,Nobody\nWhat now?,,${SLEEP},Misses.\n`);
     await press("Import", sheet());
     expect(await within(sheet()).findByText("1 question added")).toBeInTheDocument();
     const rows = within(sheet()).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));

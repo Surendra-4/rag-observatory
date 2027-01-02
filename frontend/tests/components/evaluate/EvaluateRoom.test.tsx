@@ -33,7 +33,7 @@ describe("the first screen", () => {
     expect(within(questions).getByText("You have asked 1 question.")).toBeInTheDocument();
     expect(screen.queryByText("Have some suggested")).toBeNull(); // its place is kept, and it is not shown
     expect(await within(questions).findByText("How did the astronauts sleep on the Moon?")).toBeInTheDocument();
-    expect(await screen.findByText(/^Your results will stand here. Until then this is an example/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Your results will show here. Until then, here’s an example/)).toBeInTheDocument();
     expect(requests(server).sort()).toEqual(["GET /budget", "GET /evaluate/runs", "GET /evaluate/test-sets", "GET /pipelines"]);
   });
 
@@ -42,6 +42,18 @@ describe("the first screen", () => {
     await openRoom();
     expect(screen.getByRole("link", { name: "Add a file" })).toHaveAttribute("href", "/files");
     expect(await screen.findAllByRole("link", { name: "Add a file first" })).toHaveLength(3);
+  });
+
+  it("says until there is a test question what to do first and what is seen after it", async () => {
+    serve();
+    await openRoom();
+    expect(await screen.findByText("Start with one test question")).toBeInTheDocument();
+    // "passage" explains itself when pressed, so the sentence is read off its paragraph.
+    expect(screen.getByText(/Run it to see if search/).closest("p")).toHaveTextContent("Run it to see if search finds that passage, and how high it ranks.");
+    cleanup();
+    serve([]);
+    await openRoom();
+    expect(await screen.findByText("Start by adding a file")).toBeInTheDocument();
   });
 
   it("offers the same three for a test set that is empty, and says which", async () => {
@@ -75,7 +87,7 @@ describe("what to measure", () => {
         const { name, term, what, doesNotSay } = METRIC_WORDS[id];
         const card = within(cards[i]);
         expect(card.getByRole("checkbox", { name })).toBeInTheDocument();
-        for (const text of [term.replace("@K", "@5"), what(5), doesNotSay(5), "For example", "What it does not say"]) expect(card.getByText(text)).toBeInTheDocument();
+        for (const text of [term.replace("@K", "@5"), what(5), doesNotSay(5), "For example", "What it won’t tell you"]) expect(card.getByText(text)).toBeInTheDocument();
         expect(card.getByRole("link")).toHaveAttribute("href", toTheCourse(toldIn(id)!).href);
         seen.push(id);
       });
@@ -101,7 +113,7 @@ describe("what to measure", () => {
     const measure = part("What to measure");
     fireEvent.click(within(measure).getByRole("tab", { name: "The answer, judged" }));
     expect(await within(measure).findByText(/You have 10 calls a day for measuring, which is enough for at most 5 judged questions. 7 are left today./)).toBeInTheDocument();
-    expect(within(measure).getByText(/in the manner of RAGAS, and no RAGAS score/)).toBeInTheDocument();
+    expect(within(measure).getByText(/these are not RAGAS scores/)).toBeInTheDocument();
   });
 
   it("cannot tick what this server does not have yet, and says so", async () => {
@@ -134,7 +146,7 @@ describe("running", () => {
     await openRoom();
     await screen.findByText("How much is the rent?");
     await press("Measure 3 questions", part("Run it"));
-    await waitFor(() => expect(within(part("Results")).getByText(/As the site does it, over 3 questions\./)).toBeInTheDocument());
+    await waitFor(() => expect(within(part("Results")).getByText(/Default, over 3 questions\./)).toBeInTheDocument());
     expect(server.sent.find(({ method, path }) => method === "POST" && path === "/evaluate/runs")!.body).toEqual({ test_set: "set-1", pipeline: null, metrics: ["hit", "recall", "within_a_prompt", "mrr", "time_to_find"], k: 5, judged: 0 });
     expect(requests(server).filter((one) => one.endsWith("/go"))).toHaveLength(3);
     expect(screen.getAllByRole("status").some((one) => one.textContent === "Measured: 3 questions.")).toBe(true);
@@ -241,7 +253,7 @@ describe("running", () => {
     await screen.findByText("How much is the rent?");
     const run = part("Run it");
     const group = within(run).getByRole("group", { name: "The run" });
-    for (const name of ["Measure 3 questions", "Stop here", "Go on with As the site does it on Mine"]) {
+    for (const name of ["Measure 3 questions", "Stop here", "Resume Default on Mine"]) {
       const button = await within(run).findByRole("button", { name });
       button.focus();
       await act(async () => { fireEvent.click(button); });
@@ -261,7 +273,7 @@ describe("running", () => {
     await press("Stop here", run);
     expect(await within(run).findByText(/on “Mine”, 1 of 3 questions/)).toBeInTheDocument();
     expect(requests(server).filter((one) => one.endsWith("/go"))).toHaveLength(1);
-    await press("Go on with As the site does it on Mine", run);
+    await press("Resume Default on Mine", run);
     await waitFor(() => expect(within(part("Results")).getByText(/over 3 questions\./)).toBeInTheDocument());
   });
 
@@ -291,11 +303,11 @@ describe("running", () => {
 
   it.each(["POST /evaluate/runs/check", "POST /evaluate/runs"])("tells what the server says when %s is refused", async (request) => {
     const server = go();
-    server.instead.set(request, [{ status: 409, body: { code: "set_not_ready", message: "The passages of this pipeline are not made yet. Make them in Build first." } }]);
+    server.instead.set(request, [{ status: 409, body: { code: "set_not_ready", message: "The passages of this pipeline are not made yet. Open Build first." } }]);
     await openRoom();
     await screen.findByText("How much is the rent?");
     await press("Measure 3 questions", part("Run it"));
-    expect(await screen.findByText("The passages of this pipeline are not made yet. Make them in Build first.")).toBeInTheDocument();
+    expect(await screen.findByText("The passages of this pipeline are not made yet. Open Build first.")).toBeInTheDocument();
   });
 
   it("stops where something fails, keeps what there is, and tries again", async () => {
@@ -326,7 +338,7 @@ describe("results", () => {
     const lines = (await within(within(results).getAllByRole("list")[0]).findAllByRole("listitem")).map((line) => line.textContent);
     expect(lines.map((line) => line!.match(/[<>]?\d[\d.]*%|\d\.\d{3}|\d+ ms/)?.[0])).toEqual(["49.9%", ">99.9%", "<0.1%", "0.417", "63 ms"]);
     expect(lines[0]).toContain("49.9%, over 2 of 3");
-    expect(within(results).getByText(/“2 of 3” says how many questions it is the average of\. The metric says nothing about the others, which is not the same as 0\./)).toBeInTheDocument();
+    expect(within(results).getByText(/“2 of 3” under a value means it averages only those questions\. The others have no score, which isn’t 0\./)).toBeInTheDocument();
     const race = within(results).getByRole("button", { name: "Who won the race?" }).closest("li")!;
     expect(race).toHaveTextContent("no marks");
     expect(race).not.toHaveTextContent(/\b0\b/);
@@ -379,7 +391,7 @@ describe("results", () => {
     const button = await within(part("Results")).findByRole("button", { name: "How much is the rent?" });
     expect(button.closest("li")).toHaveTextContent("not measured");
     fireEvent.click(button);
-    expect(screen.getByText(/could not be measured: The search did not answer in time. It is in no average./)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn’t measure this question: The search did not answer in time. It isn’t in any average./)).toBeInTheDocument();
   });
 
   it("show what the judge made of an answer, who judged and when", async () => {
@@ -396,8 +408,8 @@ describe("results", () => {
     expect(row.getByText("No passage supports it. Nothing is cited for it")).toBeInTheDocument();
     expect(row.getByText("Supported by passages 1, 2 of those sent, but only together, also in yours. Cited for it: 1, 2")).toBeInTheDocument();
     expect(row.getByText("Supported by passage 1 of those sent, also in the given one")).toBeInTheDocument();
-    expect(row.getByText("The judge reads it as saying that the files do not have the answer.")).toBeInTheDocument();
-    expect(row.getByText(/Judged by gpt-oss-120b on 2026-12-25, with version 3 of the instructions/)).toBeInTheDocument();
+    expect(row.getByText("The judge reads it as saying the files don’t have the answer.")).toBeInTheDocument();
+    expect(row.getByText(/Judged by gpt-oss-120b on 2026-12-25, prompt v3/)).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: "How much is the rent?" }).closest("li")!).queryByText("not judged")).toBeNull(); // the order is that of recall
     fireEvent.click(within(part("Results")).getByRole("button", { name: /^Kept to the passages/ }));
     expect(screen.getByRole("button", { name: "How much is the rent?" }).closest("li")).toHaveTextContent("no answer");
@@ -418,7 +430,7 @@ describe("results", () => {
     expect(await within(part("Results")).findByText(/over 3 questions\./)).toBeInTheDocument();
     expect(part("Results")).toBe(before);
     await act(async () => { await room.deleteRun("run-2"); });
-    expect(await within(part("Results")).findByText(/this is an example/)).toBeInTheDocument();
+    expect(await within(part("Results")).findByText(/here’s an example/)).toBeInTheDocument();
     expect(part("Results")).toBe(before);
   });
 
@@ -428,10 +440,13 @@ describe("results", () => {
     await openRoom();
     const results = part("Results");
     await within(results).findByText(/over 1 of 3 questions so far\./);
-    expect(within(results).queryByText("Take this measurement elsewhere")).toBeNull();
+    expect(within(results).queryByText("Export")).toBeNull();
+    expect(within(results).queryByRole("link", { name: /^Next: / })).toBeNull();
     await act(async () => { fireEvent.change(within(results).getByLabelText("Run"), { target: { value: "run-2" } }); });
-    expect(await within(results).findByText("Take this measurement elsewhere")).toBeInTheDocument();
+    expect(await within(results).findByText("Export")).toBeInTheDocument();
     expect(within(results).getByRole("button", { name: "As a table (CSV)" })).toBeInTheDocument();
+    // And one thing to do with what came out.
+    expect(within(results).getByRole("link", { name: "Next: change one stage in Build, then measure again" })).toHaveAttribute("href", "/build");
   });
 
   it.each([["waiting", "No question has a value yet."], ["going", "No question has a value yet."], ["done", "It says nothing about any of these questions."]] as const)("say of a metric without a value, of a run that is %s: %s", async (state, words) => {
@@ -470,8 +485,8 @@ describe("results", () => {
     run.texts_left_out = 5;
     await openRoom();
     fireEvent.click(await within(part("Results")).findByRole("button", { name: "What does sleep keep?" }));
-    expect(screen.getAllByText("Its words are not shown: this run has more of them than the server sends at once.").length).toBeGreaterThan(0);
-    expect(screen.getByText(/more text than the server sends at once: the words of 5 passages are not shown\./)).toBeInTheDocument();
+    expect(screen.getAllByText("Its text isn’t shown. This run has more text than the server sends at once.").length).toBeGreaterThan(0);
+    expect(screen.getByText(/The text of 5 passages isn’t shown\. This run has more text than the server sends at once\./)).toBeInTheDocument();
     expect(requests(server).filter((one) => one === "GET /evaluate/runs/run-2")).toHaveLength(1);
   });
 });
@@ -493,7 +508,7 @@ describe("deleting a test set", () => {
     expect(within(within(part("Results")).getByLabelText("Run")).getAllByRole("option")).toHaveLength(1);
     await press("Delete Other", part("Your test questions"));
     await press("Delete set and 1 run Other", part("Your test questions"));
-    expect(await within(part("Results")).findByText(/this is an example/)).toBeInTheDocument();
+    expect(await within(part("Results")).findByText(/here’s an example/)).toBeInTheDocument();
   });
 });
 
@@ -504,9 +519,9 @@ describe("the list of runs", () => {
     await openRoom();
     const results = part("Results");
     expect(await within(results).findByText("Your runs cannot be read right now.")).toBeInTheDocument();
-    expect(within(results).queryByText(/this is an example/)).toBeNull();
+    expect(within(results).queryByText(/here’s an example/)).toBeNull();
     await press("Try again", results);
-    expect(await within(part("Results")).findByText(/this is an example/)).toBeInTheDocument();
+    expect(await within(part("Results")).findByText(/here’s an example/)).toBeInTheDocument();
   });
 
   it("goes back to the one before when the newest is deleted, and to the example after the last", async () => {
@@ -517,13 +532,13 @@ describe("the list of runs", () => {
     await openRoom();
     await within(part("Results")).findByRole("button", { name: /^Place of the first right one/ });
     for (const next of [/^Found at all/, null]) {
-      const button = within(part("Results")).getByRole("button", { name: /^Delete As the site does it/ });
+      const button = within(part("Results")).getByRole("button", { name: /^Delete Default/ });
       button.focus();
       await act(async () => { fireEvent.click(button); });
-      await act(async () => { fireEvent.click(within(part("Results")).getByRole("button", { name: /^Delete run As the site does it/ })); });
+      await act(async () => { fireEvent.click(within(part("Results")).getByRole("button", { name: /^Delete run Default/ })); });
       if (next) expect(await within(part("Results")).findByRole("button", { name: next })).toBeInTheDocument();
     }
-    expect(await within(part("Results")).findByText(/this is an example/)).toBeInTheDocument();
+    expect(await within(part("Results")).findByText(/here’s an example/)).toBeInTheDocument();
     await waitFor(() => expect(part("Results")).toHaveFocus());
     expect(requests(server).filter((one) => one.startsWith("DELETE"))).toHaveLength(2);
   });

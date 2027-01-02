@@ -49,9 +49,9 @@ export const LAB_GUIDE: readonly Experiment[] = [
     steps: [
       "Ask something you know the file answers. If this server has no chat model, choose “Passages only” and read what comes up.",
       "Press a number in the answer and read the passage it leads to.",
-      "Press “Show the steps” under the answer, open “Answer” and read “The prompt”.",
+      "Press “How this answer was made” under the answer, open “Answer” and read “The prompt”.",
     ],
-    notice: "The passages in the prompt are all that the chat model was given of your files. When the right passage is not among them, the answer cannot come from your files.",
+    notice: "The model saw only the passages in the prompt. If the right one is not there, the answer cannot have come from your files.",
   },
   {
     id: "two-wordings",
@@ -61,7 +61,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
     steps: [
       "Pick one fact in your file. Ask about it with the words the file uses, such as a name or a number.",
       "Ask about the same fact again, in words the file does not use.",
-      "Both times, press “Show the steps” and look for the passage under “Word search” and under “Meaning search”.",
+      "Both times, press “How this answer was made” and look for the passage under “Word search” and under “Meaning search”.",
     ],
     notice: "With the file’s own words, word search should have the passage near the top. With yours it can miss it while meaning search still has it. Then see where the merge puts it.",
   },
@@ -69,13 +69,13 @@ export const LAB_GUIDE: readonly Experiment[] = [
     id: "first-index",
     title: "Build your first index",
     room: ROOMS.indexes,
-    learn: "An index saves work by skipping passages, and it can miss what it skips.",
+    learn: "An index goes faster by skipping passages, so it can miss some.",
     steps: [
       "Under “Build an index”, choose “Clusters” (IVF) and press “Build”.",
       "Under “Try a question”, open “Settings”, set “Cells searched” to 1 and ask something about your files.",
       "Compare the list with the exact scan beside it, then look at the cells on the map.",
     ],
-    notice: "A passage marked as missed can be very close to the question. It was skipped because the center of its cell is not the nearest one.",
+    notice: "A passage marked as missed can be very close to the question. It was skipped because the centre of its cell is not the nearest one.",
   },
   {
     id: "one-setting",

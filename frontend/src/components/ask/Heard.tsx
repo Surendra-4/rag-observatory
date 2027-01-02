@@ -62,7 +62,7 @@ function linesOf(exchange: Exchange, answer: Asking["answer"], passages: Asking[
     if (passages.results) lines.push(["found", `The search is over. ${passages.results.length ? `${plural(passages.results.length, "passage")} matched.` : "Nothing matched."}`]);
     return lines;
   }
-  if (answer.asksAgainAt) lines.push([`again ${answer.asksAgainAt}`, "There is no call to the chat model free right now. Your question goes again by itself, unless you press Stop."]);
+  if (answer.asksAgainAt) lines.push([`again ${answer.asksAgainAt}`, "The model is busy. Retrying, unless you press Stop."]);
   if (answer.state === "error") return lines;
   if (answer.sources.length || answer.answer) lines.push(["write", "Writing the answer."]);
   const done = answer.state === "done";
@@ -71,4 +71,4 @@ function linesOf(exchange: Exchange, answer: Asking["answer"], passages: Asking[
   return lines;
 }
 
-const wholeOf = (cited: number): string => (cited ? `That is the whole answer. It cites ${plural(cited, "passage")}.` : "That is the whole answer.");
+const wholeOf = (cited: number): string => (cited ? `Answer complete. It cites ${plural(cited, "passage")}.` : "Answer complete.");

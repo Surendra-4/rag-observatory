@@ -14,6 +14,7 @@ vi.mock("@/lib/auth/AuthContext", () => ({
 
 import HomePage from "@/app/page";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { noteSignIn } from "@/lib/auth/beenHere";
 
 const SAID = "Your account, your conversations and your files were deleted.";
 
@@ -46,13 +47,14 @@ describe("after deleting an account", () => {
     render(<HomePage />);
     const notice = screen.getByText("Your account and files were deleted.").closest('[role="status"]');
     expect(notice).toHaveFocus();
-    expect(notice).toHaveTextContent("1 place on the server could not be cleaned and may still hold their text. The server’s log says which.");
+    expect(notice).toHaveTextContent("1 place on the server couldn’t be cleaned and may still hold their text. The server log says which.");
     expect(screen.queryByText(SAID)).toBeNull();
   });
 });
 
 describe("signed out in any other way", () => {
   it("goes to sign in, and back afterwards", () => {
+    noteSignIn(); // they had signed in here
     render(<AppFrame>account page</AppFrame>);
     expect(mocks.replace.mock.calls).toEqual([["/login?next=%2Faccount"]]);
   });

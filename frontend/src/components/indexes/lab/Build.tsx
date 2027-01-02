@@ -25,7 +25,7 @@ export function Build({ picture, experiment }: { picture?: React.ReactNode; /** 
   return (
     <RoomSection
       id="build" title="Build an index" term={<TermPill {...termOf("vector-index")} />}
-      description="Choose a way to arrange your passages. It is built in this browser tab and stays there: the server never gets it."
+      description="Pick an index type. It’s built in this tab and never sent to the server."
       lead={<><WorkerProblem /><Next />{experiment}</>} beside={picture}
     >
       {/* The focus lands here when the room's main action leads here. */}
@@ -61,7 +61,7 @@ function Next() {
   const { asked, again } = useBuilds();
   // How far a build is, and why one failed, shows where it was asked for; here if that was here, or before a look at another room.
   const { start, going, error, built } = asked(null);
-  const failed = <ErrorBox className="mt-6" title="It could not be built" error={error} />;
+  const failed = <ErrorBox className="mt-6" title="Couldn’t build it" error={error} />;
   if (status !== "ready" || !data) return null;
   const { count, dim } = data.vectors;
   const elsewhere = !!building && !going;

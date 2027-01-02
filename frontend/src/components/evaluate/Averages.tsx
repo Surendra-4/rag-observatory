@@ -45,7 +45,7 @@ export function Averages({ run, about, onAbout, caption }: { run: Pick<WholeRun,
                 type="button" aria-pressed={lit} onClick={() => onAbout(id)}
                 className="group relative min-w-0 py-0.5 text-start text-[0.9375rem] leading-snug before:absolute before:-inset-y-2 before:inset-x-0"
               >
-                <span className={cn("font-medium underline-offset-4 group-hover:underline group-hover:decoration-accent group-hover:decoration-1", lit && "font-semibold text-accent-text")}>{name}</span>{" "}
+                <span className={cn("font-medium underline decoration-accent/50 decoration-1 underline-offset-4 group-hover:decoration-accent group-hover:decoration-2", lit && "font-semibold text-accent-text")}>{name}</span>{" "}
                 <span className="text-sm text-fg-muted">{term.replace("@K", `@${entry.k}`)}</span>
               </button>
               <span className={cn("text-end text-[0.9375rem] font-medium tabular-nums sm:order-last", lit && "font-semibold text-accent-text", value === null && "font-normal text-fg-muted")}>
@@ -58,17 +58,17 @@ export function Averages({ run, about, onAbout, caption }: { run: Pick<WholeRun,
                     <span className={cn("block h-full forced-colors:bg-[CanvasText]", lit ? "bg-accent" : "bg-ink")} style={{ width: value > 0 ? `max(${Math.min(1, value) * 100}%, 2px)` : 0 }} />
                   </span>
                 )}
-                {times && values.length > 1 && <span className="text-sm text-fg-muted">The middle one {written(unit, times.middle)}, the slowest {written(unit, times.slowest)}</span>}
+                {times && values.length > 1 && <span className="text-sm text-fg-muted">Median {written(unit, times.middle)}, slowest {written(unit, times.slowest)}</span>}
                 {value === null && <span className="text-sm text-fg-muted">{entry.state === "done" ? "It says nothing about any of these questions." : "No question has a value yet."}</span>}
               </span>
             </li>
           );
         })}
       </ul>
-      {partial && <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">Under a value, “{partial} of {results.length}” says how many questions it is the average of. The metric says nothing about the others, which is not the same as 0.</p>}
+      {partial && <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">“{partial} of {results.length}” under a value means it averages only those questions. The others have no score, which isn’t 0.</p>}
       {places.length > 0 && (
         <p className="mt-3 max-w-[74ch] text-pretty text-[0.9375rem] text-fg-muted">
-          The first right passage stood {places.map(([place, n], i) => `${i ? (i === places.length - 1 ? " and " : ", ") : ""}${place === null ? "nowhere" : `in ${formatPlace(place)} place`} for ${plural(n, "question")}`).join("")}.
+          The first right passage was {places.map(([place, n], i) => `${i ? (i === places.length - 1 ? " and " : ", ") : ""}${place === null ? "nowhere" : `in ${formatPlace(place)} place`} for ${plural(n, "question")}`).join("")}.
         </p>
       )}
     </Figure>

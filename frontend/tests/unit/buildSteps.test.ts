@@ -24,7 +24,7 @@ describe("what a build did", () => {
     const sizes = Array.from({ length: 20 }, (_, cell) => cellOf.filter((one) => one === cell).length);
     expect(Math.min(...sizes)).toBeLessThan(Math.max(...sizes));
     expect(steps).toEqual([
-      { name: "Find the centers", result: "20 centers, one for each cell" },
+      { name: "Find the centres", result: "20 centers, one for each cell" },
       { name: "Sort the passages into cells", result: `${Math.min(...sizes)} to ${Math.max(...sizes)} passages in each` },
     ]);
     expect(built("ivf", { nlist: 1 }).steps.map(({ result }) => result)).toEqual(["1 center, one for each cell", "500 passages in each"]);
@@ -58,7 +58,7 @@ describe("what a build did", () => {
   it("is told of cells first and codes after where an index has both", () => {
     const { steps } = built("ivfpq", { nlist: 10, m: 6, nbits: 4 });
     expect(steps.map(({ name }) => name)).toEqual([
-      "Find the centers", "Sort the passages into cells", "Subtract the centers", "Cut the differences into parts", "Learn a codebook for each part", "Write the codes",
+      "Find the centres", "Sort the passages into cells", "Subtract the centres", "Cut the differences into parts", "Learn a codebook for each part", "Write the codes",
     ]);
     expect(steps[3].result).toBe("6 parts of 4 numbers");
     expect(steps[5].result).toBe("3 bytes for each passage, where its vector takes 96");
@@ -80,7 +80,7 @@ describe("what a build did", () => {
 
   it("names the steps already while the inside of the index is on its way", () => {
     expect(buildSteps({ kind: "ivf", params: { nlist: 4 }, count: 9, dim: 8 }, null)).toEqual([
-      { name: "Find the centers", result: null }, { name: "Sort the passages into cells", result: null },
+      { name: "Find the centres", result: null }, { name: "Sort the passages into cells", result: null },
     ]);
     expect(buildSteps({ kind: "hnsw", params: { M: 4 }, count: 9, dim: 8 }, null).map(({ result }) => result)).toEqual([null, null]);
     expect(buildSteps({ kind: "flat", params: {}, count: 9, dim: 8 }, { kind: "flat" })).toEqual([]);
@@ -125,7 +125,7 @@ describe("what the build of an index made of parts did", () => {
   it("is told of the graph, over the centers or over the passages", () => {
     const { anatomy, steps } = told("ivfhnsw", { nlist: 30 });
     const sizes = sizesOf(anatomy);
-    expect(steps).toEqual([["Sort the passages into cells", `30 cells with ${Math.min(...sizes)} to ${Math.max(...sizes)} passages, and a graph over their centers`]]);
+    expect(steps).toEqual([["Sort the passages into cells", `30 cells with ${Math.min(...sizes)} to ${Math.max(...sizes)} passages, and a graph over their centres`]]);
     const linked = told("hnswpq", { M: 4, m: 6, nbits: 4 }).steps;
     expect(linked[0]).toEqual(["Write a short code for each vector", "6 parts of 4 numbers: 3 bytes for each passage, where its vector takes 96"]);
     expect(linked[1]).toEqual(["Link each passage to near ones", expect.stringMatching(/^[\d,]+ links, \d for each on average, on \d layers$/)]);

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { intoView } from "@/components/citations/intoView";
 import { TabTitle } from "@/components/layout/TabTitle";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
@@ -25,7 +26,9 @@ import { ASK_ROOM } from "@/lib/utils/paths";
 import { fileKind, fileTitle } from "./kinds";
 import { FileName } from "./FileName";
 import { FileSteps } from "./FileSteps";
+import { useInAddress } from "./useInAddress";
 import { HowItWasCut } from "./HowItWasCut";
+import { Passages } from "@/components/learn/words";
 
 /** What the top of the page says of a file. The library knows it at once, the server a moment later. */
 interface Known {
@@ -69,7 +72,7 @@ export function FilePage({ id }: { id: string }) {
   }
   if (!file) {
     return error
-      ? <Unopened title="This file could not be opened"><ErrorBox error={error} onRetry={retry} className="mb-6 max-w-[44rem]" /></Unopened>
+      ? <Unopened title="Couldn’t open this file"><ErrorBox error={error} onRetry={retry} className="mb-6 max-w-[44rem]" /></Unopened>
       : <FileOpening />;
   }
 
@@ -85,7 +88,7 @@ export function FilePage({ id }: { id: string }) {
       // The button that was pressed goes with this page: the keyboard carries on from the page that takes its place.
       document.getElementById("main")?.focus({ preventScroll: true });
     }
-    if (left > 0) toast(`Deleted from the library. ${notCleaned(left, "its")}`, "problem");
+    if (left > 0) toast(`Deleted. ${notCleaned(left, "its")}`, "problem");
     else toast("File deleted");
   };
   return (
@@ -95,7 +98,7 @@ export function FilePage({ id }: { id: string }) {
         title={<FileName name={file.name} className="italic" />}
         description={
           <>
-            {[fileKind(file.name), plural(file.passages, "passage"), file.addedAt && `added ${formatWhen(file.addedAt)}`].filter(Boolean).join(" · ")}
+            {fileKind(file.name)}{fileKind(file.name) && " · "}<Passages n={file.passages} />{file.addedAt && ` · added ${formatWhen(file.addedAt)}`}
             <span className="mt-0.5 flex items-start gap-2 text-base">
               <span className="grid h-6 shrink-0 place-items-center">{file.shared ? <PeopleIcon /> : <LockIcon />}</span>
               {file.shared ? `Everyone on this server can search it.${file.canDelete ? "" : " Only the admin can delete it."}` : "Only you can search it."}
@@ -105,16 +108,16 @@ export function FilePage({ id }: { id: string }) {
         actions={<Button onClick={ask}><SearchIcon />Ask about this file</Button>}
       />
       <ErrorBox
-        title="This file was added with another embedding model, so a search may find it by its words only. This could not be checked"
+        title="Couldn’t check this file. It was added with another embedding model and search may only match its words."
         error={unchecked} onRetry={check} className="mb-8 max-w-[44rem]"
       />
       {byWordsOnly && !unchecked && (
         <Note tone="warning" className="mb-8 max-w-[44rem]">
-          This file was added with another embedding model, so a search finds it by its words only. Add it again to have its meaning searched too.
+          This file was added with another embedding model. Only word search finds it until you add it again.
         </Note>
       )}
       {doc ? <Contents key={doc.doc_id} doc={doc} source={listed?.source_path} byWordsOnly={byWordsOnly} onAsk={ask} />
-        : error ? <ErrorBox title="What happened to this file could not be loaded" error={error} onRetry={retry} className="max-w-[44rem]" />
+        : error ? <ErrorBox title="Couldn’t load the processing steps" error={error} onRetry={retry} className="max-w-[44rem]" />
         // As high as most of a window, so that what stands under it is not in sight and pushed away a moment later.
         : <div className="min-h-[80dvh]"><ContentsOpening label="Loading what happened to this file" /></div>}
       {file.canDelete && <DeleteFile key={`delete ${id}`} id={id} file={file} onDeleted={deleted} />}
@@ -122,13 +125,31 @@ export function FilePage({ id }: { id: string }) {
   );
 }
 
+/** What the address says is wanted of the page: "?cut=try" opens the trial of another cut. */
+const NOTHING_WANTED = { cut: "" };
+
 /** What the server has of the file: its passages, and the steps that made them. */
 function Contents({ doc, ...rest }: { doc: DocumentInNumbers; source: string | null | undefined; byWordsOnly: boolean; onAsk: () => void }) {
   const read = useDocumentPassages(doc.doc_id);
+  const [address] = useInAddress(NOTHING_WANTED);
+  // Counted, so that the button opens it again after it was closed.
+  const [tries, setTries] = React.useState(0);
+  React.useEffect(() => { if (address?.cut === "try") setTries((n) => n || 1); }, [address]);
+  // The trial is inside the second step below, which is closed until somebody opens it.
+  React.useEffect(() => {
+    if (!tries) return;
+    const step = document.getElementById("step-cut");
+    const toggle = step?.querySelector<HTMLButtonElement>(".thread-toggle");
+    if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+    toggle?.focus({ preventScroll: true });
+    // The trial itself, not the heading of its step, and only once it has its height.
+    const timer = window.setTimeout(() => intoView(step?.querySelector("[data-trial]") ?? step, "start"), 300);
+    return () => window.clearTimeout(timer);
+  }, [tries]);
   return (
     <div className="space-y-16">
-      <HowItWasCut doc={doc} read={read} />
-      <FileSteps doc={doc} read={read} {...rest} />
+      <HowItWasCut doc={doc} read={read} actions={<Button variant="secondary" onClick={() => setTries((n) => n + 1)}>Cut it another way</Button>} />
+      <FileSteps doc={doc} read={read} tryCut={tries} {...rest} />
     </div>
   );
 }
@@ -158,10 +179,10 @@ function DeleteFile({ id, file: { name, passages, shared }, onDeleted }: { id: s
   };
   return (
     <Panel
-      id="delete" className="mt-16" title="Delete this file" description={`Its ${plural(passages, "passage")} ${passages === 1 ? "goes" : "go"} with it${shared ? ", for everyone" : ""}. This can’t be undone.`}
+      id="delete" className="mt-16" title="Delete this file" description={`This also deletes its ${plural(passages, "passage")}${shared ? ", for everyone" : ""}. This can’t be undone.`}
       actions={<ConfirmButton confirm="Delete file" onConfirm={remove} loading={deleting}>Delete</ConfirmButton>}
     >
-      {error && <ErrorBox title="Deleting the file did not finish" error={error} className="max-w-[44rem]" />}
+      {error && <ErrorBox title="Couldn’t delete the file" error={error} className="max-w-[44rem]" />}
     </Panel>
   );
 }

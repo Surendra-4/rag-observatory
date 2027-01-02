@@ -98,7 +98,7 @@ export function Composer({ lookIn }: { lookIn: boolean }) {
         <Length id={LENGTH_ID} {...room} className="mt-2" />
         <GoesBy lookIn={lookIn} />
         {/* Where an answer is asked for, always: a person must know what writes it. It never comes or goes, so the box stays where it is. */}
-        <p className="mt-1.5 text-center text-xs text-fg-muted">AI answers, not a person. It can be wrong: check the passages.</p>
+        <p className="mt-1.5 text-center text-xs text-fg-muted">Answers are written by AI and can be wrong. Check the passages.</p>
       </div>
     </form>
   );
@@ -129,7 +129,7 @@ function GoesBy({ lookIn }: { lookIn: boolean }) {
 /** A choice of a few in a line of text: its name, and what is chosen. The browser's own picker opens. */
 function Choice({ label, value, options, disabled, onChoose }: { label: string; value: string | number; options: Array<{ value: string; label: string }>; disabled: boolean; onChoose: (value: string) => void }) {
   return (
-    <label className={cn("relative flex min-h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", disabled && "opacity-60")}>
+    <label className={cn("relative flex min-h-9 min-w-0 [@media(pointer:coarse)]:min-h-11 cursor-pointer items-center gap-1.5 rounded transition-colors hover:text-accent-text hover:[&>span]:text-accent-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", disabled && "opacity-60")}>
       {label}
       <span className="flex min-w-0 items-center gap-1 font-semibold text-fg">
         <Picked className="max-w-[10rem]" shown={options.find((option) => option.value === String(value))?.label ?? ""} value={value} disabled={disabled} onChange={(e) => onChoose(e.target.value)}>

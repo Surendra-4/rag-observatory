@@ -18,7 +18,7 @@ import { plural } from "@/lib/utils/format";
 import { useRoom, useWork } from "./useRoom";
 
 /** How the value of the site's own pipeline is marked. Where the site makes no use of the setting, it is only where one starts. */
-const marked = (site: Pipeline, id: string): string => (uses(site, id) ? "As the site does it" : "Starts at");
+const marked = (site: Pipeline, id: string): string => (uses(site, id) ? "Default" : "Starts at");
 const SMALL = "text-sm text-fg-muted";
 
 /** The settings that say which files are searched at all: they stand together, and closed. */
@@ -186,7 +186,7 @@ function ModelName() {
   const id = React.useId();
   const { label, term } = SETTING_WORDS["vectors.model"];
   return (
-    <Field label={label} term={term && <TermPill term={term} />} htmlFor={id} hint="As it is written on Hugging Face, with whose it is in front.">
+    <Field label={label} term={term && <TermPill term={term} />} htmlFor={id} hint="The Hugging Face ID, like org/model.">
       <Input id={id} value={draft.vectors.model} maxLength={settingOf("vectors.model").longest} spellCheck={false} autoComplete="off" onChange={(e) => room.change("vectors.model", e.target.value)} />
     </Field>
   );
@@ -283,7 +283,6 @@ function OnlySome() {
             onChange={(e) => { const digits = e.target.value.replace(/\D/g, ""); room.change(`${ONLY}names_year`, Number(digits) || null); }}
           />
         </Field>
-        <p className={cn("max-w-[50ch]", SMALL)}><span className="font-semibold">Labels.</span> A search can also be kept to files with a label, but there is no way yet to give a file one.</p>
       </div>
     </details>
   );

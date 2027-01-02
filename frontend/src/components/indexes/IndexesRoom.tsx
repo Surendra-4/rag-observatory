@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import { Contents } from "@/components/learn/Contents";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { GuideStrip } from "@/components/learn/GuideStrip";
+import { Note } from "@/components/ui/Note";
 import { PageHeader } from "@/components/ui/Page";
 import { useMedia } from "@/components/ui/useMedia";
+import { plural } from "@/lib/utils/format";
 import { Benchmark } from "./lab/Benchmark";
 import { Build } from "./lab/Build";
 import { Builds } from "./lab/Builds";
@@ -17,6 +20,7 @@ import { TryQuestion } from "./lab/TryQuestion";
 import { Vectors } from "./lab/Vectors";
 import { YourIndexes } from "./lab/YourIndexes";
 import { YourOwnSection } from "./lab/YourOwn";
+import { Helped } from "@/components/learn/words";
 
 /** The sections of the room, in the order of the work. The last one is there only on a server with indexes of its own. */
 const PARTS: ReadonlyArray<{ id: SectionId; title: string }> = [
@@ -42,9 +46,10 @@ export function IndexesRoom({ plate }: { /** The engraving beside its title. */ 
     <LabRoomProvider>
       <Builds>
         <PageHeader
-          title="Indexes" description="Build your own indexes over your passages, measure them, and see what each one saves and what it misses." plate={plate}
+          title="Indexes" description={<Helped text="Try different indexes on your passages and compare speed and accuracy." words={["vector-index", "chunk"]} />} plate={plate}
           actions={<MainAction />}
         />
+        <LittleToSearch />
         {/* The list is narrower than on the reading pages, and leaves the table of indexes the width it needs for its columns. */}
         <div className="xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-x-12">
           <Contents parts={parts} numbered />
@@ -66,6 +71,23 @@ export function IndexesRoom({ plate }: { /** The engraving beside its title. */ 
         </div>
       </Builds>
     </LabRoomProvider>
+  );
+}
+
+/** Under this many passages there are only a handful of groups to sort into, and the numbers say little of any index. */
+const FEW = 50;
+
+/** With nothing or next to nothing of one's own there is little to see here: what it takes, and two ways to have more to search. */
+function LittleToSearch() {
+  const { status, data } = useLabRoom();
+  if (status === "empty") return <SampleFile className="-mt-4 mb-10" />;
+  const count = data?.vectors.count;
+  if (status !== "ready" || !count || count >= FEW) return null;
+  return (
+    <Note title={`You have ${plural(count, "passage")}: too few to tell indexes apart`} className="mb-10 max-w-[44rem]">
+      <p>An index pays off when there’s a lot to search. Add a longer file, or <a href="#stress-test" className="link">try 20,000 made-up vectors</a>.</p>
+      <SampleFile className="mt-3" />
+    </Note>
   );
 }
 

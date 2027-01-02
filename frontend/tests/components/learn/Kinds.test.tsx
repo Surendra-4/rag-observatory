@@ -94,7 +94,7 @@ describe("the kinds of index", () => {
     setTheStage(() => ({ ...SETUP, left_out: [{ step: "server_indexes", reason: "no_disk", why: "There is no disk here." }] }));
     auth.reader = { ...READERS.member, user: { id: "somebody-new" } };
     await open();
-    expect(at("kinds")).toHaveTextContent("Server indexes are left out on this server");
+    expect(at("kinds")).toHaveTextContent("Server indexes are off on this server");
     expect(at("kinds")).toHaveTextContent("There is no disk here.");
   });
 });

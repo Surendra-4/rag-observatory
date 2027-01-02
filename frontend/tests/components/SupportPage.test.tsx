@@ -100,8 +100,8 @@ describe.each(WAYS)("with %s set", (_, ways) => {
   it("says who gets the money, that nothing changes, and that the site takes none and is not told", () => {
     render(<Support />);
     expect(document.body).toHaveTextContent(`What you give goes to me, ${MAKER.name}.`);
-    expect(document.body).toHaveTextContent("Giving changes nothing about what you can do on the site.");
-    expect(document.body).toHaveTextContent("The site takes no payment itself, and is not told of a gift.");
+    expect(document.body).toHaveTextContent("Giving doesn’t unlock anything.");
+    expect(document.body).toHaveTextContent("Payments don’t go through the site.");
   });
 
   it("promises nothing: no word of tax or charity, of what a gift buys, of a goal or of who gave", () => {
@@ -116,8 +116,8 @@ it("begins with the words that the home page has too", () => {
   set({ github: SPONSORS });
   const [costs, ...rest] = generateMetadata().description!.split(/(?<=\.) /);
   expect(costs).toBe("The RAG Observatory is free to use, and running it costs money.");
-  expect(rest).toEqual(["If you want to give something, this page says how."]);
-  expect(renderToStaticMarkup(<HomePage />)).toContain(`${costs} If you want to give something, the Support page says how.`);
+  expect(rest).toEqual(["If you’d like to chip in, here’s how."]);
+  expect(renderToStaticMarkup(<HomePage />)).toContain(costs);
 });
 
 it("says of itself in its head what stands on it", () => {

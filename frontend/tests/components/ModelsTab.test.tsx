@@ -108,12 +108,12 @@ describe("ModelsTab", () => {
 
   it("says that no question goes elsewhere only while a model on this computer writes the answers", async () => {
     const { unmount } = render(<ModelsTab />);
-    expect(await screen.findByText("Answers are written here, so no question or passage goes to a chat model elsewhere.")).toBeInTheDocument();
+    expect(await screen.findByText("The server writes answers itself. No question or passage goes to an outside model.")).toBeInTheDocument();
     unmount();
     mocks.getActiveModel.mockResolvedValue({ provider: "openai", model: "gpt-6.2-sol", location: "online", request_id: "x" });
     render(<ModelsTab />);
     fireEvent.change(await screen.findByLabelText("Provider"), { target: { value: "ollama" } });
-    expect(await screen.findByText(/^If you use one of these, answers are written here/)).toBeInTheDocument();
+    expect(await screen.findByText(/^With one of these, the server writes answers itself/)).toBeInTheDocument();
     expect(screen.queryByText(/^Answers are written here/)).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe("ModelsTab", () => {
     mocks.setApiKey.mockResolvedValue({ provider: "openai", configured: true, request_id: "x" });
     render(<ModelsTab />);
     const name = await screen.findByRole("heading", { name: "gpt-6.2-sol" });
-    expect(name.parentElement).toHaveTextContent("gpt-6.2-solcannot answer now, so a question only brings up passages.");
+    expect(name.parentElement).toHaveTextContent("gpt-6.2-solcan’t answer right now, so you only get passages.");
     expect(screen.getByText(why)).toBeInTheDocument();
     expect(screen.queryByText(/^writes every answer/)).toBeNull();
 
@@ -168,7 +168,7 @@ describe("ModelsTab", () => {
     // A model cannot be chosen before its key is saved: it could not answer anything.
     expect(await screen.findByRole("option", { name: "GPT-6.2 Sol" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use this model" })).toBeDisabled();
-    expect(screen.getByText(/^Save the key first\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Save a key to list/)).toBeInTheDocument();
   });
 
   it("lets a model be chosen once the key is saved, and says what it is", async () => {
@@ -207,7 +207,7 @@ describe("ModelsTab", () => {
   it("does not take models that could not be listed for none installed", async () => {
     mocks.listInstalled.mockRejectedValueOnce(new Error("Ollama did not answer."));
     render(<ModelsTab />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/^The models could not be listed\. Is Ollama running\?Ollama did not answer\./);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Couldn’t list the models\. Is Ollama running\?Ollama did not answer\./);
     expect(screen.queryByText(/^None yet/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: /^Use / })).toBeInTheDocument();
@@ -235,9 +235,9 @@ describe("ModelsTab", () => {
     expect(await screen.findByText(problem)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Use / })).toBeInTheDocument(); // a local model needs no key
     fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "openai" } });
-    expect(screen.getByText(/^It is not known whether a key for OpenAI is saved\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Couldn’t check whether a OpenAI key is saved\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("API key")).toBeNull();
-    expect(screen.queryByText(/^Save the key first\./)).toBeNull();
+    expect(screen.queryByText(/^Save a key to list/)).toBeNull();
     expect(mocks.listOnlineModels).not.toHaveBeenCalled(); // the server refuses it
   });
 
@@ -280,7 +280,7 @@ describe("ModelsTab", () => {
 
   describe("when the model is set in the server's environment", () => {
     const FIXED = { provider: "openai", model: "gpt-6.2-sol", location: "online", fixed: true, request_id: "x" };
-    const SET_BY = "Whoever runs this server has set the chat model and its key, so they cannot be changed here.";
+    const SET_BY = "The model and key come from the server config and can’t be changed here.";
     beforeEach(() => {
       mocks.getActiveModel.mockResolvedValue(FIXED);
       mocks.listProviders.mockResolvedValue({ ...PROVIDERS, providers: PROVIDERS.providers.map((one) => ({ ...one, key_configured: one.name === "openai" })) });
@@ -320,7 +320,7 @@ describe("ModelsTab", () => {
       mocks.getActiveModel.mockResolvedValue({ ...FIXED, cannot_answer: why });
       render(<ModelsTab />);
       expect(await screen.findByText(why)).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "gpt-6.2-sol" }).parentElement).toHaveTextContent("cannot answer now");
+      expect(screen.getByRole("heading", { name: "gpt-6.2-sol" }).parentElement).toHaveTextContent("can’t answer right now");
       expect(screen.getByText(SET_BY)).toBeInTheDocument();
       expect(screen.queryByText(problem)).toBeNull();
     });

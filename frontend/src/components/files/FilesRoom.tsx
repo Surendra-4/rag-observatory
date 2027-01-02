@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { IngestForm } from "@/components/ingest/IngestForm";
+import { SampleFile } from "@/components/ingest/SampleFile";
 import { useStatus } from "@/components/ingest/useStatus";
 import { Button } from "@/components/ui/Button";
 import { ErrorBox } from "@/components/ui/ErrorBox";
-import { LockIcon, PeopleIcon, PlusIcon, RefreshIcon, TrashIcon } from "@/components/ui/icons";
+import { LockIcon, PeopleIcon, PlusIcon, RefreshIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
 import { DataTable, RowTitle, useSorted } from "@/components/ui/DataTable";
 import { OneRow } from "@/components/ui/OneRow";
 import { PageHeader, Panel } from "@/components/ui/Page";
@@ -31,7 +32,9 @@ import { FileName } from "./FileName";
 import { FilesProblem } from "./FilesProblem";
 import { LibraryProblem } from "./LibraryProblem";
 import { LINE } from "./Sides";
+import { useAskAbout } from "./useAskAbout";
 import { useInAddress } from "./useInAddress";
+import { Helped, Passages } from "@/components/learn/words";
 
 /** Who else can search the files on this page, in one sentence. */
 function privacy(files: DocumentSummary[]): string {
@@ -42,7 +45,7 @@ function privacy(files: DocumentSummary[]): string {
 }
 
 const describe = (files: DocumentSummary[]) =>
-  `${plural(files.length, "file")}, ${plural(files.reduce((n, d) => n + d.chunk_count, 0), "passage")}. ${privacy(files)}`;
+  <>{plural(files.length, "file")}, <Passages n={files.reduce((n, d) => n + d.chunk_count, 0)} />. {privacy(files)}</>;
 
 /** Every file this person can search, and the ways to add one. `plate`: the engraving beside its title, drawn by the server. */
 export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
@@ -62,8 +65,9 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
     <>
       <PageHeader
         title="Files" plate={plate}
-        description={empty ? "Add a file. You can then watch it being read, cut into passages and turned into vectors." : files && describe(files)}
-        actions={!!files?.length && <Button onClick={() => setAdding(true)}><PlusIcon />Add files</Button>}
+        description={empty ? "Add a file and watch it get ready for search." : files && describe(files)}
+        // With files there, what comes next is to ask about them: that is the main button, and adding more stands beside it.
+        actions={!!files?.length && <><AskThem files={files} /><Button variant="secondary" onClick={() => setAdding(true)}><PlusIcon />Add files</Button></>}
       />
       <LibraryProblem problem={status?.library_problem} className="mb-8" />
 
@@ -71,7 +75,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       {/* A server that could not open its stored files has an empty list too. One problem is enough: the list has its own. */}
       {files && !error && (
         <ErrorBox
-          title="The library could not be checked, so files may be missing here"
+          title="Couldn’t refresh your files, so some may be missing"
           error={unchecked}
           onRetry={() => {
             check();
@@ -87,7 +91,7 @@ export function FilesRoom({ plate }: { plate?: React.ReactNode }) {
       {/* Everyone who signs in deletes their own. Where nobody signs in, whoever does is the admin, and all of it goes. */}
       {!!files?.length && !!user && <DeleteEverything files={files} onServer={onServer} ownOnly={peopleSignIn(user)} />}
 
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description="They are read, cut into passages and turned into vectors. Then you can ask about them.">
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add files" description={<Helped text="They get split into passages and indexed. Then ask about them." words={["chunk"]} />}>
         {/* Files go on in the uploads dock, which says how they ended; pasted text is added here. */}
         <IngestForm onAdded={refreshLibrary} onPartlyAdded={refreshLibrary} onQueued={() => setAdding(false)} />
       </Sheet>
@@ -112,11 +116,18 @@ function Opening() {
   );
 }
 
+/** The way on from the list: to Ask, about the one file there is, or about all of them. */
+function AskThem({ files }: { files: DocumentSummary[] }) {
+  const askAbout = useAskAbout();
+  const one = files.length === 1;
+  return <Button onClick={() => askAbout(one ? files[0].doc_id : null)}><SearchIcon />{one ? "Ask about this file" : "Ask your files"}</Button>;
+}
+
 /** Nothing here yet, so the page is the way to add something. What the server will do with it is under that. */
 function FirstFile({ onAdded }: { onAdded: () => void }) {
   return (
     <>
-      <IngestForm wide onAdded={onAdded} onPartlyAdded={onAdded} />
+      <IngestForm wide onAdded={onAdded} onPartlyAdded={onAdded} below={<SampleFile />} />
       <Thread title="What happens to a file" large className="mt-16">
         {FILE_STEPS.map((id, i) => (
           <ThreadStep key={id} id={id} n={i + 1} {...termOf(STEPS[id].term)} name={STEPS[id].name} result={STEPS[id].what}><p className={LINE}>{STEPS[id].how}</p></ThreadStep>
@@ -210,7 +221,7 @@ function List({ files, markWordsOnly, refresh, type, sort: start, showAs }: {
         )}
         <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:ms-auto">
           {files.length > 1 && <div className={cn(UNDER, "min-w-0")}><Select aria-label="Order of the files" options={IN_WORDS} value={order} onChange={(e) => putInOrder(orderOf(e.target.value))} className="!w-auto max-w-full truncate !py-2" /></div>}
-          <Button variant="ghost" size="sm" onClick={update} loading={refreshing} className="-me-4 max-sm:ms-auto"><RefreshIcon />Refresh</Button>
+          <Button variant="ghost" size="sm" onClick={update} loading={refreshing} className="max-sm:ms-auto"><RefreshIcon />Refresh</Button>
         </div>
       </div>
       <DataTable
@@ -259,13 +270,13 @@ function WhoCan({ shared }: { shared: boolean | undefined }) {
 
 /** What the admin's panel says where nobody signs in: everything on the server goes. */
 const ALL_OF_IT = {
-  title: "Delete every file", description: "Removes every file on this server, other people’s too. This can’t be undone.",
-  confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file was deleted from the library.",
+  title: "Delete every file", description: "Deletes every file on this server, including other people’s. This can’t be undone.",
+  confirm: "Delete everything", gone: "Every file was deleted", goneInPart: "Every file on the server was deleted.",
 };
 
 /** And where people sign in: only their own files go, which is all the list holds, the admin's as anyone else's. */
 const OWN_FILES = {
-  title: "Delete all files", description: "Removes every file of yours. Other people’s files stay. This can’t be undone.",
+  title: "Delete all files", description: "Deletes all your files. Other people’s stay. This can’t be undone.",
   confirm: "Delete them", gone: "Your files were deleted", goneInPart: "Your files were deleted.",
 };
 
@@ -296,7 +307,7 @@ function DeleteEverything({ files, onServer, ownOnly }: { files: DocumentSummary
       const at = document.activeElement;
       if (!at || at === document.body || question.current?.contains(at)) document.getElementById("main")?.focus({ preventScroll: true });
     } catch (e) {
-      toast(e instanceof Error ? e.message : "The files could not be deleted", "problem");
+      toast(e instanceof Error ? e.message : "Couldn’t delete the files", "problem");
     } finally {
       setDeleting(false);
       setConfirming(false);

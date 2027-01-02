@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { DoubleRule } from "@/components/brand/DoubleRule";
 import { WRAP } from "@/components/layout/wrap";
+import { Arrow } from "@/components/ui/Arrow";
 import { Numeral } from "@/components/ui/Numeral";
 import { termOf } from "@/lib/learn/terms";
+import { LAB_GUIDE } from "@/lib/learn/guide";
 import { cn } from "@/lib/utils/cn";
 import { SAY, SPREAD, TITLE } from "./look";
-import { RoomLink } from "./WayIn";
+import { NeedsAccount, RoomLink } from "./WayIn";
 
 interface Unit {
   name: string;
@@ -18,11 +20,11 @@ interface Unit {
 }
 
 const UNITS: readonly Unit[] = [
-  { name: "Ask a question", about: "Put one to the example’s four files, and read an answer that names its sources.", room: "Ask", href: "#example" },
-  { name: "See how the answer was made", about: "Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.", room: "How it works", href: "/learn" },
-  { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Load them, ask in the same way, and open the same steps.", room: "Files", href: "/files", own: true },
-  { name: "Build and compare indexes", about: "Choose how your files are cut and searched, then set two indexes side by side.", room: "Indexes", href: "/indexes", own: true },
-  { name: "Read the experiments", about: "Short write-ups of what was tried and what was found.", room: "Findings", href: "/findings" },
+  { name: "Ask a question", about: "Pick one of five questions and check where the answer came from.", room: "Ask", href: "#example" },
+  { name: "See how the answer was made", about: "Two searches find ten passages each. See which three reach the model.", room: "How it works", href: "/learn" },
+  { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Ask about them the same way.", room: "Files", href: "/files", own: true },
+  { name: "Build and compare indexes", about: "Build indexes over your files and compare two side by side.", room: "Indexes", href: "/indexes", own: true },
+  { name: "Read the experiments", about: "Short posts with the numbers from each test.", room: "Findings", href: "/findings" },
 ];
 
 /** The course of study: five parts in the order to take them, each leading into its room, and the first marked as the place to begin. */
@@ -33,7 +35,7 @@ export function Course() {
         <div>
           <h2 id="course" className={TITLE}>Where to start</h2>
           <p className={cn(SAY, "mt-[1.125rem] max-w-[21em]")}>
-            A course in five parts, best taken in order. The first is ready now, with four files in place: Galileo’s notes, a Jules Verne novel, the Apollo 11 report and a table of launches.
+            Five parts, in order. The first uses four files about space and needs no account.
           </p>
           <WhatIsRag />
         </div>
@@ -51,8 +53,9 @@ export function Course() {
                     </span>
                     <span className="mt-[0.3125rem] block leading-normal text-fg-muted [text-wrap:pretty]">{about}</span>
                   </span>
-                  <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-accent-text max-sm:col-start-2 max-sm:mt-2">
+                  <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-accent-text max-sm:col-start-2 max-sm:mt-2 sm:text-end">
                     <span className="sr-only">, in </span>{room}<Arrow />
+                    {own && <NeedsAccount className="block text-sm font-normal text-fg-muted max-sm:inline max-sm:ms-3">needs an account</NeedsAccount>}
                   </span>
                 </>
               );
@@ -64,6 +67,10 @@ export function Course() {
               );
             })}
           </ol>
+          {/* The guide of the course stands far down a chapter: it is named here too. */}
+          <p className="pt-4 leading-relaxed text-fg-muted">
+            The course also has <Link href="/learn#experiments" className="link">{LAB_GUIDE.length} short experiments</Link> to try on your own files.
+          </p>
         </div>
       </div>
     </section>
@@ -82,7 +89,4 @@ function WhatIsRag() {
   );
 }
 
-/** Drawn with the pen of the engraving, longer and finer than an icon. */
-export const Arrow = () => (
-  <svg viewBox="0 0 16 10" aria-hidden="true" className="ml-[0.5625rem] inline-block h-2.5 w-4 fill-none stroke-accent [stroke-width:1.4] transition-transform duration-300 group-hover:translate-x-1"><path d="M0 5H14M10 1l4 4-4 4" /></svg>
-);
+export { Arrow };

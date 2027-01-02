@@ -45,7 +45,7 @@ describe("asking for a link to set a new password", () => {
     ["there is no connection", offline(), UNREACHABLE],
     ["there were too many", new ApiError({ status: 429, code: "rate_limited", message: "Too many tries. Try again in 12 minutes." }), "Too many tries. Try again in 12 minutes."],
     ["the server fails", new ApiError({ status: 500, code: "internal_error", message: "Something went wrong on the server." }), "Something went wrong on the server."],
-    ["its host answers in its place", new ApiError({ status: 504, code: "http_504", message: "The server took too long. Try again with less text at once." }), "We can’t say whether a link is on its way. Please try again."],
+    ["its host answers in its place", new ApiError({ status: 504, code: "http_504", message: "The server timed out. Try with less text." }), "Not sure the link was sent. Please try again."],
   ])("does not say so when %s, and can be tried again", async (_, failure, words) => {
     mocks.resetRequest.mockRejectedValueOnce(failure);
     render(<ResetCard />);
@@ -61,7 +61,7 @@ describe("asking for a link to set a new password", () => {
   it("is not offered by a server that cannot send one", async () => {
     mocks.getProviders.mockResolvedValue({ password_reset: false });
     render(<ResetCard />);
-    expect(await screen.findByText(/This server can’t send password reset emails yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/This server can’t send reset emails yet/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe("asking for a link to set a new password", () => {
     send();
     expect(await screen.findByRole("alert")).toHaveTextContent(UNREACHABLE);
     send();
-    expect(await screen.findByText(/This server can’t send password reset emails yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/This server can’t send reset emails yet/)).toBeInTheDocument();
     expect(mocks.resetRequest).not.toHaveBeenCalled();
   });
 });
@@ -97,8 +97,8 @@ it.each([["nobody", null], ["someone else", "their own token"]])("a new password
 
 describe("a link that does not work any more", () => {
   it.each([
-    ["used already", "invalid_reset", "The new password was not saved: this link was used already, or is not the newest one we sent. Enter your email and we’ll send you a new one."],
-    ["too old", "expired_reset", "The new password was not saved: this link is too old. Enter your email and we’ll send you a new one."],
+    ["used already", "invalid_reset", "Password not saved. This link was already used, or we’ve sent a newer one. Enter your email and we’ll send you a new one."],
+    ["too old", "expired_reset", "Password not saved. This link has expired. Enter your email and we’ll send you a new one."],
   ])("says so when it is %s, and sends a new one from there", async (_, code, words) => {
     mocks.address = "token=abc";
     mocks.resetConfirm.mockRejectedValue(new ApiError({ status: 400, code, message: "In the server's words." }));
@@ -119,7 +119,7 @@ describe("a link that does not work any more", () => {
     mocks.resetConfirm.mockRejectedValue(new ApiError({ status: 400, code: "expired_reset", message: "This reset link has expired." }));
     render(<ResetCard />);
     save();
-    expect(await screen.findByText(/^The new password was not saved: this link is too old\. This server can’t send password reset emails yet\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Password not saved\. This link has expired\. This server can’t send reset emails yet\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("Email")).toBeNull();
   });
 });

@@ -7,7 +7,7 @@ export const metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <>
-      <PageHeader title="There is no page here" description="The address may be old or mistyped. These are the places there are." />
+      <PageHeader title="Page not found" description="Check the address, or go to one of these." />
       <WhereTo />
     </>
   );

@@ -13,7 +13,7 @@ describe("what is said where an account is made", () => {
     expect(said()).toBe(
       "By making an account you agree to the Terms. " +
       `You also confirm that you are ${FROM_AGE} or over. ` +
-      "AI, not a person, writes the answers. It can be wrong: check them. Your questions, with passages from your files, go to it: the Privacy page says the rest.",
+      "Answers are written by AI and can be wrong. Check them. Your questions and matching passages are sent to the AI model. The Privacy page has the rest.",
     );
     expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Terms", "/terms"], ["Privacy page", "/privacy"]]);
   });

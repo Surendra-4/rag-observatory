@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Scatter } from "@/components/charts/Scatter";
+import { NextRoom } from "@/components/layout/NextRoom";
 import { Figure } from "@/components/ui/Figure";
 import { Note } from "@/components/ui/Note";
 import { Waiting } from "@/components/ui/Section";
@@ -9,6 +10,7 @@ import { TermPill } from "@/components/ui/Term";
 import { useMedia } from "@/components/ui/useMedia";
 import type { PassageVectors } from "@/lib/api/lab";
 import { useAsk } from "@/lib/ask/AskContext";
+import { useHasPipelines } from "@/lib/serverSays";
 import type { Settings } from "@/lib/lab/parts";
 import { termOf } from "@/lib/learn/terms";
 import { formatNumber, plural } from "@/lib/utils/format";
@@ -30,7 +32,7 @@ export function Benchmark() {
   // The top of the room says why there is nothing to measure.
   if (status === "empty" || status === "failed") return null;
   return (
-    <RoomSection id="benchmark" title="Compare them" term={<TermPill {...termOf("benchmark")} />} description="Ask every index the same questions, and see what each finds and how long it takes.">
+    <RoomSection id="benchmark" title="Compare them" term={<TermPill {...termOf("benchmark")} />} description="Run the same questions on every index. Compare results and speed.">
       {!data || !exact ? <Waiting label="Reading your passages" />
         : indexes.length ? <Measuring data={data} exact={exact} indexes={indexes} />
           : <NothingBuilt />}
@@ -43,7 +45,7 @@ function NothingBuilt() {
   return (
     <p className="max-w-[60ch] text-fg-muted">
       {dropped.length
-        ? <>{CHANGED[changed]}, so your indexes went, and what was measured of them. <a href="#build" className="link">Build them again</a> to measure them here.</>
+        ? <>{CHANGED[changed]}, so your indexes and results were cleared. <a href="#build" className="link">Rebuild</a> to measure.</>
         : <>There is no index to measure yet. <ChooseAKind /></>}
     </p>
   );
@@ -77,44 +79,46 @@ function Measuring({ data, exact, indexes }: { data: PassageVectors; exact: Room
   const own = runs.flatMap(({ index: { id }, benchmark }) => (id === index.id && benchmark ? [benchmark] : []));
   return (
     // What is asked at the left, what came out of it at the right, and the numbers under both: a setting and what it moves are in sight together.
-    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-7">
-        {/* The way to start it comes first. */}
-        <div>
-          <Runner label="Benchmark" run={run} mine={over === "all"} onStart={() => measure("all")} onRetry={() => measure("all")} />
-          {folded && <p className="mt-3 text-sm text-fg-muted">With {inWords(asked)}. {asked.source === "past" && searchesFor(data, asked.list) > 0 && costOf(data, asked)}</p>}
+    <div className="space-y-10">
+      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-7">
+          {/* The way to start it comes first. */}
+          <div>
+            <Runner label="Benchmark" run={run} mine={over === "all"} onStart={() => measure("all")} onRetry={() => measure("all")} />
+            {folded && <p className="mt-3 text-sm text-fg-muted">With {inWords(asked)}. {asked.source === "past" && searchesFor(data, asked.list) > 0 && costOf(data, asked)}</p>}
+          </div>
+          <div className={folded ? "divide-y divide-border border-y border-border" : "contents"}>
+            <Part
+              folded={folded} title="Questions"
+              aside={<SeeQuestions data={data} asked={asked} measured={current && own.length ? { name: index.name, recalls: own[0].recallPerQuestion } : null} />}
+            >
+              <QuestionChoice data={data} past={past} asked={asked} onChoose={(next) => setChoice({ ...choice, ...next })} />
+            </Part>
+            <Part folded={folded} title="How an index searches" description="You can change this without building it again.">
+              <SearchSettings
+                indexes={indexes} index={index} onIndex={setPicked}
+                settings={settingsOf(index)} onSettings={(settings) => setChosen({ ...chosen, [index.id]: settings })}
+              />
+              {(one || over === "one") && (
+                <Runner label="Only this index" run={run} mine={over === "one"} onStart={one ? () => measure("one") : null} onRetry={() => measure(one ? "one" : "all")} className="mt-5" />
+              )}
+            </Part>
+          </div>
         </div>
-        <div className={folded ? "divide-y divide-border border-y border-border" : "contents"}>
-          <Part
-            folded={folded} title="Questions"
-            aside={<SeeQuestions data={data} asked={asked} measured={current && own.length ? { name: index.name, recalls: own[0].recallPerQuestion } : null} />}
-          >
-            <QuestionChoice data={data} past={past} asked={asked} onChoose={(next) => setChoice({ ...choice, ...next })} />
-          </Part>
-          <Part folded={folded} title="How an index searches" description="You can change this without building it again.">
-            <SearchSettings
-              indexes={indexes} index={index} onIndex={setPicked}
-              settings={settingsOf(index)} onSettings={(settings) => setChosen({ ...chosen, [index.id]: settings })}
-            />
-            {(one || over === "one") && (
-              <Runner label="Only this index" run={run} mine={over === "one"} onStart={one ? () => measure("one") : null} onRetry={() => measure(one ? "one" : "all")} className="mt-5" />
-            )}
-          </Part>
-        </div>
+        {before ? <Results runs={runs} current={current} moved={whatMoved(index, own)} /> : <NothingMeasured />}
       </div>
-      {before ? <Results runs={runs} asked={before} current={current} moved={whatMoved(index, own)} /> : <NothingMeasured />}
+      {/* Outside that grid, and not in it: the figure sticks as far as its grid goes, and would lie over the table. */}
+      {before && <Table runs={runs} asked={before} />}
     </div>
   );
 }
 
 /** In the place of the figure, level with the button that draws it. */
-const NothingMeasured = () => <p className="max-w-[60ch] self-start text-fg-muted lg:pt-2.5">Nothing is measured yet. “Benchmark” draws what each index finds against how long it takes.</p>;
+const NothingMeasured = () => <p className="max-w-[60ch] self-start text-fg-muted lg:pt-2.5">Nothing measured yet. “Benchmark” plots accuracy against speed.</p>;
 
 /** Left alone while a run goes on: drawing it again and again would take time from what is being timed. */
-const Results = React.memo(function Results({ runs, asked, current, moved }: {
+const Results = React.memo(function Results({ runs, current, moved }: {
   runs: readonly Run[];
-  /** What these were measured with. */
-  asked: Asked;
   /** Whether that is still what the person has chosen. */
   current: boolean;
   /** What the last change of a setting did. */
@@ -122,23 +126,29 @@ const Results = React.memo(function Results({ runs, asked, current, moved }: {
 }) {
   const outcome = verdict(runs);
   return (
-    <>
-      <div className="min-w-0 space-y-4 lg:sticky lg:top-40 xl:top-28 lg:self-start">
-        {!current && <Note>You have changed the questions since. “Benchmark” measures all of them again with the new ones.</Note>}
-        <Figure caption={<><span>{outcome?.title ?? "Nothing to compare yet"}</span>. <span>{outcome?.text ?? "Only one of them was measured with these questions."}</span></>}>
-          <Scatter label="Recall against time per question" indexes={measuredOf(runs)} />
-        </Figure>
-        {outcome?.small && <p><a href="#stress-test" className="link">Go to the stress test</a></p>}
-        {moved && <p className="max-w-[68ch] border-t border-border pt-4">{moved}</p>}
+    <div className="min-w-0 space-y-4 lg:sticky lg:top-40 xl:top-28 lg:self-start">
+      {!current && <Note>The questions changed. “Benchmark” measures them all again.</Note>}
+      <Figure caption={<><span>{outcome?.title ?? "Nothing to compare yet"}</span>. <span>{outcome?.text ?? "Only one of them was measured with these questions."}</span></>}>
+        <Scatter label="Recall against time per question" indexes={measuredOf(runs)} />
+      </Figure>
+      {outcome?.small && <p><a href="#stress-test" className="link">Go to the stress test</a></p>}
+      {moved && <p className="max-w-[68ch] border-t border-border pt-4">{moved}</p>}
+    </div>
+  );
+});
+
+/** Every index in numbers, and where what comes after measuring them is said. */
+const Table = React.memo(function Table({ runs, asked }: { runs: readonly Run[]; /** What these were measured with. */ asked: Asked }) {
+  const pipelines = useHasPipelines();
+  return (
+    <div className="min-w-0 [container-type:inline-size]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <p className="text-sm text-fg-muted">{measuredWith(asked)}</p>
+        <Meanings note={runs.find(({ benchmark }) => benchmark)?.benchmark?.timing.note} />
       </div>
-      <div className="min-w-0 [container-type:inline-size] lg:col-span-2">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-          <p className="text-sm text-fg-muted">{measuredWith(asked)}</p>
-          <Meanings note={runs.find(({ benchmark }) => benchmark)?.benchmark?.timing.note} />
-        </div>
-        <Numbers runs={runs} />
-      </div>
-    </>
+      <Numbers runs={runs} />
+      {pipelines && <NextRoom href="/evaluate" className="mt-6">measure your answers in Evaluate</NextRoom>}
+    </div>
   );
 });
 
