@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { ConfirmButton, PRESS_AGAIN } from "@/components/ui/ConfirmButton";
+import { ToastProvider } from "@/components/ui/Toast";
 import { ErrorBox } from "@/components/ui/ErrorBox";
 import { Field, Input } from "@/components/ui/Input";
 import { Note } from "@/components/ui/Note";
@@ -164,6 +165,14 @@ describe("ConfirmButton", () => {
     const button = screen.getByRole("button", { name: "Delete “Notes”" });
     fireEvent.click(button);
     expect(button).toHaveAccessibleName("Really delete “Notes”");
+  });
+
+  it("tells a screen reader after the first press that it takes another", () => {
+    render(<ToastProvider><ConfirmButton confirm="Really delete" onConfirm={() => {}}>Delete</ConfirmButton></ToastProvider>);
+    fireEvent.click(ask());
+    expect(screen.getByText(PRESS_AGAIN).closest("[role=status]")).not.toBeNull();
+    fireEvent.click(sure());
+    expect(screen.getAllByText(PRESS_AGAIN)).toHaveLength(1); // the second press has nothing of its own to say
   });
 
   it("does not take a double click for the two presses", () => {

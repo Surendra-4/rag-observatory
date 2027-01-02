@@ -26,7 +26,7 @@ const line = (name: string) => within(screen.getByRole("heading", { name: new Re
 const fact = (name: string, label: string) => line(name).getByText(label).closest("div")!.querySelector("dd")!;
 /** The same of the exact scan, which closes the table. */
 const scan = (label: string) => within(screen.getByText("Exact scan").parentElement!).getByText(label).closest("div")!.querySelector("dd")!;
-const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 /** Puts the map at this height of the window, which is 768 tall. */
 function mapAt(top: number, bottom: number) {
   const map = screen.getByRole("region", { name: "The map" });
@@ -203,18 +203,26 @@ describe("the buttons of an index", () => {
     expect(room.show).toHaveBeenCalledWith({ indexId: "ivf" });
   });
 
+  it("say which index each of them is for, where there are several", () => {
+    open([IVF, indexOf("hnsw")]);
+    const own = line("Clusters");
+    for (const name of ["Benchmark", "Try a question"]) expect(own.getByRole("link", { name })).toHaveAccessibleDescription("Clusters, 32 cells");
+    expect(own.getByRole("button", { name: "Show on the map" })).toHaveAccessibleDescription("Clusters, 32 cells");
+    expect(own.getByRole("button", { name: "Remove Clusters, 32 cells" })).toHaveTextContent("Remove");
+  });
+
   it("remove it after a second press, and keep the keyboard near", () => {
     const { room, rerender } = open([IVF, indexOf("hnsw")]);
-    fireEvent.click(line("Clusters").getByRole("button", { name: "Remove" }));
+    fireEvent.click(line("Clusters").getByRole("button", { name: /^Remove (?!index)/ }));
     expect(room.remove).not.toHaveBeenCalled();
-    press("Remove index");
+    press(/^Remove index /);
     expect(room.remove).toHaveBeenCalledWith("ivf");
     expect(screen.getByText("Removed Clusters, 32 cells")).toBeInTheDocument();
     expect(document.activeElement).toHaveAttribute("id", "your-indexes");
 
     rerender(<InRoom room={{ ...room, indexes: [IVF] }}><YourIndexes /></InRoom>);
-    press("Remove");
-    press("Remove index");
+    press("Remove Clusters, 32 cells");
+    press(/^Remove index /);
     rerender(<InRoom room={{ ...room, indexes: [] }}><YourIndexes /></InRoom>);
     expect(document.activeElement).toHaveAttribute("id", "your-indexes"); // the section says that there are none now
   });

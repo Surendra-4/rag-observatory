@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Popover } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
-import { ToastProvider, useToast } from "@/components/ui/Toast";
+import { ToastProvider, useSay, useToast } from "@/components/ui/Toast";
 
 function Say({ text = "Index built" }: { text?: string }) {
   const toast = useToast();
@@ -131,5 +131,32 @@ describe("where a message goes", () => {
     render(<ToastProvider><Say /><At left={400} disabled /></ToastProvider>);
     say();
     expect(place()).toBe("center");
+  });
+});
+
+describe("words for a screen reader alone", () => {
+  function Both() {
+    const toast = useToast();
+    const say = useSay();
+    return (
+      <>
+        <button type="button" onClick={() => toast("Saved")}>Save</button>
+        <button type="button" onClick={() => say("Press again to confirm.")}>Arm</button>
+      </>
+    );
+  }
+
+  it("are said where messages are, out of sight, and then gone", () => {
+    vi.useFakeTimers();
+    render(<ToastProvider><Both /></ToastProvider>);
+    for (let n = 0; n < 4; n++) fireEvent.click(screen.getByRole("button", { name: "Arm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const said = screen.getAllByText("Press again to confirm.");
+    expect(said).toHaveLength(3); // as many as messages, and they push no message out of sight
+    expect(said[0]).toHaveClass("sr-only");
+    expect(said[0].closest("[role=status]")).not.toBeNull();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.queryByText("Press again to confirm.")).toBeNull();
   });
 });

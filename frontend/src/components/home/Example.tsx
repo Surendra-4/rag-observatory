@@ -56,7 +56,16 @@ export function Example({ documents, passages, children }: {
   const told = React.useMemo(() => { const whole = thread?.all.find(({ id }) => id === asked.id); return whole && withTitles(whole, documents); }, [thread, asked, documents]);
   const titleOf = (id: string | null | undefined) => documents.find(({ doc_id }) => doc_id === id)?.title ?? "";
 
-  const show = (passage: number) => setOpened({ of: asked.id, n: passage });
+  /** What was pressed to open the passage on screen: its Close button goes with it, and the keyboard goes back there. */
+  const opener = React.useRef<HTMLElement | null>(null);
+  const show = (passage: number) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setOpened({ of: asked.id, n: passage });
+  };
+  const close = () => {
+    setOpened(null);
+    opener.current?.focus({ preventScroll: true });
+  };
   React.useEffect(() => {
     if (!opened) return;
     const frame = window.requestAnimationFrame(() => intoView(document.getElementById(`passage-${opened.n}`), "nearest"));
@@ -110,7 +119,7 @@ export function Example({ documents, passages, children }: {
         {open !== null && (
           <Passage
             key={`${asked.id} ${open}`} n={open} source={sources[open - 1]} asked={asked} cited={cited.includes(open)}
-            document={documents.find(({ doc_id }) => doc_id === sources[open - 1].doc_id)} onClose={() => setOpened(null)}
+            document={documents.find(({ doc_id }) => doc_id === sources[open - 1].doc_id)} onClose={close}
           />
         )}
       </div>

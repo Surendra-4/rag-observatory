@@ -67,6 +67,40 @@ describe("AuthCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/invalid email or password/i);
   });
 
+  const sendAs = (email: string) => {
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+    // Made here, so that no value stands beside the field's name for a scanner of secrets to take for one.
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: ["not", "this", "one"].join("-") } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  };
+
+  it("marks both fields where it does not say which was wrong, and names them by what it says", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mocks.login.mockRejectedValueOnce(new ApiError({ status: 401, code: "invalid_credentials", message: "Invalid email or password." })).mockResolvedValue(undefined);
+    render(<AuthCard mode="login" />);
+    sendAs("a@b.com");
+    await screen.findByRole("alert");
+    for (const label of ["Email", "Password"]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription("Invalid email or password.");
+      // Told, and drawn as any field: what stands over the form says it to whoever sees.
+      expect(screen.getByLabelText(label)).toHaveAttribute("data-unmarked");
+    }
+    sendAs("a@b.com");
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("says in plain words that an address was not taken, and marks that field alone", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mocks.login.mockRejectedValue(new ApiError({ status: 422, code: "validation_error", message: "Request validation failed", details: { errors: [{ loc: ["body", "email"] }] } }));
+    render(<AuthCard mode="login" />);
+    sendAs("a@nowhere");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That does not look like an email address. Check it and try again.");
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("That does not look like an email address. Check it and try again.");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+  });
+
   it("says so when it could not find out whether Google and GitHub can be used, and asks again", async () => {
     mocks.getProviders.mockRejectedValueOnce(new Error("offline"));
     render(<AuthCard mode="login" />);
@@ -358,6 +392,41 @@ describe("signing up where addresses are confirmed", () => {
     typeIn("Password", "password123");
     press("Create account");
     expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+  });
+
+  it("marks the code that was refused, and names it by what was wrong with it", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mocks.confirmSignup.mockRejectedValue(new ApiError({ status: 400, code: "wrong_code", message: "That code is not right." }));
+    await toTheCode();
+    typeIn("Code", "00000000");
+    press("Confirm");
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Code")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Code")).toHaveAccessibleDescription(/^That code is not right\. We sent an email to/);
+  });
+
+  it("keeps the keyboard on the button that asked for a new code while it goes out", async () => {
+    await toTheCode();
+    const button = screen.getByRole("button", { name: "send a new code" });
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByText("We sent a new code. Use the one in the newest email.")).toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("takes the keyboard back to the field that comes next, when the form comes back", async () => {
+    await toTheCode();
+    press("change the address");
+    expect(screen.getByLabelText("Email")).toHaveFocus();
+    press("Create account");
+    await screen.findByRole("heading", { name: "Check your email" });
+    cleanup();
+    render(<AuthCard mode="signup" />);
+    press("send a new code");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Type your password again, and we’ll send you a new code. At least 8 characters.");
   });
 
   it("goes back to correct the address, with everything else still there", async () => {

@@ -66,6 +66,8 @@ function IndexLine({ index, newest }: { index: RoomIndex; newest: boolean }) {
   const searched = benchmark?.settings ?? settings;
   const all: Readonly<Record<string, number>> = { ...params, ...searched };
   const onMap = shown.indexId === id;
+  // Every index has the same buttons: which one each of them is for is said after its name.
+  const nameId = React.useId();
   const term = usualTerm(kind, all, index.dim);
   // An index needs the vectors too, beside its own memory, unless it does without them.
   const memory = index.bytes + (("rerank" in searched ? searched.rerank !== 0 : index.keepsVectors) ? vectorsOf(index) : 0);
@@ -74,7 +76,7 @@ function IndexLine({ index, newest }: { index: RoomIndex; newest: boolean }) {
     <li className="py-4">
       <div className={cn(COLUMNS, "items-start")}>
         <div className="min-w-0">
-          <h3 className="flex items-start gap-2.5 font-display text-[1.1875rem] font-normal leading-7"><IndexMark kind={kind} className="mt-1.5 text-base" /><bdi className="min-w-0 break-words">{name}</bdi></h3>
+          <h3 id={nameId} className="flex items-start gap-2.5 font-display text-[1.1875rem] font-normal leading-7"><IndexMark kind={kind} className="mt-1.5 text-base" /><bdi className="min-w-0 break-words">{name}</bdi></h3>
           <ul aria-label="Settings" className="mt-0.5 flex flex-wrap gap-x-4 ps-[1.625rem] text-sm text-fg-muted">
             {applying(recipeFor(kind), all).filter(({ key, choices }) => key in all && !choices).map(({ key, label }) => (
               <li key={key}>{label} <span className="font-semibold tabular-nums text-fg">{formatNumber(all[key])}</span></li>
@@ -104,21 +106,21 @@ function IndexLine({ index, newest }: { index: RoomIndex; newest: boolean }) {
         <div className="-ms-2 flex flex-wrap items-center gap-x-1 gap-y-1 sm:-ms-3 [@container(min-width:58rem)]:absolute [@container(min-width:58rem)]:end-[10rem] [@container(min-width:58rem)]:top-0">
           {hasInside(index) && (
             <Button
-              size="sm" variant="ghost" className={cn(PLAIN, onMap && "!bg-accent-soft !text-accent-text")} aria-pressed={onMap}
+              size="sm" variant="ghost" className={cn(PLAIN, onMap && "!bg-accent-soft !text-accent-text")} aria-pressed={onMap} aria-describedby={nameId}
               // Where the map is not in sight this leads there. With it in sight, a second press takes the index off again.
               onClick={() => show({ indexId: goTo("vectors") || !onMap ? id : null })}
             >
               Show on the map
             </Button>
           )}
-          <a href="#benchmark" className={buttonClass({ variant: "ghost", size: "sm" }, PLAIN)}>Benchmark</a>
-          <a href="#try" onClick={() => show({ indexId: id })} className={buttonClass({ variant: "ghost", size: "sm" }, PLAIN)}>Try a question</a>
+          <a href="#benchmark" aria-describedby={nameId} className={buttonClass({ variant: "ghost", size: "sm" }, PLAIN)}>Benchmark</a>
+          <a href="#try" aria-describedby={nameId} onClick={() => show({ indexId: id })} className={buttonClass({ variant: "ghost", size: "sm" }, PLAIN)}>Try a question</a>
         </div>
         {/* What takes it away stands apart from them, at the end of the next line there is. */}
         <div className="relative">
           <span className="absolute end-0 top-0 z-[1]">
             <ConfirmButton
-              confirm="Remove index"
+              confirm="Remove index" about={name}
               onConfirm={() => {
                 // Its line goes, and the button with it: the keyboard goes on from the start of the section.
                 document.getElementById("your-indexes")?.focus({ preventScroll: true });

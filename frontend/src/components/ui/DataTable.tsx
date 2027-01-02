@@ -100,7 +100,7 @@ function inTwo(label: string, withArrow: boolean): React.ReactNode {
  * its room it scrolls in its own frame: a shade lies on the side with more columns, and a button under it says how many
  * and brings them.
  */
-export function DataTable({ head, children, className, compact, minWidth = compact ? "0" : "40rem", caption, sort, onSort, pinFirst = false }: {
+export function DataTable({ head, children, className, compact, minWidth = compact ? "0" : "40rem", caption, regionName, sort, onSort, pinFirst = false }: {
   head: Array<string | Column>;
   children: React.ReactNode;
   className?: string;
@@ -110,6 +110,8 @@ export function DataTable({ head, children, className, compact, minWidth = compa
   minWidth?: string;
   /** What the table is, for screen readers. */
   caption?: string;
+  /** The name of the frame while it scrolls, where the caption is the name of what already stands around the table. */
+  regionName?: string;
   sort?: Sort | null;
   onSort?: (sort: Sort) => void;
   /** Keeps the first column in sight while the rest scrolls sideways. */
@@ -134,7 +136,7 @@ export function DataTable({ head, children, className, compact, minWidth = compa
           // One ground for all of it: a column that stays in place needs one, or the others would show through it. And it is the
           // place of what only a screen reader sees in it: that would otherwise lie outside of it, and make the page wider.
           ref={frame} className="relative overflow-x-auto border-b border-t border-b-border border-t-accent bg-[var(--ground)]" data-under={(pinFirst && before > 0) || undefined}
-          {...(scrolls && { tabIndex: 0, role: "region", "aria-label": caption ?? "Table" })}
+          {...(scrolls && { tabIndex: 0, role: "region", "aria-label": regionName ?? caption ?? "Table" })}
         >
           {/* Each cell has the line above it. A line of the row would lie under a column that stays in place. */}
           <table className="w-full border-separate border-spacing-0 text-start sm:min-w-[var(--least)]" style={{ "--least": minWidth } as React.CSSProperties}>

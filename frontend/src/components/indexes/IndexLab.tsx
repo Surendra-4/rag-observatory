@@ -236,8 +236,8 @@ function Row({ index, recipes, inUse, report, busy, onUse, onCheck, onDelete }: 
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!inUse && <Button size="sm" variant="secondary" disabled={busy !== null} loading={at("use")} onClick={onUse}>Use<span className="sr-only"> {name}</span></Button>}
-        <Button size="sm" variant="ghost" className={cn(inUse && "-ms-4")} onClick={onCheck}>Check if it still fits</Button>
-        <span className="ms-auto"><ConfirmButton disabled={busy !== null} loading={at("delete")} confirm="Delete index" onConfirm={onDelete}>Delete</ConfirmButton></span>
+        <Button size="sm" variant="ghost" className={cn(inUse && "-ms-4")} aria-label={`Check if it still fits: ${name}`} onClick={onCheck}>Check if it still fits</Button>
+        <span className="ms-auto"><ConfirmButton disabled={busy !== null} loading={at("delete")} confirm="Delete index" about={name} onConfirm={onDelete}>Delete</ConfirmButton></span>
       </div>
     </li>
   );

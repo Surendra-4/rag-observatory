@@ -46,7 +46,7 @@ export function TryQuestion() {
       </div>
       {asked?.error && <ErrorBox title="The question could not be tried" error={asked.error} onRetry={() => void room.ask()} className="max-w-[44rem]" />}
       {asked?.answer && !holds && !asked.going && <Note className="max-w-[44rem]">This was tried before your last change. Press “{changed ? "Compare" : "Search"}” to see it as it is now.</Note>}
-      {asked?.answer && <div className={cn("transition-opacity", !holds && "opacity-60")}><Found key={asked.with.question} question={asked.with.question} saved={asked.with.against === "saved"} lists={asked.answer} /></div>}
+      {asked?.answer && <div className={cn("transition-opacity", !holds && "opacity-80")}><Found key={asked.with.question} question={asked.with.question} saved={asked.with.against === "saved"} lists={asked.answer} /></div>}
     </div>
   );
 }

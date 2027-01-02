@@ -229,6 +229,8 @@ describe("the keyboard", () => {
     press("Next: Turning into vectors");
     await waitFor(() => expect(document.activeElement).toHaveTextContent("Turning into vectors"));
     expect(document.activeElement).not.toBe(document.body);
+    // What a screen reader is told it has landed on: the stage, not all that stands in it.
+    expect(document.activeElement).toHaveAccessibleName("Turning into vectors");
   });
 
   it("keeps its place on the bar while the button turns from saving to making to using", async () => {

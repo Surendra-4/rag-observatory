@@ -3,6 +3,7 @@
 import "./ask.css";
 import * as React from "react";
 import { icon } from "@/components/ui/icon";
+import { useSay } from "@/components/ui/Toast";
 import { useMedia } from "@/components/ui/useMedia";
 import { useAsk } from "@/lib/ask/AskContext";
 import { useStepsOpened } from "@/lib/hooks/useStepsOpened";
@@ -62,6 +63,7 @@ export function AskPage() {
   const [drawer, setDrawer] = React.useState<"side" | "panel" | null>(null);
   const close = () => setDrawer(null);
   const [tab, setTab] = useTab();
+  const say = useSay();
   const opened = useStepsOpened("answer", `${thread.length} ${asked?.question}`);
 
   // What was pressed goes with the answer it was pressed in: the next one starts with its own.
@@ -73,7 +75,8 @@ export function AskPage() {
   const show = (next: Showing["tab"], at: number, passage: number | null) => {
     setTab(next, passage !== null);
     setPressed({ in: turn, turn: at, passage, at: Date.now() });
-    if (panelAway) setDrawer("panel");
+    if (panelAway) setDrawer("panel"); // there the focus goes to the passage (SourcePanel)
+    else if (passage !== null) say(`Passage ${passage} is shown under Sources.`);
   };
   const onPassage = (at: number, passage: number) => show("sources", at, passage);
   const onSteps = (at: number) => { show("steps", at, null); if (at === last) opened(true); };

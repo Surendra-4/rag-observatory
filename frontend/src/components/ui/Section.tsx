@@ -55,10 +55,13 @@ export function Facts({ rows, className }: { rows: ReadonlyArray<readonly [label
   );
 }
 
-/** Lines in the place of what is on its way. `patient`: it may well take long, and what is said of that stands elsewhere. */
-export function Waiting({ label, patient }: { label: string; patient?: boolean }) {
+/**
+ * Lines in the place of what is on its way. `patient`: it may well take long, and what is said of that stands elsewhere.
+ * `unsaid`: something else tells a screen reader of this wait, and it is not to hear of it twice.
+ */
+export function Waiting({ label, patient, unsaid }: { label: string; patient?: boolean; unsaid?: boolean }) {
   return (
-    <div role="status" className="space-y-3">
+    <div role={unsaid ? undefined : "status"} className="space-y-3">
       {["92%", "100%", "64%"].map((width) => <div key={width} className="waiting h-4" style={{ width }} />)}
       <WaitingWords label={label} patient={patient} />
     </div>

@@ -15,8 +15,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 /** What a sheet is for. */
-export function SheetTitle({ children }: { children: React.ReactNode }) {
-  return <h1 className="font-display text-[2.125rem] font-normal leading-[1.1] tracking-[-0.015em]">{children}</h1>;
+export function SheetTitle({ ref, describedBy, children }: {
+  /** To take the focus to, where what was pressed has made way for this sheet. */
+  ref?: React.Ref<HTMLHeadingElement>;
+  describedBy?: string;
+  children: React.ReactNode;
+}) {
+  return <h1 ref={ref} tabIndex={ref ? -1 : undefined} aria-describedby={describedBy} className="font-display text-[2.125rem] font-normal leading-[1.1] tracking-[-0.015em] focus:outline-none">{children}</h1>;
 }
 
 /** The way to another sheet, at the foot of this one. */

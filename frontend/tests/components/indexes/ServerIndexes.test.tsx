@@ -187,7 +187,7 @@ describe("one of the server's indexes", () => {
     server.indexes = [profile("small", "ivf_pq")];
     server.instead.set("GET /indexes/small/compatibility", () => json({ report: { index_name: "small", compatible: true, action: "reuse", message: "x", issues: [] } }));
     await open();
-    fireEvent.click(row("small").getByRole("button", { name: "Check if it still fits" }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Check if it still fits/ }));
     expect(await row("small").findByText("small still fits: it holds the passages on this server now")).toBeInTheDocument();
     expect(server.asked("POST", "/switch")).toHaveLength(0);
   });
@@ -195,9 +195,9 @@ describe("one of the server's indexes", () => {
   it("goes only after a second press", async () => {
     server.indexes = [profile("small", "ivf_pq")];
     await open();
-    fireEvent.click(row("small").getByRole("button", { name: "Delete" }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete (?!index)/ }));
     expect(server.asked("DELETE", "/indexes/small")).toHaveLength(0);
-    fireEvent.click(row("small").getByRole("button", { name: "Delete index" }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete index / }));
     expect(await screen.findByText(/^There are none yet\./)).toBeInTheDocument();
     expect(server.asked("DELETE", "/indexes/small")).toHaveLength(1);
     expect(screen.getByText("Deleted small")).toBeInTheDocument();
@@ -207,8 +207,8 @@ describe("one of the server's indexes", () => {
     server.indexes = [profile("small", "ivf_pq")];
     server.notCleaned = 1;
     await open();
-    fireEvent.click(row("small").getByRole("button", { name: "Delete" }));
-    fireEvent.click(row("small").getByRole("button", { name: "Delete index" }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete (?!index)/ }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete index / }));
     expect(await screen.findByText("small is off the list, but its files could not be removed and may still hold text. The server’s log says where.")).toBeInTheDocument();
     expect(screen.queryByText("Deleted small")).toBeNull();
   });
@@ -225,8 +225,8 @@ describe("one of the server's indexes", () => {
     server.indexes = [profile("small", "ivf_pq")];
     server.instead.set("DELETE /indexes/small", () => new Promise(() => {}));
     await open();
-    fireEvent.click(row("small").getByRole("button", { name: "Delete" }));
-    fireEvent.click(row("small").getByRole("button", { name: "Delete index" }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete (?!index)/ }));
+    fireEvent.click(row("small").getByRole("button", { name: /^Delete index / }));
     await waitFor(() => expect(row("small").getByRole("button", { busy: true })).toHaveTextContent("Delete"));
     expect(row("small").getByRole("button", { name: "Use small" })).toBeDisabled();
     expect(row("small").getByRole("button", { name: "Use small" })).not.toHaveAttribute("aria-busy");

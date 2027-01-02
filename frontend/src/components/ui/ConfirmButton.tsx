@@ -4,6 +4,10 @@ import * as React from "react";
 import { Button } from "./Button";
 import { TrashIcon } from "./icons";
 import { Swap } from "./Swap";
+import { useSay } from "./Toast";
+
+/** What a screen reader is told after the first of the two presses. */
+export const PRESS_AGAIN = "Press again to confirm.";
 
 /** Deleting takes two presses, and a double click is one. The first is in ink; what it turns into is wine red, with its icon. Moving away, Escape or a few seconds of doubt put the button back. */
 export function ConfirmButton({ children, confirm, about, onConfirm, loading, disabled }: {
@@ -18,6 +22,7 @@ export function ConfirmButton({ children, confirm, about, onConfirm, loading, di
   disabled?: boolean;
 }) {
   const [armed, setArmed] = React.useState(false);
+  const say = useSay();
   React.useEffect(() => {
     if (!armed) return;
     const timer = window.setTimeout(() => setArmed(false), 8000);
@@ -31,6 +36,7 @@ export function ConfirmButton({ children, confirm, about, onConfirm, loading, di
       onClick={(e) => {
         if (armed && e.detail > 1) return; // the second half of a double click
         if (armed) onConfirm();
+        else say(PRESS_AGAIN); // not every screen reader tells of a name that changes under the finger
         setArmed(!armed);
       }}
     >

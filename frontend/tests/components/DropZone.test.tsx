@@ -30,6 +30,17 @@ describe("DropZone", () => {
     expect(onFiles).toHaveBeenCalledWith([file]);
   });
 
+  it.each([
+    ["a mouse, and nothing chosen yet", false, false, "Drop files here or click to browse Add files"],
+    ["a mouse, once files are chosen", false, true, "Drop files here or click to browse"],
+    ["a finger", true, false, "Choose files"],
+  ])("is named by the words in sight, for %s", (_, touch, quiet, name) => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: touch && query === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList);
+    render(<DropZone onFiles={vi.fn()} quiet={quiet} />);
+    expect(screen.getByRole("button")).toHaveAccessibleName(name);
+    vi.restoreAllMocks();
+  });
+
   it("is keyboard-focusable (a11y)", () => {
     render(<DropZone onFiles={vi.fn()} />);
     const zone = screen.getByRole("button");
