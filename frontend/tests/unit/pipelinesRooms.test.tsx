@@ -163,10 +163,11 @@ describe.each(WITH_PIPELINES.map(({ href }) => href))("%s, for a visitor", (href
   });
 
   it("leads to the way in, and back, once the server has said that it has them", () => {
+    window.localStorage.clear(); // nobody has signed in on this browser: the way in is to make an account
     render(<AppFrame><p>The room</p></AppFrame>);
     expect(now.replace).not.toHaveBeenCalled();
     act(() => noteWhatTheServerSays({ pipelines: true }));
-    expect(now.replace).toHaveBeenCalledWith(`/login?next=${encodeURIComponent(href)}`);
+    expect(now.replace).toHaveBeenCalledWith(`/signup?next=${encodeURIComponent(href)}`);
     expect(screen.queryByText("The room")).toBeNull();
   });
 });

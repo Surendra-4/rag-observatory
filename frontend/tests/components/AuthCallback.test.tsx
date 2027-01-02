@@ -159,6 +159,12 @@ describe("where a sign-in with Google or GitHub leads", () => {
     expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("rag_oauth"))).toEqual([]);
   });
 
+  it("is their files for an account that was just made, where they were on their way nowhere", async () => {
+    vi.spyOn(authApi, "me").mockResolvedValue({ user: { id: "me", email: "me@example.com", created_at: new Date().toISOString() }, request_id: "r" } as never);
+    await arrive(`#access_token=${MINE}&tab=${begin()}`);
+    await waitFor(() => expect(landed()).toEqual([["/files"]]));
+  });
+
   it("is the home page without one, also where an earlier try in this tab had one", async () => {
     begin("/files");
     const tab = begin();

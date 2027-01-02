@@ -281,6 +281,7 @@ describe("building an index", () => {
     expect(screen.queryByRole("heading", { name: "Exact scan" })).toBeNull();
     // What the map shows until then explains itself.
     expect(screen.getByText(/^Until then the map shows what the/)).toHaveTextContent("Until then the map shows what the exact scan finds.");
+    expect(screen.getByText("Start here: build it, then look at the map.")).toBeInTheDocument(); // and what to press is said
     press("exact scan: what it means");
     expect(screen.getByRole("dialog")).toHaveTextContent(INDEXES.flat.idea);
     press("exact scan: what it means");

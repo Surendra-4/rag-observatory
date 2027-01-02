@@ -35,7 +35,7 @@ export function RoomLinks({ className }: { className?: string }) {
             <li key={href}>
               <Link
                 href={href} prefetch={pathname === href || (!member && kindOf(href) === "account") ? false : undefined} aria-current={pathname === href ? "page" : here ? "true" : undefined}
-                className={inTopRow(here)}
+                title={!member && kindOf(href) === "account" ? "Needs an account" : undefined} className={inTopRow(here)}
               >
                 {label}
               </Link>

@@ -83,7 +83,7 @@ describe("what a stranger wrote", () => {
     for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/[a-z]/);
     expect(container.innerHTML).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(sent).toEqual([]);
-    expect([localStorage.length, sessionStorage.length]).toEqual([1, 0]); // the sign-in alone
+    expect([localStorage.length, sessionStorage.length]).toEqual([2, 0]); // the sign-in, and that there has been one
   });
 
   it("is set apart from what the site says, with what it would do", async () => {

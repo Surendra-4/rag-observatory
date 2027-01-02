@@ -96,7 +96,7 @@ describe("the privacy page", () => {
     render(<Privacy />);
     const listed = Array.from(document.querySelectorAll("#browser code"), (name) => name.textContent!.replace("…", ""));
     expect(listed.sort()).toEqual(keptByTheCode());
-    expect(listed).toHaveLength(19);
+    expect(listed).toHaveLength(20);
     expect(screen.getByText(/^Which steps you opened or closed on a page/)).toHaveTextContent(/It holds only the names of the steps, and stays after you sign out/);
   });
 

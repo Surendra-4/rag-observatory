@@ -7,6 +7,7 @@ import { Freshness } from "@/components/admin/Freshness";
 import { clock } from "@/components/admin/words";
 import { dayName } from "@/components/dashboard/DayColumns";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { noteSignIn } from "@/lib/auth/beenHere";
 import { kindOf } from "@/components/layout/rooms";
 import { countedPage } from "@/components/layout/useCountedPages";
 import { documentsApi, statusApi, type AuthUser } from "@/lib/api";
@@ -61,6 +62,7 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 describe("who may see the admin page", () => {
   it("is nobody who is not signed in: they are sent to sign in, and back here afterwards, and nothing is asked", async () => {
     Object.assign(now, { user: null, status: "anonymous" });
+    noteSignIn(); // on this browser before: someone who never has is led to make an account (FirstSteps.test.tsx)
     render(<AppFrame><Admin /></AppFrame>);
     await settle();
     expect(kindOf("/admin")).toBe("account");

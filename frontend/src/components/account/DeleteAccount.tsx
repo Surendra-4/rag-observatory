@@ -9,6 +9,7 @@ import { Field, Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Page";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { forgetSignIn } from "@/lib/auth/beenHere";
 import { useFocusFollows } from "@/lib/hooks/useFocusFollows";
 import { forgetAdminTold } from "@/lib/adminTold";
 import { forgetAccount } from "@/lib/uploads/manager";
@@ -16,6 +17,7 @@ import { forgetTold } from "@/lib/usageTold";
 
 /** What signing out leaves in this browser goes with the account. */
 function forgetHere(account: string) {
+  forgetSignIn();
   forgetAccount(account);
   forgetProgress(account);
   forgetTold(account);

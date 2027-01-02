@@ -37,6 +37,7 @@ import { authApi, documentsApi, statusApi } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { beginOAuth } from "@/lib/auth/oauthTab";
 import { getToken, setToken } from "@/lib/auth/token";
+import { noteSignIn } from "@/lib/auth/beenHere";
 import { AccountServer } from "../setup/accountServer";
 
 const MINE = `h.${btoa(JSON.stringify({ sub: "me", exp: Date.now() / 1000 + 3600 }))}.s`;
@@ -83,13 +84,14 @@ const type = (field: string, text: string) => fireEvent.change(screen.getByLabel
 const main = () => within(screen.getByRole("main"));
 const press = (name: string) => act(async () => { fireEvent.click(main().getByRole("button", { name })); });
 
-const WAYS: [string, (query: string, next: string | null) => Promise<void>][] = [
+/** Where each way in leads someone who was on their way nowhere: an account just made goes to its files, to add the first. */
+const WAYS: [string, (query: string, next: string | null) => Promise<void>, "/" | "/files"][] = [
   ["with a password", async (query) => {
     await open(`/login${query}`);
     type("Email", ME.email);
     type("Password", word());
     await press("Sign in");
-  }],
+  }, "/"],
   ["by signing up, once the code from the mail is typed", async (query) => {
     vi.spyOn(authApi, "signup").mockResolvedValue({ signup_id: "s", email: ME.email, expires_in: 600 } as never);
     vi.spyOn(authApi, "confirmSignup").mockResolvedValue(IN);
@@ -100,26 +102,26 @@ const WAYS: [string, (query: string, next: string | null) => Promise<void>][] = 
     expect(nav.went).toEqual([]);
     type("Code", "12345678");
     await press("Confirm");
-  }],
+  }, "/files"],
   ["by signing up where no code is asked for", async (query) => {
     vi.spyOn(authApi, "signup").mockResolvedValue(IN);
     await open(`/signup${query}`);
     type("Email", ME.email);
     type("Password", word());
     await press("Create account");
-  }],
+  }, "/files"],
   ["through Google or GitHub", async (_, next) => {
     const tab = beginOAuth(next);
     await open(`/auth/callback#access_token=${MINE}&tab=${tab}`);
-  }],
+  }, "/"], // the server does not say here that the account is new
 ];
 
-describe.each(WAYS)("someone who came in %s", (_, comeIn) => {
-  it("is on the home page, under the header of a member, and in no room", async () => {
+describe.each(WAYS)("someone who came in %s", (_, comeIn, lands) => {
+  it(`is taken to ${lands}, under the header of a member`, async () => {
     await comeIn("", null);
-    await waitFor(() => expect(nav.went).toEqual(["/"]));
+    await waitFor(() => expect(nav.went).toEqual([lands]));
     expect(getToken()).toBe(MINE);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The home page");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(lands === "/" ? "The home page" : `The page at ${lands}`);
     const header = within(screen.getByRole("banner"));
     expect(header.getByRole("button", { name: "Account: Me" })).toBeInTheDocument();
     expect(header.getByRole("button", { name: "Ask your files" })).toBeInTheDocument();
@@ -132,9 +134,9 @@ describe.each(WAYS)("someone who came in %s", (_, comeIn) => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`The page at ${next.split("?")[0]}`);
   });
 
-  it("is on the home page where the place they were to go to is on another site", async () => {
+  it(`is taken to ${lands} where the place they were to go to is on another site`, async () => {
     await comeIn("?next=%2F%2Fother.example", "//other.example");
-    await waitFor(() => expect(nav.went).toEqual(["/"]));
+    await waitFor(() => expect(nav.went).toEqual([lands]));
   });
 });
 
@@ -156,7 +158,8 @@ it("a new password signs nobody in, and leads to the sign-in page, which leads t
   expect(main().getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
 });
 
-it("someone who opened a room signed out comes to the sign-in page, and from there to that room", async () => {
+it("someone who has signed in here and opens a room signed out comes to the sign-in page, and from there to that room", async () => {
+  noteSignIn();
   await open("/files");
   await waitFor(() => expect(nav.went).toEqual(["/login?next=%2Ffiles"]));
   type("Email", ME.email);

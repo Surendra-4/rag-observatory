@@ -8,24 +8,28 @@ import { FormError } from "@/components/ui/FormError";
 import { Field, Input } from "@/components/ui/Input";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { signedInHereBefore } from "@/lib/auth/beenHere";
 import { wantedByOAuth } from "@/lib/auth/oauthTab";
 import { signInPage } from "@/lib/auth/signInPage";
 import { keepWaitingSignup, readWaitingSignup, type WaitingSignup } from "@/lib/auth/waitingSignup";
 import type { SignInAsBuilt } from "@/lib/serverAsBuilt";
 import { cn } from "@/lib/utils/cn";
-import { safeNext } from "@/lib/utils/paths";
+import { AFTER_SIGN_IN, FIRST_STEP, safeNext } from "@/lib/utils/paths";
 import { SheetFoot, SheetTitle } from "./AuthShell";
 import { ConfirmEmail } from "./ConfirmEmail";
 import { CountsLine } from "./CountsLine";
 import { SHEETS } from "./sheets";
 import { SocialButtons } from "./SocialButtons";
 import { TermsLine } from "./TermsLine";
+import { whyAccount } from "./whyAccount";
 import { NOT_AN_ADDRESS, refusedFields, whyNot } from "./whyNot";
 
 type Mode = "login" | "signup";
 
 const ERROR_ID = "sign-error";
 const NOTE_ID = "sign-note";
+/** Nothing else signs anyone in while a sheet to sign in on is open, but for itself, and it leaves the sheet then. */
+const unchanging = () => () => {};
 
 /** The fields a refusal of the app is about (src/auth/service.py, src/auth/signups.py): they are marked, and named by it. */
 function atFault(e: unknown): readonly string[] {
@@ -44,6 +48,16 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
   const { login, signup, confirmSignup } = useAuth();
   const isSignup = mode === "signup";
   const next = params.get("next");
+  /** Why the page they were on their way to needs an account, said over the form that makes one. */
+  const why = isSignup ? whyAccount(next) : null;
+  /** On the sheet to sign in on, where nobody has signed in on this browser: "Welcome back" is not said to them, and the way
+      to an account stands over the form, in the place of a line of the same length. The server draws the sheet as for one who has. */
+  const stranger = !React.useSyncExternalStore(unchanging, signedInHereBefore, () => true) && !isSignup;
+  /** A new account that was on its way nowhere goes to where its first thing is done. */
+  const destination = () => {
+    const to = safeNext(next);
+    return isSignup && to === AFTER_SIGN_IN ? FIRST_STEP : to;
+  };
 
   // Until the server has said that it does not count how it is used, whoever signs up is told that it does.
   const [providers, setProviders] = React.useState(asBuilt ?? { google: false, github: false, confirms: false, counts: true });
@@ -100,7 +114,7 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
     setFault([]);
     setNote(null);
     try {
-      if (await step()) router.replace(safeNext(next));
+      if (await step()) router.replace(destination());
     } catch (e) {
       setError(refusedFields(e).includes("email") ? NOT_AN_ADDRESS : whyNot(e, "Something went wrong. Please try again."));
       setFault(atFault(e));
@@ -157,8 +171,14 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
 
   return (
     <div>
-      <SheetTitle>{SHEETS[mode].title}</SheetTitle>
-      <p className="mt-2 text-fg-muted">{SHEETS[mode].line}</p>
+      <SheetTitle>{stranger ? "Sign in" : SHEETS[mode].title}</SheetTitle>
+      <p className="mt-2 text-fg-muted">{stranger ? <>New here? <Link href={signInPage("/signup", next)} className="link">Create an account</Link>. It costs nothing.</> : SHEETS[mode].line}</p>
+      {why && (
+        <p className="mt-4 rounded-card border border-border bg-surface-raised px-4 py-3">
+          {why} It costs nothing.{" "}
+          <span className="whitespace-nowrap">Already have an account? <Link href={signInPage("/login", next)} className="link">Sign in</Link></span>
+        </p>
+      )}
 
       <div className="mt-6 space-y-5">
         <SocialButtons google={providers.google} github={providers.github} next={next}>
@@ -198,11 +218,14 @@ export function AuthCard({ mode, asBuilt = null }: { mode: Mode; asBuilt?: SignI
         {isSignup && providers.counts && <CountsLine />}
       </div>
 
-      {/* The header has only the way to sign in, so the way to an account is a button here. */}
-      <SheetFoot>
-        {isSignup ? "Already have an account? " : "New to the RAG Observatory? "}
-        <Link href={signInPage(isSignup ? "/login" : "/signup", next)} className={isSignup ? "link whitespace-nowrap" : buttonClass({ variant: "secondary" }, "mt-3 w-full")}>{isSignup ? "Sign in" : "Create an account"}</Link>
-      </SheetFoot>
+      {/* The header has only the way to sign in, so the way to an account is a button here. Where the sheet says why an account is
+          needed, the way back to one stands there instead, above the fold. */}
+      {!why && (
+        <SheetFoot>
+          {isSignup ? "Already have an account? " : "New to the RAG Observatory? "}
+          <Link href={signInPage(isSignup ? "/login" : "/signup", next)} className={isSignup ? "link whitespace-nowrap" : buttonClass({ variant: "secondary" }, "mt-3 w-full")}>{isSignup ? "Sign in" : "Create an account"}</Link>
+        </SheetFoot>
+      )}
     </div>
   );
 }

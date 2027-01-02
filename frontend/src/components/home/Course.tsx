@@ -3,9 +3,10 @@ import { DoubleRule } from "@/components/brand/DoubleRule";
 import { WRAP } from "@/components/layout/wrap";
 import { Numeral } from "@/components/ui/Numeral";
 import { termOf } from "@/lib/learn/terms";
+import { LAB_GUIDE } from "@/lib/learn/guide";
 import { cn } from "@/lib/utils/cn";
 import { SAY, SPREAD, TITLE } from "./look";
-import { RoomLink } from "./WayIn";
+import { NeedsAccount, RoomLink } from "./WayIn";
 
 interface Unit {
   name: string;
@@ -18,7 +19,7 @@ interface Unit {
 }
 
 const UNITS: readonly Unit[] = [
-  { name: "Ask a question", about: "Put one to the example’s four files, and read an answer that names its sources.", room: "Ask", href: "#example" },
+  { name: "Ask a question", about: "Press one of five questions about the example’s four files, and read an answer that names its sources.", room: "Ask", href: "#example" },
   { name: "See how the answer was made", about: "Ten passages by meaning, ten by words, the two lists merged, ten read again, three sent on.", room: "How it works", href: "/learn" },
   { name: "Use your own files", about: "PDF, Word, Excel, CSV, JSON, SQLite, Markdown or plain text. Load them, ask in the same way, and open the same steps.", room: "Files", href: "/files", own: true },
   { name: "Build and compare indexes", about: "Choose how your files are cut and searched, then set two indexes side by side.", room: "Indexes", href: "/indexes", own: true },
@@ -51,8 +52,9 @@ export function Course() {
                     </span>
                     <span className="mt-[0.3125rem] block leading-normal text-fg-muted [text-wrap:pretty]">{about}</span>
                   </span>
-                  <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-accent-text max-sm:col-start-2 max-sm:mt-2">
+                  <span className="whitespace-nowrap text-[0.9375rem] font-semibold text-accent-text max-sm:col-start-2 max-sm:mt-2 sm:text-end">
                     <span className="sr-only">, in </span>{room}<Arrow />
+                    {own && <NeedsAccount className="block text-sm font-normal text-fg-muted max-sm:inline max-sm:ms-3">needs an account</NeedsAccount>}
                   </span>
                 </>
               );
@@ -64,6 +66,10 @@ export function Course() {
               );
             })}
           </ol>
+          {/* The guide of the course stands far down a chapter: it is named here too. */}
+          <p className="pt-4 leading-relaxed text-fg-muted">
+            The course also has <Link href="/learn#experiments" className="link">{LAB_GUIDE.length} short experiments</Link> to do with files of your own, one at a time.
+          </p>
         </div>
       </div>
     </section>
