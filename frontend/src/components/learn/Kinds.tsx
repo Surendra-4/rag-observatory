@@ -19,7 +19,7 @@ import { explainedAt } from "./kindSettings";
  */
 export function Kinds() {
   return (
-    <Chapter id="kinds" line={<span id="indexes">How each one searches, what it misses and what its settings do is told in the chapter <Link href={learnHref("indexes")} className="link">{chapterName("vector-indexes")}</Link>.</span>}>
+    <Chapter id="kinds" line={<span id="indexes">See <Link href={learnHref("indexes")} className="link">{chapterName("vector-indexes")}</Link> for how each one searches, what it misses and what its settings do.</span>}>
       <ul aria-label="Every kind" className={cn(styles.overview, styles.indent, "border-b border-t border-b-border border-t-accent py-5")}>
         {FAMILIES.map(({ id, kinds }) => (
           <li key={id}>

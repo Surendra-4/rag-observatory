@@ -58,8 +58,11 @@ export type Block =
   | { type: "step"; id: StepId }
   /** Every kind of vector index with its settings, in the words of `indexes.ts`, at the addresses they have always had. */
   | { type: "kinds" }
-  /** It closes a section: what a thing costs, when to do without it, and whether this site does it and has measured it. */
-  | { type: "sum"; costs: Text; without: Text; here: Text };
+  /**
+   * The last words of a section, in ordinary sentences: what a thing costs, when to skip it, and what this site does. Each is
+   * written to stand by itself, and any of them can be left out: a section with no real trade-off says nothing of one.
+   */
+  | { type: "sum"; costs?: Text; without?: Text; here?: Text };
 
 export type FigureId = "idea" | "ways-to-cut" | "reading-order" | "alike" | "the-prompt" | "found";
 
@@ -74,6 +77,8 @@ export type Chapter = {
   term?: string;
   /** What it teaches, in a sentence or two under its name. */
   line: Text;
+  /** What the reader can do once they have read it, as the end of the sentence that starts with `ABLE`. */
+  able: Text;
   /** What a search result says of it, in the terms people search with. */
   head: { title: string; description: string };
   /** What the chapter is about, for search engines. */
@@ -245,5 +250,10 @@ export function cellsOf(rows: readonly (readonly Text[])[]): string[][] {
 export const LEAVES_OUT = "What this chapter leaves out";
 export const TRY_IT = { id: "try", title: "Try it yourself" } as const;
 export const MEASURED_IN = { id: "measured", title: "Measured here" } as const;
-/** The names of the three lines that close a section. */
-export const SUM = { costs: "What it costs", without: "When to do without", here: "On this site" } as const;
+/** What stands before `able`, under the name of every chapter. */
+export const ABLE = "After this chapter you can";
+type Sum = Extract<Block, { type: "sum" }>;
+/** The sentences of a section's last words, those that it has. */
+export const saidLast = ({ costs, without, here }: Sum): Text[] => [costs, without, here].filter((text): text is Text => !!text);
+/** Those as they are set: what holds anywhere in one paragraph, and what this site does in the next. */
+export const lastWords = ({ costs, without, here }: Sum): Text[][] => [[costs, without], [here]].map((part) => part.filter((text): text is Text => !!text)).filter((part) => part.length > 0);

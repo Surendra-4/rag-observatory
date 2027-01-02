@@ -1,5 +1,5 @@
 import * as React from "react";
-import { SUM, cellsOf, type Block, type Way } from "@/lib/learn/course";
+import { cellsOf, lastWords, type Block, type Way } from "@/lib/learn/course";
 import { cn } from "@/lib/utils/cn";
 import { together } from "@/lib/utils/format";
 import { exampleOf } from "./exampleOf";
@@ -117,17 +117,14 @@ function Example(block: Of<"example">) {
   );
 }
 
-/** The three lines that close a section. */
-function Sum(sum: Of<"sum">) {
+/** What a thing costs and when to skip it, then what this site does, as a section's last words. */
+function Sum(block: Of<"sum">) {
+  const parts = lastWords(block);
+  if (!parts.length) return null;
   return (
-    <dl className="mt-3 border-b border-t border-b-border border-t-accent text-base leading-relaxed">
-      {(Object.keys(SUM) as (keyof typeof SUM)[]).map((key) => (
-        <div key={key} className="border-t border-border py-3 first:border-t-0 sm:grid sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-4">
-          <dt className="font-semibold">{SUM[key]}</dt>
-          <dd><Say text={sum[key]} /></dd>
-        </div>
-      ))}
-    </dl>
+    <div className="space-y-4">
+      {parts.map((said) => <p key={said[0]}>{said.map((text, i) => <React.Fragment key={text}>{i > 0 && " "}<Say text={text} /></React.Fragment>)}</p>)}
+    </div>
   );
 }
 

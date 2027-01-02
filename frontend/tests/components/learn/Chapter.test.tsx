@@ -8,7 +8,7 @@ import { experimentsOf } from "@/components/learn/course/experimentOf";
 import { guideKey } from "@/components/learn/progress";
 import { COURSE, courseFor } from "@/content/course";
 import { GLOSSARY_PATH, chapterName, chapterPath } from "@/lib/learn/addresses";
-import { SUM, type Chapter } from "@/lib/learn/course";
+import { ABLE, TRY_IT, plainly, saidLast, type Chapter } from "@/lib/learn/course";
 import { DEFAULTS } from "@/lib/learn/defaults";
 import { MEASURED_HERE, toFinding } from "@/lib/learn/findings";
 import { GLOSSARY } from "@/lib/learn/glossary";
@@ -76,10 +76,10 @@ describe.each(COURSE.map((chapter) => [chapter.slug, chapter] as const))("the ch
     for (const { href } of stepsOf(chapter).flatMap((id) => MEASURED_HERE[id] ?? [])) expect(page.querySelector(`a[href="${href}"]`), href).not.toBeNull();
   });
 
-  it("ends with what it leaves out, where to try it and what measured it, and leads to its neighbors", () => {
+  it("ends with what measured it, what it leaves out and one thing to try, and leads to its neighbors", () => {
     const page = served();
     const titles = [...page.querySelectorAll("h2")].slice(-3).map(({ textContent }) => textContent);
-    expect(titles).toEqual(["What this chapter leaves out", "Try it yourself", "Measured here"]);
+    expect(titles).toEqual(["Measured here", "What this chapter leaves out", "Try it yourself"]);
     expect(page.querySelectorAll("#measured li")).toHaveLength(chapter.measured.by.length); // none has no empty list either
     for (const finding of chapter.measured.by) expect(page.querySelector("#measured")).toHaveTextContent(toFinding(finding).label);
     const i = COURSE.indexOf(chapter);
@@ -87,11 +87,32 @@ describe.each(COURSE.map((chapter) => [chapter.slug, chapter] as const))("the ch
     expect(ways).toEqual([COURSE[i + 1] ? chapterPath(COURSE[i + 1].slug) : "/learn", ...(COURSE[i - 1] ? [chapterPath(COURSE[i - 1].slug)] : [])]);
   });
 
-  it("closes with the same three lines wherever it says what a thing costs", () => {
+  it("opens with what the reader can do after it, and with what this site found where it measured anything", () => {
     const page = served();
-    const sums = chapter.sections.flatMap(({ blocks }) => blocks.filter(({ type }) => type === "sum"));
-    const shown = [...page.querySelectorAll("section > div > div > dl")].filter((list) => list.querySelector("dt")?.textContent === SUM.costs);
-    expect(shown.map((list) => [...list.querySelectorAll("dt")].map(({ textContent }) => textContent))).toEqual(sums.map(() => Object.values(SUM)));
+    const opening = page.querySelector("header")!;
+    expect(opening).toHaveTextContent(`${ABLE} ${chapter.able}`);
+    if (!chapter.measured.by.length) return expect(opening.querySelector("a")).toBeNull();
+    const { href, label } = toFinding(chapter.measured.by[0]);
+    expect(opening.querySelector("a")).toHaveAttribute("href", href);
+    expect(opening).toHaveTextContent(label);
+  });
+
+  it("has one thing to try standing open, and one button on to the next chapter", () => {
+    const page = served();
+    const closing = page.querySelector(`#${TRY_IT.id}`)!;
+    const open = [...closing.querySelectorAll("h3")].filter((title) => !title.closest("details"));
+    expect(open).toHaveLength(experimentsOf(chapter).length ? 1 : 0);
+    const ways = [...page.querySelectorAll("nav[aria-label=Chapters] a")];
+    expect(ways[0]).toHaveTextContent(COURSE[COURSE.indexOf(chapter) + 1] ? "Next: " : "All chapters");
+  });
+
+  it("says at a section’s end what there is to say of cost and of this site, in sentences under no labels", () => {
+    const page = served();
+    const said = spaced(page.textContent!);
+    for (const block of chapter.sections.flatMap(({ blocks }) => blocks)) {
+      if (block.type === "sum") for (const text of saidLast(block)) expect(said).toContain(spaced(plainly(text)));
+    }
+    expect([...page.querySelectorAll("dt")].filter(({ textContent }) => /^(?:What it costs|When to do without)$/.test(textContent!))).toEqual([]);
   });
 
   // The rule of Lighthouse: a label of its own has to hold what is seen on the button, also what is hidden from a screen reader.

@@ -1,6 +1,6 @@
 /**
  * What the course says of Build and Evaluate, the two rooms of a server with pipelines (`RAG_PIPELINES__ENABLED`). Where a site has
- * them, most of what stands under "On this site" is what happens while nobody chooses otherwise. Where it has none, no page may name
+ * them, most of what a chapter says of this site is what happens while nobody chooses otherwise. Where it has none, no page may name
  * them or lead there. So a text that is not true in both cases is written twice, side by side (`either`), and one place decides
  * which is said: `courseFor` in `src/content/course/index.ts` for the chapters, `HAS_ROOMS` for the steps and the glossary.
  *
@@ -43,6 +43,3 @@ export const partHref = (part: string): string => `/evaluate#${part}`;
 /** Whether an address is one of a room that not every server has. */
 export const isOfRooms = (href: string): boolean => /^\/(?:build|evaluate|p)(?:[?#/]|$)/.test(href);
 
-/** Said in every chapter that speaks of a choice in Build, or of a metric in Evaluate. */
-export const NOT_YET = "No pipeline from Build has been measured here yet.";
-export const NOTHING_EVALUATED = "Nothing has been measured here with Evaluate yet.";

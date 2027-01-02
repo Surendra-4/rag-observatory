@@ -51,7 +51,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
       "Press a number in the answer and read the passage it leads to.",
       "Press “Show the steps” under the answer, open “Answer” and read “The prompt”.",
     ],
-    notice: "The passages in the prompt are all that the chat model was given of your files. When the right passage is not among them, the answer cannot come from your files.",
+    notice: "The model saw only the passages in the prompt. If the right one is not there, the answer cannot have come from your files.",
   },
   {
     id: "two-wordings",
@@ -75,7 +75,7 @@ export const LAB_GUIDE: readonly Experiment[] = [
       "Under “Try a question”, open “Settings”, set “Cells searched” to 1 and ask something about your files.",
       "Compare the list with the exact scan beside it, then look at the cells on the map.",
     ],
-    notice: "A passage marked as missed can be very close to the question. It was skipped because the center of its cell is not the nearest one.",
+    notice: "A passage marked as missed can be very close to the question. It was skipped because the centre of its cell is not the nearest one.",
   },
   {
     id: "one-setting",

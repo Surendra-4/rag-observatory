@@ -88,7 +88,7 @@ export function Clusters() {
   const [howMany, setHowMany] = React.useState(2);
   const searched = cellsSearched(CENTERS, CELLS, howMany);
   return (
-    <Captioned live caption={outcomeOf(vectorsIn(CELLS, searched), { count: CENTERS.length, what: "centers" })}>
+    <Captioned live caption={outcomeOf(vectorsIn(CELLS, searched), { count: CENTERS.length, what: "centres" })}>
       <Picture kind="ivf" signs={CELL_SIGNS}><Card><InCells kind="ivf" searched={searched} /></Card></Picture>
       <Slider label={SETTINGS.nprobe.label} min={1} max={CENTERS.length} value={howMany} onChange={setHowMany} className="mt-3" />
     </Captioned>
@@ -156,7 +156,7 @@ export function TwoPart() {
   const picked = searched.map((cell) => pairs[cell]);
   const [right, below] = QUESTION;
   return (
-    <Captioned live caption={`${across.length + down.length} centers make ${pairs.length} cells, and ${HALF_CELLS_SEARCHED} of them are searched. ${outcomeOf(vectorsIn(cells, searched), { count: across.length + down.length, what: "centers" })}`}>
+    <Captioned live caption={`${across.length + down.length} centres make ${pairs.length} cells, and ${HALF_CELLS_SEARCHED} of them are searched. ${outcomeOf(vectorsIn(cells, searched), { count: across.length + down.length, what: "centres" })}`}>
       <Picture kind="imi" signs={CELL_SIGNS}>
         <Card
           viewBox={`${-MARGIN} ${-MARGIN} ${WIDTH + MARGIN} ${HEIGHT + MARGIN}`}
@@ -183,7 +183,7 @@ const centersOf = (cells: readonly number[]): Point[] => cells.map((cell) => LIN
 
 export function LinkedCells() {
   return (
-    <Captioned caption={`Meets ${CENTERS_COMPARED.length} of the ${LINKED_CENTERS.length} centers. ${outcomeOf(vectorsIn(LINKED_CELLS, MET_NEAREST), { count: CENTERS_COMPARED.length, what: "centers" })}`}>
+    <Captioned caption={`Meets ${CENTERS_COMPARED.length} of the ${LINKED_CENTERS.length} centres. ${outcomeOf(vectorsIn(LINKED_CELLS, MET_NEAREST), { count: CENTERS_COMPARED.length, what: "centres" })}`}>
       <Picture kind="ivfhnsw" signs={["question", "center", "way", "compared", "found"]}>
         <Card>
           <Library kind="ivfhnsw" areas={marked(LINKED_CELLS, MET_NEAREST)} compared={vectorsIn(LINKED_CELLS, MET_NEAREST)}>

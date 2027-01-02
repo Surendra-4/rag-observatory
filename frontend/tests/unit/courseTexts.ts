@@ -1,6 +1,6 @@
 /** Reads the texts of a chapter as an author wrote them, for the tests that hold them to something. */
 
-import type { Block, Chapter } from "@/lib/learn/course";
+import { saidLast, type Block, type Chapter } from "@/lib/learn/course";
 
 /** Every text of a block that a reader takes in at once: a number and the source it is from stand in the same one. */
 export function textsIn(block: Block): string[] {
@@ -11,11 +11,11 @@ export function textsIn(block: Block): string[] {
     // A row of words is read as one: its name leads to the page that the rest of it is from.
     case "table": return [block.caption ?? "", ...(block.of === "words" ? block.rows.map((row) => row.join(" · ")) : [])];
     case "figure": return [block.caption];
-    case "sum": return [block.costs, block.without, block.here];
+    case "sum": return saidLast(block);
     case "step": case "kinds": return [];
   }
 }
 export const blocksOf = ({ sections }: Chapter): Block[] => sections.flatMap(({ blocks }) => [...blocks]);
 export const textsOf = (chapter: Chapter): string[] => [
-  chapter.line, ...blocksOf(chapter).flatMap(textsIn), ...chapter.leavesOut, chapter.build ?? "", chapter.evaluate ?? "", chapter.measured.not, "text" in chapter.tryIt ? chapter.tryIt.text : "",
+  chapter.line, chapter.able, ...blocksOf(chapter).flatMap(textsIn), ...chapter.leavesOut, chapter.build ?? "", chapter.evaluate ?? "", chapter.measured.not, "text" in chapter.tryIt ? chapter.tryIt.text : "",
 ].filter(Boolean);

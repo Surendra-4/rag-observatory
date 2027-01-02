@@ -36,14 +36,14 @@ export const STATION_WORDS: Readonly<Record<Station, { ask: string; what: string
 export const PART_WORDS: { readonly [At in Station]: Readonly<Record<Choice<At>, string>> } = {
   change: {
     none: "They stay as the embedding model made them.",
-    opq: "All vectors are turned in the same way, so that a few numbers of each part hold most of the differences. Codes then lose less. It is made for “Compressed”, and learning the turn takes long.",
+    opq: "All vectors are rotated in the same way, so that a few numbers of each part hold most of the differences. Codes then lose less. It is made for “Compressed”, and learning the rotation takes long.",
     pca: "Each vector keeps only what it has along the directions in which the vectors differ most. The parts after this have less to read, but what is cut off is lost.",
   },
   sort: {
     none: "All vectors stay in one pile. A search goes through all of them, unless it follows a graph.",
     ivf: "Vectors that are alike share a cell, and a search looks only into the nearest cells. It misses what lies in the others.",
     ivfhnsw: "Like Clusters, but with many more cells and a graph that finds the nearest of them. It pays only with very many vectors, because so many cells take long to make.",
-    imi: "Each half of a vector is sorted by itself, so a few centers make very many small cells. They are quickly made, but a search has to look into many of them.",
+    imi: "Each half of a vector is sorted by itself, so a few centres make very many small cells. They are quickly made, but a search has to look into many of them.",
   },
   keep: {
     none: "The vectors stay whole. Nothing more is lost, and nothing is saved.",
@@ -79,16 +79,16 @@ export const OWN_WORDS = {
 /** The line for FAISS. `none` goes before the lab's reason where FAISS has no such index. */
 export const FAISS_WORDS = {
   name: "As FAISS writes it",
-  what: "From this line FAISS builds an index of the same design. What is not in it, such as “Cells searched”, is set afterward.",
+  what: "From this line FAISS builds an index of the same design. What is not in it, such as “Cells searched”, is set afterwards.",
   none: "FAISS has no index like this one.",
 } as const;
 
 /** What single steps of a search are about, where they depend on the parts and not on the kind. */
 export const SEARCH_WORDS = {
-  turned: "The vectors were turned when the index was built. Only a question turned in the same way can be compared with them.",
-  shortened: "The vectors were turned and cut short when the index was built. Only a question changed in the same way can be compared with them.",
-  centersByGraph: "The centers are linked like the vectors of a graph, so a search meets only some of them.",
-  halfCenters: "Each half of the question is compared with the centers for that half. Every pair of centers is a cell.",
+  turned: "The vectors were rotated when the index was built. Only a question rotated the same way can be compared with them.",
+  shortened: "The vectors were rotated and cut short when the index was built. Only a question changed the same way can be compared with them.",
+  centersByGraph: "The centres are linked like the vectors of a graph, so a search meets only some of them.",
+  halfCenters: "Each half of the question is compared with the centres for that half. Every pair of centres is a cell.",
   everyVector: "Without cells or a graph, nothing is left out.",
   rounded: "Each score is worked out from the rounded numbers, so it is close, but not exact.",
   signatures: "The fewer bits differ, the smaller the angle between question and vector. That makes a rough estimate.",

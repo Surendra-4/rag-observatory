@@ -40,7 +40,7 @@ describe.each(COURSE.map((chapter) => [chapter.slug, chapter] as const))("the ch
     expect(page.querySelectorAll("[hidden]")).toHaveLength(0);
     expect(served).not.toMatch(/Loading|\bundefined\b|\[object|\{[^{}\n]*\}|(?:learn|build|measure|evaluate):/);
     // The two lines are for a site that does not know its server.
-    expect(served).not.toContain("What stands under “On this site” in this chapter holds");
+    expect(served).not.toContain("What this chapter says of this site holds");
 
     const wrong: unknown[] = [];
     vi.spyOn(console, "error").mockImplementation((...said) => { wrong.push(said); });
